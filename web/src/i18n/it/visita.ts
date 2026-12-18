@@ -1,4 +1,4 @@
-// Visita guidata «La storia di una richiesta» (web/src/pages/VisitaGuidata.tsx) e punti da cui si avvia.
+// Visita guidata «La storia di una richiesta» (web/src/pages/GuidedTour.tsx) e punti da cui si avvia.
 // Frasi brevi e concrete: chi guarda non conosce ancora Regia.
 import type { Source } from "../types";
 

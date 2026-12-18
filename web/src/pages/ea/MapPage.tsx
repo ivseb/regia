@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { continuityApi } from "../../continuityApi";
-import { ContinuityLayer } from "../continuita/MapOverlay";
+import { ContinuityLayer } from "../continuity/MapOverlay";
 import { CatalogId } from "../../catalogId";
 import { CRITICALITY, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
 import { TIME, canWriteEA, eaApi, type EdgeType, type Graph, type GraphEdge, type GraphNode } from "../../eaApi";
@@ -29,7 +29,7 @@ import {
 import { EaPage } from "./tabs";
 import { useT } from "../../i18n/react";
 import { loc } from "../../i18n/format";
-import { useNorme } from "../../norme";
+import { useNorme } from "../../regulations";
 
 type Direction = "dependents" | "dependencies" | "both";
 type LayoutKind = "forze" | "strati";

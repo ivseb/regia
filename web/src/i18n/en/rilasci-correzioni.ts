@@ -1,5 +1,5 @@
 // Correcting a release that is already out: link or replace the change, cancel a manual registration
-// (pages/devsecops/CorreggiRilascio.tsx; server: devsecops/release_void.go).
+// (pages/devsecops/FixRelease.tsx; server: devsecops/release_void.go).
 import type { Source } from "../types";
 
 export default {

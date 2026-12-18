@@ -10,16 +10,16 @@ import { useT } from "../i18n/react";
 import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { ReassignStep, ReassignedNote } from "./RiassegnaPasso";
-import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
-import type { ApprovalRequestMore } from "../approvazioniApi";
-import { RemedyButton, type Remedy } from "./Rimedio";
-import { DatiDomanda } from "./DatiDomanda";
-import { BudgetInDecisione } from "./BudgetInDecisione";
-import { CondizioniRichiesta } from "./comitati/CondizioniRichiesta";
-import { DecidiPasso, isYourStep } from "./DecidiPasso";
-import { scrollToDecisionSettled } from "./scorriDecisione";
-import { PrenotaProssima } from "./agenda/AgendaElemento";
+import { ReassignStep, ReassignedNote } from "./ReassignStep";
+import { RemindApproval, WithdrawApproval } from "./WithdrawApproval";
+import type { ApprovalRequestMore } from "../approvalsApi";
+import { RemedyButton, type Remedy } from "./Remedy";
+import { DemandData } from "./DemandData";
+import { BudgetInDecision } from "./BudgetInDecision";
+import { RequestConditions } from "./committees/RequestConditions";
+import { DecideStep, isYourStep } from "./DecideStep";
+import { scrollToDecisionSettled } from "./decisionScroll";
+import { PrenotaProssima } from "./agenda/ItemAgenda";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -169,8 +169,8 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
 /** Blocco «Applicazione», modificabile dalla scheda (ApplicationFacts.tsx). */
 export { ApplicationFacts } from "./ApplicationFacts";
 
-/** «Dati della domanda»: tutti modificabili dopo la creazione (DatiDomanda.tsx). */
-export const DemandFacts = DatiDomanda;
+/** «Dati della domanda»: tutti modificabili dopo la creazione (DemandData.tsx). */
+export const DemandFacts = DemandData;
 
 export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean }) {
   const t = useT();
@@ -242,11 +242,11 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             />
           ))}
           {r.steps.some((st) => st.decision === "approved_with_conditions") && (
-            <CondizioniRichiesta elementKey={detail.element.key} requestId={r.id} />
+            <RequestConditions elementKey={detail.element.key} requestId={r.id} />
           )}
           {r.subject === "budget" && r.steps[0] && (
             <div className="pl-4 md:pl-7">
-              <BudgetInDecisione stepId={r.steps[0].id} />
+              <BudgetInDecision stepId={r.steps[0].id} />
             </div>
           )}
           {r.status === "pending" && (r.can_withdraw || r.can_remind || r.due_at) && (
@@ -340,7 +340,7 @@ function StepRow({
       )}
       {step.can_decide && (
         <div className="pl-4 md:pl-7">
-          <DecidiPasso step={step} onDone={onDone} onOpen={setDeciding} subject={subject} />
+          <DecideStep step={step} onDone={onDone} onOpen={setDeciding} subject={subject} />
         </div>
       )}
     </div>

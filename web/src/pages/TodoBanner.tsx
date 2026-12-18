@@ -2,7 +2,7 @@
 // raggiungibili, ma ciò che aspetta la persona è ora in «Da fare».
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { dafareApi } from "../dafareApi";
+import { dafareApi } from "../todoApi";
 import { useT } from "../i18n/react";
 
 export function TodoBanner() {

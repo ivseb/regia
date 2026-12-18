@@ -1,5 +1,5 @@
 // Viste per ambiente di DevSecOps: «Cosa porta la promozione» nella scheda dell'applicazione
-// (pages/devsecops/Promozione.tsx).
+// (pages/devsecops/Promotion.tsx).
 import type { Source } from "../types";
 
 export default {

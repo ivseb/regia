@@ -20,7 +20,7 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
   - `overrun.go`: sforamento; `alerts.go`: avvisi di fine periodo; `ev.go`: earned value e job giornaliero `RunDaily`.
 - Rotte: `internal/api/finance.go` (`/api/v1/finance/*`, `/api/v1/demand/requests/{ref}/finance` e `/ev`), `internal/api/budget.go` (`/api/v1/org/*`, `/api/v1/budget/*`, `PUT /finance/budgets/{id}/allocation`), `budget_amount.go` (`PUT /approvals/steps/{id}/approved-amount`), `budget_approvals.go` (`GET /approvals/steps/{id}/budget`).
 - Migrazioni: tabelle di base in `0001_schema.sql`; `0016_budget_costi.sql`, `0050_budget_gerarchico.sql`, `0053_budget_ui.sql`, `0080_ore_da_csv.sql`, `0245_budget_nodo_proposto.sql`, `0271_budget_catena.sql`, `0278_budget_importo_approvato.sql`, `0407_budget_a_tranche.sql`.
-- Web: `web/src/pages/Finance.tsx`, `RequestFinance.tsx`, `SchedaBudget.tsx`, `BudgetChiDecide.tsx`, `BudgetInDecisione.tsx`, la cartella `web/src/pages/budget/` (`BudgetTree`, `ClosePeriod`, `MyBudget`, `OrgConfig`, `RestituzioneBudget`…); client nel file `web/src/api.ts`.
+- Web: `web/src/pages/Finance.tsx`, `RequestFinance.tsx`, `SummaryBudget.tsx`, `BudgetChiDecide.tsx`, `BudgetInDecision.tsx`, la cartella `web/src/pages/budget/` (`BudgetTree`, `ClosePeriod`, `MyBudget`, `OrgConfig`, `RestituzioneBudget`…); client nel file `web/src/api.ts`.
 - Testi: `web/src/i18n/{it,en}/budget*.ts` (`budget`, `budget-catena`, `budget-collegamento`, `budget-importo`, `budget-plafond`, `budget-ritiro`, `budget-tetti`, `budgetCheck`, `budgetDecisione`).
 - Avvio: `regia serve` lancia `finance.RunDaily` (fotografie dell'earned value e avvisi di fine periodo, un minuto dopo l'avvio e poi ogni 24 ore). Nei tenant esistenti: `regia tenant provision --slug <tenant>`.
 
@@ -61,4 +61,4 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
 
 ## Prove
 - Integrazione: `internal/itest/finance_test.go`, `budget_test.go`, `budget2_test.go`, `budget_catena_test.go`, `budget_amount_test.go`, `budget_fiscal_year_test.go`, `budget_ceilings_test.go`, `budget_transfers_test.go`, `budget_tranche_test.go`, `budget_link_test.go`, `budget_proposal_test.go`, `budget_conditions_test.go`, `budget_help_test.go`, `budget_over_node_test.go`, `ranking_budget_fiscal_year_test.go`, `hours_import_test.go`, `admin_decides_approvals_test.go`.
-- Browser (`web/e2e/governance`): `budget-albero.spec.ts`, `budget-catena.spec.ts`, `budget-importo.spec.ts`, `budget-percorso.spec.ts`, `budget-tranche.spec.ts`, `lacune-budget.spec.ts`, `sforamento-budget.spec.ts`, `amministratore-budget.spec.ts`.
+- Browser (`web/e2e/governance`): `budget-tree.spec.ts`, `budget-chain.spec.ts`, `budget-amount.spec.ts`, `budget-path.spec.ts`, `budget-tranche.spec.ts`, `budget-link.spec.ts`, `budget-over-node.spec.ts`, `admin-budget.spec.ts`.

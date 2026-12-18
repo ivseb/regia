@@ -1,5 +1,5 @@
-// Configurazione → «Progetto» in sola lettura (pages/ConfigProgetto.tsx) e ricerca nei contenuti della
-// Configurazione (pages/ConfigContenuti.tsx, casa/contenuti.ts).
+// Configurazione → «Progetto» in sola lettura (pages/ConfigProject.tsx) e ricerca nei contenuti della
+// Configurazione (pages/ConfigContents.tsx, casa/contents.ts).
 import type { Source } from "../types";
 
 export default {

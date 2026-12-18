@@ -16,7 +16,7 @@ import { BudgetSource, NodeBudgets } from "./BudgetSource";
 import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./NodePanels";
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
 import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, fromInput, mny, toInput, useCurrency } from "./budget-ui";
-import { FinanceTabs } from "../portafoglio-ui";
+import { FinanceTabs } from "../portfolio-ui";
 import { ApriApprovazione, DecidiTrasferimento } from "../BudgetChiDecide";
 
 type Tab = "history" | "distribute" | "transfer" | "add" | "details" | "budgets";

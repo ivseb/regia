@@ -4,7 +4,7 @@ import { featureOn, cveOnly, MODULE_TYPES, moduleOn, pathVisible, type ModuleKey
 import { type Me } from "./api";
 import { useTypeNames } from "./typesApi";
 import { testingApi } from "./testingApi";
-import { pannelliApi } from "./pannelliApi";
+import { pannelliApi } from "./panelsApi";
 
 // Tipi cercati dalla palette, nell'ordine in cui compaiono i gruppi dei risultati.
 export const ALL_TYPES = [

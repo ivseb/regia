@@ -1,4 +1,4 @@
-// La finestra di un rilascio (pages/devsecops/FinestraRilascio.tsx, CampiFinestra.tsx; server: devsecops/release_window.go).
+// La finestra di un rilascio (pages/devsecops/ReleaseWindow.tsx, ReleaseWindowFields.tsx; server: devsecops/release_window.go).
 import type { Source } from "../types";
 
 export default {
@@ -15,7 +15,7 @@ export default {
   "rilasci.finestra.nessuna_change": "A che ora esce non è ancora scritto: la finestra si compila nel change {change}.",
   "rilasci.finestra.nessuna_modifica": "A che ora esce non è ancora scritto: indicala con «Modifica il rilascio».",
   "rilasci.finestra.compila_change": "Compila la finestra nel change",
-  // Calendario (pages/ChangeCalendario.tsx).
+  // Calendario (pages/ChangeCalendar.tsx).
   "rilasci.calendario.rilascio": "Rilascio {nome} {versione}",
   "rilasci.calendario.titolo_rilascio": "Rilascio {nome} {versione}: {quando}{change}",
   "rilasci.calendario.nuovo": "Pianifica un rilascio",

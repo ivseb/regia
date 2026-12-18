@@ -1,4 +1,4 @@
-// Pannello «Vulnerabilità» per intervento (pages/devsecops/Interventi.tsx).
+// Pannello «Vulnerabilità» per intervento (pages/devsecops/Interventions.tsx).
 import type { Source } from "../types";
 
 export default {

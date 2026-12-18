@@ -1,5 +1,5 @@
 // Security tests: complete test data, application of findings, owner and due date of preparation items
-// (pages/sicurezza/TestSicurezza.tsx).
+// (pages/security/SecurityTest.tsx).
 import type { Source } from "../types";
 
 export default {

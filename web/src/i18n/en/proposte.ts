@@ -1,4 +1,4 @@
-// Starter process update proposals (web/src/pages/ProposteProcesso.tsx, engine/proposals.go).
+// Starter process update proposals (web/src/pages/ProcessProposals.tsx, engine/proposals.go).
 import type { Translation } from "../types";
 import type it from "../it/proposte";
 

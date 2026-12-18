@@ -1,5 +1,5 @@
 // Per-environment views on the vulnerabilities page: "Figures for", the "By environment" view
-// (pages/vulnerabilita/PerAmbiente.tsx) and the notes on a vulnerability row.
+// (pages/vulnerabilities/PerAmbiente.tsx) and the notes on a vulnerability row.
 import type { Source } from "../types";
 
 export default {

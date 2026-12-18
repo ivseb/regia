@@ -46,7 +46,7 @@ Decisioni:
 - `Approve`: blocca la riga, ricalcola l'impronta con `Current`; se è diversa segna la proposta `superseded` **senza errore** (così la transazione conferma), avvisa il proponente e l'API risponde **409** `quattro_occhi.stale`. Altrimenti chiama `Apply` con l'attore che approva, segna `approved`, audit `config.proposal.approve` (`four_eyes: "approved"`), avviso al proponente.
 - `Reject` (motivazione obbligatoria), `Withdraw` (solo il proponente). Una proposta già decisa dà 409 `quattro_occhi.closed`.
 
-`FieldChanges(before, after, ignore...)` (`four_eyes_diff.go`) racconta le differenze di due strutture: `field` (campo cambiato), `item_added`, `item_removed`, `item_changed` (elenchi di oggetti con `id`, `key` o `name`). Le politiche di «Chi approva» riusano invece `PreviewPolicy` (codici `policy.<codice>`, tradotti da `pages/chiApprova/model.ts`).
+`FieldChanges(before, after, ignore...)` (`four_eyes_diff.go`) racconta le differenze di due strutture: `field` (campo cambiato), `item_added`, `item_removed`, `item_changed` (elenchi di oggetti con `id`, `key` o `name`). Le politiche di «Chi approva» riusano invece `PreviewPolicy` (codici `policy.<codice>`, tradotti da `pages/whoApproves/model.ts`).
 
 ## Voci registrate (`internal/api/four_eyes_entries.go`)
 
@@ -87,13 +87,13 @@ L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensit
 
 ## Interfaccia
 
-`pages/QuattroOcchi.tsx`: `ModifichePage` (`/configurazione/modifiche`: da approvare, preparate da me, già decise, più l'elenco delle cose sensibili), `ModificaPage` (`/configurazione/modifiche/$id`: «Cosa cambia» con `ChangeList` di `casa/Bozza.tsx`, Approva, Rifiuta con motivazione, Ritira), `ProposteInAttesa` (la riga «C'è una modifica in attesa di approvazione» in `ChiApprova`, `RiskConfig`, `GateConfig`, editor dei processi e requisito normativo). Funzioni pure in `quattroOcchiModel.ts` (`proposalChanges` usa `diffFields` di `casa/differenze.ts`). `api.ts` (`call`) emette l'evento `regia:proposed` su un 202 con `proposed`, e il guscio mostra l'avviso breve; i salvataggi che usavano la risposta come nuova configurazione controllano `isProposed`.
+`pages/FourEyes.tsx`: `ModifichePage` (`/configurazione/modifiche`: da approvare, preparate da me, già decise, più l'elenco delle cose sensibili), `ModificaPage` (`/configurazione/modifiche/$id`: «Cosa cambia» con `ChangeList` di `casa/Draft.tsx`, Approva, Rifiuta con motivazione, Ritira), `ProposteInAttesa` (la riga «C'è una modifica in attesa di approvazione» in `ChiApprova`, `RiskConfig`, `GateConfig`, editor dei processi e requisito normativo). Funzioni pure in `fourEyesModel.ts` (`proposalChanges` usa `diffFields` di `casa/differences.ts`). `api.ts` (`call`) emette l'evento `regia:proposed` su un 202 con `proposed`, e il guscio mostra l'avviso breve; i salvataggi che usavano la risposta come nuova configurazione controllano `isProposed`.
 
 ## Test
 
 - `internal/itest/four_eyes_test.go` (`go test -run QuattroOcchi ./internal/itest/`): proposta di un responsabile con il valore ancora vecchio, il proponente non approva, un estraneo non vede né decide, «Da fare» e avviso del secondo responsabile, approvazione e valore nuovo, rifiuto con motivazione, ritiro, proposta superata (409), audit «senza seconda approvazione», elenco delle voci sensibili solo da `tenant.admin`, voce non sensibile applicata subito.
-- Aggiornati perché ora una modifica sensibile di un non amministratore è una proposta: `who_approves_test.go`, `owners_approval_path_test.go`, `owners_test.go`, `process_test.go`, `versions_in_force_test.go`, `grc_risks_test.go`, `grc_compliance_test.go` e l'e2e `chi-approva.spec.ts`.
-- `web/test/quattro-occhi.test.ts`, `web/e2e/governance/quattro-occhi.spec.ts` (proposta, «Da fare» dell'altro responsabile, approvazione, telefono a 375 px).
+- Aggiornati perché ora una modifica sensibile di un non amministratore è una proposta: `who_approves_test.go`, `owners_approval_path_test.go`, `owners_test.go`, `process_test.go`, `versions_in_force_test.go`, `grc_risks_test.go`, `grc_compliance_test.go` e l'e2e `who-approves.spec.ts`.
+- `web/test/four-eyes.test.ts`, `web/e2e/governance/four-eyes.spec.ts` (proposta, «Da fare» dell'altro responsabile, approvazione, telefono a 375 px).
 
 ## Limiti noti
 

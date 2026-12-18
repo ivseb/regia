@@ -1,4 +1,4 @@
-// "Environments and branches" (pages/vulnerabilita/AmbientiERami.tsx): what each environment coming
+// "Environments and branches" (pages/vulnerabilities/EnvironmentsAndBranches.tsx): what each environment coming
 // from deployments is, which ones to ignore, their other names and the durable branches in the matrix.
 import type { Source } from "../types";
 

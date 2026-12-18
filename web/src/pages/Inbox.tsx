@@ -8,7 +8,7 @@ import { useT } from "../i18n/react";
 import { useTypeNames } from "../typesApi";
 import { weekLabel } from "../tempoApi";
 
-/** Il passo arriva per sostituzione: «come sostituto di …» (Sostituti.tsx). */
+/** Il passo arriva per sostituzione: «come sostituto di …» (Substitutes.tsx). */
 function OnBehalf({ name }: { name: string }) {
   const t = useT();
   return (

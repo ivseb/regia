@@ -1,4 +1,4 @@
-// Vulnerabilità, passo 3: correzioni giudicate (pages/vulnerabilita/Correzioni.tsx e PoliticaCorrezioni.tsx,
+// Vulnerabilità, passo 3: correzioni giudicate (pages/vulnerabilities/Fixes.tsx e FixPolicyEditor.tsx,
 // indicatori ed eventi in pages/Vulnerabilities.tsx; internal/modules/devsecops/fixes.go e fixview.go).
 import type { Source } from "../types";
 

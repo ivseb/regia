@@ -1,4 +1,4 @@
-// "Development" panel: branches, pull requests, updates, images (pages/devsecops/Sviluppo.tsx).
+// "Development" panel: branches, pull requests, updates, images (pages/devsecops/Development.tsx).
 import type { Source } from "../types";
 
 export default {

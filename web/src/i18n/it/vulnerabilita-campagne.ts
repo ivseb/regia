@@ -1,5 +1,5 @@
-// Vulnerabilità, passo 5: campagne con ricette e Renovate governato (pages/vulnerabilita/Campagne.tsx,
-// PoliticaRenovate.tsx e RenovateServizio.tsx; internal/modules/devsecops/campaigns.go e renovate.go).
+// Vulnerabilità, passo 5: campagne con ricette e Renovate governato (pages/vulnerabilities/VulnCampaigns.tsx,
+// RenovatePolicyEditor.tsx e RenovateService.tsx; internal/modules/devsecops/campaigns.go e renovate.go).
 import type { Source } from "../types";
 
 export default {

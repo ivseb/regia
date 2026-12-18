@@ -1,6 +1,6 @@
 // Ritorno alla richiesta («non fattibile così») e chiusura con restituzione del budget non impegnato:
-// scheda del progetto (RitornoRichiesta.tsx, RestituzioneBudget.tsx), portale (PortalRitornoDecisione.tsx) e
-// impostazione del demand (RitornoImpostazione.tsx).
+// scheda del progetto (RequestSendback.tsx, BudgetRefund.tsx), portale (PortalSendbackDecision.tsx) e
+// impostazione del demand (SendbackSettings.tsx).
 import type { Source } from "../types";
 
 export default {

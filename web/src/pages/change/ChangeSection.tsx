@@ -10,11 +10,11 @@ import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../changeApi";
-import { ChangeReleasePlans } from "./PianificaDalChange";
-import { FinestraEPiano } from "./FinestraEPiano";
-import { ApplicazioniDelChange } from "./ApplicazioniDelChange";
-import { nomeAmbiente } from "../../ambienti";
-import { SupplierReports } from "../fornitori/Incarichi";
+import { ChangeReleasePlans } from "./PlanFromChange";
+import { WindowAndPlan } from "./WindowAndPlan";
+import { ChangeApplications } from "./ChangeApplications";
+import { nomeAmbiente } from "../../environments";
+import { SupplierReports } from "../suppliers/Assignments";
 
 const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
 
@@ -93,9 +93,9 @@ export function ChangeSection({ refKey }: { refKey: string }) {
         </dl>
       </section>
 
-      <ApplicazioniDelChange c={c} refKey={refKey} />
+      <ChangeApplications c={c} refKey={refKey} />
 
-      <FinestraEPiano c={c} refKey={refKey} />
+      <WindowAndPlan c={c} refKey={refKey} />
 
       <section className="flex flex-col gap-2" aria-label={t("change.authorization")}>
         <SectionTitle>{t("change.authorization")}</SectionTitle>

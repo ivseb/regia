@@ -9,7 +9,7 @@ import { compiled, evalCondition, type Facts } from "../condition";
 import type { EntryView, NamedKey, StepField, StepView } from "../portalCatalogApi";
 import type { PortalDraft } from "../reportApi";
 import { DRIVERS, date } from "../ui";
-import { DRIVER_FACT } from "../driverFatti";
+import { DRIVER_FACT } from "../driverFacts";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { Markdown } from "../markdown";

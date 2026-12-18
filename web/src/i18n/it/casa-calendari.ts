@@ -1,4 +1,4 @@
-// Voce dell'indice «Configurazione», domanda «Cosa vuoi fare?» e voce di menu dei calendari (casa/indice.ts, casa/domande.ts, nav.ts).
+// Voce dell'indice «Configurazione», domanda «Cosa vuoi fare?» e voce di menu dei calendari (casa/configIndex.ts, casa/questions.ts, nav.ts).
 import type { Source } from "../types";
 
 export default {

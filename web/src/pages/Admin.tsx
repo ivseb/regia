@@ -23,21 +23,21 @@ import {
 } from "../adminApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago } from "../ui";
-import { RuoloCapacita } from "./RuoliCapacita";
+import { RuoloCapacita } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
-import { ResponsabiliTab } from "./ResponsabiliConfig";
-import { ChiFaCosaTab } from "./ChiFaCosa";
+import { ResponsabiliTab } from "./OwnersConfig";
+import { ChiFaCosaTab } from "./WhoDoesWhat";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
-import { SostitutiSection } from "./Sostituti";
-import { openSimula } from "../simula";
+import { SostitutiSection } from "./Substitutes";
+import { openSimula } from "../impersonate";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { SospensioneConConsegne } from "./Consegne";
-import { isMachineRole, roleDescription } from "./ruoliSistema";
+import { SospensioneConConsegne } from "./Handover";
+import { isMachineRole, roleDescription } from "./systemRoles";
 
 export type AdminTab =
   "membri" | "ruoli" | "compiti" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";

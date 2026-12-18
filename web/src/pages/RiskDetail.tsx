@@ -1,7 +1,7 @@
 // Schede di dettaglio di rischio, incidente e fornitore ICT nella pagina dell'elemento
 // (piano, passo 20). Si caricano solo per questi tipi.
 import { DecisionPath } from "./DecisionPath";
-import { useNorme } from "../norme";
+import { useNorme } from "../regulations";
 import { EntitySelect, Select } from "../select";
 import { useReadOnlyGate } from "../fields";
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -41,9 +41,9 @@ import {
 import { tr } from "../i18n/core";
 import { fmtNumber, loc } from "../i18n/format";
 import { fmtMinutes } from "../continuityModel";
-import { DurationInput } from "./continuita/ui";
-import { ViolazioneIncidente } from "./ViolazioneIncidente";
-import { REMEDY_EVENT, RISK_FORM_HASH, takeRemedy, type RemedyEvent } from "./Rimedio";
+import { DurationInput } from "./continuity/ui";
+import { IncidentBreach } from "./IncidentBreach";
+import { REMEDY_EVENT, RISK_FORM_HASH, takeRemedy, type RemedyEvent } from "./Remedy";
 import { Markdown } from "../markdown";
 
 export default function GrcDetail({ refKey, type }: { refKey: string; type: string }) {
@@ -552,7 +552,7 @@ function IncidentDetail({ refKey }: { refKey: string }) {
   return (
     <>
       {move && <PhaseMovePanel move={move} x={x} refKey={refKey} onClose={() => setMove(null)} />}
-      {x.privacy && <ViolazioneIncidente p={x.privacy} />}
+      {x.privacy && <IncidentBreach p={x.privacy} />}
       <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.impatto")}>
         <SectionTitle aside={<Edit on={manage && !editing} onClick={() => setEditing(true)} />}>
           {tr("governance.riskdetail.impatto_e_criteri")}

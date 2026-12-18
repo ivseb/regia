@@ -1,4 +1,4 @@
-// «Dati della domanda» modificabili dopo la creazione: DatiDomanda.tsx.
+// «Dati della domanda» modificabili dopo la creazione: DemandData.tsx.
 import type { Source } from "../types";
 
 export default {

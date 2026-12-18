@@ -15,7 +15,7 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
   - `GET /governance/bodies/{id}/to-ratify` (decisioni da ratificare).
 - Migrazione `0335_classi_di_deroga.sql` (`waiver_classes` e i rinnovi contati).
 - Altre sorgenti si registrano da fuori: `internal/modules/grc/deadlines.go` (rinnovo evidenza), `internal/modules/risk/deadlines_register.go` (riesame e trattamento dei rischi), `internal/modules/sectest/deadlines.go` (test di sicurezza).
-- Web: `web/src/pages/Scadenze.tsx`, `web/src/pages/DerogheClassi.tsx`, client `web/src/derogheApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo_sections.go`).
+- Web: `web/src/pages/Deadlines.tsx`, `web/src/pages/WaiverClasses.tsx`, client `web/src/waiversApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo_sections.go`).
 - Testi: `web/src/i18n/{it,en}/deroghe.ts`, `deroghe-piano.ts`, `chi-approva-scadenza.ts`.
 
 ## Modello
@@ -38,4 +38,4 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
 
 ## Prove
 - Integrazione: `internal/itest/waivers_uniform_test.go`; la coda è toccata anche da `todo_sections_test.go`, `grc_compliance_test.go`, `grc_risks_test.go`, `test_security_test.go`, `requirements_test.go`.
-- Browser: `web/e2e/governance/deroghe.spec.ts`, `sposta-uscite.spec.ts`.
+- Browser: `web/e2e/governance/waivers.spec.ts`, `move-exits.spec.ts`.

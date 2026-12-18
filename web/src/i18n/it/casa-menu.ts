@@ -1,4 +1,4 @@
-// Voce dell'indice «Configurazione» aggiunta con il menu snello (web/src/casa/indice.ts): la pagina
+// Voce dell'indice «Configurazione» aggiunta con il menu snello (web/src/casa/configIndex.ts): la pagina
 // delle impostazioni dei progetti, che prima stava solo nel menu.
 import type { Source } from "../types";
 

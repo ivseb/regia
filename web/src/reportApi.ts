@@ -422,7 +422,7 @@ export type PortalRequest = {
   /** Cosa è stato consegnato: progetto, rilascio e data in produzione. */
   delivered?: { project?: { key: string; title: string }; release?: string; released_at?: string };
   /** Il progetto nato dalla richiesta, col suo avanzamento. */
-  project?: import("./portaleProgetto").PortalProject;
+  project?: import("./portalProject").PortalProject;
   /** Un'altra richiesta della persona la riprende. */
   continues_in?: { key: string; title: string };
   next_step: string;

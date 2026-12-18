@@ -1,4 +1,4 @@
-// Portal: documents to write (pages/PortalDocumenti.tsx).
+// Portal: documents to write (pages/PortalDocuments.tsx).
 import type { Translation } from "../types";
 import type it from "../it/portale-documenti";
 

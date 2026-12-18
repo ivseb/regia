@@ -10,7 +10,7 @@ import { ErrorNote, SectionTitle, date, Loading } from "../ui";
 import { EFFECTIVENESS } from "../grcApi";
 import { livingApi, type EffRuleInput, type FactValue, type Proposal, type ProposalState } from "../grcLivingApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
-import { phrase } from "../casa/gruppi";
+import { phrase } from "../casa/groups";
 import { tr } from "../i18n/core";
 import type { FactInfo } from "../api";
 

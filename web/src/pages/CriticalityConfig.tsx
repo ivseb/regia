@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
-import { CRITICALITY_VALUES, criticalityApi, setCriticalityLabels } from "../criticita";
+import { CRITICALITY_VALUES, criticalityApi, setCriticalityLabels } from "../criticality";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";

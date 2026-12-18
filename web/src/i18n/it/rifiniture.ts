@@ -10,7 +10,7 @@ export default {
   "rifiniture.ruoli.reasonHelp": "La motivazione resta nella storia della scheda.",
   "rifiniture.storia.motivo": "{text}: «{reason}»",
 
-  // Ambiente di prova: blocchi per fase nel confronto (Prova.tsx, sandbox_diff.go).
+  // Ambiente di prova: blocchi per fase nel confronto (Sandbox.tsx, sandbox_diff.go).
   "rifiniture.prova.blocco": "Blocco per fase: {name}",
   "rifiniture.prova.finoA": "modificabile fino a {phase}",
   "rifiniture.prova.maiBloccato": "sempre modificabile",
@@ -33,7 +33,7 @@ export default {
     "{actor} ha <d>annullato</d> la seduta <b>{title}</b> ({body}) del {date} alle {time}: {reason}",
   "rifiniture.seduta.notif.plain": "Novità sulla seduta <b>{title}</b> ({body}) del {date}",
 
-  // Condizioni dell'approvazione aperte (comitati/CondizioniAperte.tsx, projects/start_conditions.go).
+  // Condizioni dell'approvazione aperte (comitati/OpenConditions.tsx, projects/start_conditions.go).
   "rifiniture.condizioni.title": "Condizioni dell'approvazione da soddisfare",
   "rifiniture.condizioni.help": {
     one: "L'approvazione ha una condizione ancora aperta: «Avvia l'esecuzione» chiederà conferma e il perché.",

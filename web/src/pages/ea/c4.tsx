@@ -23,7 +23,7 @@ import { exportPNG, exportSVG, fileName, useViewport } from "./canvas";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
-import { C4Aggiungi, C4Fonti } from "./C4Guida";
+import { C4Aggiungi, C4Fonti } from "./C4Guide";
 
 const W = 212;
 const H = 104;

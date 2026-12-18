@@ -16,7 +16,7 @@ import { Markers, NonWorkdays, PX_PER_DAY, TimeHeader, ZoomSwitch, useNarrow, ty
 
 // Il progetto nato dalla richiesta (come nella scheda «Impatti nel tempo»): si carica a parte.
 const RequestProjectBanner = lazy(() =>
-  import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
+  import("./projects/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
 );
 
 const ROW = 38;

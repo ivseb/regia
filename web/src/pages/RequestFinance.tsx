@@ -10,7 +10,7 @@ import { RequestBudgetSource } from "./budget/RequestBudgetSource";
 import { moneyExact } from "../money";
 import { ConsumptionBar, money, pct } from "./finance-ui";
 import { BudgetChiDecide } from "./BudgetChiDecide";
-import type { ApprovalRequestMore } from "../approvazioniApi";
+import type { ApprovalRequestMore } from "../approvalsApi";
 
 // "Budget e costi" nel dettaglio della richiesta (demand.md §9-10): preventivo, budget
 // approvato, consuntivo e impegnato, con la barra consumo/budget. Sono aggregati, visibili

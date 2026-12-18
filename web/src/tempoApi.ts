@@ -371,8 +371,8 @@ export function hoursText(m: number): string {
   return (m / 60).toLocaleString(loc(), { maximumFractionDigits: 1 });
 }
 
-/** Legge una durata scritta a mano (anche «2 ore», «1 ora e mezza», «45 min»): durate.ts. */
-export { parseMinutes } from "./durate";
+/** Legge una durata scritta a mano (anche «2 ore», «1 ora e mezza», «45 min»): durations.ts. */
+export { parseMinutes } from "./durations";
 
 /** Giorno della settimana abbreviato nella lingua corrente: «Lun», «Mon». */
 export function dayName(d: Date): string {

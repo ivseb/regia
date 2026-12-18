@@ -148,7 +148,7 @@ Tabella `automation_log` (migrazione `0153_registro_automazioni.sql`, codice `in
 
 ## Pagina «Automazioni»
 
-`web/src/pages/Automazioni.tsx`, rotta `/configurazione/automazioni` (`?esito=problems|applied|not_applied|error&processo=<chiave>&giorni=1|7|90|0`; senza `giorni` vale 30). Voce dell'indice della configurazione `automations` (obiettivo «processi», `process.admin`), link sotto l'introduzione di `/processi` e da «Ultime esecuzioni» dell'editor (con `?processo=`). Due sezioni: le impostazioni (interruttore, ora del giro, tetto) e le esecuzioni con i filtri, a pagine da 50 («Mostra altre esecuzioni»). Testi nell'area `configurazione-automazioni`. Prova: `web/e2e/configurazione/automazioni-esecuzioni.spec.ts`, in un'organizzazione propria, anche a 375 px con axe.
+`web/src/pages/Automations.tsx`, rotta `/configurazione/automazioni` (`?esito=problems|applied|not_applied|error&processo=<chiave>&giorni=1|7|90|0`; senza `giorni` vale 30). Voce dell'indice della configurazione `automations` (obiettivo «processi», `process.admin`), link sotto l'introduzione di `/processi` e da «Ultime esecuzioni» dell'editor (con `?processo=`). Due sezioni: le impostazioni (interruttore, ora del giro, tetto) e le esecuzioni con i filtri, a pagine da 50 («Mostra altre esecuzioni»). Testi nell'area `configurazione-automazioni`. Prova: `web/e2e/settings/automation-runs.spec.ts`, in un'organizzazione propria, anche a 375 px con axe.
 
 ## Validazione
 

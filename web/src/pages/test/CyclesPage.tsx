@@ -12,10 +12,10 @@ import { PageHeader, useMe } from "../../shell";
 import { Dialog } from "../work-ui";
 import { testingApi, type CycleBrief, type CycleInput } from "../../testingApi";
 import { CountsBar, OutcomeTag, RoleNote, TestNav } from "./ui";
-import { KindProjectFields, kindName } from "./Accettazione";
+import { KindProjectFields, kindName } from "./Acceptance";
 import { CYCLE_KINDS } from "../../testingApi";
 import type { Key } from "../../i18n/core";
-import { nomeAmbiente } from "../../ambienti";
+import { nomeAmbiente } from "../../environments";
 
 export type CyclesSearch = {
   stato?: string;

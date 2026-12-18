@@ -5,9 +5,9 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
 import { fieldsApi } from "../fieldsApi";
-import { OwnerLine } from "./ResponsabiliUi";
-import { AzioneLink } from "./AzioniPronteLink";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { OwnerLine } from "./OwnersUi";
+import { AzioneLink } from "./ReadyActionsLink";
+import { LatestChanges } from "../casa/LatestChanges";
 import {
   api,
   type ReviewConfig as Config,
@@ -101,7 +101,7 @@ function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTa
     const key = template ?? cfg.templates[0]?.key;
     const can = cfg.templates.find((x) => x.key === key)?.can_edit ?? cfg.can_edit;
     return (
-      <UltimeModifiche
+      <LatestChanges
         className="mt-8"
         area="reviews"
         kind={key ? "review_template" : undefined}
@@ -110,7 +110,7 @@ function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTa
       />
     );
   }
-  return <UltimeModifiche className="mt-8" area="reviews" enabled={cfg.can_edit} />;
+  return <LatestChanges className="mt-8" area="reviews" enabled={cfg.can_edit} />;
 }
 
 function useRefresh() {

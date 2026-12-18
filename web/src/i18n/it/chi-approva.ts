@@ -1,4 +1,4 @@
-// «Chi approva»: la vista unica degli iter di approvazione (web/src/pages/chiApprova/).
+// «Chi approva»: la vista unica degli iter di approvazione (web/src/pages/whoApproves/).
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// "Releases and certifications" panel (pages/devsecops/RilasciPannello.tsx).
+// "Releases and certifications" panel (pages/devsecops/ReleasesPanel.tsx).
 import type { Source } from "../types";
 
 export default {
@@ -63,7 +63,7 @@ export default {
   "pannelli.ril.piu_gravi": { one: "one more serious", other: "{count} more serious" },
   "pannelli.ril.certificato_per": "Certified on {day}{by} for {versions}",
   "pannelli.ril.certificato_non_copre": "The certification does not cover {names}: it must be redone.",
-  // The release of an asset (RilascioAsset.tsx).
+  // The release of an asset (AssetRelease.tsx).
   "pannelli.ril.manca.expected": "The expected version of {names}",
   "pannelli.ril.pronti_su": "{n} of {total} ready",
   "pannelli.ril.fase.pronti_su": "{n} of {total}",

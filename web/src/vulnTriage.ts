@@ -1,4 +1,4 @@
-// Regole pure del triage delle vulnerabilità e dell'orologio per fase (pages/vulnerabilita/):
+// Regole pure del triage delle vulnerabilità e dell'orologio per fase (pages/vulnerabilities/):
 // durate in parole, larghezze della barra delle fasi, ambito di una dichiarazione, EPSS in
 // percentuale, date «AAAA-MM-GG» nel giorno locale e controllo del modulo di triage.
 // Niente import: le prove (web/test/vulnTriage.test.ts) le usano così come sono.

@@ -20,7 +20,7 @@ import {
 } from "../../accessApi";
 import { DueText, ReviewsNav, StatusChip, type ReviewsTab } from "./ui";
 import { Tag } from "../adminUi";
-import { ChiPuoFarlo } from "../ChiPuoFarlo";
+import { WhoCanDoIt } from "../WhoCanDoIt";
 
 export function ReviewsPage({ tab }: { tab: ReviewsTab }) {
   const t = useT();
@@ -55,7 +55,7 @@ function CampaignsTab() {
         </div>
       )}
       {/* Chi non lancia le campagne legge chi lo fa e a chi chiedere il ruolo, non un pulsante che manca. */}
-      {!list.data.can_manage && <ChiPuoFarlo perm="access.review" what={t("chifacosa.what.accessReview")} />}
+      {!list.data.can_manage && <WhoCanDoIt perm="access.review" what={t("chifacosa.what.accessReview")} />}
       {creating && <NewCampaign onCancel={() => setCreating(false)} />}
       <section className="flex flex-col gap-2" aria-label={t("accessi.list")}>
         <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>

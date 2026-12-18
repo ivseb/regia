@@ -4,7 +4,7 @@ import { useHistoryPage, useHistorySearch } from "../components/HistoryPages";
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
 // - DevsecopsConfigPage: /configurazione/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
-import { nomeAmbiente, serveEtichettaProduzione } from "../ambienti";
+import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
 import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -32,12 +32,12 @@ import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
-import { AvviaOperazione } from "./vulnerabilita/Operazioni";
-import { AmbientiERami } from "./vulnerabilita/AmbientiERami";
-import { DoveGiraApplicazione, type CellNote } from "./devsecops/MatriceAmbienti";
-import { InstallazioniApplicazione, VersioniApplicazione } from "./devsecops/Installazioni";
-import { CosaPortaLaPromozione } from "./devsecops/Promozione";
-import { CollegaChange } from "./devsecops/CorreggiRilascio";
+import { AvviaOperazione } from "./vulnerabilities/Operations";
+import { EnvironmentsAndBranches } from "./vulnerabilities/EnvironmentsAndBranches";
+import { DoveGiraApplicazione, type CellNote } from "./devsecops/EnvironmentsMatrix";
+import { InstallazioniApplicazione, VersioniApplicazione } from "./devsecops/Installations";
+import { CosaPortaLaPromozione } from "./devsecops/Promotion";
+import { CollegaChange } from "./devsecops/FixRelease";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
@@ -46,10 +46,10 @@ const ReleaseSettingsSection = lazy(() =>
   import("./ReleaseSettings").then((m) => ({ default: m.ReleaseSettingsSection })),
 );
 const ServicePipelinesSection = lazy(() =>
-  import("./PipelineServizi").then((m) => ({ default: m.ServicePipelinesSection })),
+  import("./ServicePipelines").then((m) => ({ default: m.ServicePipelinesSection })),
 );
 const RenovateSection = lazy(() =>
-  import("./vulnerabilita/RenovateServizio").then((m) => ({ default: m.RenovateSection })),
+  import("./vulnerabilities/RenovateService").then((m) => ({ default: m.RenovateSection })),
 );
 
 // ---------------------------------------------------------------------
@@ -1159,7 +1159,7 @@ function EnvironmentsConfig({ c }: { c: Config }) {
   };
   return (
     <>
-      <AmbientiERami c={c} />
+      <EnvironmentsAndBranches c={c} />
       {(expected.length > 0 || c.can_edit) && (
         <section className="flex flex-col gap-1.5" aria-label={tr("governance.devsecops.ambienti_di_produzione")}>
           <SectionTitle>{tr("governance.devsecops.ambienti_di_produzione")}</SectionTitle>

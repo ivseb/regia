@@ -2,7 +2,7 @@
 
 Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area aziendale è cablata: ogni azienda dice quale team coinvolgere, quando e cosa fa. La procedura scrive da sola ciò che altrimenti richiederebbe cinque pagine di configurazione.
 
-**Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/configurazione/coinvolgi` (`web/src/pages/Coinvolgi.tsx`, chiamate in `coinvolgiApi.ts`).
+**Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/configurazione/coinvolgi` (`web/src/pages/InvolveTeam.tsx`, chiamate in `involveTeamApi.ts`).
 
 **Quattro schermate** (in colonna anche a 375 px)
 1. Quale team: uno esistente (selettore) o uno nuovo, che si crea con il suo spazio di delivery come dalla pagina dei team.
@@ -20,4 +20,4 @@ Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area az
 
 **Testi**: `configurazione-coinvolgi.ts` e `errors-coinvolgi.ts` (it/en); testi del server (questionario, nome della regola) in `internal/api/involve_team.go`, nella lingua di chi conferma.
 
-**Test**: `internal/itest/involve_team_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/demand/semplicita-coinvolgi.spec.ts`.
+**Test**: `internal/itest/involve_team_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/demand/involve-team.spec.ts`.

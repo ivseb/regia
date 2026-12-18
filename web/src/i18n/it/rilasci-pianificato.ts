@@ -1,4 +1,4 @@
-// Portare avanti un rilascio pianificato (web/src/pages/RilascioPianificato.tsx; server: devsecops/plans_manual.go):
+// Portare avanti un rilascio pianificato (web/src/pages/PlannedRelease.tsx; server: devsecops/plans_manual.go):
 // il prossimo passo, la modifica sul posto e la registrazione a mano, senza pipeline.
 import type { Source } from "../types";
 

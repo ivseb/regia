@@ -1,4 +1,4 @@
-// Il cruscotto della parte del progetto e «le parti che segui» (pages/progetti/ParteCruscotto.tsx).
+// Il cruscotto della parte del progetto e «le parti che segui» (pages/projects/PartDashboard.tsx).
 export default {
   "progetti.cruscotto.tab.part": "La parte",
   "progetti.cruscotto.tab.plan": "Piano",

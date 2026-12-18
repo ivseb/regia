@@ -2,7 +2,7 @@
 
 > **Dall'accordatura (dicembre 2026):** questa pagina è l'unico «Portafoglio». Nell'interfaccia la parola «Cabina» non compare più; `/graduatoria` reindirizza a `/cabina` (con `vista`, `unita`, `periodo`) e `Ranking.tsx` non esiste più. La Cabina ha assorbito scorecard, budget simulato, spostamento con motivazione e colonne valore/costo, scadenza e cumulata. Nel codice e nelle API il nome resta «cabina».
 
-Pagina `/cabina` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/Cabina.tsx`, `CabinaSeduta.tsx` e `cabina-calc.ts` (calcoli puri, provati in `web/test/cabina-calc.test.ts`).
+Pagina `/cabina` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/ControlRoom.tsx`, `ControlRoomMeeting.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`).
 
 ## Una chiamata sola
 
@@ -20,11 +20,11 @@ Tabella `portfolio_scenarios` (migrazione 0059, RLS come le vicine). Uno scenari
 
 ### Simulare uno spostamento
 
-`SimulaPortafoglio.tsx` parte dalle chiavi comprese nel taglio e aggiunge la richiesta scelta se esterna. `simulazione.ts` proietta lo spostamento in settimane e ne segue i successori nel perimetro. I conflitti e le dipendenze incerte vanno verificati prima di ripianificare. Il salvataggio passa `item_keys` e il riepilogo opzionale `simulation` di `internal/modules/portfolio/scenario.go`, con richiesta, scarto, sovraccarico, conflitti e date. La simulazione non scrive sulle richieste e non cambia la graduatoria.
+`SimulatePortfolio.tsx` parte dalle chiavi comprese nel taglio e aggiunge la richiesta scelta se esterna. `simulation.ts` proietta lo spostamento in settimane e ne segue i successori nel perimetro. I conflitti e le dipendenze incerte vanno verificati prima di ripianificare. Il salvataggio passa `item_keys` e il riepilogo opzionale `simulation` di `internal/modules/portfolio/scenario.go`, con richiesta, scarto, sovraccarico, conflitti e date. La simulazione non scrive sulle richieste e non cambia la graduatoria.
 
 ## Misurare il risultato
 
-La scheda **Benefici e risultati** usa `GET` e `POST /api/v1/elements/{id}/outcome`. Il percorso di prova riproduce le azioni di `Benefici.tsx`.
+La scheda **Benefici e risultati** usa `GET` e `POST /api/v1/elements/{id}/outcome`. Il percorso di prova riproduce le azioni di `Benefits.tsx`.
 
 1. Con `plan` registra indicatore, unità, fonte, valore iniziale, obiettivo e responsabile. Se manca una data manuale, verifica la prima consegna in produzione collegata. Può coprire solo parte della richiesta.
 2. Leggi i promemoria da `GET /api/v1/portfolio/checkpoints`. Con `measure` usa la revisione corrente del piano, una scadenza maturata a 30, 60 o 90 giorni, il valore e l’evidenza. Verifica anche il rifiuto di una misura anticipata.
@@ -34,7 +34,7 @@ Per seguire l’esempio della demo vedi [Portafoglio e budget](../guide/03-porta
 
 ## Pacchetto della seduta
 
-`GET /api/v1/portfolio/sedute/{id}/pacchetto`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/cabina-print.css`.
+`GET /api/v1/portfolio/sedute/{id}/pacchetto`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/control-room-print.css`.
 
 ## Telefono
 

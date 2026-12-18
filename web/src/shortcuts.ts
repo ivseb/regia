@@ -1,6 +1,6 @@
 // Scorciatoie da tastiera globali (passo 16).
 // Qui resta solo ciò che serve al guscio: l'ascolto dei tasti. La palette dei comandi, il
-// pannello «?» e il dialogo «+ Crea» si caricano alla prima apertura (palette.tsx, tastiera.tsx).
+// pannello «?» e il dialogo «+ Crea» si caricano alla prima apertura (palette.tsx, keyboard.tsx).
 import { useCallback, useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { tr } from "./i18n/core";

@@ -1,4 +1,4 @@
-// Le righe del budget per chi lo decide: BudgetInDecisione.tsx.
+// Le righe del budget per chi lo decide: BudgetInDecision.tsx.
 import type { Source } from "../types";
 
 export default {

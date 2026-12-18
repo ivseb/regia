@@ -6,12 +6,12 @@ import type { Plan } from "../launch";
 import type { Key } from "../i18n/core";
 import { GuidedTool } from "./LaunchPeople";
 
-const Calendar = lazy(() => import("./Calendari").then((m) => ({ default: m.CalendariPageForm })));
+const Calendar = lazy(() => import("./Calendars").then((m) => ({ default: m.CalendariPageForm })));
 const Portal = lazy(() => import("./PortalCatalogConfig").then((m) => ({ default: m.PortalCatalogConfigForm })));
-const Projects = lazy(() => import("./progetti/ProjectSettings").then((m) => ({ default: m.SettingsForm })));
+const Projects = lazy(() => import("./projects/ProjectSettings").then((m) => ({ default: m.SettingsForm })));
 const Testing = lazy(() => import("./test/TestConfigPage").then((m) => ({ default: m.TestConfigPageForm })));
 const Gate = lazy(() => import("./GateConfig").then((m) => ({ default: m.GateConfigPageForm })));
-const Approvers = lazy(() => import("./chiApprova/ChiApprova").then((m) => ({ default: m.ChiApprova })));
+const Approvers = lazy(() => import("./whoApproves/WhoApproves").then((m) => ({ default: m.WhoApproves })));
 const tools: Partial<Record<ModuleKey, Record<string, string>>> = {
   discovery: { discoverySetup: "/discovery" },
   demand: { flow: "/processi", reviews: "/configurazione/valutazioni", bodies: "/governance", budget: "/budget" },

@@ -1,4 +1,4 @@
-// Correggere un rilievo inserito a mano (pages/vulnerabilita/RilievoManuale.tsx, CorreggiRilievo).
+// Correggere un rilievo inserito a mano (pages/vulnerabilities/ManualFinding.tsx, CorreggiRilievo).
 import type { Source } from "../types";
 
 export default {

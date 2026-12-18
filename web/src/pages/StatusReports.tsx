@@ -2,7 +2,7 @@
 // periodici con i semafori per ambito, precompilati dai dati (Gantt, budget, valutazioni,
 // impatti) e corretti dal PM; storico, confronto con il precedente, presa visione dello
 // sponsor, export in PDF (stampa del browser) e Markdown.
-import { ConfirmStep } from "./progetti/ConfirmStep";
+import { ConfirmStep } from "./projects/ConfirmStep";
 import { Select } from "../select";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";

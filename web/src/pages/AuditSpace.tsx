@@ -13,8 +13,8 @@ import { auditApi, type EngControl, type EngagementDetail, type Severity } from 
 import { ControlLink, FindingList, RequestList, SampleBlock, useRefreshAudit } from "./AuditPanels";
 import { tr } from "../i18n/core";
 import { crumbs } from "../crumbs";
-import { GrcTabs } from "./portafoglio-ui";
-import { ModificaIncarico } from "./AuditModifica";
+import { GrcTabs } from "./portfolio-ui";
+import { ModificaIncarico } from "./AuditEdit";
 import { Markdown } from "../markdown";
 
 function Stat({

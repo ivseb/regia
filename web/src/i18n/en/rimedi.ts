@@ -1,4 +1,4 @@
-// The vulnerability fix flow (pages/vulnerabilita/Rimedi.tsx, Avviso.tsx;
+// The vulnerability fix flow (pages/vulnerabilities/Rimedi.tsx, Advisory.tsx;
 // internal/modules/devsecops/remedies.go): the advisory, the grouped remedies, the impact card.
 import type { Source } from "../types";
 
@@ -12,7 +12,7 @@ export default {
   "rimedi.op.spento.none": "Action not yet approved for this application: no action is set up for its service.",
   "rimedi.op.sblocca.prepara": "Go to “Get vulnerabilities ready”",
   "rimedi.op.sblocca.azioni": "Go to the allowed actions",
-  // Grouping the "To fix" list by remedy (pages/vulnerabilita/Rimedi.tsx).
+  // Grouping the "To fix" list by remedy (pages/vulnerabilities/Rimedi.tsx).
   // The same CVE on several packages of the same service: a single row.
   "rimedi.stessa_cve": { one: "Same CVE in another package:", other: "Same CVE in {count} other packages:" },
   // Dependency path (from the SBOM graph) and the impact card of an update.

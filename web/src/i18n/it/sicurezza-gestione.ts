@@ -1,5 +1,5 @@
 // Test di sicurezza: dati del test completi, applicazione dei rilievi, responsabile e scadenza delle voci della
-// preparazione (pages/sicurezza/TestSicurezza.tsx).
+// preparazione (pages/security/SecurityTest.tsx).
 import type { Source } from "../types";
 
 export default {

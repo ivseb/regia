@@ -1,5 +1,5 @@
 // Viste per ambiente nella pagina delle vulnerabilità: «Numeri di», la vista «Per ambiente»
-// (pages/vulnerabilita/PerAmbiente.tsx) e le note sulla riga di una vulnerabilità.
+// (pages/vulnerabilities/PerAmbiente.tsx) e le note sulla riga di una vulnerabilità.
 import type { Source } from "../types";
 
 export default {

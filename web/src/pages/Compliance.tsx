@@ -3,8 +3,8 @@
 // → evidenza, controlli, evidenze, cataloghi (pacchetti di partenza, import ed export OSCAL,
 // CSV e JSON, versioni, corrispondenze) e regole di applicabilità. Pacchetto per l'audit
 // (zip) e report stampabile.
-import { ProposteInAttesa } from "./ProposteInAttesa";
-import { AzioneLink } from "./AzioniPronteLink";
+import { WaitingProposals } from "./WaitingProposals";
+import { AzioneLink } from "./ReadyActionsLink";
 import { EntitySelect, Select } from "../select";
 import { FrameworkSelect, RequirementRows, RequirementSelect, type ReqRow } from "./RequirementPicker";
 import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
@@ -42,7 +42,7 @@ import { crumbs } from "../crumbs";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import type { CondCount } from "../casaApi";
 import type { FactInfo } from "../api";
-import { GrcTabs, subTabClass } from "./portafoglio-ui";
+import { GrcTabs, subTabClass } from "./portfolio-ui";
 import { RequirementControlActions } from "./ComplianceSections";
 
 export type ComplianceTab =
@@ -810,7 +810,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
       {summary && <p className="m-0 max-w-3xl text-[13px]">{summary}</p>}
       <PairsTable pairs={pairs} />
       <ErrorNote error={det.error ?? save.error} />
-      <ProposteInAttesa kinds={["requirement_applicability"]} objKey={id} />
+      <WaitingProposals kinds={["requirement_applicability"]} objKey={id} />
       {r && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-1">

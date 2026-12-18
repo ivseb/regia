@@ -24,7 +24,7 @@ import { useT } from "../i18n/react";
 import { moneyExact } from "../money";
 import { fmtDateTime, fmtDuration, fmtNumber } from "../i18n/format";
 import { Markdown } from "../markdown";
-import { nomeAmbiente } from "../ambienti";
+import { nomeAmbiente } from "../environments";
 
 type T = ReturnType<typeof useT>;
 

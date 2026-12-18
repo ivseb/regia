@@ -1,4 +1,4 @@
-// The five DevSecOps panels: shared texts, "To decide" and the actions (pages/devsecops/parti.tsx, Decidere.tsx).
+// The five DevSecOps panels: shared texts, "To decide" and the actions (pages/devsecops/parti.tsx, Decide.tsx).
 import type { Source } from "../types";
 
 export default {

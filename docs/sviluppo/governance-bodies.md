@@ -22,7 +22,7 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
   - agenda prenotabile: `GET|POST /bodies/{id}/slots`, `GET /governance/slots`, `POST /slots/move`, `POST /meetings/{id}/slot/cancel`, `GET|POST /meetings/{id}/bookings` (e `…/{booking}/cancel`, `/promise`, `/deliver`), `GET /governance/bookings`;
   - proposte: `GET|POST /governance/requests/{ref}/proposals`, `POST /governance/proposals/{id}/add|decline|withdraw`.
 - Migrazioni: `0013_scorecard_governance.sql` (base), `0045_ondata1_governo.sql`, `0180_comitati_correzioni.sql`, `0337_ratifica_fuori_seduta.sql`, `0338_punto_ratifica.sql`, `0343_agenda_prenotabile_organi.sql`, `0344_prenotazioni_sedute.sql`, `0354_ritiro_e_proposta_comitato.sql`, `0356_proposte_comitato_rls.sql`, `0414_governo_responsabilita.sql`.
-- Web: `web/src/pages/Governance.tsx`, `ProponiComitato.tsx`, `CabinaSeduta.tsx`, cartelle `web/src/pages/comitati/` e `web/src/pages/agenda/`; client `web/src/comitatiApi.ts`, `agendaApi.ts`. Rotte `/governance` e `/governance/sedute/$id`.
+- Web: `web/src/pages/Governance.tsx`, `ProposeCommittee.tsx`, `ControlRoomMeeting.tsx`, cartelle `web/src/pages/committees/` e `web/src/pages/agenda/`; client `web/src/committeesApi.ts`, `agendaApi.ts`. Rotte `/governance` e `/governance/sedute/$id`.
 - Testi: `web/src/i18n/{it,en}/governance.ts`, `governance-sedute.ts`, `organi-sedute.ts`, `comitati.ts`, `comitato-proposta.ts`, `agenda.ts`, `ufficio-agenda.ts`.
 
 ## Modello
@@ -56,4 +56,4 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 
 ## Prove
 - Integrazione: `internal/itest/governance_meetings_test.go`, `bodies_meetings_test.go`, `committees_test.go`, `governance_agenda_test.go`, `governance_substitute_test.go`, `ratification_outside_meeting_test.go`, `committee_proposal_test.go`, `meeting_participants_notice_test.go`, `incident_resolution_catalog_code_test.go`, `projects_governance_test.go`, `organization_notices_test.go`.
-- Browser: `web/e2e/governance/organi-sedute.spec.ts`, `comitati.spec.ts`, `voltaria-comitati.spec.ts`, `web/e2e/delivery/cab.spec.ts`, `cab-indipendente.spec.ts`, `web/e2e/lavoro/agenda.spec.ts`.
+- Browser: `web/e2e/governance/bodies-meetings.spec.ts`, `committees.spec.ts`, `committee-meetings.spec.ts`, `web/e2e/delivery/cab.spec.ts`, `cab-independent.spec.ts`, `web/e2e/work/agenda.spec.ts`.

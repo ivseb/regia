@@ -3,9 +3,9 @@
 // vista d'insieme («Gate di produzione: che cosa controlla») e lo storico delle versioni.
 import { lookup, tr } from "../i18n/core";
 import { RULE_NAMES, type GateConfig, type GatePolicy, type GateRule } from "../gateApi";
-import { phrase } from "../casa/gruppi";
+import { phrase } from "../casa/groups";
 import { humanFact } from "./processEditor/model";
-import { nomeAmbiente } from "../ambienti";
+import { nomeAmbiente } from "../environments";
 import { loc } from "../i18n/format";
 
 // I nomi dei dati (chiave → nome) per scrivere le condizioni a parole. Li registra chi ha letto la

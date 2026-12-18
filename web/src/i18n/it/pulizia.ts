@@ -1,4 +1,4 @@
-// Pulizia dell'interfaccia (web/src/pulizia.tsx): spiegazioni a richiesta, menu «Altro», gruppi chiudibili.
+// Pulizia dell'interfaccia (web/src/tidy.tsx): spiegazioni a richiesta, menu «Altro», gruppi chiudibili.
 import type { Source } from "../types";
 
 export default {

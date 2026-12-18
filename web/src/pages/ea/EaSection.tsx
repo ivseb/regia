@@ -10,7 +10,7 @@ import { TIME, canWriteEA, eaApi, type C4Level, type Profile, type Relation } fr
 import { NewDependency, attrLabel } from "./DependenciesPage";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
-import { ContinuityBlock } from "../continuita/ContinuityBlock";
+import { ContinuityBlock } from "../continuity/ContinuityBlock";
 
 export function EaSection({ refKey }: { refKey: string }) {
   const p = useQuery({ queryKey: ["ea", "profile", refKey], queryFn: () => eaApi.profile(refKey) });

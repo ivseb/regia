@@ -25,11 +25,11 @@ import {
 import { fmtDate, fmtDuration, fmtNumber } from "../i18n/format";
 import { useT } from "../i18n/react";
 import { PageHeader } from "../shell";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ErroreInvio } from "./ErroreInvio";
+import { LatestChanges } from "../casa/LatestChanges";
+import { SubmitError } from "./SubmitError";
 import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
-import { ChiApprova } from "./chiApprova/ChiApprova";
+import { WhoApproves } from "./whoApproves/WhoApproves";
 import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
 import { moneyExact } from "../money";
 import {
@@ -48,8 +48,8 @@ import {
   sourceLabel,
   statusLabel,
 } from "./finance-ui";
-import { FinanceTabs, subTabClass } from "./portafoglio-ui";
-import { WithdrawApproval } from "./RitiraApprovazione";
+import { FinanceTabs, subTabClass } from "./portfolio-ui";
+import { WithdrawApproval } from "./WithdrawApproval";
 import { ApriApprovazione, BudgetChiDecide } from "./BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
 import { Markdown } from "../markdown";
@@ -1006,7 +1006,7 @@ function BudgetDetail({
           </button>
         </div>
       )}
-      <ErroreInvio
+      <SubmitError
         error={save.error ?? submit.error ?? del.error ?? derive.error ?? (submit.isIdle ? unsent : undefined)}
         elementKey={d.element_key}
       />
@@ -3038,8 +3038,8 @@ function StructureTab({ ov }: { ov: FinOverview }) {
       >
         <SectionTitle>{t("chi.approva.tab")}</SectionTitle>
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.budget")}</p>
-        <ChiApprova stage="@budget" />
-        <ChiApprova stage="@budget_transfer" />
+        <WhoApproves stage="@budget" />
+        <WhoApproves stage="@budget_transfer" />
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>{t("budget.fin.impostazioni")}</SectionTitle>
@@ -3274,7 +3274,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
           </form>
         )}
       </section>
-      <UltimeModifiche area="finance" enabled={w} />
+      <LatestChanges area="finance" enabled={w} />
     </>
   );
 }

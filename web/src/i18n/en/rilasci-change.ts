@@ -1,4 +1,4 @@
-// Release certification: the change file and the verdict findings about the change (pages/CertificazioneChange.tsx).
+// Release certification: the change file and the verdict findings about the change (pages/ChangeCertification.tsx).
 import type { Translation } from "../types";
 import type it from "../it/rilasci-change";
 

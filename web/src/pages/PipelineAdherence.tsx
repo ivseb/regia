@@ -4,7 +4,7 @@ import { useFilteredPages } from "../components/Pages";
 // - PipelineSection: la sezione «Pipeline» della scheda Produzione di un'applicazione o di un asset,
 //   con l'elenco guidato «cosa manca» e il pulsante «Proponi la pipeline»;
 // - AdoptionWizard: la procedura che genera i file, ne mostra le differenze e apre la pull request.
-import { EtichettaCritica } from "../EtichettaCritica";
+import { CriticalFunctionLabel } from "../CriticalFunctionLabel";
 import { Select } from "../select";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -30,7 +30,7 @@ import { StatusBadge, StatusCounts, useDebounced } from "./PipelinePolicy";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { AderenzaGuida, ObservedSection } from "./aderenza/Osservata";
+import { AderenzaGuida, ObservedSection } from "./adherence/Observed";
 
 const STATUSES: Status[] = ["fuori_politica", "parziale", "non_in_pipeline", "aderente"];
 
@@ -269,7 +269,7 @@ export function Aderenza() {
                         >
                           <span className="font-medium">
                             {a.name}
-                            {a.supports_critical_function && <EtichettaCritica className="ml-2" />}
+                            {a.supports_critical_function && <CriticalFunctionLabel className="ml-2" />}
                           </span>
                           <span className="text-[12px] text-muted">
                             {tr("governance.pipelineadherence.classe", {

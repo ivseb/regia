@@ -6,7 +6,7 @@ Quarta ondata della [configurazione delegata](configurazione-delegata.md). Guida
 
 Ogni azione scritta nel registro (`audit.Append`, `Action`) ha una frase in italiano e una in inglese: chiave `configurazione.audit.action.<azione>`, nei file `web/src/i18n/{it,en}/configurazione-registro-*.ts` (l'area i18n è `configurazione`; l'indice lo genera `scripts/gen-i18n.mjs`, una nuova area non richiede altro che il file). Sono frasi brevi al participio: «Politica di approvazione modificata», non «Modifica politica». Le etichette vecchie (persone, ruoli, gruppi, webhook, token) stanno in `configurazione.ts`.
 
-In `web/src/auditLabels.ts`: `actionLabel(azione)` cerca la chiave e ripiega sul codice; `areaLabel(area)` e `AUDIT_AREAS` per il selettore. `AuditLog.tsx` e `UltimeModifiche.tsx` usano solo queste.
+In `web/src/auditLabels.ts`: `actionLabel(azione)` cerca la chiave e ripiega sul codice; `areaLabel(area)` e `AUDIT_AREAS` per il selettore. `AuditLog.tsx` e `LatestChanges.tsx` usano solo queste.
 
 ### Il controllo automatico
 
@@ -65,9 +65,9 @@ Risposta: `{items: [{seq, at, action, entity_type, entity_id, actor_member_id, a
 
 ## Interfaccia
 
-`web/src/casa/UltimeModifiche.tsx`: `<UltimeModifiche area kind? objectKey? limit? enabled? />`. Con 403 (o `enabled` falso) non disegna niente; si rilegge da solo quando finisce una mutazione. Frase, chi, quando, «dettagli» richiudibile con il payload; il link `/configurazione/audit?area=…` solo con `can_audit`. Sul telefono il testo va a capo e i dettagli non scorrono.
+`web/src/casa/LatestChanges.tsx`: `<UltimeModifiche area kind? objectKey? limit? enabled? />`. Con 403 (o `enabled` falso) non disegna niente; si rilegge da solo quando finisce una mutazione. Frase, chi, quando, «dettagli» richiudibile con il payload; il link `/configurazione/audit?area=…` solo con `can_audit`. Sul telefono il testo va a capo e i dettagli non scorrono.
 
-Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`ChiApprova.tsx`, per politica, quindi anche nelle pagine che la incorporano: rischi, requisiti, gate, finanza), valutazioni (`ReviewConfig.tsx`: modello aperto o area), requisiti (`RequirementsConfig.tsx`: catalogo aperto o area), vulnerabilità e gate (`VulnerabilityConfig.tsx`, `GateConfig.tsx`: area `devsecops`), rischi (`RiskConfig.tsx`), catalogo del portale (`PortalCatalogConfig.tsx`: voce aperta o area), governance (`Governance.tsx`: area e organo in modifica), struttura della finanza (`Finance.tsx`, scheda Struttura).
+Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`WhoApproves.tsx`, per politica, quindi anche nelle pagine che la incorporano: rischi, requisiti, gate, finanza), valutazioni (`ReviewConfig.tsx`: modello aperto o area), requisiti (`RequirementsConfig.tsx`: catalogo aperto o area), vulnerabilità e gate (`VulnerabilityConfig.tsx`, `GateConfig.tsx`: area `devsecops`), rischi (`RiskConfig.tsx`), catalogo del portale (`PortalCatalogConfig.tsx`: voce aperta o area), governance (`Governance.tsx`: area e organo in modifica), struttura della finanza (`Finance.tsx`, scheda Struttura).
 
 `AuditLog.tsx` ha il selettore **Area** (`OptionSelect`) e legge `?area=` e `?entity_id=` dall'indirizzo.
 
@@ -75,7 +75,7 @@ Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`ChiApprova
 
 - `internal/platform/audit`: `TestOgniAzioneHaLEtichetta`, `TestOgniAzioneHaUnArea`, `TestAreaOf`.
 - `internal/itest/settings_log_test.go`: il responsabile di un processo legge le sue modifiche (chi, payload, ordine, limite) e non quelle di un altro (403); 403 per area intera, altra area e chi non configura; filtro per area di `/audit`; 400 per dati sbagliati.
-- `web/e2e/configurazione/registro-config.spec.ts`: frase nel registro, filtro per area, riquadro nella pagina del processo (con e senza link al registro) e telefono a 375 px.
+- `web/e2e/settings/settings-log.spec.ts`: frase nel registro, filtro per area, riquadro nella pagina del processo (con e senza link al registro) e telefono a 375 px.
 
 ## Lacune note
 

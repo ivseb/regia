@@ -1,7 +1,7 @@
 import { AssistantScope } from "./assistantScope";
 import { sessionQuery } from "./session";
 import { Select } from "./select";
-import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
+import { AltraOrganizzazione, useDaFareAltrove } from "./otherOrganizations";
 import {
   Fragment,
   lazy,
@@ -19,7 +19,7 @@ import { Navigate, Link, Outlet, useNavigate, useRouterState } from "@tanstack/r
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
 import { api, ApiError, collab, type Me } from "./api";
-import { dafareApi } from "./dafareApi";
+import { dafareApi } from "./todoApi";
 import { AiActivity, AiMark } from "./AiMark";
 import { aiApi } from "./aiApi";
 import { applyTheme, getTheme, type Theme } from "./theme";
@@ -49,37 +49,37 @@ import {
   type NavSection,
 } from "./nav";
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
-import { useSpiega } from "./pulizia";
+import { useSpiega } from "./tidy";
 import { useTypeNames } from "./typesApi";
 import { cveOnly, moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
 import { useT } from "./i18n/react";
 import { Logo, SourceLink } from "./brand";
-import { AvvioStrip } from "./pages/AvvioStrip";
-import { ProvaBar } from "./pages/ProvaBar";
+import { SetupStrip } from "./pages/SetupStrip";
+import { SandboxBar } from "./pages/SandboxBar";
 import { OrganizationSuspended } from "./pages/OrganizationSuspended";
 import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { startVisita, useVisita } from "./visita";
-import { useCriticalityLabels } from "./criticita";
-import { canSimula, openSimula, useSimulaOpen } from "./simula";
+import { useCriticalityLabels } from "./criticality";
+import { canSimula, openSimula, useSimulaOpen } from "./impersonate";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
-// Pannello «?» e dialogo «+ Crea» (tastiera.tsx): si caricano alla prima apertura.
-const KeyboardLayer = lazy(() => import("./tastiera").then((m) => ({ default: m.KeyboardLayer })));
-// Pannello «Assistente» (pages/Assistente.tsx): si carica alla prima apertura.
+// Pannello «?» e dialogo «+ Crea» (keyboard.tsx): si caricano alla prima apertura.
+const KeyboardLayer = lazy(() => import("./keyboard").then((m) => ({ default: m.KeyboardLayer })));
+// Pannello «Assistente» (pages/Assistant.tsx): si carica alla prima apertura.
 // Motivazione delle azioni d'ufficio dell'amministratore (ufficio.ts): un dialogo solo per tutte le pagine.
-const UfficioDialog = lazy(() => import("./pages/UfficioDialog").then((m) => ({ default: m.UfficioDialog })));
-const AssistantPanel = lazy(() => import("./pages/Assistente").then((m) => ({ default: m.AssistantPanel })));
-// Visita guidata «La storia di una richiesta» (pages/VisitaGuidata.tsx): si carica quando si avvia.
-const VisitaGuidata = lazy(() => import("./pages/VisitaGuidata").then((m) => ({ default: m.VisitaGuidata })));
-// Simulare un utente (simula.ts, pages/SimulaUtente.tsx): la finestra di scelta e la barra in basso; si
+const ByAdminDialog = lazy(() => import("./pages/ByAdminDialog").then((m) => ({ default: m.ByAdminDialog })));
+const AssistantPanel = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.AssistantPanel })));
+// Visita guidata «La storia di una richiesta» (pages/GuidedTour.tsx): si carica quando si avvia.
+const GuidedTour = lazy(() => import("./pages/GuidedTour").then((m) => ({ default: m.GuidedTour })));
+// Simulare un utente (simula.ts, pages/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
 // caricano solo per chi sta simulando o apre la scelta.
-const SimulaLayer = lazy(() => import("./pages/SimulaUtente").then((m) => ({ default: m.SimulaLayer })));
+const SimulaLayer = lazy(() => import("./pages/ImpersonateUser").then((m) => ({ default: m.SimulaLayer })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
 const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
-// Portale del fornitore (pages/fornitori/Portale.tsx): un guscio suo, che non chiama le API interne.
-const SupplierShell = lazy(() => import("./pages/fornitori/Portale").then((m) => ({ default: m.SupplierShell })));
+// Portale del fornitore (pages/suppliers/Portal.tsx): un guscio suo, che non chiama le API interne.
+const SupplierShell = lazy(() => import("./pages/suppliers/Portal").then((m) => ({ default: m.SupplierShell })));
 
 export function useMe() {
   return useQuery(sessionQuery);
@@ -367,7 +367,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       open: (key) => navigate({ to: "/e/$key", params: { key } }),
       item: (action: ItemAction, key) => {
         if (action === "phase") return openPalette({ only: "phase", key });
-        void import("./tastiera").then((m) =>
+        void import("./keyboard").then((m) =>
           m.runItemAction(action, key, { me, qc, notify, navigate: (to, hash) => navigate({ to: to as never, hash }) }),
         );
       },
@@ -656,8 +656,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             )
           ) : pathOn(me, path) ? (
             <>
-              <ProvaBar />
-              {!cveOnly(me) && <AvvioStrip me={me} />}
+              <SandboxBar />
+              {!cveOnly(me) && <SetupStrip me={me} />}
               {/* cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
               <AssistantScope.Provider value={localAssistant}>
                 <PageEnter key={me.active_tenant.tenant_id} path={path}>
@@ -686,7 +686,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       )}
       {(me.active_tenant?.permissions ?? []).some((p) => p === "*" || p === "tenant.admin") && (
         <Suspense fallback={null}>
-          <UfficioDialog />
+          <ByAdminDialog />
         </Suspense>
       )}
       {aiReady && assistantOpen && (
@@ -715,7 +715,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       )}
       {me.active_tenant && visita && (
         <Suspense fallback={null}>
-          <VisitaGuidata me={me} step={visita.step} />
+          <GuidedTour me={me} step={visita.step} />
         </Suspense>
       )}
       <div

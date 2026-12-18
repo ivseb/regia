@@ -1,4 +1,4 @@
-// Azioni pronte nelle Impostazioni: «Cosa vuoi fare?» e indice (web/src/casa/domande.ts, indice.ts).
+// Azioni pronte nelle Impostazioni: «Cosa vuoi fare?» e indice (web/src/casa/questions.ts, configIndex.ts).
 import type { Source } from "../types";
 
 export default {

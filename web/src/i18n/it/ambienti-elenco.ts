@@ -1,4 +1,4 @@
-// DevSecOps, scheda «Installazioni»: l'elenco di tutta l'organizzazione (pages/devsecops/ElencoInstallazioni.tsx).
+// DevSecOps, scheda «Installazioni»: l'elenco di tutta l'organizzazione (pages/devsecops/InstallationsList.tsx).
 import type { Source } from "../types";
 
 export default {

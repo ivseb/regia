@@ -1,5 +1,5 @@
 // Applicazione modificabile dalla scheda, dati come scelta guidata, fornitori ICT dell'applicazione,
-// fascia della possibile violazione di dati personali sull'incidente. ApplicationFacts.tsx, DatiApplicazione.tsx, RiskDetail.tsx.
+// fascia della possibile violazione di dati personali sull'incidente. ApplicationFacts.tsx, ApplicationData.tsx, RiskDetail.tsx.
 import type { Source } from "../types";
 
 export default {

@@ -53,7 +53,7 @@ tipi. Testi: lato server in `notify.timesheet.*`, lato client `lavoro.notificati
 
 - `go test ./internal/itest -run TestTimesheetApprovazioni` (invio, inbox, decisione da inbox e da timesheet,
   motivo, auto-approvazione, delega, richiamo, cambio delle regole, notifiche); `go test ./internal/engine/notify/...`.
-- `web/e2e/lavoro/lacune-timesheet.spec.ts` (anche a 375 px).
+- `web/e2e/work/timesheet-approvals.spec.ts` (anche a 375 px).
 
 ## Decisione in linea da «Da fare»
 

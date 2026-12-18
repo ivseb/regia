@@ -1,4 +1,4 @@
-// Sollecito e scadenza delle approvazioni: RitiraApprovazione.tsx, storia.
+// Sollecito e scadenza delle approvazioni: WithdrawApproval.tsx, storia.
 import type { Translation } from "../types";
 import type it from "../it/sollecito";
 

@@ -32,7 +32,7 @@ intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al
 ## Dove si vede
 
 - `GET /api/v1/admin/chi-fa-cosa` (`tenant.admin`): tutte le azioni con i ruoli che le danno, le persone e
-  `blocking_gaps`. Interfaccia: **Configurazione → Persone → Chi fa cosa** (`web/src/pages/ChiFaCosa.tsx`), con
+  `blocking_gaps`. Interfaccia: **Configurazione → Persone → Chi fa cosa** (`web/src/pages/WhoDoesWhat.tsx`), con
   «Assegna il ruolo» accanto a ogni azione (riusa `POST /admin/roles/{id}/assignments`). Voce dell'indice e di ⌘K.
 - **Moduli**: accendendo un modulo, sotto compare «Chi lavorerà in …?» con le azioni del modulo senza nessuno
   (`ModuloCompiti`). Non obbliga a niente: il modulo è già acceso.
@@ -48,7 +48,7 @@ intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al
 
 `GET /api/v1/chi-puo?perm=…` (`element.read`): per chi si trova davanti un'azione che non può fare. Restituisce i
 ruoli che danno il permesso, fino a cinque persone che lo hanno (escluso chi chiede) con quante altre, e fino a tre
-amministratori che concedono il ruolo. Componente `ChiPuoFarlo` (`web/src/pages/ChiPuoFarlo.tsx`), usato nella
+amministratori che concedono il ruolo. Componente `ChiPuoFarlo` (`web/src/pages/WhoCanDoIt.tsx`), usato nella
 revisione degli accessi, nella continuità (scheda e BIA da approvare), nei rischi, negli incidenti e nelle
 vulnerabilità. Test e rilasci avevano già la loro nota (`RoleNote`, `grantors`).
 

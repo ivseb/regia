@@ -1,4 +1,4 @@
-// «Prepara le vulnerabilità» (pages/vulnerabilita/Prepara.tsx; internal/modules/devsecops/prepare.go):
+// «Prepara le vulnerabilità» (pages/vulnerabilities/Prepare.tsx; internal/modules/devsecops/prepare.go):
 // la lista di controllo per applicazione di quello che serve perché Regia veda e governi le vulnerabilità.
 import type { Source } from "../types";
 

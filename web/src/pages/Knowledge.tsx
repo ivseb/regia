@@ -2,7 +2,7 @@ import { Pages, usePages } from "../components/Pages";
 import { moduleOn } from "../modules";
 import { proposeSpaceKey } from "../kbKey";
 import { EntitySelect, Select } from "../select";
-import { ChiApprova } from "./chiApprova/ChiApprova";
+import { WhoApproves } from "./whoApproves/WhoApproves";
 import {
   lazy,
   Suspense,
@@ -17,7 +17,7 @@ import {
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Step } from "../api";
-import { portaleDocumentiApi } from "../portaleDocumentiApi";
+import { portaleDocumentiApi } from "../portalDocumentsApi";
 import {
   kb,
   type Comparison,
@@ -47,14 +47,14 @@ import { Dialog } from "./work-ui";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
 import { withTexts } from "../i18n/core";
-import { pianodocApi } from "../pianodocApi";
+import { pianodocApi } from "../docplanApi";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { Trans } from "../i18n/Trans";
 import { EmptyState } from "../emptyState";
-import { ProposteProcesso } from "./ProposteProcesso";
-import { FirmaInAttesa } from "./FirmaInAttesa";
-import { useRegolaDocumenti } from "./useRegolaDocumenti";
-import type { ApprovalRequestMore } from "../approvazioniApi";
+import { ProcessProposals } from "./ProcessProposals";
+import { WaitingSignature } from "./WaitingSignature";
+import { useDocumentRule } from "./useDocumentRule";
+import type { ApprovalRequestMore } from "../approvalsApi";
 
 // Knowledge (passo 19): «Documenti» con gli spazi e le pagine
 // recenti, spazio con l'albero delle pagine e la ricerca, pagina con indice automatico,
@@ -1901,7 +1901,7 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("chi.approva.tab")}>
           <SectionTitle>{t("chi.approva.tab")}</SectionTitle>
           <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.documenti")}</p>
-          <ChiApprova area="kb_document" />
+          <WhoApproves area="kb_document" />
         </section>
       </div>
     </>
@@ -2843,7 +2843,7 @@ function ControlledPanel({
       </div>
       {active && <ApprovalSteps steps={active.steps} onDone={refresh} />}
       {/* Chi aspetta le firme: da quando, entro quando, sollecito, scala e ritira. */}
-      {active && <FirmaInAttesa request={active as ApprovalRequestMore} onDone={refresh} />}
+      {active && <WaitingSignature request={active as ApprovalRequestMore} onDone={refresh} />}
       {!active &&
         p.state_category === "todo" &&
         d.approvals[0] &&
@@ -2960,7 +2960,7 @@ function ControlledPanel({
           </div>
         </form>
       )}
-      {p.state && <ProposteProcesso refKey={p.key} phase={p.state} />}
+      {p.state && <ProcessProposals refKey={p.key} phase={p.state} />}
       <ErrorNote error={move.error ?? reviewed.error} />
       {/* l'errore dice cosa manca; qui c'è il punto dove si rimedia davvero per un documento. */}
       {move.error instanceof ApiError && move.error.code === "validation.approval.role_missing_control" && (
@@ -3526,7 +3526,7 @@ function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: ()
  * solo per chi può cambiarla. */
 function ComeSiFirma() {
   const t = useT();
-  const regola = useRegolaDocumenti();
+  const regola = useDocumentRule();
   const r = regola.data;
   if (!r) return null;
   const frase =

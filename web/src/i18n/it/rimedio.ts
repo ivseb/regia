@@ -1,4 +1,4 @@
-// Il rimedio dei controlli bloccanti: Rimedio.tsx, ElementSections.tsx, Scheda.tsx.
+// Il rimedio dei controlli bloccanti: Remedy.tsx, ElementSections.tsx, Summary.tsx.
 import type { Source } from "../types";
 
 export default {

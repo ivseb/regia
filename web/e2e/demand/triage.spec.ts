@@ -1,5 +1,5 @@
 // Triage delle vulnerabilità e vista per CVE (internal/modules/devsecops/vulnvex.go e vulncve.go,
-// pages/vulnerabilita/): un report di grype porta una CVE usata in attacchi nel mondo (KEV, EPSS 0,9) su due
+// pages/vulnerabilities/): un report di grype porta una CVE usata in attacchi nel mondo (KEV, EPSS 0,9) su due
 // applicazioni; dalla vista per CVE chi fa sicurezza dichiara «non ci riguarda» per una sola
 // applicazione, e quella riga passa a «non ci riguarda» mentre l'altra resta da correggere.
 // Infine il dettaglio della vulnerabilità rimasta mostra la barra delle fasi (smistamento in corso).
@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { apiAs, call, login, scegli, uniq } from "../fixtures";
 import { reteFerma } from "../fixtures";
 
-// axe-core (come fornitori.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
+// axe-core (come suppliers.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
 

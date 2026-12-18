@@ -1,4 +1,4 @@
-// Pannello «Ambienti» e percorso di un'applicazione (pages/devsecops/Ambienti.tsx, PercorsoApplicazione.tsx).
+// Pannello «Ambienti» e percorso di un'applicazione (pages/devsecops/Environments.tsx, ApplicationPath.tsx).
 import type { Source } from "../types";
 
 export default {

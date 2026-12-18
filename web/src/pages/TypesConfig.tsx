@@ -23,8 +23,8 @@ import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { BozzaBar, useBozza } from "../casa/Bozza";
-import { diffFields } from "../casa/differenze";
+import { BozzaBar, useBozza } from "../casa/Draft";
+import { diffFields } from "../casa/differences";
 
 const NEW = "nuovo";
 

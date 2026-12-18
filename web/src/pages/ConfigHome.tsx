@@ -6,11 +6,11 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { PageHeader } from "../shell";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
-import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/indice";
-import { cercaDomande, cosaFare } from "../casa/domande";
+import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/configIndex";
+import { cercaDomande, cosaFare } from "../casa/questions";
 import { LaunchTasks } from "./LaunchTasks";
-import { MyAreas } from "./ResponsabiliUi";
-import { ContenutiRisultati, useContenuti } from "./ConfigContenuti";
+import { MyAreas } from "./OwnersUi";
+import { ContenutiRisultati, useContenuti } from "./ConfigContents";
 
 /** Quante domande di «Cosa vuoi fare?» si vedono subito; le altre stanno dietro «Altre N domande». */
 const DOMANDE_VISIBILI = 6;

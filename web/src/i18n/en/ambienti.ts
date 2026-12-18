@@ -1,4 +1,4 @@
-// DevSecOps per-environment views: the "You are looking at" selector (web/src/ambienti.tsx).
+// DevSecOps per-environment views: the "You are looking at" selector (web/src/environments.tsx).
 import type { Source } from "../types";
 
 export default {

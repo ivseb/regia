@@ -7,7 +7,7 @@ import { call } from "../../api";
 import { dsoApi } from "../../devsecopsApi";
 import { useT } from "../../i18n/react";
 import { featureOn } from "../../modules";
-import { pannelliApi, type SegnaliServizio } from "../../pannelliApi";
+import { pannelliApi, type SegnaliServizio } from "../../panelsApi";
 import { pipelineExample } from "../../pipelineExample";
 import { prepareApi } from "../../prepareApi";
 import { useMe } from "../../shell";

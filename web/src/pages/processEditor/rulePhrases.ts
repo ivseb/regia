@@ -6,7 +6,7 @@
 import type { ActionSchema, FactInfo, NamedKey, Rule, RuleAction } from "../../api";
 import type { Key, tr } from "../../i18n/core.ts";
 import { CATEGORIES, describeCondition, splitOn } from "./model.ts";
-import { MEANING_NAME } from "./significati.ts";
+import { MEANING_NAME } from "./meanings.ts";
 
 type T = typeof tr;
 

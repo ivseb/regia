@@ -16,7 +16,7 @@ import type { ListConfig } from "./lists";
 import { viewsApi, type SavedView, type ViewKind, type ViewSettings } from "./viewsApi";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
-import { hasEmptyState, ListaVuota } from "./ListaVuota";
+import { hasEmptyState, EmptyList } from "./EmptyList";
 
 import type { ListSearch } from "../routeSearch";
 
@@ -238,7 +238,7 @@ export function ElementList({
         {!hideHeader && (
           <PageHeader path={config.path} title={tn.plural(config.typeKey, config.title)} actions={actions} />
         )}
-        <ListaVuota typeKey={config.typeKey} />
+        <EmptyList typeKey={config.typeKey} />
       </>
     );
   }

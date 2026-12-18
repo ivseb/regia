@@ -8,8 +8,8 @@ import type { RisksSearch } from "../router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { reads, type ModuleRead } from "../letture";
-import { useNorme } from "../norme";
+import { reads, type ModuleRead } from "../reads";
+import { useNorme } from "../regulations";
 import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
 import {
   riskApi,
@@ -37,12 +37,12 @@ import { tr, type Key } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
 import { EmptyState } from "../emptyState";
-import { GrcTabs, subTabClass } from "./portafoglio-ui";
+import { GrcTabs, subTabClass } from "./portfolio-ui";
 import { CreateAssistant } from "./CreateAssistant";
 import { ServiceNowProposals } from "./ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../servicenowApi";
-import { roleKeys, ruoliApi } from "../ruoliApi";
-import { ChiPuoFarlo } from "./ChiPuoFarlo";
+import { roleKeys, ruoliApi } from "../rolesApi";
+import { WhoCanDoIt } from "./WhoCanDoIt";
 
 const RiskConfig = lazy(() => import("./RiskConfig"));
 const EntitiesTab = lazy(() => import("./RiskEntities"));
@@ -50,7 +50,7 @@ const EntitiesTab = lazy(() => import("./RiskEntities"));
 export type RiskTab = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
 export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "entita", "incidenti", "configurazione"];
 
-/** La lettura che serve per ogni scheda (letture.ts); le altre si aprono a chiunque arrivi alla pagina. */
+/** La lettura che serve per ogni scheda (reads.ts); le altre si aprono a chiunque arrivi alla pagina. */
 const TAB_READ: Partial<Record<RiskTab, { perm: ModuleRead; name: Key }>> = {
   fornitori: { perm: "provider.read", name: "letture.perm.provider" },
   entita: { perm: "provider.read", name: "letture.perm.provider" },
@@ -545,7 +545,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
     <>
       <p className="m-0 max-w-3xl text-muted">{tr("governance.risks.il_registro_dei_rischi_ict")}</p>
       {/* Chi non valuta né tratta i rischi legge chi lo fa e a chi chiedere il ruolo. */}
-      {!admin && <ChiPuoFarlo perm="risk.admin" what={tr("chifacosa.what.risk")} />}
+      {!admin && <WhoCanDoIt perm="risk.admin" what={tr("chifacosa.what.risk")} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{tr("governance.risks.cerca")}</span>
@@ -1254,7 +1254,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
           slots={{ orange: <span className="font-semibold text-flag">{tr("governance.risks.arancione")}</span> }}
         />
       </p>
-      {!manage && <ChiPuoFarlo perm="incident.manage" what={tr("chifacosa.what.incident")} />}
+      {!manage && <WhoCanDoIt perm="incident.manage" what={tr("chifacosa.what.incident")} />}
       {notices.data && <OpenNotifications items={notices.data.open_notifications} />}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">

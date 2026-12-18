@@ -1,4 +1,4 @@
-// Conferma dei passaggi importanti nella scheda (web/src/pages/Passaggi.tsx, engine/go_back.go).
+// Conferma dei passaggi importanti nella scheda (web/src/pages/Transitions.tsx, engine/go_back.go).
 import type { Source } from "../types";
 
 export default {

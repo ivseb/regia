@@ -17,11 +17,11 @@ import { Trans } from "../i18n/Trans";
 import { fmtNumber } from "../i18n/format";
 import type { Params } from "../i18n/core";
 import { MyBudget } from "./budget/MyBudget";
-import { FuoriSoglia } from "./indicatori/FuoriSoglia";
-import { DashboardTabs } from "./portafoglio-ui";
+import { OutOfThreshold } from "./indicators/OutOfThreshold";
+import { DashboardTabs } from "./portfolio-ui";
 import { crumbs } from "../crumbs";
 import { type UiModule } from "../moduleIcon";
-import { phaseTint } from "../tinte";
+import { phaseTint } from "../tints";
 
 export function Dashboard({ filter }: { filter: DashFilter }) {
   const t = useT();
@@ -60,7 +60,7 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
           <>
             <Headline d={d} />
             <MyBudget />
-            <FuoriSoglia />
+            <OutOfThreshold />
             <div className={`grid grid-cols-1 gap-x-10 gap-y-9 lg:grid-cols-2 ${dash.isFetching ? "opacity-70" : ""}`}>
               {panels.map((p) => (
                 <Panel key={p.key} k={p.key} d={d} />

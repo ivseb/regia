@@ -1,4 +1,4 @@
-// Azioni d'ufficio dell'amministratore (internal/engine/by_admin.go, web/src/ufficio.ts): il dialogo della
+// Azioni d'ufficio dell'amministratore (internal/engine/by_admin.go, web/src/byAdmin.ts): il dialogo della
 // motivazione, lo scavalcamento dei controlli di un passaggio, le valutazioni, la storia e gli avvisi.
 import type { Source } from "../types";
 

@@ -8,7 +8,7 @@ import { ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { Due, Outcome } from "./Reviews";
 import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
-import { PrenotaProssima } from "./agenda/AgendaElemento";
+import { PrenotaProssima } from "./agenda/ItemAgenda";
 
 // Sezione «Valutazioni» nel dettaglio della richiesta e dell'impatto (piano, passo 4), del progetto e
 // del work package (docs/sviluppo/valutazioni-progetto.md): valutazioni aperte dalle regole o a mano,

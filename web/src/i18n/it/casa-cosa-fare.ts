@@ -1,5 +1,5 @@
-// Configurazione per chi non è tecnico: «Cosa vuoi fare?» (web/src/casa/domande.ts), sinonimi per la
-// ricerca dell'indice ed etichetta «sola lettura» (web/src/casa/indice.ts, pages/ConfigHome.tsx).
+// Configurazione per chi non è tecnico: «Cosa vuoi fare?» (web/src/casa/questions.ts), sinonimi per la
+// ricerca dell'indice ed etichetta «sola lettura» (web/src/casa/configIndex.ts, pages/ConfigHome.tsx).
 import type { Source } from "../types";
 
 export default {

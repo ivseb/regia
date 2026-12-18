@@ -580,7 +580,7 @@ export const testingApi = {
     call<ImportView>("POST", `${B}/alm-imports/${q(id)}/${action}`),
 };
 
-export { executedPct } from "./pages/test/contesto";
+export { executedPct } from "./pages/test/context";
 
 /** Esito che i passi danno all'esecuzione (come il server): un fallito vince, poi un bloccato. */
 export function runOutcome(steps: RunStep[]): Outcome {

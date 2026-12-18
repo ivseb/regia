@@ -1,8 +1,8 @@
 // Configurazione → Gate di rilascio (passo 21):
 // regole per ambiente con anteprima «cosa succederebbe ora», chi approva gli override e la
 // mappatura dei controlli della pipeline sui controlli GRC (evidenze automatiche).
-import { isProposed } from "../quattroOcchiModel";
-import { ProposteInAttesa } from "./ProposteInAttesa";
+import { isProposed } from "../fourEyesModel";
+import { WaitingProposals } from "./WaitingProposals";
 import { Select } from "../select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -36,14 +36,14 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { BozzaBar, useBozza } from "../casa/Bozza";
-import { ChiApprova } from "./chiApprova/ChiApprova";
-import { diffFields, diffList, type Change } from "../casa/differenze";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { BozzaBar, useBozza } from "../casa/Draft";
+import { WhoApproves } from "./whoApproves/WhoApproves";
+import { diffFields, diffList, type Change } from "../casa/differences";
+import { LatestChanges } from "../casa/LatestChanges";
 import { Markdown } from "../markdown";
-import { GateVistaInsieme } from "./GateVistaInsieme";
-import { StoricoVersioni } from "./GateVersioni";
-import { nomeAmbiente, serveEtichettaProduzione } from "../ambienti";
+import { GateOverview } from "./GateOverview";
+import { StoricoVersioni } from "./GateVersions";
+import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
 import {
   MODES,
   appsTouched,
@@ -111,12 +111,12 @@ export function GateConfigPageForm({ embedded = false }: { embedded?: boolean })
       )}
       <div className="flex flex-col gap-9 px-4 pb-12 md:px-7">
         <p className="m-0 max-w-3xl text-muted">{t("configurazione.gate.primaDelDeployLa")}</p>
-        <ProposteInAttesa kinds={["gate_policy", "gate_policy_delete", "gate_evidence_map", "gate_approvers"]} />
+        <WaitingProposals kinds={["gate_policy", "gate_policy_delete", "gate_evidence_map", "gate_approvers"]} />
         <ErrorNote error={cfg.error} />
         {cfg.isPending && <Loading className="m-0 text-muted" />}
         {c && (
           <>
-            <GateVistaInsieme
+            <GateOverview
               cfg={c}
               env={blockingEnv(
                 c,
@@ -131,7 +131,7 @@ export function GateConfigPageForm({ embedded = false }: { embedded?: boolean })
         {/* Qui solo le modifiche alla configurazione del gate: le decisioni della pipeline stanno nel pannello e in «Decisioni del gate». */}
         <div className="flex min-w-0 flex-col gap-4" data-testid="gate-cronologia">
           <div id="gate-versioni-slot" className="min-w-0" />
-          <UltimeModifiche area="devsecops" azioni={GATE_CONFIG_ACTIONS} enabled={!!c?.can_edit} />
+          <LatestChanges area="devsecops" azioni={GATE_CONFIG_ACTIONS} enabled={!!c?.can_edit} />
         </div>
       </div>
     </>
@@ -1393,7 +1393,7 @@ function Approvers({ cfg }: { cfg: GateConfig }) {
     >
       <SectionTitle>{t("configurazione.gate.chiApprovaGliOverride")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("chi.approva.nota.gate")}</p>
-      <ChiApprova
+      <WhoApproves
         stage="@gate_override"
         canCreate={cfg.can_edit}
         onSaved={() => void qc.invalidateQueries({ queryKey: ["gate-config"] })}

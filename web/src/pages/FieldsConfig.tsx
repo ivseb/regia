@@ -31,10 +31,10 @@ import { ErrorNote, SectionTitle, ago, mainPath, useInvioUnico } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { blocchiApi, blocchiKeys } from "../blocchiApi";
-import { BlocchiTipo, PropostaBlocchi } from "./Blocchi";
+import { blocchiApi, blocchiKeys } from "../blocksApi";
+import { BlocchiTipo, PropostaBlocchi } from "./Blocks";
 import { FormulaEditor } from "./FormulaEditor";
-import { EtichetteConfig } from "./EtichetteConfig";
+import { LabelsConfig } from "./LabelsConfig";
 
 const NEW = "nuovo";
 
@@ -137,7 +137,7 @@ export function FieldsConfig() {
             </div>
           )}
           <FieldList items={shown} selected={campo} onSelect={(k) => go({ campo: k })} loading={list.isPending} />
-          {!tipo && !t && <EtichetteConfig />}
+          {!tipo && !t && <LabelsConfig />}
         </div>
         {campo && catalog.data && (
           <aside

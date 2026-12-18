@@ -1,4 +1,4 @@
-// Viste per ambiente di DevSecOps: la matrice applicazioni × ambienti (pages/devsecops/MatriceAmbienti.tsx)
+// Viste per ambiente di DevSecOps: la matrice applicazioni × ambienti (pages/devsecops/EnvironmentsMatrix.tsx)
 // e la scheda «Applicazioni» (pages/devsecops/Applicazioni.tsx).
 import type { Source } from "../types";
 

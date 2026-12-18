@@ -19,13 +19,13 @@ permissions:
 
 jobs:
   e2e:
-    name: ${{ matrix.shard == 'leggibilita' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumi' && 'Volumi · percorsi critici' || format('e2e ({0}/4)', matrix.shard) }}
+    name: ${{ matrix.shard == 'readability' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumes' && 'Volumi · percorsi critici' || format('e2e ({0}/4)', matrix.shard) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, leggibilita, volumi]
+        shard: [1, 2, 3, 4, readability, volumes]
     steps:
       - uses: actions/checkout@v4
 
@@ -56,20 +56,20 @@ jobs:
         run: cd web && pnpm exec playwright install --with-deps chromium
 
       - name: Test end-to-end
-        if: matrix.shard != 'leggibilita' && matrix.shard != 'volumi'
-        run: cd web && pnpm e2e --grep-invert '@leggibilita|volumi[.]spec[.]ts' --shard=${{ matrix.shard }}/4
+        if: matrix.shard != 'readability' && matrix.shard != 'volumes'
+        run: cd web && pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/4
         env:
           E2E_CHANNEL: chromium
 
       - name: Volumi sintetici su database temporaneo dedicato
-        if: matrix.shard == 'volumi'
-        run: cd web && pnpm e2e e2e/volumi.spec.ts --workers=1 --retries=0
+        if: matrix.shard == 'volumes'
+        run: cd web && pnpm e2e e2e/volumes.spec.ts --workers=1 --retries=0
         env:
           E2E_CHANNEL: chromium
           E2E_VOLUME: "1"
 
       - name: Leggibilità su desktop, tablet e telefono
-        if: matrix.shard == 'leggibilita'
+        if: matrix.shard == 'readability'
         run: cd web && pnpm e2e:readability
         env:
           E2E_CHANNEL: chromium

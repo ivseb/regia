@@ -4,8 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Band, Cell, Matrix, Ref, Score, Tone } from "../riskApi";
 import { tr } from "../i18n/core";
-import { EtichettaCritica } from "../EtichettaCritica";
-import { useNorme } from "../norme";
+import { CriticalFunctionLabel } from "../CriticalFunctionLabel";
+import { useNorme } from "../regulations";
 import { loc } from "../i18n/format";
 import { moneyExact } from "../money";
 
@@ -356,7 +356,7 @@ export function RefList({
             {r.title}
             <span className="text-muted"> · {r.type_name}</span>
             {r.critical && (
-              <EtichettaCritica
+              <CriticalFunctionLabel
                 className="ml-1.5"
                 title={norme.dora ? tr("governance.riskui.supporta_una_funzione_critica_o") : tr("common.criticaTitle")}
               />

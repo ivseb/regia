@@ -8,7 +8,7 @@ import {
   type MeetingSummary,
   type MeetingStatus,
 } from "./api";
-import { comitatiApi, cleanConditions, type ConditionInput, type MeetingMore } from "./comitatiApi";
+import { comitatiApi, cleanConditions, type ConditionInput, type MeetingMore } from "./committeesApi";
 
 export const CabContext = createContext(false);
 const root = "/devsecops/cab";

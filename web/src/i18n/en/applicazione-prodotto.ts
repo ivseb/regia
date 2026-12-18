@@ -1,4 +1,4 @@
-// One third-party product, several installations (pages/devsecops/RiunisciProdotto.tsx and SchedaTerzeParti.tsx).
+// One third-party product, several installations (pages/devsecops/GatherProduct.tsx and ThirdPartiesTab.tsx).
 import type { Source } from "../types";
 
 export default {

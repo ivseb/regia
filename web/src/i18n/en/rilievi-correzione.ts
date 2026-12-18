@@ -1,4 +1,4 @@
-// Correcting a finding entered by hand (pages/vulnerabilita/RilievoManuale.tsx, CorreggiRilievo).
+// Correcting a finding entered by hand (pages/vulnerabilities/ManualFinding.tsx, CorreggiRilievo).
 import type { Source } from "../types";
 
 export default {

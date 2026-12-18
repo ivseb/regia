@@ -5,7 +5,7 @@ arrivare a una configurazione semplice. Il modello `persona_sola` di «Inizia da
 passo, in **una transazione**, ed è **idempotente**: riapplicarlo non duplica team, tipi o versioni dei processi.
 
 Codice: `internal/api/setup_person.go` (il passo) e `internal/api/setup_models.go` (catalogo, anteprima,
-applicazione). Interfaccia: `web/src/pages/Avvio.tsx`. Testi: `web/src/i18n/{it,en}/configurazione-persona.ts`.
+applicazione). Interfaccia: `web/src/pages/Setup.tsx`. Testi: `web/src/i18n/{it,en}/configurazione-persona.ts`.
 Nessuna migrazione.
 
 ## Cosa fa
@@ -57,4 +57,4 @@ archiviano), campi, processi (una nuova versione ciascuno), team e board.
   modello la creazione di una Story fallisce (tipo archiviato). Idea non è nel dialogo. Lo sistema il lavoro su
   `web/src/pages/Board.tsx` e sul work management.
 - `engine.UpdateType` rifiuta ancora di archiviare i tipi di sistema, per questo l'archiviazione è un update diretto.
-- Prova: `internal/itest/model_single_person_test.go` e `web/e2e/accessi/modello-persona.spec.ts`.
+- Prova: `internal/itest/model_single_person_test.go` e `web/e2e/access/single-person-model.spec.ts`.

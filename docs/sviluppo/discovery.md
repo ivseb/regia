@@ -52,4 +52,4 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 
 ## Prove
 - Integrazione: `internal/itest/discovery_test.go` (`TestDiscoveryIsolationAndPublication`, `TestDiscoveryBranches`, `TestDiscoveryContextRevocation`) e `internal/api/discovery_context_test.go`.
-- Browser (`web/e2e/discovery`): `discovery.spec.ts`, `bozza-guidata.spec.ts`, `brief.spec.ts`, `brief-generation.spec.ts`, `brief-scan.spec.ts`, `project-brief.spec.ts`.
+- Browser (`web/e2e/discovery`): `discovery.spec.ts`, `guided-draft.spec.ts`, `brief.spec.ts`, `brief-generation.spec.ts`, `brief-scan.spec.ts`, `project-brief.spec.ts`.

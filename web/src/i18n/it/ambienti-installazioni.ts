@@ -1,4 +1,4 @@
-// Installazioni e versioni di un'applicazione (pages/devsecops/Installazioni.tsx): dove risponde ogni
+// Installazioni e versioni di un'applicazione (pages/devsecops/Installations.tsx): dove risponde ogni
 // servizio, se è esposto, chi ha autorizzato la versione che gira, e che cosa è stato pubblicato.
 import type { Source } from "../types";
 

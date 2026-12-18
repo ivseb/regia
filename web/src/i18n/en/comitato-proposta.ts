@@ -1,5 +1,5 @@
-// "Propose to the committee": web/src/pages/ProponiComitato.tsx, the secretary's
-// to-do entry (DaFareChiusura.tsx) and the agenda item in the meeting (Governance.tsx).
+// "Propose to the committee": web/src/pages/ProposeCommittee.tsx, the secretary's
+// to-do entry (TodoClosing.tsx) and the agenda item in the meeting (Governance.tsx).
 import type { Translation } from "../types";
 import type it from "../it/comitato-proposta";
 

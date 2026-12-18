@@ -1,6 +1,6 @@
 # Ambiente di prova e promuovi (ondata 3, configurazione §5)
 
-Pagina `/configurazione/prova` («Ambiente di prova», solo `tenant.admin`) e barra «Ambiente di prova» nel tenant di prova. Codice: `internal/api/prova*.go`, `web/src/pages/Prova.tsx`, `web/src/pages/ProvaBar.tsx`, `web/src/provaApi.ts`, migrazione `0065_ambiente_prova.sql`.
+Pagina `/configurazione/prova` («Ambiente di prova», solo `tenant.admin`) e barra «Ambiente di prova» nel tenant di prova. Codice: `internal/api/prova*.go`, `web/src/pages/Sandbox.tsx`, `web/src/pages/SandboxBar.tsx`, `web/src/sandboxApi.ts`, migrazione `0065_ambiente_prova.sql`.
 
 ## Modello
 La prova è un **tenant vero**, `<slug>-prova`, creato con `tenant.Create` sullo stesso account dell'amministratore (compare nel menu delle organizzazioni). Niente secondo database. `sandbox_links` ha una riga in ciascun tenant (la RLS vede solo la propria): nel principale `role = 'principale'`, nella prova `role = 'prova'`; `sandbox_promotions` è lo storico, nel principale. Ogni lettura e scrittura si fa dopo `set_config('app.tenant_id', …)` sul tenant giusto, dentro una sola transazione: la RLS vale sempre.
@@ -23,4 +23,4 @@ Con «campione» si copiano fino a 6 elementi per tipo, solo dei tipi senza este
 Codici `validation.sandbox.*` (`errors-prova.ts`): `not_linked`, `exists`, `in_sandbox`, `slug_taken`, `nothing_selected`, `item_unknown`, `dependency`.
 
 ## Prova
-`internal/itest/sandbox_promote_test.go` (crea, cambia processo, campo, tipo, organo e gate nella prova, il principale non cambia, diff, promozione selettiva, audit, nessuna fuga, ricrea) e `web/e2e/governance/ondata3-prova.spec.ts` (tenant `prova`, account `prova@demo.test`, creato da `scripts/dev-seed.sh`).
+`internal/itest/sandbox_promote_test.go` (crea, cambia processo, campo, tipo, organo e gate nella prova, il principale non cambia, diff, promozione selettiva, audit, nessuna fuga, ricrea) e `web/e2e/governance/sandbox-promotion.spec.ts` (tenant `prova`, account `prova@demo.test`, creato da `scripts/dev-seed.sh`).

@@ -9,9 +9,9 @@ import { useMe } from "../shell";
 import { ErrorNote } from "../ui";
 import { tr as t } from "../i18n/core";
 import { Select } from "../select";
-import { rilasciApi, type Finestra, type ReleaseDetail, type ReleaseItem } from "../rilasciApi";
-import { BottonePianifica } from "./devsecops/BottonePianifica";
-import { FinestraRilascio } from "./devsecops/FinestraRilascio";
+import { rilasciApi, type Finestra, type ReleaseDetail, type ReleaseItem } from "../releasesApi";
+import { PlanButton } from "./devsecops/PlanButton";
+import { ReleaseWindow } from "./devsecops/ReleaseWindow";
 
 type Plan = {
   window?: Finestra;
@@ -365,7 +365,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
             navigate({ search: { vista: "pianificazione", filtro: e.target.value || undefined }, replace: true })
           }
         />
-        {manage !== undefined && <BottonePianifica canPlan={manage} />}
+        {manage !== undefined && <PlanButton canPlan={manage} />}
         {pathVisible(me.data, "/delivery/backlog") && (
           <Link className="btn no-underline" to="/delivery/backlog">
             {t("rilasci.scope.backlog")}
@@ -391,7 +391,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
               {p.team}
               {p.name && " · " + p.version}
             </div>
-            <FinestraRilascio f={p.window} change={p.change} />
+            <ReleaseWindow f={p.window} change={p.change} />
             <Link
               className="block text-sm"
               to="/rilasci"

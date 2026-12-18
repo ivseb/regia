@@ -5,9 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type AllocationTransfer, type Step } from "../api";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
-import { DecidiPasso } from "./DecidiPasso";
+import { DecideStep } from "./DecideStep";
 import { useRefreshElement } from "./ElementSections";
-import { RemindApproval, WithdrawApproval } from "./RitiraApprovazione";
+import { RemindApproval, WithdrawApproval } from "./WithdrawApproval";
 
 /**
  * «In approvazione: decide Marta Ferri (Sponsor).» dai passi aperti della richiesta di approvazione. Il passo si
@@ -57,7 +57,7 @@ export function BudgetChiDecide({
         {!step && <span className="text-[12.5px] text-muted">{t("ondata2.c.budget.decidesHint")}</span>}
       </p>
       {step && (
-        <DecidiPasso
+        <DecideStep
           key={step.id}
           step={step}
           outcome={false}
@@ -98,7 +98,7 @@ export function DecidiTrasferimento({
   return (
     <div className="flex flex-col gap-2 border-l-2 border-accent pl-3 text-[13px]" data-testid="trasferimento-decidi">
       {open.length > 0 && <p className="m-0 font-semibold">{t("separazione.trasferimento", { who: chi(t, open) })}</p>}
-      {step && <DecidiPasso key={step.id} step={step} outcome={false} conditions={false} onDone={onDone} />}
+      {step && <DecideStep key={step.id} step={step} outcome={false} conditions={false} onDone={onDone} />}
       {(approval.can_remind || approval.can_withdraw) && (
         <div className="flex flex-wrap items-center gap-2">
           {approval.can_remind && <RemindApproval request={approval} onDone={onDone} />}

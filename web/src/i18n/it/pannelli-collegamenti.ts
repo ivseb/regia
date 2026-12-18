@@ -1,4 +1,4 @@
-// Configurazione → Collegamenti: eventi, segnali che arrivano, azioni (pages/devsecops/Collegamenti.tsx).
+// Configurazione → Collegamenti: eventi, segnali che arrivano, azioni (pages/devsecops/Links.tsx).
 import type { Source } from "../types";
 
 export default {

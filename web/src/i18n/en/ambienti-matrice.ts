@@ -1,4 +1,4 @@
-// DevSecOps per-environment views: the applications × environments matrix (pages/devsecops/MatriceAmbienti.tsx)
+// DevSecOps per-environment views: the applications × environments matrix (pages/devsecops/EnvironmentsMatrix.tsx)
 // and the "Applications" tab (pages/devsecops/Applicazioni.tsx).
 import type { Source } from "../types";
 

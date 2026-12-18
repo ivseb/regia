@@ -1,4 +1,4 @@
-// Creating and managing a change from the pages (pages/change/NuovoChange.tsx, ChangeSection.tsx, ElencoVerifiche.tsx).
+// Creating and managing a change from the pages (pages/change/NewChangeDialog.tsx, ChangeSection.tsx, ChecksList.tsx).
 import type { Source } from "../types";
 
 export default {

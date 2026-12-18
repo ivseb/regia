@@ -1,4 +1,4 @@
-// «Ambienti e rami» (pages/vulnerabilita/AmbientiERami.tsx): che cosa è ogni ambiente arrivato
+// «Ambienti e rami» (pages/vulnerabilities/EnvironmentsAndBranches.tsx): che cosa è ogni ambiente arrivato
 // dai deploy, quali ignorare, i loro altri nomi e i rami duraturi che entrano nella matrice.
 import type { Source } from "../types";
 

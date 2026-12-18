@@ -10,7 +10,7 @@ Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si tr
 - `todo`: prima ciò che tocca a chi guarda (`decide`, `compile_review`, `exam_review`, `advance`, `unblock`, `create_epic`), poi ciò che si aspetta (`wait_approval`, `wait_review`, `wait_team`, `wait_work`), `nothing` se non c'è niente. Il client sceglie il testo dal `kind`; i nomi sono dati del tenant.
 
 **Interfaccia**
-- `web/src/pages/Percorso.tsx` (`PercorsoPanel`), inserito in `ElementPage.tsx` sopra le schede. Una sola richiesta (`web/src/percorsoApi.ts`).
+- `web/src/pages/RequestPath.tsx` (`PercorsoPanel`), inserito in `ElementPage.tsx` sopra le schede. Una sola richiesta (`web/src/requestPathApi.ts`).
 - Sul telefono il pannello è una riga chiusa (fase e cosa tocca a te) che si apre al tocco, così la scheda sotto resta in vista; con spazio è sempre aperto. La linea delle fasi va a capo, nessuno scroll orizzontale.
 - Testi in `i18n/{it,en}/percorso.ts`, errore in `errors-percorso.ts`.
 
@@ -26,12 +26,12 @@ La fase di ritorno è un'impostazione del demand: senza scelta vale «Da ridecid
 API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projects/{ref}/close-preview`, `POST /projects/{ref}/close-return`, `GET /portal/requests/{ref}/return`, `POST /portal/requests/{ref}/return/decide`.
 
 ## Test
-`go test ./internal/api -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/interfaccia/semplicita-percorso.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).
+`go test ./internal/api -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/interface/path-panel.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).
 
 ## Firma di progetto nel portale Business
 
 Per un utente di tipo `requester`, un collegamento a `/e/{chiave}` può arrivare al portale con la chiave di un progetto. Quando la ricerca della richiesta non lo trova e il tipo o la posta confermano il progetto, `Portal.tsx` mostra la scheda di firma nel portale. Evita un nuovo rinvio alla pagina interna.
 
-`PortalDecisioni.tsx` filtra i passi assegnati alla persona per quella chiave. Il collaudo (`test_acceptance`) apre `/portale/firma/{step}`. Una risposta positiva senza passi mostra il messaggio di assenza di decisioni. Un errore di lettura deve restare distinguibile da una lista vuota.
+`PortalDecisions.tsx` filtra i passi assegnati alla persona per quella chiave. Il collaudo (`test_acceptance`) apre `/portale/firma/{step}`. Una risposta positiva senza passi mostra il messaggio di assenza di decisioni. Un errore di lettura deve restare distinguibile da una lista vuota.
 
-Nel collaudo con `web/e2e/demand/portale-decisioni.spec.ts` e `web/e2e/demand/portale-progetto.spec.ts` verifica sia la decisione dello sponsor sia il ritorno al portale senza passi aperti. Il riepilogo del progetto rimane raggiungibile dalla [richiesta](../guide/02-richieste.md).
+Nel collaudo con `web/e2e/demand/portal-decisions.spec.ts` e `web/e2e/demand/portal-project.spec.ts` verifica sia la decisione dello sponsor sia il ritorno al portale senza passi aperti. Il riepilogo del progetto rimane raggiungibile dalla [richiesta](../guide/02-richieste.md).

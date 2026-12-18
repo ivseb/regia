@@ -1,4 +1,4 @@
-// Portale: lo sponsor decide dal portale («Tocca a te decidere» e «Da decidere», pages/PortalDecisioni.tsx).
+// Portale: lo sponsor decide dal portale («Tocca a te decidere» e «Da decidere», pages/PortalDecisions.tsx).
 // Le chiavi iniziano con «portale.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 

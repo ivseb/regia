@@ -1,4 +1,4 @@
-// "Get vulnerabilities ready" (pages/vulnerabilita/Prepara.tsx; internal/modules/devsecops/prepare.go):
+// "Get vulnerabilities ready" (pages/vulnerabilities/Prepare.tsx; internal/modules/devsecops/prepare.go):
 // the per-application checklist of what Regia needs to see and govern vulnerabilities.
 import type { Translation } from "../types";
 import type it from "../it/prepara-vulnerabilita";

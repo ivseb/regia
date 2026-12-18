@@ -51,4 +51,4 @@ Il modulo tiene i requisiti di una richiesta, di un progetto e di ogni applicazi
 
 ## Prove
 - Integrazione: `internal/itest/requirements_test.go`, `requirements_project_test.go`, `requirements_questionnaires_test.go`, `waivers_uniform_test.go`, `test_security_test.go` (verifica da test).
-- Browser: `web/e2e/demand/requirements.spec.ts`, `lacune-requisiti-questionari.spec.ts`, `web/e2e/governance/deroghe.spec.ts`.
+- Browser: `web/e2e/demand/requirements.spec.ts`, `requirements-questionnaires.spec.ts`, `web/e2e/governance/waivers.spec.ts`.

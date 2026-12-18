@@ -1,4 +1,4 @@
-// Tastiera, «+ Crea», ricerca che trova tutto (shortcuts.ts, tastiera.tsx, palette.tsx, shell.tsx) e
+// Tastiera, «+ Crea», ricerca che trova tutto (shortcuts.ts, keyboard.tsx, palette.tsx, shell.tsx) e
 // catalogo dei campi del filtro per tipo con le colonne della lista richieste (views/).
 // Le chiavi iniziano con «tastiera.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";

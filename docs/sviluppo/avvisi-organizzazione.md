@@ -64,16 +64,16 @@ Azioni `notification_rule.create`, `.update`, `.delete` (entità `notification_r
 
 ## Interfaccia
 
-- `pages/AvvisiOrg.tsx`: `AvvisiRules` (elenco, modulo, spegni, cancella con conferma), `RuleSentence` (la frase), `AvvisiProcesso` (scheda «Avvisi» di `Processes.tsx`) e `AvvisiOrganizzazione` (pagina `/configurazione/avvisi`, con «Ultime modifiche qui»: l'area intera a chi gestisce tutti i processi, altrimenti uno per processo suo).
+- `pages/OrgNotices.tsx`: `AvvisiRules` (elenco, modulo, spegni, cancella con conferma), `RuleSentence` (la frase), `AvvisiProcesso` (scheda «Avvisi» di `Processes.tsx`) e `AvvisiOrganizzazione` (pagina `/configurazione/avvisi`, con «Ultime modifiche qui»: l'area intera a chi gestisce tutti i processi, altrimenti uno per processo suo).
 - Selettore unico: `EntitySelect` per gruppi e persone, `OptionSelect` per evento, fase, tipo, ruolo, organo e processo. La condizione usa `ConditionBuilder`.
 - Preferenze (`Notifications.tsx`): la riga «Avvisi dell'organizzazione» mostra «In app: sempre (lo decide l'organizzazione)» e la sola scelta dell'email.
-- Indice delle Impostazioni (`casa/indice.ts`, id `avvisiOrg`, `areas: ["processes"]`) e domanda «Avvisare un gruppo quando una richiesta entra in una fase» (`casa/domande.ts`, che ora accetta anche `areas`).
+- Indice delle Impostazioni (`casa/configIndex.ts`, id `avvisiOrg`, `areas: ["processes"]`) e domanda «Avvisare un gruppo quando una richiesta entra in una fase» (`casa/questions.ts`, che ora accetta anche `areas`).
 - Testi: `configurazione-avvisi-org.ts`, `casa-avvisi-org.ts`, `errors-avvisi-org.ts`.
 
 ## Test
 
 - `internal/itest/organization_notices_test.go`: il responsabile crea la regola; il gruppo riceve l'avviso (non l'autore, non chi non legge la richiesta riservata); chi ha silenziato tutto lo riceve in app e non per email; il responsabile di un altro processo ottiene 403; validazione; eventi «nasce» e «si apre un'approvazione»; regola spenta; audit con prima e dopo; «Ultime modifiche».
-- `web/e2e/configurazione/avvisi-organizzazione.spec.ts`: scheda del processo, pagina d'insieme, modifica, cancellazione, preferenze, telefono a 375 px.
+- `web/e2e/settings/organization-notices.spec.ts`: scheda del processo, pagina d'insieme, modifica, cancellazione, preferenze, telefono a 375 px.
 
 ## Lacune note
 

@@ -3,12 +3,12 @@
 // certificazione del rilascio accese e in ordine. Un solo «Salva»; senza permesso, sola lettura.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rilasciApi, CERT_SECTIONS, type CertSection, type ReleaseSettings } from "../rilasciApi";
+import { rilasciApi, CERT_SECTIONS, type CertSection, type ReleaseSettings } from "../releasesApi";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { Select } from "../select";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
-import { moveRow, sectionRows, settingsInput, spaceKey, type SectionRow, type SpaceRow } from "../certificazione";
+import { moveRow, sectionRows, settingsInput, spaceKey, type SectionRow, type SpaceRow } from "../certification";
 
 const SECTION_NAME: Record<CertSection, Key> = {
   change: "rilasci.certificazione.sezione.change",

@@ -17,8 +17,8 @@ import { useTypeNames, useWorkTypes } from "./typesApi";
 import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
 import { startVisita } from "./visita";
-import { reads, seesRiskArea } from "./letture";
-import { configEntries, entryHref, searchEntries } from "./casa/indice";
+import { reads, seesRiskArea } from "./reads";
+import { configEntries, entryHref, searchEntries } from "./casa/configIndex";
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
 export { paletteQuery } from "./globalSearch";
@@ -197,12 +197,12 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   });
   // Azioni dirette su un risultato (le due librerie dell'elemento si caricano al primo uso).
   const assign = (key: string) =>
-    import("./tastiera")
+    import("./keyboard")
       .then((m) => m.assignToMe(key, { me, qc, notify: say }))
       .catch((e) => say(e instanceof Error && e.message ? e.message : tr("errors.network")))
       .finally(onClose);
   const copyKeyLink = (key: string) =>
-    import("./tastiera")
+    import("./keyboard")
       .then(async (m) => {
         if (await m.copyLink(key)) say(t("tastiera.linkCopied", { key }));
       })
@@ -226,7 +226,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     () => allPages.filter((it) => it.to && (it.to.startsWith("/configurazione") || it.to === "/processi")),
     [allPages],
   );
-  // Le voci dell'indice «Configurazione» con i loro sinonimi (casa/indice.ts): «renovate» trova le regole delle vulnerabilità.
+  // Le voci dell'indice «Configurazione» con i loro sinonimi (casa/configIndex.ts): «renovate» trova le regole delle vulnerabilità.
   const configIndex = useMemo(() => configEntries(me), [me]);
 
   const items = useMemo<Item[]>(() => {

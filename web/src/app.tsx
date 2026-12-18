@@ -1,7 +1,7 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./router";
 import { useLang } from "./i18n/react";
-import { installaScorrimentoSchede } from "./schedeScorrimento";
+import { installaScorrimentoSchede } from "./tabsScroll";
 
 installaScorrimentoSchede();
 

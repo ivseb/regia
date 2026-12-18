@@ -17,9 +17,9 @@ import { ElementList } from "../views/ElementList";
 import { LISTS } from "../views/lists";
 import { useTypeNames } from "../typesApi";
 import { useRefreshElement } from "./ElementSections";
-import { Transitions } from "./Passaggi";
+import { Transitions } from "./Transitions";
 import { EmptyState } from "../emptyState";
-import { FaseChip, Persona } from "../faseChip";
+import { StageChip, Persona } from "../stageChip";
 import { DRIVERS, ElementTitle, ErrorNote, SectionTitle, StageGate, ago, date, euroRange, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -204,7 +204,7 @@ export function Requests() {
                         )}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
-                        {type.data ? <FaseChip states={type.data.states} current={el.state} /> : stateName(el.state)}
+                        {type.data ? <StageChip states={type.data.states} current={el.state} /> : stateName(el.state)}
                       </td>
                       <td className="px-3 py-2 text-[12.5px] whitespace-nowrap">
                         {el.assignee_id ? (

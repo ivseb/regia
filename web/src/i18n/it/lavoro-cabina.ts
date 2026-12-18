@@ -1,4 +1,4 @@
-// Cabina di portafoglio: Cabina.tsx, CabinaSeduta.tsx e i pezzi nuovi della roadmap.
+// Cabina di portafoglio: ControlRoom.tsx, ControlRoomMeeting.tsx e i pezzi nuovi della roadmap.
 import type { Source } from "../types";
 
 export default {

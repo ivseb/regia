@@ -11,7 +11,7 @@
     "contrast": "node ../scripts/check-contrast.mjs",
     "test": "node ../scripts/gen-i18n.mjs && node --test test/*.test.ts && node ../scripts/check-i18n.mjs --quiet",
     "e2e": "playwright test",
-    "e2e:readability": "playwright test e2e/leggibilita.spec.ts e2e/discovery/discovery.spec.ts --retries=0",
+    "e2e:readability": "playwright test e2e/readability.spec.ts e2e/discovery/discovery.spec.ts --retries=0",
     "guide": "playwright test -c guide/playwright.config.ts",
     "format": "prettier --write . ../scripts/*.mjs",
     "format:check": "prettier --check . ../scripts/*.mjs",

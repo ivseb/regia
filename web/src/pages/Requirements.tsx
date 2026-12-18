@@ -2,7 +2,7 @@
 // matrice di tracciabilità, dettaglio del requisito (celle, verifica con evidenze e firma,
 // deroghe), dettaglio della deroga, inbox «Da verificare». Il modulo si carica alla prima
 // visita: il bundle iniziale non cresce.
-import { BulkRequisiti } from "./sicurezza/BulkRequisiti";
+import { BulkRequirements } from "./security/BulkRequirements";
 import { OptionSelect, Select } from "../select";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -157,7 +157,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
           </a>
         </div>
       )}
-      {m && m.rows.length > 0 && !isImpact && <BulkRequisiti refKey={refKey} columns={m.columns} />}
+      {m && m.rows.length > 0 && !isImpact && <BulkRequirements refKey={refKey} columns={m.columns} />}
       {m && m.rows.length === 0 && (
         <p className="m-0 text-[12.5px] text-muted">
           {filtered

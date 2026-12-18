@@ -1,0 +1,79 @@
+// Parti ferme a un cancello di fase (giro demand → progetto). La testata diceva solo «cancello da chiedere»: chi
+// coordina non capiva che era quello a tenere ferme le parti. Qui, in un punto solo, quante parti aspettano, per
+// quale fase, e dove si chiede l'approvazione. Compare a progetto in esecuzione: prima, a fermare le parti è l'avvio
+// del progetto.
+import { useQuery } from "@tanstack/react-query";
+import { heldKey, progettiFermeApi, type HeldParts } from "../../stalledProjectsApi";
+import { useT } from "../../i18n/react";
+import { usePiano } from "./AreasWork";
+import { currentPhase } from "./currentStage";
+
+export function usePartiFerme(refKey: string, project: boolean) {
+  const { data } = useQuery({
+    queryKey: heldKey(refKey),
+    queryFn: () => progettiFermeApi.held(refKey),
+    enabled: project,
+    retry: false,
+    staleTime: 15_000,
+  });
+  return project && data?.running && data.held > 0 ? data : undefined;
+}
+
+/** onPlan apre il piano, senza inviare la richiesta a nome di chi guarda. */
+export function StalledParts({ refKey, data: d, onPlan }: { refKey: string; data: HeldParts; onPlan?: () => void }) {
+  const t = useT();
+  const { data } = usePiano(refKey);
+  const phase = currentPhase(data?.phases ?? []);
+  const who =
+    phase?.name === d.phase && phase.gate_status === d.status
+      ? phase.gate_body || phase.gate_sponsors?.join(", ")
+      : undefined;
+  // Cancello già in approvazione: non c'è niente da fare, resta una riga discreta (decisione del 12/12/2026).
+  if (d.status === "pending") {
+    return (
+      <p
+        role="status"
+        className="m-0 flex max-w-3xl flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted"
+        data-testid="parti-ferme"
+        data-quiet="true"
+      >
+        <span>{t("progetti.ferme.quiet", { count: d.held, phase: d.phase })}</span>
+        {onPlan && (
+          <button
+            type="button"
+            className="touch-44 text-[12.5px] text-accent underline"
+            onClick={onPlan}
+            data-testid="parti-ferme-piano"
+          >
+            {t("progetti.ferme.plan")}
+          </button>
+        )}
+      </p>
+    );
+  }
+  return (
+    <div role="status" className="ux-callout ux-wait max-w-4xl" data-testid="parti-ferme">
+      <div className="min-w-0 flex-1">
+        <div className="ux-signal">{d.status === "rejected" ? t("ux.rejected") : t("ux.open")}</div>
+        <strong className="mt-1 block text-[18px] leading-tight">{t("ux.parts", { count: d.held })}</strong>
+        <p className="mt-1 mb-0 text-[14px] leading-normal">
+          {d.accepted === d.held
+            ? t("ux.accepted") + " "
+            : d.accepted > 0 && t("progetti.ferme.accepted", { count: d.accepted }) + " "}
+          {who ? t("ux.by", { phase: d.phase, who }) : t("ux.why", { phase: d.phase })}
+        </p>
+      </div>
+      {onPlan && (
+        <button
+          type="button"
+          className={`btn touch-44 ${d.can_ask ? "btn-primary" : ""}`}
+          onClick={onPlan}
+          data-testid="parti-ferme-piano"
+        >
+          {d.can_ask ? t("ux.ask") : t("progetti.ferme.plan")}
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
+    </div>
+  );
+}

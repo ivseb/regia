@@ -5,7 +5,7 @@ import { setLang, tr } from "../src/i18n/core.ts";
 
 await setLang("it", false);
 import { notesFileName, releaseName, releaseNotesMarkdown } from "../src/releaseNotes.ts";
-import type { ReleaseDetail, ReleaseItem } from "../src/rilasciApi.ts";
+import type { ReleaseDetail, ReleaseItem } from "../src/releasesApi.ts";
 
 const item = (key: string, title: string, group: ReleaseItem["group"]): ReleaseItem => ({
   id: key,

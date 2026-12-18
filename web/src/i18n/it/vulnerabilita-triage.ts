@@ -1,5 +1,5 @@
 // Vulnerabilità, passo 2: segni «usata in attacchi nel mondo» ed EPSS, triage (dichiarazioni VEX), vista per CVE
-// e orologio per fase (pages/Vulnerabilities.tsx, pages/vulnerabilita/, internal/modules/devsecops/vulnvex.go e vulncve.go).
+// e orologio per fase (pages/Vulnerabilities.tsx, pages/vulnerabilities/, internal/modules/devsecops/vulnvex.go e vulncve.go).
 import type { Source } from "../types";
 
 export default {
@@ -97,7 +97,7 @@ export default {
   "vulnerabilita.triage_stato.not_affected": "Non ci riguarda",
   "vulnerabilita.triage_stato.closed": "Nessun triage da fare",
   "vulnerabilita.triage.non_serve": "Non c'è più nulla di aperto: il triage non serve.",
-  // La CVE come si chiude: pagina della CVE (pages/vulnerabilita/PerCVE.tsx).
+  // La CVE come si chiude: pagina della CVE (pages/vulnerabilities/PerCVE.tsx).
   "vulnerabilita.cve.come.titolo": "Come si chiude",
   "vulnerabilita.cve.come.spiega":
     "Si chiude da sola quando la produzione non ha più la versione che la contiene: basta rilasciare la versione corretta. Qui sotto, le correzioni e le richieste che ci portano.",

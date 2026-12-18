@@ -445,7 +445,7 @@
   .chip-fase.m-grc .gates > i.d {
     background: var(--danger);
   }
-  /* Avatar tondo con le iniziali, colore stabile ricavato dal nome (tinte.ts). */
+  /* Avatar tondo con le iniziali, colore stabile ricavato dal nome (tints.ts). */
   .avatar {
     display: inline-grid;
     place-items: center;
@@ -658,7 +658,7 @@
   .tab-schede tr.gruppo:hover {
     background: none;
   }
-  /* Grafici del cruscotto (pages/devsecops/grafici.tsx): due colori soli, critiche e alte, distinguibili anche per i daltonici. */
+  /* Grafici del cruscotto (pages/devsecops/charts.tsx): due colori soli, critiche e alte, distinguibili anche per i daltonici. */
   .grafico {
     display: block;
     width: 100%;
@@ -787,7 +787,7 @@
 }
 
 /* ------------------------------------------------------------------------------------------
-   Pulizia dell'interfaccia (pulizia.tsx): spiegazioni a richiesta, menu «Altro», gruppi chiudibili. */
+   Pulizia dell'interfaccia (tidy.tsx): spiegazioni a richiesta, menu «Altro», gruppi chiudibili. */
 @layer components {
   /* Il «?» accanto a un titolo: apre e chiude la sua spiegazione. */
   .spiega-btn {
@@ -945,7 +945,7 @@
   }
 }
 
-/* Simulazione di un utente (pages/SimulaUtente.tsx): la barra è fissa in basso; la pagina lascia lo
+/* Simulazione di un utente (pages/ImpersonateUser.tsx): la barra è fissa in basso; la pagina lascia lo
    spazio, così l'ultima riga e i comandi in fondo non restano coperti. */
 html[data-simula] body {
   padding-bottom: 96px;

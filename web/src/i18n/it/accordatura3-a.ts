@@ -1,4 +1,4 @@
-// Accordatura 3-A: ritocchi d'uso della pagina Vulnerabilità (pages/Vulnerabilities.tsx, pages/vulnerabilita/):
+// Accordatura 3-A: ritocchi d'uso della pagina Vulnerabilità (pages/Vulnerabilities.tsx, pages/vulnerabilities/):
 // azioni nel dettaglio, cruscotto richiudibile con richiami, spiegazioni del triage.
 import type { Source } from "../types";
 

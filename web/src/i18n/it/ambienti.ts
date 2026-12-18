@@ -1,4 +1,4 @@
-// Viste per ambiente di DevSecOps: il selettore «Stai guardando» (web/src/ambienti.tsx).
+// Viste per ambiente di DevSecOps: il selettore «Stai guardando» (web/src/environments.tsx).
 import type { Source } from "../types";
 
 export default {

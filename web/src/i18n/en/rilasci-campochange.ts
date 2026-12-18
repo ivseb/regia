@@ -1,4 +1,4 @@
-// The change field in the planned release forms (pages/devsecops/CampoChange.tsx).
+// The change field in the planned release forms (pages/devsecops/ChangeField.tsx).
 import type { Translation } from "../types";
 import type it from "../it/rilasci-campochange";
 

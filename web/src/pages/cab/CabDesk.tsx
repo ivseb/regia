@@ -6,7 +6,7 @@ import type { GovBody } from "../../api";
 import { CabContext, cabSession } from "../../cabSessionApi";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../ui";
-import { managesAll } from "../../responsabiliApi";
+import { managesAll } from "../../ownersApi";
 import { useT } from "../../i18n/react";
 import { dayTime, BodyForm, DaRatificare, NewMeeting } from "../Governance";
 import { CabInbox } from "./CabFile";

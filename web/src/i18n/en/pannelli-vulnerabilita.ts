@@ -1,4 +1,4 @@
-// "Vulnerabilities" panel by action (pages/devsecops/Interventi.tsx).
+// "Vulnerabilities" panel by action (pages/devsecops/Interventions.tsx).
 import type { Source } from "../types";
 
 export default {

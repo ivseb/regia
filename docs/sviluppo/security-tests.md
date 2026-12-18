@@ -18,7 +18,7 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
 - Rotte in `internal/api/sectest.go`, base `/api/v1/security-tests`: `POST` e `GET` (elenco), `GET /due`, `POST /book`, `GET|PUT /config`, `POST /setup`, `GET|PUT|PATCH /{ref}`, `POST /{ref}/transitions`, `GET|POST /{ref}/checklist`, `PUT|DELETE /{ref}/checklist/{n}`, `GET|POST /{ref}/findings`, `POST /{ref}/verify`; inoltre `POST /api/v1/elements/{ref}/requirements/bulk`.
 - Incarichi esterni: `internal/api/supplier_security.go` (`/security-tests/{ref}/supplier-work`, `/supplier-portal/security-work`), migrazione `0427_incarichi_sicurezza.sql` (`supplier_security_work`).
 - Migrazioni: `0332_test_sicurezza.sql` (`ext_security_test` e metodi di verifica dei requisiti), `0333_test_sicurezza_preparazione_rilievi.sql` (`sectest_settings`, `security_test_checklist`, colonna del test sui rilievi), `0334_test_sicurezza_cadenza.sql` (`sectest_cadence`, `sectest_notices`).
-- Web: `web/src/pages/sicurezza/` (`TestSicurezza.tsx`, `TestSicurezzaElenco.tsx`, `TestSicurezzaConfig.tsx`, `BulkRequisiti.tsx`); client `web/src/sectestApi.ts`; testi `web/src/i18n/{it,en}/sicurezza-test.ts`, `sicurezza-gestione.ts`, `rilascio-sicurezza.ts`.
+- Web: `web/src/pages/security/` (`SecurityTest.tsx`, `SecurityTestList.tsx`, `SecurityTestConfig.tsx`, `BulkRequirements.tsx`); client `web/src/sectestApi.ts`; testi `web/src/i18n/{it,en}/sicurezza-test.ts`, `sicurezza-gestione.ts`, `rilascio-sicurezza.ts`.
 - Job: `regia serve` lancia `Sectest().RunCadence` ogni 24 ore.
 
 ## Modello
@@ -44,4 +44,4 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
 
 ## Prove
 - Integrazione: `internal/itest/test_security_test.go`, `devsecops_release_security_test.go`.
-- Browser: `web/e2e/delivery/test-sicurezza.spec.ts`.
+- Browser: `web/e2e/delivery/test-security.spec.ts`.

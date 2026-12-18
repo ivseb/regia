@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detailChecks, gateBatches, gateCoverage, gateIndex, releaseChecks } from "../src/releaseGateChecks.ts";
 import type { ReleaseGate, ReleaseGateItem, ReleaseGateReply } from "../src/gateApi.ts";
-import type { Componente } from "../src/pannelliApi.ts";
+import type { Componente } from "../src/panelsApi.ts";
 
 const component = (o: Partial<Componente> = {}): Componente => ({
   service_id: "1",

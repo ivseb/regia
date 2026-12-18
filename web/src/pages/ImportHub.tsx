@@ -13,7 +13,7 @@ import { Trans } from "../i18n/Trans";
 import { ImportPage } from "./Import";
 import { ImportCsv as OrgImport } from "./budget/OrgConfig";
 import { ImportTab as CostsImport } from "./Finance";
-import { csvModel, downloadCsv, type CsvKind } from "../casa/modelliCsv";
+import { csvModel, downloadCsv, type CsvKind } from "../casa/csvModels";
 
 export type ImportWhat = CsvKind;
 export const IMPORT_KINDS: ImportWhat[] = ["lavoro", "applicazioni", "costi", "organizzazione"];

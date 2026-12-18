@@ -1,4 +1,4 @@
-// Pannello «Sviluppo»: rami, pull request, aggiornamenti, immagini (pages/devsecops/Sviluppo.tsx).
+// Pannello «Sviluppo»: rami, pull request, aggiornamenti, immagini (pages/devsecops/Development.tsx).
 import type { Source } from "../types";
 
 export default {

@@ -1,5 +1,5 @@
-// Regole pure delle operazioni fuori produzione (DevSecOps, passo 4; pages/vulnerabilita/Operazioni.tsx
-// e AzioniConsentite.tsx): il gruppo di uno stato, se e come mostrare il pulsante di un'azione,
+// Regole pure delle operazioni fuori produzione (DevSecOps, passo 4; pages/vulnerabilities/Operations.tsx
+// e AllowedActions.tsx): il gruppo di uno stato, se e come mostrare il pulsante di un'azione,
 // gli SHA da approvare, i limiti validi. Le chiamate all'API stanno in vulnOpsApi.ts.
 // Niente import: le prove (web/test/vulnOps.test.ts) le usano così come sono.
 

@@ -1,4 +1,4 @@
-// Third-party software block on the application page (SchedaTerzeParti.tsx):
+// Third-party software block on the application page (ThirdPartiesTab.tsx):
 // "Am I up to date?", "What do I fix by updating?", "What is left, and where is it".
 import type { Translation } from "../types";
 import type it from "../it/applicazione-terzeparti";

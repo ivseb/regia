@@ -1,5 +1,5 @@
 import { EntitySelect, Select } from "../../select";
-import { ProposteInAttesa } from "../ProposteInAttesa";
+import { WaitingProposals } from "../WaitingProposals";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,9 +17,9 @@ import {
 import { ErrorNote, SectionTitle } from "../../ui";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
-import { MEANING_HELP, MEANING_NAME } from "./significati";
+import { MEANING_HELP, MEANING_NAME } from "./meanings";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { haDaSaltareSalvataggio } from "../../casa/ripristino";
+import { haDaSaltareSalvataggio } from "../../casa/restore";
 import { AddStep } from "./AddStep";
 import { Diagram, type Selection } from "./Diagram";
 import {
@@ -775,7 +775,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
             placeholder={t("configurazione.common.cosaCambiaEPerche")}
           />
         </label>
-        <ProposteInAttesa kinds={["process_publish"]} objKey={proc.key} />
+        <WaitingProposals kinds={["process_publish"]} objKey={proc.key} />
         <div className="flex flex-wrap items-center gap-2">
           <button
             className="btn btn-primary"

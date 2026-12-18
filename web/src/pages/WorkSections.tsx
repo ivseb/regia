@@ -12,10 +12,10 @@ import { ProgressBar, TimeLogForm } from "./work-ui";
 import { fmtMinutes, workApi } from "../workApi";
 import { useT } from "../i18n/react";
 import { useTypeNames, useWorkTypes } from "../typesApi";
-import { DueRow, LabelsRow } from "./LavoroGestibile";
+import { DueRow, LabelsRow } from "./ManageableWork";
 import { loc } from "../i18n/format";
 import { ModuleChip } from "../moduleIcon";
-import { InProduzione } from "./InProduzione";
+import { InProduction } from "./InProduction";
 
 function Side({
   title,
@@ -238,7 +238,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
           <span className="text-[12px] text-muted">
             {t("lavoro.worksections.storiesClosed", { done: d.progress.done, total: d.progress.total })}
           </span>
-          <InProduzione refKey={refKey} />
+          <InProduction refKey={refKey} />
         </div>
       )}
       {(d.kind === "request" || d.kind === "impact") && (

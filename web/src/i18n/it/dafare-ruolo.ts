@@ -1,4 +1,4 @@
-// «Chi sei per Regia» in testa a «Da fare» (web/src/pages/DaFareRuolo.tsx). Le chiavi iniziano con
+// «Chi sei per Regia» in testa a «Da fare» (web/src/pages/TodoRole.tsx). Le chiavi iniziano con
 // «dafare.ruolo.»: vedi web/src/i18n/GLOSSARIO.md.
 import type { Source } from "../types";
 

@@ -3,7 +3,7 @@
 // (styles.css), che imposta --mc; le icone usano currentColor.
 import type { ReactNode } from "react";
 import { moduleOfPath } from "./modules";
-import { initials, personTint } from "./tinte";
+import { initials, personTint } from "./tints";
 
 /** Moduli con un colore proprio (token --m-* in themes.css). */
 export type UiModule = "demand" | "work" | "budget" | "knowledge" | "devsecops" | "grc" | "arch" | "platform";
@@ -113,7 +113,7 @@ export function uiIconOfPath(path: string): IconKey {
   return uiModuleOfPath(path);
 }
 
-/** Avatar tondo con le iniziali, nel colore stabile della persona (tinte.ts). */
+/** Avatar tondo con le iniziali, nel colore stabile della persona (tints.ts). */
 export function Avatar({ name, className = "" }: { name: string; className?: string }) {
   return (
     <span className={`avatar m-${personTint(name)} ${className}`} title={name} aria-hidden="true">

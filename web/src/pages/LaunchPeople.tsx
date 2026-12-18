@@ -10,7 +10,7 @@ const Members = lazy(() => import("./Admin").then((m) => ({ default: m.MembersTa
 const Groups = lazy(() => import("./Admin").then((m) => ({ default: m.GroupsTab })));
 const Units = lazy(() => import("./budget/OrgConfig").then((m) => ({ default: m.OrgStructure })));
 const Team = lazy(() => import("./TeamsPage").then((m) => ({ default: m.TeamSetup })));
-const Duties = lazy(() => import("./ChiFaCosa").then((m) => ({ default: m.ChiFaCosaTab })));
+const Duties = lazy(() => import("./WhoDoesWhat").then((m) => ({ default: m.ChiFaCosaTab })));
 
 export function GuidedTool({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   const [opened, setOpened] = useState(false);

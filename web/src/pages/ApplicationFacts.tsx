@@ -3,10 +3,10 @@
 //   RTO e RPO (PATCH /architecture/applications/{id}). Chi ha solo continuity.write cambia RTO, RPO e
 //   funzione critica; le azioni del cruscotto della continuità aprono il modulo sul campo giusto
 //   con l'ancora #modifica-rto, #modifica-rpo o #modifica-funzione-critica (continuityModel.ts).
-// - «Dati» è una scelta guidata (DatiApplicazione.tsx).
+// - «Dati» è una scelta guidata (ApplicationData.tsx).
 // - i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
-// - Fornitori delegati: «Affidata a Nordsoft fino al 30/06/2027» (fornitori/AffidataA.tsx).
-import { useNorme } from "../norme";
+// - Fornitori delegati: «Affidata a Nordsoft fino al 30/06/2027» (fornitori/AssignedTo.tsx).
+import { useNorme } from "../regulations";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -14,19 +14,19 @@ import { api, type ApplicationInput, type ElementDetail } from "../api";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle } from "../ui";
-import { useCriticalityLabels } from "../criticita";
+import { useCriticalityLabels } from "../criticality";
 import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import { fmtMinutes, splitMinutes, toMinutes, type DurationUnit } from "../continuityModel";
 import { riskApi } from "../riskApi";
 import { RefList } from "./riskUi";
-import { DataKindsPicker, dataText, joinKinds } from "./DatiApplicazione";
+import { DataKindsPicker, dataText, joinKinds } from "./ApplicationData";
 
 type App = NonNullable<ElementDetail["application"]>;
 
-const AffidataA = lazy(() => import("./fornitori/AffidataA").then((m) => ({ default: m.AffidataA })));
+const AssignedTo = lazy(() => import("./suppliers/AssignedTo").then((m) => ({ default: m.AssignedTo })));
 const ContinuityBlock = lazy(() =>
-  import("./continuita/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })),
+  import("./continuity/ContinuityBlock").then((m) => ({ default: m.ContinuityBlock })),
 );
 
 // Valori suggeriti per l'hosting: sono dati salvati così come sono (la privacy e i filtri li leggono),
@@ -119,7 +119,7 @@ export function ApplicationFacts({ app }: { app: App }) {
         )}
         {!editing && app.key && (
           <Suspense fallback={null}>
-            <AffidataA appKey={app.key} />
+            <AssignedTo appKey={app.key} />
           </Suspense>
         )}
         {saved && !editing && (

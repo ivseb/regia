@@ -16,7 +16,7 @@ import { Dialog } from "./work-ui";
 import { Countdown, dateTime, fromLocalInput, toLocalInput } from "./riskUi";
 import { DpiaDialog, DpiaTab, TreatmentDialog, TreatmentsTab, emptyTreatment, useTreatments } from "./PrivacyRegister";
 import { Block, Check, DataBadges, DpiaBadge, Empty, IssueBadge, TField } from "./privacy-ui";
-import { GrcTabs, subTabClass } from "./portafoglio-ui";
+import { GrcTabs, subTabClass } from "./portfolio-ui";
 
 export type PrivacyTab = "panoramica" | "trattamenti" | "dpia" | "violazioni" | "flussi";
 const TABS: PrivacyTab[] = ["panoramica", "trattamenti", "dpia", "violazioni", "flussi"];

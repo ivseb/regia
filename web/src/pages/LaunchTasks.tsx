@@ -5,12 +5,12 @@ import { call } from "../http";
 import { useT } from "../i18n/react";
 import { useMe } from "../shell";
 import { ErrorNote, Loading } from "../ui";
-import { avvioApi, type LaunchTask } from "../avvioApi";
-import { responsabiliApi } from "../responsabiliApi";
-import { objectLink, ownerText } from "./ResponsabiliUi";
+import { avvioApi, type LaunchTask } from "../setupApi";
+import { responsabiliApi } from "../ownersApi";
+import { objectLink, ownerText } from "./OwnersUi";
 import { GuidedTool } from "./LaunchPeople";
 
-const Owners = lazy(() => import("./ResponsabiliConfig").then((m) => ({ default: m.ResponsabiliTab })));
+const Owners = lazy(() => import("./OwnersConfig").then((m) => ({ default: m.ResponsabiliTab })));
 type State = LaunchTask["state"];
 const path = "/avvio/incarichi";
 export function useLaunchTasks(enabled: boolean) {

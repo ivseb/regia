@@ -3,15 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { tr } from "../../i18n/core";
 import { useMe } from "../../shell";
-import { reads } from "../../letture";
+import { reads } from "../../reads";
 import { call } from "../../api";
 import { gateApi } from "../../gateApi";
 import { polApi } from "../../policyApi";
 import { pathVisible } from "../../modules";
 import { Pages } from "../../components/Pages";
 import { Loading, ErrorNote } from "../../ui";
-import { Pannello, Sezione } from "./parti";
-import { useExposure } from "./Esposizione";
+import { Pannello, Sezione } from "./parts";
+import { useExposure } from "./ExposureBlock";
 
 type Check = {
   name: string;
@@ -386,7 +386,7 @@ export function Priorita({ mine }: { mine: boolean }) {
   );
 }
 
-export function Percorso({ application, canVuln }: { application: string; canVuln: boolean }) {
+export function DependencyPath({ application, canVuln }: { application: string; canVuln: boolean }) {
   const me = useMe().data;
   const [expanded, set] = useState(false);
   const risk = useExposure("", 0, application, "", false, canVuln);

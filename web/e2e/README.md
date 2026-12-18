@@ -11,6 +11,6 @@ Le prove funzionali sono raggruppate per area. Cerca il percorso con `pnpm exec 
 | `devsecops`, `delivery`              | Pipeline, vulnerabilità, test, Change, CAB e rilasci              |
 | `interfaccia`                        | Accessibilità, tastiera, navigazione e lingue                     |
 
-La cartella principale contiene l’avvio del server, i dati di prova condivisi e le verifiche trasversali. La pipeline esegue le prove funzionali in quattro parti, `pnpm e2e:readability` per la leggibilità e `e2e/volumi.spec.ts` per gli archivi grandi. La raccolta estesa di immagini con `controllo-visivo.spec.ts` è facoltativa.
+La cartella principale contiene l’avvio del server, i dati di prova condivisi e le verifiche trasversali. La pipeline esegue le prove funzionali in quattro parti, `pnpm e2e:readability` per la leggibilità e `e2e/volumes.spec.ts` per gli archivi grandi. La raccolta estesa di immagini con `visual-check.spec.ts` è facoltativa.
 
 Usa un database temporaneo. Le prove creano organizzazioni e cambiano configurazioni. Per aggiungere una regressione, estendi la suite del flusso interessato. Tieni fuori dal repository credenziali, tracce, schermate e dati generati.

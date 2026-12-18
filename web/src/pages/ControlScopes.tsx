@@ -11,12 +11,12 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { grcApi, type ControlView, type DecisionView, type Scope, type ScopeDecision } from "../grcApi";
-import { isProposed } from "../quattroOcchiModel";
-import { quattroOcchiApi } from "../quattroOcchiApi";
+import { isProposed } from "../fourEyesModel";
+import { quattroOcchiApi } from "../fourEyesApi";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { tr } from "../i18n/core";
 import { scopeLabel } from "./grc-ui";
-import { ProposteInAttesa } from "./ProposteInAttesa";
+import { WaitingProposals } from "./WaitingProposals";
 
 const scopeId = (s: Scope) => `${s.kind}:${s.id ?? ""}`;
 
@@ -85,7 +85,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
   return (
     <section className="flex flex-col gap-2" aria-label={tr("governance.compliancesections.dove_serve")}>
       <SectionTitle>{tr("governance.compliancesections.dove_serve")}</SectionTitle>
-      <ProposteInAttesa kinds={["control_applicability"]} objKey={refKey} />
+      <WaitingProposals kinds={["control_applicability"]} objKey={refKey} />
       {proposed && (
         <p role="status" className="m-0 text-[12.5px] text-muted" data-testid="perimetro-in-attesa">
           {tr("usabilita.b4.scopes.inAttesa")}

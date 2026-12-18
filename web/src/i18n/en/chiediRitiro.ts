@@ -1,4 +1,4 @@
-// "Ask to withdraw or change" for the requester, once work has started (web/src/pages/ChiediRitiro.tsx).
+// "Ask to withdraw or change" for the requester, once work has started (web/src/pages/AskWithdrawal.tsx).
 import type { Translation } from "../types";
 import type it from "../it/chiediRitiro";
 

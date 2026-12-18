@@ -11,8 +11,8 @@ import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { CATEGORIES } from "./model";
-import { MEANING_NAME } from "./significati";
-import { Spiega } from "./Spiega";
+import { MEANING_NAME } from "./meanings";
+import { Explain } from "./Explain";
 import {
   LINKED_TYPES,
   MAX_OFFSET_DAYS,
@@ -372,7 +372,7 @@ function LinkedDetails({ ev, setOn }: { ev: Extract<RuleEvent, { kind: "linked" 
           onChange={(e) => set("phase", e.target.value)}
         />
       )}
-      <Spiega>{t("regole.evento.aiuto")}</Spiega>
+      <Explain>{t("regole.evento.aiuto")}</Explain>
     </div>
   );
 }
@@ -1009,14 +1009,14 @@ function SentenceActionRow({
       {kind === "create_project" && (
         <div className="flex items-start gap-1">
           <span className="min-w-0 pt-3 text-[13px]">{t("regole.azione.create_projectTesto")}</span>
-          <Spiega>{t("regole.azione.create_projectAiuto")}</Spiega>
+          <Explain>{t("regole.azione.create_projectAiuto")}</Explain>
         </div>
       )}
 
       {kind === "register_in_portfolio" && (
         <div className="flex items-start gap-1">
           <span className="min-w-0 pt-3 text-[13px]">{t("regole.azione.register_in_portfolioTesto")}</span>
-          <Spiega>{t("regole.azione.register_in_portfolioAiuto")}</Spiega>
+          <Explain>{t("regole.azione.register_in_portfolioAiuto")}</Explain>
         </div>
       )}
 
@@ -1058,7 +1058,7 @@ function SentenceActionRow({
                 onChange={(e) => setParams({ phase: e.target.value })}
               />
             )}
-            <Spiega>{t("regole.azione.set_linked_phaseAiuto")}</Spiega>
+            <Explain>{t("regole.azione.set_linked_phaseAiuto")}</Explain>
           </div>
           <TemplateField
             label={t("configurazione.regole.motivazione")}

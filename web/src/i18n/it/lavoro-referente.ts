@@ -1,4 +1,4 @@
-// Referente di un team nella pagina dei team (area «lavoro»; TeamReferente.tsx).
+// Referente di un team nella pagina dei team (area «lavoro»; TeamContact.tsx).
 import type { Source } from "../types";
 
 export default {

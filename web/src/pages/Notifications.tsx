@@ -1,9 +1,9 @@
 import { Fragment, createContext, useContext, useState, type ReactNode } from "react";
-import { SECTION_ID } from "./DaFareParti";
+import { SECTION_ID } from "./TodoParts";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab, type Notification, type NotificationKind, type NotificationPrefs } from "../api";
-import { dafareApi } from "../dafareApi";
+import { dafareApi } from "../todoApi";
 import { PageHeader, useMe } from "../shell";
 import { ElementTitle, ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
@@ -13,7 +13,7 @@ import { moneyExact } from "../money";
 import { ModuleChip, type UiModule } from "../moduleIcon";
 import { weekLabel } from "../tempoApi";
 import { AccessDescribe, AccessNotifLink } from "./access/notif";
-import { dayText } from "../sostitutiApi";
+import { dayText } from "../substitutesApi";
 
 // Notifiche in-app (piano, passo 3): elenco per giorno, lettura, preferenze.
 

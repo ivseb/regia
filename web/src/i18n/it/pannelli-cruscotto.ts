@@ -1,4 +1,4 @@
-// Cruscotto DevSecOps e stato delle installazioni (pages/devsecops/Cruscotto.tsx, StatoInstallazioni.tsx).
+// Cruscotto DevSecOps e stato delle installazioni (pages/devsecops/Dashboard.tsx, InstallationsStatus.tsx).
 import type { Source } from "../types";
 
 export default {

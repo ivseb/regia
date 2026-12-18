@@ -8,7 +8,7 @@ import { modulesApi, type ModuleKey } from "../modules";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { ModuloCompiti } from "./ChiFaCosa";
+import { ModuloCompiti } from "./WhoDoesWhat";
 
 export function ModulesConfig() {
   const t = useT();

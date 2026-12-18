@@ -1,4 +1,4 @@
-// Field locks by stage (internal/engine/fields_blocks.go, pages/Blocchi.tsx).
+// Field locks by stage (internal/engine/fields_blocks.go, pages/Blocks.tsx).
 import type { Translation } from "../types";
 import type it from "../it/blocchi";
 

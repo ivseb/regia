@@ -14,7 +14,7 @@ Un modello di change standard dice, una volta per tutte, quando un change si pu√
 - Rotte in `internal/api/cab.go` (`cabInit`): `GET|POST /api/v1/change-models`, `POST /change-models/preview`, `GET|PATCH /change-models/{ref}`, `POST /change-models/{ref}/revocation`. Passare da una fase all'altra usa le transizioni generiche degli elementi.
 - Collegamenti: `change.Service.ConnectModels` imposta `change.ModelCheck` (fatto `modello_standard_valido`); `risk.UseChangeModels` fa arrivare qui i collegamenti tra incidente e change.
 - Migrazioni: `0324_modelli_change_standard.sql` (tabella `ext_change_model`), `0326_approvazione_modello_change.sql`, `0424_cab_revisioni.sql`.
-- Web: `web/src/pages/cab/ModelliStandard.tsx`, client `web/src/cabApi.ts`; rotta `/configurazione/change/modelli`. Testi: `web/src/i18n/{it,en}/cab-modelli.ts`.
+- Web: `web/src/pages/cab/StandardModels.tsx`, client `web/src/cabApi.ts`; rotta `/configurazione/change/modelli`. Testi: `web/src/i18n/{it,en}/cab-modelli.ts`.
 
 ## Modello
 - **Elemento:** tipo `change_model` (estensione `ext_change_model`, modulo `grc`), spazio `CAB`, prefisso chiavi `MCS` (MCS-1‚Ä¶).
@@ -41,4 +41,4 @@ Un modello di change standard dice, una volta per tutte, quando un change si pu√
 
 ## Prove
 - Integrazione: `internal/itest/change_templates_test.go`, `change_templates_real_test.go` (e `change_authorized_test.go` per la via `standard`).
-- Browser: `web/e2e/delivery/cab.spec.ts`, `cab-indipendente.spec.ts`; `web/e2e/delivery/change.spec.ts`.
+- Browser: `web/e2e/delivery/cab.spec.ts`, `cab-independent.spec.ts`; `web/e2e/delivery/change.spec.ts`.

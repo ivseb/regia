@@ -1,5 +1,5 @@
-// Vulnerabilities, step 4: operations outside production (pages/vulnerabilita/Operazioni.tsx and
-// AzioniConsentite.tsx; internal/modules/devsecops/ops.go and opsview.go).
+// Vulnerabilities, step 4: operations outside production (pages/vulnerabilities/Operations.tsx and
+// AllowedActions.tsx; internal/modules/devsecops/ops.go and opsview.go).
 import type { Source } from "../types";
 
 export default {

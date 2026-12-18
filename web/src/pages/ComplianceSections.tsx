@@ -26,7 +26,7 @@ import { RequirementRows, type ReqRow } from "./RequirementPicker";
 import { tr, type Key } from "../i18n/core";
 import { ApiError, collab, orgApi } from "../api";
 import { ControlScopes } from "./ControlScopes";
-import { ModificaEvidenza } from "./EvidenzaModifica";
+import { ModificaEvidenza } from "./EvidenceEdit";
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (

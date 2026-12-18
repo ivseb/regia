@@ -26,13 +26,13 @@ import {
   useReadOnlyReason,
   useSaveField,
 } from "../fields";
-import { hasDataElsewhere } from "./CampiAltrove";
-import { CosaSiChiede, senzaCosaSiChiede } from "./CosaSiChiede";
+import { hasDataElsewhere } from "./FieldsElsewhere";
+import { WhatIsAsked, senzaCosaSiChiede } from "./WhatIsAsked";
 import { Markdown } from "../markdown";
 import { EntitySelect, Select } from "../select";
 import type { Key } from "../i18n/core";
-import { ConfidentialLabel } from "../riservatezza";
-import { ConfidentialSide } from "./Riservatezza";
+import { ConfidentialLabel } from "../confidentiality";
+import { ConfidentialSide } from "./Confidentiality";
 import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading, mainPath, useInvioUnico } from "../ui";
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
@@ -46,35 +46,35 @@ import {
   fieldNamesOf,
   useRefreshElement,
 } from "./ElementSections";
-import { gruppoDi, raggruppa } from "./schedeGruppi";
-import { Transitions, backLine, vaInAltro } from "./Passaggi";
-import type { Passaggio } from "../indietroApi";
-import { CorreggiFaseFatto, CorreggiFasePanel } from "./CorreggiFase";
-import { useCorreggiDaBlocco } from "./Blocchi";
-import { REMEDY_EVENT, announceRemedy, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Rimedio";
-import { ProposteProcesso } from "./ProposteProcesso";
-import { ChiediRitiro } from "./ChiediRitiro";
-import { ProponiComitato, useProposteComitato } from "./ProponiComitato";
-import { ChiediChiarimento, useChiarimenti } from "./ChiediChiarimento";
-import { indietroApi } from "../indietroApi";
+import { gruppoDi, raggruppa } from "./tabGroups";
+import { Transitions, backLine, vaInAltro } from "./Transitions";
+import type { Passaggio } from "../goBackApi";
+import { CorreggiFaseFatto, CorreggiFasePanel } from "./FixRequestStage";
+import { useCorreggiDaBlocco } from "./Blocks";
+import { REMEDY_EVENT, announceRemedy, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Remedy";
+import { ProcessProposals } from "./ProcessProposals";
+import { AskWithdrawal } from "./AskWithdrawal";
+import { ProposeCommittee, useProposteComitato } from "./ProposeCommittee";
+import { AskClarification, useChiarimenti } from "./AskClarification";
+import { indietroApi } from "../goBackApi";
 import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { Evaluation } from "./Evaluation";
 import { IncidentBand } from "./IncidentBand";
-import { adminApproval, yourApproval } from "./DecidiPasso";
+import { adminApproval, yourApproval } from "./DecideStep";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
-import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "./LavoroGestibile";
-import { roleKeys, ruoliApi } from "../ruoliApi";
-import { Benefici } from "./Benefici";
-import { CriteriInVista, RegistraOre } from "./LavoroInVista";
+import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "./ManageableWork";
+import { roleKeys, ruoliApi } from "../rolesApi";
+import { Benefits } from "./Benefits";
+import { CriteriInVista, RegistraOre } from "./DeveloperWork";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile.
 import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda: richiesta «decisione prima» e applicazione 360.
-import { Application360, RequestSummaryTab } from "./Scheda";
-import { PercorsoPanel } from "./Percorso";
+import { Application360, RequestSummaryTab } from "./Summary";
+import { PercorsoPanel } from "./RequestPath";
 // Knowledge (piano, passo 19): documenti collegati; le pagine si aprono nella vista dei documenti.
 import { LinkedDocuments } from "./KnowledgeSections";
 import { Navigate } from "@tanstack/react-router";
@@ -82,17 +82,17 @@ import { ago } from "../ui";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { useTypeNames, useWorkTypes } from "../typesApi";
-import { FaseChip } from "../faseChip";
-import { FaseProgetto } from "./progetti/FaseProgetto";
-import { LavoroAree } from "./progetti/LavoroAree";
-import { PartiFerme, usePartiFerme } from "./progetti/PartiFerme";
+import { StageChip } from "../stageChip";
+import { ProjectStage } from "./projects/ProjectStage";
+import { AreasWork } from "./projects/AreasWork";
+import { StalledParts, usePartiFerme } from "./projects/StalledParts";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
 // Vista breve della richiesta e del progetto per chi non pianifica.
-import { BRIEF_TYPES, BriefSwitch, useBriefPref } from "./VistaBreveScelta";
-import { Altro } from "../pulizia";
-const RequestBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.RequestBrief })));
-const ProjectBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.ProjectBrief })));
+import { BRIEF_TYPES, BriefSwitch, useBriefPref } from "./BriefViewChoice";
+import { Altro } from "../tidy";
+const RequestBrief = lazy(() => import("./BriefView").then((m) => ({ default: m.RequestBrief })));
+const ProjectBrief = lazy(() => import("./BriefView").then((m) => ({ default: m.ProjectBrief })));
 
 type T = ReturnType<typeof useT>;
 
@@ -100,30 +100,24 @@ const ReviewsSection = lazy(() => import("./ReviewsSection"));
 // Assistente nella scheda: si carica solo con l'AI accesa e le funzioni pronte.
 const WikiAdd = lazy(() => import("./WikiAdd").then((m) => ({ default: m.WikiAdd })));
 const CardAssistant = lazy(() => import("./CardAssistant").then((m) => ({ default: m.CardAssistant })));
-const CodiceSection = lazy(() => import("./CodiceSection"));
+const CodeSection = lazy(() => import("./CodeSection"));
 // Status report della richiesta (piano, passo 13): scheda «Stato», caricata alla prima apertura.
 const StatusReportsTab = lazy(() => import("./StatusReports").then((m) => ({ default: m.StatusReportsTab })));
 
 // Requisiti, verifica e deroghe: si caricano alla prima apertura.
 const RequirementsSection = lazy(() => import("./Requirements"));
-const ProjectRequirements = lazy(() => import("./progetti/RequisitiProgetto"));
-const TestSicurezzaBody = lazy(() =>
-  import("./sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaBody })),
-);
+const ProjectRequirements = lazy(() => import("./projects/ProjectRequirements"));
+const TestSicurezzaBody = lazy(() => import("./security/SecurityTest").then((m) => ({ default: m.TestSicurezzaBody })));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
-const RiunitaIn = lazy(() => import("./devsecops/RiunisciProdotto").then((m) => ({ default: m.RiunitaIn })));
-const SchedaTerzeParti = lazy(() =>
-  import("./devsecops/SchedaTerzeParti").then((m) => ({ default: m.SchedaTerzeParti })),
-);
-const ContestoApplicazione = lazy(() =>
-  import("./ContestoApplicazione").then((m) => ({ default: m.ContestoApplicazione })),
-);
+const RiunitaIn = lazy(() => import("./devsecops/GatherProduct").then((m) => ({ default: m.RiunitaIn })));
+const ThirdPartiesTab = lazy(() => import("./devsecops/ThirdPartiesTab").then((m) => ({ default: m.ThirdPartiesTab })));
+const ApplicationContext = lazy(() => import("./ApplicationContext").then((m) => ({ default: m.ApplicationContext })));
 const EaSection = lazy(() => import("./ea/EaSection").then((m) => ({ default: m.EaSection })));
 // Continuità operativa: «Impatto nel tempo» della BIA ed «Esito» del test di resilienza.
-const BiaSection = lazy(() => import("./continuita/BiaSection").then((m) => ({ default: m.BiaSection })));
-const TestSection = lazy(() => import("./continuita/TestSection").then((m) => ({ default: m.TestSection })));
+const BiaSection = lazy(() => import("./continuity/BiaSection").then((m) => ({ default: m.BiaSection })));
+const TestSection = lazy(() => import("./continuity/TestSection").then((m) => ({ default: m.TestSection })));
 // Rischi, incidenti e fornitori ICT (piano, passo 20).
 const GrcDetail = lazy(() => import("./RiskDetail"));
 const GRC_TYPES = ["risk", "incident", "ict_provider"];
@@ -144,7 +138,7 @@ const ServiceNowAppSection = lazy(() =>
 const SonarAppSection = lazy(() => import("./SonarQuality").then((m) => ({ default: m.SonarAppSection })));
 
 // Eliminare un elemento di catalogo senza storia.
-const EliminaElemento = lazy(() => import("./EliminaElemento"));
+const DeleteItem = lazy(() => import("./DeleteItem"));
 const DELETABLE_TYPES = ["application", "logical_asset", "risk", "ict_provider", "control"];
 
 // Conformità (piano, passo 20): sezioni del controllo, dell'evidenza, dell'applicazione e del requisito.
@@ -161,7 +155,7 @@ import {
   PrenotazioniElemento,
   useNumeroPrenotazioni,
   usePortaAComitato,
-} from "./agenda/AgendaElemento";
+} from "./agenda/ItemAgenda";
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
 const ChangeGuide = lazy(() => import("./change/DeliveryGuide").then((m) => ({ default: m.ChangeGuide })));
@@ -169,28 +163,28 @@ const ChangeSection = lazy(() => import("./change/ChangeSection").then((m) => ({
 const CaseFactsSide = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseFactsSide })));
 const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ default: m.CaseSection })));
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
-const TraceabilityTab = lazy(() => import("./test/Accettazione").then((m) => ({ default: m.TraceabilityTab })));
+const TraceabilityTab = lazy(() => import("./test/Acceptance").then((m) => ({ default: m.TraceabilityTab })));
 const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
 // Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story», docs/sviluppo/ai.md).
 const AiStoryProposals = lazy(() => import("./AiStoryProposals").then((m) => ({ default: m.AiStoryProposals })));
 
 // Progetti: Panoramica del PM, Piano, Work package e Milestone del
 // progetto; «Dettagli» delle voci di piano; il progetto della richiesta nella scheda «Piano».
-const ProjectOverview = lazy(() => import("./progetti/ProjectOverview").then((m) => ({ default: m.ProjectOverview })));
-const ProgramOverview = lazy(() => import("./progetti/ProgramOverview").then((m) => ({ default: m.ProgramOverview })));
-const ProjectPlanTab = lazy(() => import("./progetti/ProjectPlan").then((m) => ({ default: m.ProjectPlanTab })));
-const WorkPackagesTab = lazy(() => import("./progetti/ProjectTables").then((m) => ({ default: m.WorkPackagesTab })));
-const MilestonesTab = lazy(() => import("./progetti/ProjectTables").then((m) => ({ default: m.MilestonesTab })));
-const PlanItemPanel = lazy(() => import("./progetti/PlanItemPanel").then((m) => ({ default: m.PlanItemPanel })));
+const ProjectOverview = lazy(() => import("./projects/ProjectOverview").then((m) => ({ default: m.ProjectOverview })));
+const ProgramOverview = lazy(() => import("./projects/ProgramOverview").then((m) => ({ default: m.ProgramOverview })));
+const ProjectPlanTab = lazy(() => import("./projects/ProjectPlan").then((m) => ({ default: m.ProjectPlanTab })));
+const WorkPackagesTab = lazy(() => import("./projects/ProjectTables").then((m) => ({ default: m.WorkPackagesTab })));
+const MilestonesTab = lazy(() => import("./projects/ProjectTables").then((m) => ({ default: m.MilestonesTab })));
+const PlanItemPanel = lazy(() => import("./projects/PlanItemPanel").then((m) => ({ default: m.PlanItemPanel })));
 const RequestProjectBanner = lazy(() =>
-  import("./progetti/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
+  import("./projects/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
 );
-const WorkDoneNow = lazy(() => import("./LavoroFinito").then((m) => ({ default: m.WorkDoneNow })));
+const WorkDoneNow = lazy(() => import("./WorkDone").then((m) => ({ default: m.WorkDoneNow })));
 const ApplicationProjects = lazy(() =>
-  import("./progetti/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })),
+  import("./projects/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })),
 );
 const ProjectDocuments = lazy(() =>
-  import("./progetti/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })),
+  import("./projects/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })),
 );
 const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 
@@ -498,7 +492,7 @@ export function ElementPage({
             {/* la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
             {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
-            {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
+            {req && active === "sintesi" && !decideHere && <WhatIsAsked detail={d} />}
             {(req || d.element.type === "impact") && (
               <PercorsoPanel
                 refKey={d.element.key || d.element.id}
@@ -517,7 +511,7 @@ export function ElementPage({
             {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
             {moduleOn(me.data, "work") && <RegistraOre detail={d} />}
             {active !== "sintesi" && !req && !project && <Description detail={d} />}
-            {req && active === "sintesi" && <Benefici key={d.element.id} detail={d} />}
+            {req && active === "sintesi" && <Benefits key={d.element.id} detail={d} />}
             <CriteriInVista detail={d} />
             {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
@@ -540,14 +534,14 @@ export function ElementPage({
               className="flex min-w-0 flex-col gap-6"
             >
               {project && active === "panoramica" && (
-                <LavoroAree key={d.element.id} refKey={d.element.key || d.element.id} />
+                <AreasWork key={d.element.id} refKey={d.element.key || d.element.id} />
               )}
               {project && active === "panoramica" && <Description detail={d} clamp />}
               <TabBody detail={d} tab={active} onTab={onTab} />
             </div>
             {active === "sintesi" &&
               (!req || decideHere) &&
-              (req ? <CosaSiChiede detail={d} /> : <Description detail={d} />)}
+              (req ? <WhatIsAsked detail={d} /> : <Description detail={d} />)}
           </div>
         </div>
       </article>
@@ -668,7 +662,7 @@ function Header({
   const chiarimenti = useChiarimenti(detail);
   const proposte = useProposteComitato(detail);
   const [corrected, setCorrected] = useState<string | null>(null);
-  // La fase proposta quando la correzione si apre da un campo bloccato (Blocchi.tsx).
+  // La fase proposta quando la correzione si apre da un campo bloccato (Blocks.tsx).
   const [correctTo, setCorrectTo] = useState<string | undefined>(undefined);
   const c = correction.data;
   const openCorrection = (to?: string) => {
@@ -817,7 +811,7 @@ function Header({
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
           {/* nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
           {el.type === "project" ? (
-            <FaseProgetto
+            <ProjectStage
               highlighted={gateFirst ? held?.phase : undefined}
               refKey={key}
               onPlan={() => onTab("piano")}
@@ -834,7 +828,7 @@ function Header({
             {obbligo}
             <span>
               {el.type === "project" ? t("progetti.head.state") : t("lavoro.elementpage.currentStage")}{" "}
-              <FaseChip states={detail.phases} current={el.state} bare />
+              <StageChip states={detail.phases} current={el.state} bare />
             </span>
             {detail.process && (
               <span>
@@ -847,7 +841,7 @@ function Header({
       )}
       {/* Parti ferme a un cancello di fase: chi coordina lo legge qui, col passo che le sblocca. */}
       {held && (
-        <PartiFerme
+        <StalledParts
           data={held}
           refKey={key}
           onPlan={
@@ -869,13 +863,13 @@ function Header({
         exits={exits}
         menuPick={pick}
       />
-      {detail.process && <ProposteProcesso refKey={key} phase={el.state} />}
-      <ChiediRitiro detail={detail} />
+      {detail.process && <ProcessProposals refKey={key} phase={el.state} />}
+      <AskWithdrawal detail={detail} />
       {workAction && (
         <WorkActionPanel key={workAction} detail={detail} action={workAction} onClose={() => setWorkAction(null)} />
       )}
-      <ChiediChiarimento detail={detail} open={asking} setOpen={setAsking} />
-      <ProponiComitato detail={detail} open={proposing} setOpen={setProposing} />
+      <AskClarification detail={detail} open={asking} setOpen={setAsking} />
+      <ProposeCommittee detail={detail} open={proposing} setOpen={setProposing} />
       {porta.eligible && (
         <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvazioni")} />
       )}
@@ -1418,7 +1412,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             moduleOn(me.data, "devsecops") &&
             canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
               <Suspense fallback={<Loading className="text-muted" />}>
-                <SchedaTerzeParti refKey={key} title={el.title} />
+                <ThirdPartiesTab refKey={key} title={el.title} />
               </Suspense>
             )}
           <Application360 detail={detail} onTab={onTab} />
@@ -1482,7 +1476,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {detail.impact && <ImpactFacts impact={detail.impact} onDone={refresh} />}
           {detail.application && (
             <Suspense fallback={null}>
-              <ContestoApplicazione app={detail.application} />
+              <ApplicationContext app={detail.application} />
             </Suspense>
           )}
           {(el.type === "application" || el.type === "logical_asset" || el.type === "capability") && (
@@ -1851,7 +1845,7 @@ function SideSection({
 }
 
 /**
- * «Compila il campo» (Rimedio.tsx): ogni campo del pannello Campi è marcato data-rimedio="field:<chiave>".
+ * «Compila il campo» (Remedy.tsx): ogni campo del pannello Campi è marcato data-rimedio="field:<chiave>".
  * Il rimedio non cambia scheda: porta in vista il campo, nella colonna di destra, e ne apre l'editor.
  */
 function useFieldRemedy() {
@@ -2001,7 +1995,7 @@ function Sidebar({
       />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>
-        <CodiceSection refKey={key} open={false} />
+        <CodeSection refKey={key} open={false} />
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
       {moduleOn(access, "work") && <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />}
@@ -2018,7 +2012,7 @@ function Sidebar({
       {/* Elementi di catalogo senza storia: si eliminano. */}
       {DELETABLE_TYPES.includes(el.type) && (
         <Suspense fallback={null}>
-          <EliminaElemento refKey={key} />
+          <DeleteItem refKey={key} />
         </Suspense>
       )}
     </>

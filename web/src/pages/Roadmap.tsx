@@ -9,12 +9,12 @@ import { DRIVERS, ErrorNote, SectionTitle, date } from "../ui";
 import { fmtDate } from "../i18n/format";
 import { useT } from "../i18n/react";
 import { Markers, NonWorkdays, PX_PER_DAY, TimeHeader, ZoomSwitch, useNarrow, type Zoom } from "./timeline";
-import { phaseTint } from "../tinte";
+import { phaseTint } from "../tints";
 import { crumbs } from "../crumbs";
 import { moduleOn } from "../modules";
 import { projectKeys, projectsApi } from "../projectsApi";
 // La roadmap dei progetti sta con il programma: si carica a parte, come la sua pagina.
-const ProjectsRoadmap = lazy(() => import("./progetti/ProgramOverview").then((m) => ({ default: m.Roadmap })));
+const ProjectsRoadmap = lazy(() => import("./projects/ProgramOverview").then((m) => ({ default: m.Roadmap })));
 
 // Roadmap di portafoglio: ogni richiesta è una barra sulla sua finestra (l'inviluppo dei
 // suoi impatti pianificati, o la finestra impostata a mano). Dentro la barra i segmenti

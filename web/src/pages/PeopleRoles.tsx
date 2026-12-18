@@ -17,7 +17,7 @@ import { workApi } from "../workApi";
 import { useCanWrite } from "../fields";
 import { projectKeys } from "../projectsApi";
 import { useRefreshElement } from "./ElementSections";
-import { takeRemedy } from "./Rimedio";
+import { takeRemedy } from "./Remedy";
 import {
   OPEN_ROLE_EVENT,
   missingRoles,
@@ -27,7 +27,7 @@ import {
   type ElementRoles,
   type RoleHolder,
   type RoleSlot,
-} from "../ruoliApi";
+} from "../rolesApi";
 
 type T = ReturnType<typeof useT>;
 
@@ -68,7 +68,7 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
     return () => window.removeEventListener(OPEN_ROLE_EVENT, open);
   }, []);
 
-  // «Assegna Sponsor» premuto su un'altra pagina (la finanza, ErroreInvio.tsx): si arriva qui con il ruolo da aprire.
+  // «Assegna Sponsor» premuto su un'altra pagina (la finanza, SubmitError.tsx): si arriva qui con il ruolo da aprire.
   const loaded = !!q.data;
   useEffect(() => {
     const asked = loaded ? takeRemedy("roles")?.target : undefined;

@@ -7,7 +7,7 @@ import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CampagnaFascia } from "./campagne/Fascia";
+import { CampagnaFascia } from "./campaigns/CampaignBanner";
 import { ApiError, api } from "../api";
 import { defaultsOf, payloadOf } from "../fields";
 import { Markdown } from "../markdown";
@@ -42,15 +42,22 @@ import {
   useStepTitle,
   type Form,
 } from "./PortalForm";
-import { DraftFiles } from "./PortalAllegati";
+import { DraftFiles } from "./PortalAttachments";
 import { useT } from "../i18n/react";
-import { currentPhase } from "./progetti/faseCorrente";
-import { prioritaPortale } from "./portalPriorita";
-import { DaDecidereHome, DaDecidereRichiesta, useDaDecidere } from "./PortalDecisioni";
-import { PortalRitornoDecisione } from "./PortalRitornoDecisione";
-import { PortalProgetto } from "./PortalProgetto";
-import { DocumentiDaScrivere } from "./PortalDocumenti";
-import { CorrectionBox, DocsToDo, FromRegia, OpenQuestions, QuestionHistory, ReturnReply } from "./PortalChiarimenti";
+import { currentPhase } from "./projects/currentStage";
+import { prioritaPortale } from "./portalPriority";
+import { DaDecidereHome, DaDecidereRichiesta, useDaDecidere } from "./PortalDecisions";
+import { PortalSendbackDecision } from "./PortalSendbackDecision";
+import { PortalProjectView } from "./PortalProjectView";
+import { DocumentiDaScrivere } from "./PortalDocuments";
+import {
+  CorrectionBox,
+  DocsToDo,
+  FromRegia,
+  OpenQuestions,
+  QuestionHistory,
+  ReturnReply,
+} from "./PortalClarifications";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
   return (
@@ -1427,7 +1434,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           <DaDecidereRichiesta refKey={r.key} />
           <OpenQuestions r={r} />
           {focus === "documenti" && <DocsToDo asks={r.asks} />}
-          <PortalRitornoDecisione refKey={r.key} ended={ended} />
+          <PortalSendbackDecision refKey={r.key} ended={ended} />
           {r.returned && !ended && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("lavoro.portal.status")}>
             <SectionTitle>{t("lavoro.portal.status")}</SectionTitle>
@@ -1681,7 +1688,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
               />
             )}
           </section>
-          <PortalProgetto r={r} />
+          <PortalProjectView r={r} />
           {focus !== "documenti" && <DocsToDo asks={r.asks} />}
           <QuestionHistory items={r.clarifications} />
           {r.description && (

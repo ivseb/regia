@@ -1,6 +1,6 @@
 // Visita guidata «La storia di una richiesta» (docs/sviluppo/visita-guidata.md): lo stato è qui,
 // piccolo e caricato subito, così qualunque punto dell'app la può avviare; il fumetto e i dati
-// dell'esempio stanno in pages/VisitaGuidata.tsx, caricato solo quando la visita è aperta.
+// dell'esempio stanno in pages/GuidedTour.tsx, caricato solo quando la visita è aperta.
 // Il passo si ricorda per la scheda del browser (sessionStorage): un ricaricamento non la perde.
 import { useSyncExternalStore } from "react";
 

@@ -67,5 +67,5 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 ## Prove
 
 - `internal/itest/project_assessments_test.go`: apply-model due volte, versione precedente conservata, audit di sistema, «Quando si apre», validazione dell'ambito, regola del work package (security solo sull'applicazione critica), apertura a mano sul progetto, scheda della valutazione, cancello del work package e del progetto.
-- `web/e2e/demand/valutazioni-progetto.spec.ts`: organizzazione nuova, modello dal primo avvio, regola sul work package, cancello del progetto, 375 px con axe.
+- `web/e2e/demand/project-assessments.spec.ts`: organizzazione nuova, modello dal primo avvio, regola sul work package, cancello del progetto, 375 px con axe.
 - Organizzazioni di prova: `classica` nel seed (`scripts/dev-seed.sh`) resta sul modello classico; `scripts/dev-demo-lean.sh <url> <slug>` crea pochi dati in un'organizzazione portata al modello snello.

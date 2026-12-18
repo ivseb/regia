@@ -8,7 +8,7 @@ import { COLOR_DOT } from "../fields";
 import { useT } from "../i18n/react";
 import { loc } from "../i18n/format";
 import { useTypeNames } from "../typesApi";
-import { initials, personTint, typeTint } from "../tinte";
+import { initials, personTint, typeTint } from "../tints";
 import { TYPE_MARK, fmtMinutes, lastSpace, rememberSpace, workApi, type Option } from "../workApi";
 
 /**

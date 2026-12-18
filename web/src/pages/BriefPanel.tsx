@@ -1,7 +1,7 @@
 import { AiMark } from "../AiMark";
 import { GenerationProgress, useBriefGeneration, type Output } from "./BriefGeneration";
 import { BriefScan } from "./BriefScan";
-import { ProjectImport } from "./progetti/ProjectImport";
+import { ProjectImport } from "./projects/ProjectImport";
 import { Select } from "../select";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";

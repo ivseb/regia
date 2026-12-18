@@ -33,7 +33,7 @@ Il workflow si controlla con `go run github.com/rhysd/actionlint/cmd/actionlint@
 make e2e                                 # ricompila frontend e binario, poi esegue tutti i test
 # oppure a mano: make web build && cd web && pnpm e2e
 cd web && pnpm e2e                       # tutti i test (circa 15 minuti), con il binario già compilato
-pnpm e2e e2e/lavoro/board.spec.ts                # un solo file
+pnpm e2e e2e/work/board.spec.ts                # un solo file
 pnpm e2e --grep-invert @leggibilita --shard=1/4  # primo job funzionale della CI
 pnpm e2e:readability                      # leggibilità su tutti i moduli
 pnpm e2e --headed --workers=1             # per guardarli
@@ -67,10 +67,10 @@ Risultati e correzioni del primo benchmark: [benchmark.md](../benchmark.md). Dop
 
 Dalla radice del progetto esegui `make web build` e poi `cd web && pnpm e2e:readability`. Per riprodurre la CI usa `E2E_CHANNEL=chromium` dopo aver installato il browser con `pnpm exec playwright install chromium`.
 
-- `e2e/pagine.ts` legge i percorsi statici del router, inclusi quelli di `eaPage`. Esclude i rimandi e il consenso OAuth, che richiede parametri specifici. Per una nuova pagina parametrica o un pannello aperto aggiungi un caso in `e2e/leggibilita.spec.ts` con dati del seed e un utente abilitato. Una prova confronta le pagine operative con i moduli attivi nel tenant demo.
+- `e2e/pages.ts` legge i percorsi statici del router, inclusi quelli di `eaPage`. Esclude i rimandi e il consenso OAuth, che richiede parametri specifici. Per una nuova pagina parametrica o un pannello aperto aggiungi un caso in `e2e/readability.spec.ts` con dati del seed e un utente abilitato. Una prova confronta le pagine operative con i moduli attivi nel tenant demo.
 - Ogni vista viene misurata a 1474×900, 1366×768, 1280×800, 1024×768, 790×1024, 768×1024, 390×844 e 350×700 pixel. A 768 appare la navigazione laterale. La prova attende il titolo, la rete, i font e il ridisegno, poi verifica lo scorrimento orizzontale della pagina e i testi compressi su righe molto corte. Tabelle e Gantt possono scorrere localmente.
 - Se il difetto persiste alla seconda misura, il job fallisce. In Actions scarica `playwright-report-leggibilita` e apri il rapporto HTML. Nel test della pagina trovi lo screenshot per ogni larghezza interessata e `leggibilita.json` con percorso, utente, testo, larghezza e righe. Le evidenze restano disponibili sette giorni.
-- Il controllo misura geometria e ritorni a capo. La valutazione del contenuto e degli stati interattivi richiede anche una verifica manuale. Per esplorare menu e controlli usa `CONTROLLO_VISIVO=1 pnpm exec playwright test e2e/controllo-visivo.spec.ts`.
+- Il controllo misura geometria e ritorni a capo. La valutazione del contenuto e degli stati interattivi richiede anche una verifica manuale. Per esplorare menu e controlli usa `CONTROLLO_VISIVO=1 pnpm exec playwright test e2e/visual-check.spec.ts`.
 
 ## Volumi su database isolato
 
@@ -79,11 +79,11 @@ Il job **Volumi · percorsi critici** di `e2e.yml` usa il vero frontend e un dat
 ```sh
 make web build
 cd web
-E2E_CHANNEL=chromium E2E_VOLUME=1 pnpm e2e e2e/volumi.spec.ts --workers=1 --retries=0
+E2E_CHANNEL=chromium E2E_VOLUME=1 pnpm e2e e2e/volumes.spec.ts --workers=1 --retries=0
 ```
 
 Con `E2E_VOLUME=1` il setup rifiuta `E2E_URL` ed `E2E_DATA`. Il percorso riservato, il socket locale, il profilo PostgreSQL dei test e il nome della demo sono verificati prima di caricare i dati sintetici. Il setup rimuove il database dopo la prova.
 
 Il campione aggiunge 3.000 anagrafiche, 500 applicazioni, 800 capability, 10.000 legami, 3.000 servizi, 30.000 change, 5.000 versioni fra piani e storico, 1.500 progetti, 20.000 richieste, 150.000 storie, 50.000 pagine, 100.000 segnalazioni e 254 decisioni per una stessa consegna. Il test del gate controlla che la cronologia venga richiesta solo quando la si apre e che siano raggiungibili le ultime tre decisioni. Quello di configurazione cerca un change oltre la prima pagina e verifica il ritorno all’inizio dopo un cambio del filtro. I controlli misurano il numero di elementi della pagina e la durata di apertura, verificano la leggibilità a tre larghezze e cercano record oltre la prima pagina. Si confrontano anche i conteggi della scheda e del cruscotto. I tempi dipendono dal runner. Il profilo serve a rilevare regressioni con archivi ampi e non stima la concorrenza sostenibile in produzione.
 
-Il test funzionale `scala-rilasci.spec.ts` usa la demo ordinaria. Verifica una stessa richiesta come autore, responsabile applicativo e amministratore prima e dopo la decisione.
+Il test funzionale `change-views-by-role.spec.ts` usa la demo ordinaria. Verifica una stessa richiesta come autore, responsabile applicativo e amministratore prima e dopo la decisione.

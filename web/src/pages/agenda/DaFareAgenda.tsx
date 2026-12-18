@@ -4,8 +4,8 @@
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import type { AgendaTodo } from "../../agendaApi";
-import { Card, Chip, Section } from "../DaFareParti";
-import { dayOf } from "./parti";
+import { Card, Chip, Section } from "../TodoParts";
+import { dayOf } from "./parts";
 
 export const AGENDA_ID = "da-fare-agenda";
 

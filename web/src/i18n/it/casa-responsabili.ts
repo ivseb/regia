@@ -1,4 +1,4 @@
-// Voci dell'indice «Configurazione» e della ricerca ⌘K per i responsabili della configurazione (casa/indice.ts).
+// Voci dell'indice «Configurazione» e della ricerca ⌘K per i responsabili della configurazione (casa/configIndex.ts).
 import type { Source } from "../types";
 
 export default {

@@ -24,7 +24,7 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 - Calendario in `internal/api/change_calendar.go`: `GET /changes/calendar?from&to` e `/change-blackouts` (elenco, crea, modifica, elimina). La costruzione sta in `devsecops.ChangeCalendar`.
 - Il resto (fasi, campi, ruoli, commenti, approvazioni) passa dalle rotte generiche degli elementi.
 - Migrazioni: `0320_change_autorizzato.sql` (autorizzazione sull'anagrafica `changes`), `0321_change_verifiche.sql`, `0322_change_impostazioni.sql`, `0327_change_blackouts.sql`, `0438_perimetro_change.sql` (perimetro), più `0324`/`0326` per i modelli. L'anagrafica `changes` nasce in `0024_devsecops.sql`.
-- Web: `web/src/pages/change/` (`ChangeSection`, `NuovoChange`, `FinestraEPiano`, `ElencoVerifiche`, `ApplicazioniDelChange`, `PianificaDalChange`, `ScopePanel`, `ChangeRegister`), `web/src/pages/ChangeCalendario.tsx`, `CertificazioneChange.tsx`; client `web/src/changeApi.ts` e `calendarioChangeApi.ts`.
+- Web: `web/src/pages/change/` (`ChangeSection`, `NuovoChange`, `FinestraEPiano`, `ElencoVerifiche`, `ApplicazioniDelChange`, `PianificaDalChange`, `ScopePanel`, `ChangeRegister`), `web/src/pages/ChangeCalendar.tsx`, `ChangeCertification.tsx`; client `web/src/changeApi.ts` e `changeCalendarApi.ts`.
 - Testi: `web/src/i18n/{it,en}/change-*.ts`, `calendario-change.ts`, `gate-change.ts`.
 
 ## Modello
@@ -56,4 +56,4 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 
 ## Prove
 - Integrazione (`internal/itest`): `change_test.go`, `change_authorized_test.go`, `change_scope_test.go`, `change_window_test.go`, `change_manageable_test.go`, `change_release_manager_test.go`, `change_calendar_test.go`, `change_templates_test.go`, `change_templates_real_test.go`, `cab_independent_test.go`, `devsecops_link_change_test.go`.
-- Browser (`web/e2e/delivery`): `change.spec.ts`, `change-calendario.spec.ts`, `cab.spec.ts`, `cab-indipendente.spec.ts`, `rilasci-pianificati.spec.ts`.
+- Browser (`web/e2e/delivery`): `change.spec.ts`, `change-calendar.spec.ts`, `cab.spec.ts`, `cab-independent.spec.ts`, `planned-releases.spec.ts`.

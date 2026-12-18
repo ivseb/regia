@@ -1,5 +1,5 @@
 // "Edit the release" of an asset: replace the change and the request until no item is out
-// (pages/devsecops/RilascioAsset.tsx; server: devsecops/assetplans.go).
+// (pages/devsecops/AssetRelease.tsx; server: devsecops/assetplans.go).
 import type { Source } from "../types";
 
 export default {

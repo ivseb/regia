@@ -1,5 +1,5 @@
 // Regole pure delle campagne con ricette e di Renovate governato (DevSecOps, passo 5;
-// pages/vulnerabilita/Campagne.tsx, PoliticaRenovate.tsx, RenovateServizio.tsx): ordine e conteggio
+// pages/vulnerabilities/VulnCampaigns.tsx, RenovatePolicyEditor.tsx, RenovateService.tsx): ordine e conteggio
 // degli stati dei bersagli, percentuale, strada peggiore della ricetta, scadenza predefinita,
 // aggiornamenti da guardare prima e controllo della politica di Renovate.
 // Niente import: le prove (web/test/vulnCampaign.test.ts) le usano così come sono. Le chiamate

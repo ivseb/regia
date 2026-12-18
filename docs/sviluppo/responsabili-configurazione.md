@@ -77,9 +77,9 @@ Il percorso della richiesta restituisce `owners` (nomi dei responsabili del proc
 
 ## Interfaccia
 
-- **Responsabili** è una scheda di **Persone** (`pages/ResponsabiliConfig.tsx`): per area, l'elenco per oggetto e il modulo «Aggiungi un responsabile» con il selettore unico (`EntitySelect` per gruppi e persone, `OptionSelect` per oggetto e tipo).
-- **Le mie aree** in Impostazioni e la riga **Lo gestisce** (`pages/ResponsabiliUi.tsx`: `MyAreas`, `OwnerLine`, `ownerText`).
-- Il menu (`nav.ts`) e l'indice (`casa/indice.ts`, `Def.areas`) mostrano le voci anche a chi ha solo una delega. La regola pura è in `responsabiliModel.ts` (`managesAny`, `managesAll`, `myAreas`), senza chiamate di rete, così i test dell'indice girano da soli.
+- **Responsabili** è una scheda di **Persone** (`pages/OwnersConfig.tsx`): per area, l'elenco per oggetto e il modulo «Aggiungi un responsabile» con il selettore unico (`EntitySelect` per gruppi e persone, `OptionSelect` per oggetto e tipo).
+- **Le mie aree** in Impostazioni e la riga **Lo gestisce** (`pages/OwnersUi.tsx`: `MyAreas`, `OwnerLine`, `ownerText`).
+- Il menu (`nav.ts`) e l'indice (`casa/configIndex.ts`, `Def.areas`) mostrano le voci anche a chi ha solo una delega. La regola pura è in `ownersModel.ts` (`managesAny`, `managesAll`, `myAreas`), senza chiamate di rete, così i test dell'indice girano da soli.
 - «Chi approva» ha anche una pagina a sé, `/configurazione/chi-approva`, per chi gestisce un iter e non ha la pagina dei processi.
 - Gli elenchi disabilitano ciò che la persona non può cambiare: i processi non gestiti non hanno il link, i tipi e i modelli di altri team non hanno «Modifica», le voci del portale e gli organi usano il loro `can_edit`.
 - Testi in `responsabili.ts`, `casa-responsabili.ts` (indice) ed `errors-responsabili.ts`.
@@ -87,7 +87,7 @@ Il percorso della richiesta restituisce `owners` (nomi dei responsabili del proc
 ## Test
 
 - `internal/itest/owners_test.go` e `owners_approval_path_test.go`: un membro con solo `element.read` responsabile di un solo processo (modifica e pubblica quello, non apre né modifica gli altri, vede l'elenco con `can_edit`); responsabile tramite gruppo; responsabile di un team valutatore (modello e tipo del suo team sì, quelli dell'altro no); responsabile di un catalogo; responsabile di un iter («Chi approva» e riassegnazione); area DevSecOps; revoca; amministratore e `process.admin`.
-- `web/e2e/lavoro/responsabili.spec.ts`: l'amministratore assegna dalla pagina Persone, la persona usa l'area, l'amministratore toglie.
+- `web/e2e/work/owners.spec.ts`: l'amministratore assegna dalla pagina Persone, la persona usa l'area, l'amministratore toglie.
 
 ## Cosa resta fuori
 

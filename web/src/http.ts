@@ -1,5 +1,5 @@
 import type { ChangeEffects, Problem } from "./api";
-import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./ufficio";
+import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./byAdmin";
 import { errorText, tr } from "./i18n/core";
 import { withoutField } from "./errorDetail";
 

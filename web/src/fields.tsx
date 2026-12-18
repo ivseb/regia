@@ -15,8 +15,8 @@ import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel }
 import { useMe } from "./shell";
 import { EntitySelect, Select, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
-import { BloccoErrore, LockNote } from "./pages/Blocchi";
-import { CampiAltrove, hasDataElsewhere } from "./pages/CampiAltrove";
+import { BloccoErrore, LockNote } from "./pages/Blocks";
+import { FieldsElsewhere, hasDataElsewhere } from "./pages/FieldsElsewhere";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
 export const COLOR_DOT: Record<string, string> = {
@@ -988,7 +988,7 @@ export function CustomFields({
     // Rischio, incidente, controllo, BIA…: i dati stanno in una scheda, il pannello lo dice e ci porta.
     const ty = detail.element.type;
     if (only == null && hasDataElsewhere(ty))
-      return <CampiAltrove type={ty} refKey={detail.element.key || detail.element.id} />;
+      return <FieldsElsewhere type={ty} refKey={detail.element.key || detail.element.id} />;
     return <p className="m-0 text-[12.5px] text-muted">{tr("altro.fields.none")}</p>;
   }
   const groups = groupBySection(fields);
@@ -1016,7 +1016,7 @@ export function CustomFields({
                   <dt
                     id={`campo-vista-${f.key}`}
                     className="scroll-mt-24 border-b border-hair py-1.5 pr-2 text-muted"
-                    // «Compila il campo» (pages/Rimedio.tsx) porta qui e apre l'editor del campo.
+                    // «Compila il campo» (pages/Remedy.tsx) porta qui e apre l'editor del campo.
                     data-rimedio={only == null ? `field:${f.key}` : undefined}
                     data-mancante={only == null && missing ? "" : undefined}
                   >

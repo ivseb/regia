@@ -13,10 +13,10 @@ import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useInvioUnico } fro
 import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
 import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
-import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Rimedio";
-import { BloccoErrore, NeedNote } from "./Blocchi";
+import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Remedy";
+import { BloccoErrore, NeedNote } from "./Blocks";
 import { Markdown } from "../markdown";
-import { useAreeOrdine } from "./AreeOrdine";
+import { useAreeOrdine } from "./AreaOrder";
 
 // Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -118,7 +118,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       refresh();
     },
   });
-  // L'ordine di priorità delle aree: lo dà chi può modificarle, e in portafoglio è fermo come loro (AreeOrdine.tsx).
+  // L'ordine di priorità delle aree: lo dà chi può modificarle, e in portafoglio è fermo come loro (AreaOrder.tsx).
   const ordine = useAreeOrdine(key, an.data?.impacts ?? [], !!an.data?.can_edit && !detail.frozen);
   if (!an.data) return <ErrorNote error={an.error} />;
   // In portafoglio il perimetro è fermo (lo dice la testata): le aree toccate si leggono, la stima di ognuna resta sulla sua scheda.

@@ -1,10 +1,10 @@
 // Voci della barra laterale: dai permessi, dai moduli accesi del tenant e dal profilo di menu
 // (revisore) esce l'elenco delle sezioni. La palette ⌘K usa le stesse regole (modules.ts).
 import type { Me } from "./api";
-import { managesAny } from "./responsabiliModel";
+import { managesAny } from "./ownersModel";
 import { tr } from "./i18n/core";
 import { pathVisible } from "./modules";
-import { reads, seesRiskArea } from "./letture";
+import { reads, seesRiskArea } from "./reads";
 import { LISTS } from "./views/lists";
 import { newLabel } from "./typesApi";
 import type { IconKey, UiModule } from "./moduleIcon";
@@ -285,7 +285,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           { to: "/configurazione/indicatori", label: tr("indicatori.nav") },
           { to: "/configurazione/vulnerabilita", label: tr("shell.nav.vulnCfg") },
           { to: "/configurazione/devsecops/politica", label: tr("shell.nav.policy") },
-          // Fornitori delegati: applicazioni affidate con una data di fine (pages/fornitori/Gestione.tsx).
+          // Fornitori delegati: applicazioni affidate con una data di fine (pages/suppliers/Management.tsx).
           { to: "/configurazione/fornitori", label: tr("fornitori.nav") },
         ]
       : []),
@@ -365,7 +365,7 @@ const MENU_OUT = new Set(["/richieste/nuova", "/portale", "/progetti/nuovo", "/d
 const PORTFOLIO = ["/cabina", "/campagne", "/governance"];
 const FINANCE = ["/finanza", "/budget"];
 const CONFIG = ["/configurazione", "/processi"];
-/** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portafoglio-ui.tsx). */
+/** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portfolio-ui.tsx). */
 export const DEVSECOPS_TABS = [
   "/devsecops",
   "/devsecops/cruscotto",

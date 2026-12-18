@@ -1,14 +1,14 @@
 // Configurazione → Portale: il catalogo delle voci, l'editor visivo del modulo di ciascuna (passi, campi, testi,
 // condizioni di visibilità) con l'anteprima dal vivo, e le regole di instradamento «se… allora assegna…».
 // «Modifica → anteprima → pubblica»: il modulo si salva in bozza e il richiedente vede solo quello pubblicato.
-import { OwnerLine } from "./ResponsabiliUi";
+import { OwnerLine } from "./OwnersUi";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CampoNuovo } from "./PortalCampoNuovo";
-import { RitornoImpostazione } from "./RitornoImpostazione";
+import { CampoNuovo } from "./PortalNewField";
+import { SendbackSettings } from "./SendbackSettings";
 import { PageHeader } from "../shell";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { LatestChanges } from "../casa/LatestChanges";
 import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
 import {
   catalogApi,
@@ -76,9 +76,9 @@ export function PortalCatalogConfigForm({ embedded = false }: { embedded?: boole
           ) : (
             <EntryList cfg={cfg.data} onOpen={setSel} />
           ))}
-        {cfg.data && !sel && cfg.data.can_edit !== false && <RitornoImpostazione />}
+        {cfg.data && !sel && cfg.data.can_edit !== false && <SendbackSettings />}
         {cfg.data && (
-          <UltimeModifiche
+          <LatestChanges
             area="portal"
             kind={sel ? "portal_entry" : undefined}
             objectKey={sel ?? undefined}

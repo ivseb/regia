@@ -1,4 +1,4 @@
-// Rilievi inseriti a mano tra le vulnerabilità (pages/vulnerabilita/RilievoManuale.tsx).
+// Rilievi inseriti a mano tra le vulnerabilità (pages/vulnerabilities/ManualFinding.tsx).
 import type { Source } from "../types";
 
 export default {

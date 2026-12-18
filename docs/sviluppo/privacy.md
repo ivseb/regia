@@ -38,4 +38,4 @@ Il modulo serve a chi fa il DPO e a chi tiene la protezione dei dati personali: 
 
 ## Prove
 - Integrazione: `internal/itest/dpo_view_test.go` (trattamento, DPIA, violazioni, flussi, CSV, isolamento tra organizzazioni), `privacy_assessment_test.go` (le violazioni solo se classificate).
-- Browser: `web/e2e/governance/ondata3-dpo.spec.ts`.
+- Browser: `web/e2e/governance/dpo-view.spec.ts`.

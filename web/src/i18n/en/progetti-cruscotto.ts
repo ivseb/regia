@@ -1,4 +1,4 @@
-// The dashboard of the part of the project and “the parts you follow” (pages/progetti/ParteCruscotto.tsx).
+// The dashboard of the part of the project and “the parts you follow” (pages/projects/PartDashboard.tsx).
 export default {
   "progetti.cruscotto.tab.part": "The part",
   "progetti.cruscotto.tab.plan": "Plan",

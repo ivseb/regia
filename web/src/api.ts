@@ -4,7 +4,7 @@ import { ApiError, call } from "./http";
 export { ApiError, call } from "./http";
 import type { QDefinition, QEvaluation } from "./condition";
 import type { FieldView } from "./fieldsApi";
-import type { Confidentiality } from "./riservatezzaApi";
+import type { Confidentiality } from "./confidentialityApi";
 
 export type Membership = {
   tenant_id: string;
@@ -178,7 +178,7 @@ export type Step = {
   can_decide: boolean;
   // Per un organo vale la sua impostazione «si può decidere in linea»; negli altri casi è vero.
   inline_decision: boolean;
-  // Riassegnazione di un passo fermo (riassegnaApi.ts): chi guarda amministra l'iter e il passo è aperto.
+  // Riassegnazione di un passo fermo (reassignApi.ts): chi guarda amministra l'iter e il passo è aperto.
   can_reassign?: boolean;
   reassigned_from?: string | null;
   reassigned_by?: string | null;
@@ -228,7 +228,7 @@ export type ElementDetail = {
   application?: Application;
   // Campi personalizzati del tipo con valore, visibilità e obbligatorietà (fieldsApi.ts).
   custom_fields?: FieldView[];
-  /** Riservatezza della richiesta e chi la vede (riservatezzaApi.ts). */
+  /** Riservatezza della richiesta e chi la vede (confidentialityApi.ts). */
   confidential?: Confidentiality;
   /** Chiavi che l'elemento aveva prima della numerazione per tipo (WP-3 era PRJ-7). */
   previous_keys?: string[];
@@ -327,7 +327,7 @@ export type Impact = {
   /** Posto nell'ordine di priorità della richiesta (1 = la prima); null = senza ordine. */
   priority: number | null;
   /** Solo nella scheda dell'impatto: la stima in giornate non si può svuotare (il processo la chiede già). */
-  estimate_needed?: import("./blocchiApi").ClearNeed;
+  estimate_needed?: import("./blocksApi").ClearNeed;
 };
 export type Analysis = {
   assets: { id: string; key: string; name: string }[];
@@ -499,7 +499,7 @@ export type VersionInfo = {
   published_at: string | null;
   published_by: string | null;
   elements: number;
-  /** Entrata in vigore, fine facoltativa, deprecazione e stato derivato (src/versioni.tsx). */
+  /** Entrata in vigore, fine facoltativa, deprecazione e stato derivato (src/versions.tsx). */
   effective_from: string | null;
   effective_to: string | null;
   deprecated_at: string | null;
@@ -800,13 +800,13 @@ export type NotificationKind =
   | "automation"
   // Revisione degli accessi: voci da rivedere, promemoria, revoche da applicare, scadenze.
   | "access"
-  // Sostituti per assenza: nomina e revoca, al sostituto (sostitutiApi.ts).
+  // Sostituti per assenza: nomina e revoca, al sostituto (substitutesApi.ts).
   | "delegation"
   // Sedute degli organi: spostata, con un altro luogo o annullata, ai partecipanti (notify/meetings.go).
   | "meeting"
   // Modifiche sensibili alla configurazione che aspettano una seconda approvazione (quattro occhi).
   | "config_change"
-  // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (avvisiOrgApi.ts).
+  // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (orgNoticesApi.ts).
   | "org"
   // Azioni d'ufficio di chi amministra, a chi avrebbe dovuto agire (engine/by_admin.go).
   | "by_admin";

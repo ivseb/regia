@@ -6,7 +6,7 @@ In [Analisi](../guide/02-richieste.md) la creazione di una vista invia a `POST /
 
 La migrazione `0419_diagrammi_proposte.sql` introduce le revisioni in `diagram_revisions` e i riferimenti in `diagram_refs`. Sotto `/api/v1/architecture`, `GET /related-diagrams/{ref}` elenca le viste accessibili collegate al lavoro e `POST /diagrams/{id}/actions` gestisce le operazioni sulla singola vista. In `internal/modules/architecture/proposals.go` le forme locali hanno identificatori distinti. Le frecce proposte restano fuori dal grafo delle dipendenze. La registrazione di un oggetto e l’aggiornamento della proposta condividono transazione e controllo di versione.
 
-**Collaudo.** Segui la [variante del gateway](../guide/09-architettura.md). Dopo il salvataggio verifica che la nuova forma compaia nel confronto e che il catalogo sia invariato. Collega un documento e verifica il rimando nella pagina corrente. Ripristina una versione precedente della vista e verifica che sia stata creata una nuova revisione mantenendo i collegamenti e lo stato corrente del catalogo. Il confronto e la riapertura di una proposta sono coperti da `web/e2e/architettura/arch-proposta.spec.ts`.
+**Collaudo.** Segui la [variante del gateway](../guide/09-architettura.md). Dopo il salvataggio verifica che la nuova forma compaia nel confronto e che il catalogo sia invariato. Collega un documento e verifica il rimando nella pagina corrente. Ripristina una versione precedente della vista e verifica che sia stata creata una nuova revisione mantenendo i collegamenti e lo stato corrente del catalogo. Il confronto e la riapertura di una proposta sono coperti da `web/e2e/architecture/arch-proposal.spec.ts`.
 
 ## Architettura enterprise (piano, passo 20)
 

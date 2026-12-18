@@ -16,28 +16,28 @@ import {
   type MeetingSummary,
 } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { managesAll } from "../responsabiliApi";
-import { OwnerLine } from "./ResponsabiliUi";
+import { managesAll } from "../ownersApi";
+import { OwnerLine } from "./OwnersUi";
 import { ErrorNote, SectionTitle, useInvioUnico } from "../ui";
 import { moneyExact } from "../money";
 import { fmtScore } from "./Evaluation";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { fmtDate, loc } from "../i18n/format";
-import { PortfolioTabs } from "./portafoglio-ui";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../comitatiApi";
-import { SedutaAnnullata, SedutaAzioni, SedutaPannello } from "./comitati/SedutaAzioni";
-import { CorreggiDecisione, CorrezioniStoria, lastRectification } from "./comitati/CorreggiDecisione";
-import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
-import { NonSposta } from "./comitati/NonSposta";
+import { PortfolioTabs } from "./portfolio-ui";
+import { LatestChanges } from "../casa/LatestChanges";
+import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../committeesApi";
+import { SedutaAnnullata, MeetingActions, SedutaPannello } from "./committees/MeetingActions";
+import { CorrectDecision, CorrezioniStoria, lastRectification } from "./committees/CorrectDecision";
+import { ConditionsInput, emptyCondition } from "./committees/ConditionsInput";
+import { DoesNotMoveRequest } from "./committees/DoesNotMoveRequest";
 import {
   AvvisoConflitto,
-  ContestoPunto,
+  AgendaItemContext,
   RiepilogoConflitti,
   puntiConConflitto,
   roleName,
-} from "./comitati/ContestoPunto";
+} from "./committees/AgendaItemContext";
 import {
   EsitiScopo,
   IntestazioneScopo,
@@ -46,14 +46,14 @@ import {
   groupByPurpose,
   purposeOf,
   showHeads,
-} from "./cab/AgendaPerScopo";
+} from "./cab/AgendaByPurpose";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
-import { derogheApi, type RatifyItem } from "../derogheApi";
-import { CampiPrenotabile, campiAgendaDi, campiAgendaInput } from "./agenda/CampiPrenotabile";
-import { FinestreOrgano } from "./agenda/FinestreOrgano";
-import { PrenotazioniSeduta } from "./agenda/PrenotazioniSeduta";
-import { ArchiviaOrgano, Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./comitati/OrganiExtra";
+import { derogheApi, type RatifyItem } from "../waiversApi";
+import { BookableFields, campiAgendaDi, campiAgendaInput } from "./agenda/BookableFields";
+import { BodyWindows } from "./agenda/BodyWindows";
+import { MeetingBookingsList } from "./agenda/MeetingBookingsList";
+import { ArchiviaOrgano, Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./committees/BodyExtras";
 
 // Governance (demand.md §7): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -238,10 +238,10 @@ export function Governance() {
                 {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre. */}
                 {(savedBody === b.id || editing === b) && <DoveInterviene body={b} />}
                 {b.bookable && !b.archived && (
-                  <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />
+                  <BodyWindows key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />
                 )}
                 {(canAdmin || b.can_edit) && editing !== b && <ArchiviaOrgano body={b} />}
-                {editing === b && <UltimeModifiche area="governance" kind="governance_body" objectKey={b.id} />}
+                {editing === b && <LatestChanges area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
           </ul>
@@ -313,7 +313,7 @@ export function Governance() {
         </section>
 
         {/* Il registro viene dopo le sedute: prima ciò che sta per succedere, poi ciò che è cambiato. */}
-        <UltimeModifiche area="governance" enabled={canNew} />
+        <LatestChanges area="governance" enabled={canNew} />
       </div>
     </>
   );
@@ -722,7 +722,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           <span className="text-[12.5px] text-muted">{t("deroghe.ratifica.settingHint")}</span>
         </span>
       </label>
-      <CampiPrenotabile value={agenda} onChange={setAgenda} />
+      <BookableFields value={agenda} onChange={setAgenda} />
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label pb-1">{t("lavoro.governance.members")}</legend>
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -884,7 +884,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
         path={t("lavoro.governance.meetingPath", { body: m.body.toLowerCase() })}
         title={m.title.trim() || `${m.body} · ${dayTime(m.scheduled_at).split(" · ")[0]}`}
         actions={
-          <SedutaAzioni
+          <MeetingActions
             m={m}
             mode={mode}
             setMode={setMode}
@@ -1009,7 +1009,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
             })()}
             {m.can_manage && m.status !== "minuted" && m.status !== "cancelled" && <Proposals m={m} onDone={set} />}
           </section>
-          {!cab && <PrenotazioniSeduta meetingId={id} />}
+          {!cab && <MeetingBookingsList meetingId={id} />}
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Attendance m={m} onDone={set} />
@@ -1136,7 +1136,7 @@ function AgendaRow({
       </div>
       {file && <CabEvidence reference={it.key} onVersion={setVersion} decided={!!outcome} />}
       <AvvisoConflitto it={it} compact={conflictCompact} />
-      <ContestoPunto it={it} />
+      <AgendaItemContext it={it} />
       {it.outcome && (it.conditions || it.note) && (
         <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
           {it.conditions && <span>{t("lavoro.governance.conditionsIs", { conditions: it.conditions }).trim()}</span>}
@@ -1148,14 +1148,14 @@ function AgendaRow({
       )}
       {it.outcome && (
         <div className="flex flex-col gap-1.5 pl-9">
-          {noStepDecided && <NonSposta it={it} after />}
+          {noStepDecided && <DoesNotMoveRequest it={it} after />}
           <CorrezioniStoria it={it} />
-          <CorreggiDecisione m={m} it={it} onDone={onDone} />
+          <CorrectDecision m={m} it={it} onDone={onDone} />
         </div>
       )}
       {canDecide && (
         <div className="flex flex-col gap-2 pl-9">
-          <NonSposta it={it} />
+          <DoesNotMoveRequest it={it} />
           {ask ? (
             <div
               className="flex flex-col gap-2 border border-flag p-2"
@@ -1230,7 +1230,7 @@ function AgendaRow({
                 attempt(mode);
               }}
             >
-              {mode === "approved_with_conditions" && <CondizioniInput value={conditions} onChange={setConditions} />}
+              {mode === "approved_with_conditions" && <ConditionsInput value={conditions} onChange={setConditions} />}
               <label className="flex flex-col gap-1">
                 <span className="label">
                   {mode === "rejected" || mode === "deferred"

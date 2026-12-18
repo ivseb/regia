@@ -12,12 +12,12 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ApprovazioniFermeNote, useApprovazioniFerme } from "./ApprovazioniFerme";
-import { useAvvio } from "./AvvioStrip";
-import { Gruppo, useLargo } from "../pulizia";
+import { ApprovazioniFermeNote, useApprovazioniFerme } from "./StalledApprovals";
+import { useAvvio } from "./SetupStrip";
+import { Gruppo, useLargo } from "../tidy";
 import { ElementTitle, ErrorNote, Loading, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
-import { nomeAmbiente } from "../ambienti";
+import { nomeAmbiente } from "../environments";
 import { fmtDate, fmtDateTime, fmtNumber } from "../i18n/format";
 import {
   dafareApi,
@@ -29,27 +29,27 @@ import {
   type TodoReview,
   type TodoVerify,
   type TodoWeek,
-} from "../dafareApi";
+} from "../todoApi";
 import { Describe } from "./Notifications";
-import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./DaFareParti";
-import { ScadenzeBenefici } from "./Benefici";
-import { Focus } from "./Priorita";
-import { MORE_SECTIONS, MoreSections, sectionItems, waitingFor } from "./DaFareSezioni";
-import { CondizioniInput, emptyCondition } from "./comitati/CondizioniInput";
-import type { ConditionInput } from "../comitatiApi";
-import { CONDITIONS_ID, DaFareCondizioni } from "./DaFareCondizioni";
+import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./TodoParts";
+import { ScadenzeBenefici } from "./Benefits";
+import { Focus } from "./Priority";
+import { MORE_SECTIONS, MoreSections, sectionItems, waitingFor } from "./TodoSections";
+import { ConditionsInput, emptyCondition } from "./committees/ConditionsInput";
+import type { ConditionInput } from "../committeesApi";
+import { CONDITIONS_ID, TodoConditions } from "./TodoConditions";
 import { AGENDA_ID, DaFareAgenda } from "./agenda/DaFareAgenda";
 import { tempoApi, addDays, dayName, isoDay, mondayOf, parseDay, totalText, weekLabel } from "../tempoApi";
 import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
 import { accessApi } from "../accessApi";
-import { ChiSeiPerRegia } from "./DaFareRuolo";
-import { ProgettiFermi, RigheSole } from "./DaFareFermi";
-import { proposalTitle } from "../quattroOcchiApi";
-import { BudgetInDecisione } from "./BudgetInDecisione";
-import { CrDaDecidere } from "./CrDaDecidere";
-import type { Proposal } from "../quattroOcchiModel";
+import { ChiSeiPerRegia } from "./TodoRole";
+import { ProgettiFermi, RigheSole } from "./TodoStalled";
+import { proposalTitle } from "../fourEyesApi";
+import { BudgetInDecision } from "./BudgetInDecision";
+import { CrToDecide } from "./CrToDecide";
+import type { Proposal } from "../fourEyesModel";
 
 export function DaFare() {
   const t = useT();
@@ -108,7 +108,7 @@ export function DaFare() {
                 {moduleOn(active, "demand") && <ScadenzeBenefici />}
                 <Decisions items={data.decisions} onDone={setMsg} />
                 <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
-                <DaFareCondizioni items={data.conditions ?? []} />
+                <TodoConditions items={data.conditions ?? []} />
                 <DaFareAgenda items={data.agenda ?? []} />
                 <Reviews items={data.reviews} />
                 <Verifications items={data.verifications} />
@@ -724,12 +724,12 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       )}
       {/* Chi decide una change request legge il motivo e che cosa cambia senza aprire il progetto. */}
       {d.approval_subject === "change_request" ? (
-        <CrDaDecidere projectKey={d.element_key} stage={d.stage} fallback={changeBox} />
+        <CrToDecide projectKey={d.element_key} stage={d.stage} fallback={changeBox} />
       ) : (
         changeBox
       )}
       {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente. */}
-      {d.approval_subject === "budget" && <BudgetInDecisione stepId={d.step_id} />}
+      {d.approval_subject === "budget" && <BudgetInDecision stepId={d.step_id} />}
       {d.inline_decision ? (
         <>
           <div
@@ -753,7 +753,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             <form ref={form} onSubmit={submit} className="flex flex-wrap items-center gap-2">
               {withConds && (
                 <div className="min-w-0 basis-full">
-                  <CondizioniInput value={conds} onChange={setConds} />
+                  <ConditionsInput value={conds} onChange={setConds} />
                 </div>
               )}
               <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">

@@ -63,7 +63,7 @@ ha ancora nessuna metrica (`RecomputeDoraIfEmpty`); un errore è solo un avviso 
 
 ## Rilascio → elementi
 `GET /api/v1/devsecops/releases/{id}` e la pagina `/rilasci/$id` (link da «Ultimi rilasci» in `/devsecops`
-e dal blocco «Codice»). Dal menu apri **Rilasci → Pianificazione** e cerca la versione. Vedi `release_items.go`, `scope.go` e `web/src/pages/Rilascio.tsx`.
+e dal blocco «Codice»). Dal menu apri **Rilasci → Pianificazione** e cerca la versione. Vedi `release_items.go`, `scope.go` e `web/src/pages/Release.tsx`.
 
 - **Finestra** `(from, to]` sul servizio e sull'ambiente del rilascio. `to` è il primo deploy riuscito di
   questa versione nell'ambiente (o la data del rilascio, se viene prima): un gemello ridistribuito dopo
@@ -99,7 +99,7 @@ che mancano.
   annullati, con almeno un commit e visibili. `total`, `in_production`, `last_at`. Il denominatore sono
   gli elementi **con codice**: una story di sola analisi non tiene la richiesta sotto il 100%.
 - Dove si vede: nella riga «Il lavoro» del pannello Percorso (richiesta e impatto), nella sezione del
-  lavoro dell'epic (`web/src/pages/InProduzione.tsx`) e, per la story, nel blocco «Codice».
+  lavoro dell'epic (`web/src/pages/InProduction.tsx`) e, per la story, nel blocco «Codice».
 
 ## Chiusura con le parole chiave
 `fixes`, `fixed`, `fix`, `closes`, `closed`, `close`, `resolves`, `resolved`, `resolve` seguite dalla chiave
@@ -121,7 +121,7 @@ che mancano.
 ## Certificazione del rilascio
 Documento di una pagina per numero di change: `/change/$numero/certificazione` (link stabile da mettere
 nella change; vale anche un alias del numero), `GET/POST /api/v1/devsecops/changes/{number}/certification`.
-File: `certification.go`, `web/src/pages/Certificazione.tsx`. Il PDF è la stampa del browser.
+File: `certification.go`, `web/src/pages/Certification.tsx`. Il PDF è la stampa del browser.
 - Sezioni (configurabili e ordinabili, `cert_sections`): change e richiesta; rilasci della change;
   elementi (dai rilasci di produzione, o da tutti se non ce ne sono, senza doppioni); test; Sonar; CVE al
   rilascio; decisione del gate (ultima per servizio, ambiente e versione, in sola lettura) e approvazioni

@@ -1,4 +1,4 @@
-// Scheda del software di terze parti nella pagina dell'applicazione (SchedaTerzeParti.tsx):
+// Scheda del software di terze parti nella pagina dell'applicazione (ThirdPartiesTab.tsx):
 // «Sono aggiornato?», «Cosa risolvo aggiornando?», «Cosa resta, e dove sta».
 import type { Source } from "../types";
 

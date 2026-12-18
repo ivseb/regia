@@ -10,7 +10,7 @@ import { useT } from "../../i18n/react";
 import { cleanSteps, folderPathOf, testingApi, type CaseUpdate, type CaseView, type Step } from "../../testingApi";
 import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
 import { Markdown } from "../../markdown";
-import { nomeAmbiente } from "../../ambienti";
+import { nomeAmbiente } from "../../environments";
 
 const EMPTY: Step = { action: "", expected: "", data: "" };
 

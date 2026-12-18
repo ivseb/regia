@@ -1,5 +1,5 @@
 // «Modifica il rilascio» di un asset: cambiare il change e la richiesta finché nessuna voce è uscita
-// (pages/devsecops/RilascioAsset.tsx; server: devsecops/assetplans.go).
+// (pages/devsecops/AssetRelease.tsx; server: devsecops/assetplans.go).
 import type { Source } from "../types";
 
 export default {

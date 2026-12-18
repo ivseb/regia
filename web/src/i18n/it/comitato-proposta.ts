@@ -1,5 +1,5 @@
-// «Proponi al comitato»: web/src/pages/ProponiComitato.tsx, la voce del
-// «Da fare» del segretario (DaFareChiusura.tsx) e il punto all'ordine del giorno della seduta (Governance.tsx).
+// «Proponi al comitato»: web/src/pages/ProposeCommittee.tsx, la voce del
+// «Da fare» del segretario (TodoClosing.tsx) e il punto all'ordine del giorno della seduta (Governance.tsx).
 import type { Source } from "../types";
 
 export default {

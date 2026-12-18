@@ -9,10 +9,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi, type CardGap, type CardResult, type DraftKind } from "../aiApi";
 import type { ElementDetail } from "../api";
 import { ErrorNote } from "../ui";
-import { useSpiega } from "../pulizia";
+import { useSpiega } from "../tidy";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
-import { AnswerText, LinkedText } from "./Assistente";
+import { AnswerText, LinkedText } from "./Assistant";
 import type { TabKey } from "./ElementPage";
 
 /** Porta la vista a un elemento della pagina (campo, descrizione, commento) e gli dà il fuoco. */

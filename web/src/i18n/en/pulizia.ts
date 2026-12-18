@@ -1,4 +1,4 @@
-// Interface clean-up (web/src/pulizia.tsx): explanations on request, "More" menu, collapsible groups.
+// Interface clean-up (web/src/tidy.tsx): explanations on request, "More" menu, collapsible groups.
 import type { Translation } from "../types";
 import type it from "../it/pulizia";
 

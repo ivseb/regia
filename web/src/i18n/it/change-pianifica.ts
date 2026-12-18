@@ -1,4 +1,4 @@
-// Pianificare il rilascio dalla scheda del change (web/src/pages/change/PianificaDalChange.tsx).
+// Pianificare il rilascio dalla scheda del change (web/src/pages/change/PlanFromChange.tsx).
 import type { Source } from "../types";
 
 export default {

@@ -12,28 +12,28 @@ import {
   type VersionInfo,
 } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { managesAll } from "../responsabiliApi";
-import { OwnerLine } from "./ResponsabiliUi";
-import { AzioniOggetto } from "./AzioniPronteLink";
+import { managesAll } from "../ownersApi";
+import { OwnerLine } from "./OwnersUi";
+import { AzioniOggetto } from "./ReadyActionsLink";
 import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading, useInvioUnico } from "../ui";
 import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { describeCondition, humanFact, keyFrom, priorityTies } from "./processEditor/model";
-import { Miniatura } from "./processEditor/Miniatura";
-import { phrase } from "../casa/gruppi";
+import { Thumbnail } from "./processEditor/Thumbnail";
+import { phrase } from "../casa/groups";
 import { useTypeFacts } from "../casaApi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { BozzaBar, useBozza } from "../casa/Bozza";
-import { diffFields } from "../casa/differenze";
-import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type FlowPreview } from "../versioni";
+import { BozzaBar, useBozza } from "../casa/Draft";
+import { diffFields } from "../casa/differences";
+import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type FlowPreview } from "../versions";
 import { ProcessGuides } from "./ProcessGuides";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { ChiApprova } from "./chiApprova/ChiApprova";
-import { RiportaVersione } from "./RiportaVersione";
-import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/ripristino";
-import { BlocchiTipo } from "./Blocchi";
+import { LatestChanges } from "../casa/LatestChanges";
+import { WhoApproves } from "./whoApproves/WhoApproves";
+import { RestoreVersion } from "./RestoreVersion";
+import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/restore";
+import { BlocchiTipo } from "./Blocks";
 import { grantorsText, useGrantors } from "../chiConcede";
 
 // Configurazione dei processi: elenco con una spiegazione e la
@@ -41,7 +41,7 @@ import { grantorsText, useGrantors } from "../chiConcede";
 // della definizione in tabelle e, per i casi avanzati, il JSON.
 
 // L'editor visuale si carica alla prima apertura (bundle iniziale più leggero).
-const AvvisiProcesso = lazy(() => import("./AvvisiOrg").then((m) => ({ default: m.AvvisiProcesso })));
+const AvvisiProcesso = lazy(() => import("./OrgNotices").then((m) => ({ default: m.AvvisiProcesso })));
 const ProcessEditor = lazy(() => import("./processEditor/Editor"));
 
 const CATEGORY: Record<string, string> = {
@@ -376,7 +376,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
       </p>
       <div className="border border-hair bg-sel/30 p-2" style={{ minHeight: 72 }}>
         {def ? (
-          <Miniatura def={def} />
+          <Thumbnail def={def} />
         ) : (
           <span className="text-[12px] text-muted">
             {q.error || p.can_edit === false ? "" : t("configurazione.mappa.caricamento")}
@@ -812,7 +812,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
           {view === "who" && (
             <div className="flex max-w-4xl flex-col gap-4">
               <p className="m-0 text-[13px] text-muted">{t("chi.approva.intro")}</p>
-              <ChiApprova process={proc.key} focus={search.politica} />
+              <WhoApproves process={proc.key} focus={search.politica} />
             </div>
           )}
           {view === "avvisi" && (
@@ -830,7 +830,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
         </section>
         <ProcessPublishFlow proc={proc} />
         <Settings proc={proc} />
-        {/* «Modificabile fino a» dei campi del tipo (blocchi per fase, Blocchi.tsx). */}
+        {/* «Modificabile fino a» dei campi del tipo (blocchi per fase, Blocks.tsx). */}
         <BlocchiTipo typeKey={proc.type} />
         <Versions
           proc={proc}
@@ -844,7 +844,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
         />
         <ProcessGuides proc={proc} />
         {cur && <Migration proc={proc} />}
-        <UltimeModifiche area="processes" kind="process" objectKey={proc.key} enabled={proc.can_edit !== false} />
+        <LatestChanges area="processes" kind="process" objectKey={proc.key} enabled={proc.can_edit !== false} />
       </div>
     </>
   );
@@ -1129,7 +1129,7 @@ function Versions({
       </div>
       {esito && <EsitoRipristino esito={esito} />}
       {restoring !== null && (
-        <RiportaVersione
+        <RestoreVersion
           key={restoring}
           proc={proc}
           number={restoring}
@@ -1688,7 +1688,7 @@ function ConditionTester() {
   );
 }
 
-/** Pubblicazione con data di entrata in vigore e regola di transizione (componente generico in versioni.tsx). */
+/** Pubblicazione con data di entrata in vigore e regola di transizione (componente generico in versions.tsx). */
 function ProcessPublishFlow({ proc }: { proc: ProcessInfo }) {
   const qc = useQueryClient();
   const draft = proc.versions.find((v) => v.status === "draft");

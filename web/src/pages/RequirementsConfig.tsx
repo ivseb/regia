@@ -17,7 +17,7 @@ import {
   type RequirementSettings,
   type RiskLevel,
 } from "../requirementsApi";
-import { OwnerLine } from "./ResponsabiliUi";
+import { OwnerLine } from "./OwnersUi";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
@@ -27,8 +27,8 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { conditionError } from "./processEditor/model";
 import { useDebounced, type CondCount } from "../casaApi";
 import { CatalogEditor } from "./configEditors/CatalogEditor";
-import { ChiApprova } from "./chiApprova/ChiApprova";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
+import { WhoApproves } from "./whoApproves/WhoApproves";
+import { LatestChanges } from "../casa/LatestChanges";
 
 export type RequirementsConfigTab = "cataloghi" | "deroghe";
 
@@ -94,7 +94,7 @@ function RequirementsRecent({
     const key = catalog ?? cfg.catalogs[0]?.key;
     const can = cfg.catalogs.find((c) => c.key === key)?.can_edit ?? cfg.can_edit;
     return (
-      <UltimeModifiche
+      <LatestChanges
         className="mt-8"
         area="requirements"
         kind={key ? "requirements_catalog" : undefined}
@@ -103,7 +103,7 @@ function RequirementsRecent({
       />
     );
   }
-  return <UltimeModifiche className="mt-8" area="requirements" enabled={cfg.can_edit} />;
+  return <LatestChanges className="mt-8" area="requirements" enabled={cfg.can_edit} />;
 }
 
 // ---------------------------------------------------------------------
@@ -560,7 +560,7 @@ function PolicyEditor({ cfg }: { cfg: RequirementConfig }) {
     <section className="flex min-w-0 flex-col gap-3">
       <SectionTitle>{t("configurazione.requirements.politicaDiApprovazione")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("chi.approva.nota.deroghe")}</p>
-      <ChiApprova
+      <WhoApproves
         stage="@exception"
         levels={levels}
         canCreate={cfg.can_edit}

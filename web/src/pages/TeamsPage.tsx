@@ -19,8 +19,8 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { ABSENCE_KINDS, addDays, isoDay, tempoApi, type Absence, type TeamMember, type TeamView } from "../tempoApi";
-import { ArchiviaTeam, TeamArchiviati } from "./TeamArchivio";
-import { TeamReferente } from "./TeamReferente";
+import { ArchiviaTeam, TeamArchiviati } from "./TeamArchive";
+import { TeamContact } from "./TeamContact";
 
 const fmtH = (h: number) => h.toLocaleString(loc(), { maximumFractionDigits: 1 });
 
@@ -240,7 +240,7 @@ function TeamSection({
           )}
         </span>
       </div>
-      <TeamReferente team={t} />
+      <TeamContact team={t} />
       {t.members.length > 0 && (
         <div role="table" aria-label={tr("lavoro.teamspage.peopleOf", { team: t.name })} className="flex flex-col">
           <div

@@ -3,7 +3,7 @@
 // internal/engine/fields*.go e internal/api/fields.go.
 import { call, type Element, type State } from "./api";
 import { tr } from "./i18n/core";
-import type { FieldLock } from "./blocchiApi";
+import type { FieldLock } from "./blocksApi";
 
 const q = encodeURIComponent;
 

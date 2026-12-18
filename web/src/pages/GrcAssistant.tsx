@@ -22,7 +22,7 @@ import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 import { getLang, type Key } from "../i18n/core";
 import { fmtDateTime } from "../i18n/format";
-import { LinkedText } from "./Assistente";
+import { LinkedText } from "./Assistant";
 
 /** Lo stato dell'AI per il GRC: pronto solo con l'AI accesa e la funzione «grc». */
 export function useGrcAI() {

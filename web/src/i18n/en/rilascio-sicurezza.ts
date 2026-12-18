@@ -1,5 +1,5 @@
 // Release detail (/rilasci/$id): "Security of this version" and "Where it got to"
-// (web/src/pages/Rilascio.tsx).
+// (web/src/pages/Release.tsx).
 import type { Source } from "../types";
 
 export default {

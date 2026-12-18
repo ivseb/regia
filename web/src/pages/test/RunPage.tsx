@@ -14,8 +14,8 @@ import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } f
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
 import { StartButton } from "./CyclesPage";
 import { Markdown } from "../../markdown";
-import { passiDaRileggere } from "./contesto";
-import { nomeAmbiente } from "../../ambienti";
+import { passiDaRileggere } from "./context";
+import { nomeAmbiente } from "../../environments";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },

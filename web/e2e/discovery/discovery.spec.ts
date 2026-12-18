@@ -1,12 +1,12 @@
 import { decideDiscovery } from "../discoveryProcess";
 import { test, expect } from "@playwright/test";
 import { call, createTenant, login } from "../fixtures";
-import { misuraLeggibilita } from "../leggibilita";
+import { misuraLeggibilita } from "../readability";
 import { randomUUID } from "node:crypto";
 
 const evidence = process.env.DISCOVERY_EVIDENCE;
 test.use({ video: evidence ? "on" : "off" });
-test("Discovery · consenso, Vision e due Demand distinti @leggibilita", async ({ page }) => {
+test("Discovery · consenso, Vision e due Demand distinti @readability", async ({ page }) => {
   const api = page.request,
     slug = "discovery-" + randomUUID().slice(0, 8);
   const desk = page.getByTestId("discovery");
@@ -135,7 +135,7 @@ test("Discovery · consenso, Vision e due Demand distinti @leggibilita", async (
   await expect(button("Analizza")).toHaveCount(0);
 });
 
-test("Discovery · consenso, memoria personale e analisi incrementale @leggibilita", async ({ page }) => {
+test("Discovery · consenso, memoria personale e analisi incrementale @readability", async ({ page }) => {
   const api = page.request,
     slug = "ds-input-" + randomUUID().slice(0, 8);
   await login(page, "admin");
@@ -204,7 +204,7 @@ test("Discovery · consenso, memoria personale e analisi incrementale @leggibili
   await reject(data);
 });
 
-test("Discovery · dalla fonte alla Vision, confronto personale e controllo delle versioni @leggibilita", async ({
+test("Discovery · dalla fonte alla Vision, confronto personale e controllo delle versioni @readability", async ({
   page,
 }) => {
   const api = page.request,

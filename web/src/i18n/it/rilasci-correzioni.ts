@@ -1,5 +1,5 @@
 // Correggere un rilascio già uscito: collegare o cambiare il change, annullare la registrazione a mano
-// (pages/devsecops/CorreggiRilascio.tsx; server: devsecops/release_void.go).
+// (pages/devsecops/FixRelease.tsx; server: devsecops/release_void.go).
 import type { Source } from "../types";
 
 export default {

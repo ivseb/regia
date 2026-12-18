@@ -1,4 +1,4 @@
-// Voce dell'indice «Configurazione» per i nomi della criticità delle applicazioni (casa/indice.ts).
+// Voce dell'indice «Configurazione» per i nomi della criticità delle applicazioni (casa/configIndex.ts).
 import type { Source } from "../types";
 
 export default {

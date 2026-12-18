@@ -1,7 +1,7 @@
 import { useHistoryPage } from "../components/HistoryPages";
 // Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilita?vista=…): l'elenco completo con le azioni in
 // blocco, la ricerca per CVE, le correzioni giudicate, le decisioni (eccezioni e dichiarazioni VEX), le campagne
-// e le azioni chieste ai repository. Si parte da devsecops/Interventi.tsx, che dice che cosa fare.
+// e le azioni chieste ai repository. Si parte da devsecops/Interventions.tsx, che dice che cosa fare.
 // I dati vengono dai report delle pipeline: Regia non esegue scansioni.
 import { Select } from "../select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -21,25 +21,25 @@ import {
 } from "../vulnApi";
 import { PageHeader, useMe } from "../shell";
 import { featureOn } from "../modules";
-import { reads } from "../letture";
+import { reads } from "../reads";
 import { Criticality, ErrorNote, SectionTitle, ago } from "../ui";
 import { useNarrow } from "./timeline";
 import { Dialog } from "./work-ui";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
 import { crumbs } from "../crumbs";
-import { DevsecopsTabs } from "./portafoglio-ui";
-import { Due, SEV_MARK, Segni, SevBadge, day, testoEpss } from "./vulnerabilita/parti";
-import { BarraFasi } from "./vulnerabilita/Fasi";
-import { derogheApi } from "../derogheApi";
-import { PerCVE, type CVEStage } from "./vulnerabilita/PerCVE";
-import { StatementsRegistry } from "./vulnerabilita/Triage";
-import { Correzioni, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilita/Correzioni";
-import { Operazioni, PreparaCorrezione } from "./vulnerabilita/Operazioni";
-import { Avviso } from "./vulnerabilita/Avviso";
-import { Percorso } from "./vulnerabilita/Percorso";
-import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRimedi";
-import { Campagne } from "./vulnerabilita/Campagne";
+import { DevsecopsTabs } from "./portfolio-ui";
+import { Due, SEV_MARK, Segni, SevBadge, day, testoEpss } from "./vulnerabilities/parts";
+import { BarraFasi } from "./vulnerabilities/Stages";
+import { derogheApi } from "../waiversApi";
+import { PerCVE, type CVEStage } from "./vulnerabilities/PerCVE";
+import { StatementsRegistry } from "./vulnerabilities/Triage";
+import { Fixes, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilities/Fixes";
+import { Operations, PreparaCorrezione } from "./vulnerabilities/Operations";
+import { Advisory } from "./vulnerabilities/Advisory";
+import { DependencyPath } from "./vulnerabilities/DependencyPath";
+import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRemedies";
+import { VulnCampaigns } from "./vulnerabilities/VulnCampaigns";
 import type { CVEFilters } from "../vulnApi";
 import {
   ALL_ENVS,
@@ -49,10 +49,10 @@ import {
   useAmbiente,
   useOrigine,
   nomeAmbiente,
-} from "../ambienti";
-import { CorreggiRilievo, NuovoRilievo, RilievoInfo } from "./vulnerabilita/RilievoManuale";
-import { AssignDialog } from "./devsecops/Assegna";
-import { ChiPuoFarlo } from "./ChiPuoFarlo";
+} from "../environments";
+import { CorreggiRilievo, NuovoRilievo, RilievoInfo } from "./vulnerabilities/ManualFinding";
+import { AssignDialog } from "./devsecops/Assign";
+import { WhoCanDoIt } from "./WhoCanDoIt";
 
 // ---------------------------------------------------------------------
 // Dettaglio di una vulnerabilità
@@ -194,8 +194,8 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               </>
             ) : (
               <>
-                <Avviso items={[x]} />
-                <Percorso path={x.path} />
+                <Advisory items={[x]} />
+                <DependencyPath path={x.path} />
               </>
             )}
             {x.phases && <BarraFasi p={x.phases} />}
@@ -1234,7 +1234,7 @@ type Vista = "elenco" | "cve" | "correzioni" | "eccezioni" | "campagne" | "opera
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
 type PageSearch = { q?: string; vista?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
 
-/** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventi.tsx), che dice che cosa fare. */
+/** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventions.tsx), che dice che cosa fare. */
 const SCHEDE: { key: Vista; label: string }[] = [
   {
     key: "elenco",
@@ -1575,7 +1575,7 @@ export function VulnerabilitiesPage() {
           </div>
         )}
         {view === "correzioni" && (
-          <Correzioni
+          <Fixes
             base={{ application: app, q: text }}
             stage={fixStage}
             setStage={setFixStage}
@@ -1584,13 +1584,13 @@ export function VulnerabilitiesPage() {
           />
         )}
         {view === "operazioni" && (
-          <Operazioni
+          <Operations
             base={{ application: app, q: text }}
             openOp={search.op ?? ""}
             onOpen={(op) => go("operazioni", op)}
           />
         )}
-        {view === "campagne" && <Campagne openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
+        {view === "campagne" && <VulnCampaigns openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
         {view === "cve" && (
           <PerCVE
             base={{ ...base, kev }}
@@ -1666,7 +1666,7 @@ export function VulnerabilitiesPage() {
             )}
             {/* Chi vede le vulnerabilità senza poterle prendere in carico: chi lo fa e a chi chiedere il ruolo. */}
             {d && !d.can_secure && items.length > 0 && (
-              <ChiPuoFarlo perm="devsecops.vuln" what={tr("chifacosa.what.vuln")} />
+              <WhoCanDoIt perm="devsecops.vuln" what={tr("chifacosa.what.vuln")} />
             )}
             {d?.can_act && items.length > 0 && (
               <label className="flex items-center gap-2 border-b-2 border-rule pb-1.5 text-[12.5px]">

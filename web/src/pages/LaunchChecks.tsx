@@ -4,10 +4,10 @@ import { call } from "../http";
 import { useT } from "../i18n/react";
 import { loc } from "../i18n/format";
 import type { Key } from "../i18n/core";
-import { avvioApi } from "../avvioApi";
+import { avvioApi } from "../setupApi";
 import { EntitySelect } from "../select";
 import type { LaunchDraft } from "../launch";
-import { dutyName } from "../chiFaCosa";
+import { dutyName } from "../whoDoesWhat";
 import { ErrorNote } from "../ui";
 
 type Check = { key: string; status: "ok" | "blocked" | "warning"; step: number; detail?: string; amount?: number };

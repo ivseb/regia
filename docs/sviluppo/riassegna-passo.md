@@ -53,10 +53,10 @@ guarda amministra l'iter) e `reassigned_from`, `reassigned_by` (nome), `reassign
 
 ## Interfaccia
 
-- `web/src/pages/RiassegnaPasso.tsx`: `ReassignStep` (pulsante «Riassegna…» sotto il passo e dialogo con selettore
+- `web/src/pages/ReassignStep.tsx`: `ReassignStep` (pulsante «Riassegna…» sotto il passo e dialogo con selettore
   di persona `EntitySelect kind="member"` senza i richiedenti, motivazione e frasi su cosa succede) e
   `ReassignedNote` (riga «Riassegnato da … a … il … (chi): «motivo»»). Li usa `StepRow` in `ElementSections.tsx`.
-- Chiamata in `web/src/riassegnaApi.ts`; campi del passo nel tipo `Step` di `web/src/api.ts`.
+- Chiamata in `web/src/reassignApi.ts`; campi del passo nel tipo `Step` di `web/src/api.ts`.
 - Testi: area `riassegna` (`web/src/i18n/{it,en}/riassegna.ts`), voce della storia
   `lavoro.elementsections.h.approvalReassigned` (`i18n/{it,en}/lavoro/riassegna.ts`), etichetta dell'audit
   `configurazione.audit.action.approval.step.reassign` (`configurazione-riassegna.ts`, `AuditLog.tsx`).
@@ -67,4 +67,4 @@ guarda amministra l'iter) e `reassigned_from`, `reassigned_by` (nome), `reassign
   riassegnato da `process.admin`, casella della persona nuova e non più dello sponsor, decisione e avanzamento,
   storia, audit e avviso; motivazione obbligatoria, persona del solo portale, stessa persona, passo già deciso,
   `finance.write` che non tocca uno stage-gate, `can_reassign` falso per chi non amministra.
-- `web/e2e/demand/riassegna.spec.ts`: dalla scheda Approvazioni, dialogo, riga del passo, storia, casella; da telefono.
+- `web/e2e/demand/reassign.spec.ts`: dalla scheda Approvazioni, dialogo, riga del passo, storia, casella; da telefono.

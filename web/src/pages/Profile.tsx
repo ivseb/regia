@@ -17,11 +17,11 @@ const TenantAppearanceSection = lazy(() =>
 // Autenticazione a due fattori con TOTP (Mfa.tsx, piano passo 15).
 const MfaSection = lazy(() => import("./Mfa").then((m) => ({ default: m.MfaSection })));
 // Lingua personale e predefinita dell'organizzazione (LanguageSettings.tsx).
-// App collegate con OAuth al server MCP (AppCollegate.tsx).
-const ConnectedApps = lazy(() => import("./AppCollegate").then((m) => ({ default: m.ConnectedApps })));
+// App collegate con OAuth al server MCP (ConnectedApps.tsx).
+const ConnectedApps = lazy(() => import("./ConnectedApps").then((m) => ({ default: m.ConnectedApps })));
 const LanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.LanguageSection })));
-// «Quando sei assente»: sostituti per assenza (Sostituti.tsx).
-const SostitutiSection = lazy(() => import("./Sostituti").then((m) => ({ default: m.SostitutiSection })));
+// «Quando sei assente»: sostituti per assenza (Substitutes.tsx).
+const SostitutiSection = lazy(() => import("./Substitutes").then((m) => ({ default: m.SostitutiSection })));
 const TenantLanguageSection = lazy(() =>
   import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })),
 );

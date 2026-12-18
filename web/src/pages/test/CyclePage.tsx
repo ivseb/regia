@@ -12,10 +12,10 @@ import { Dialog } from "../work-ui";
 import { executedPct, folderPathOf, testingApi, type CycleView } from "../../testingApi";
 import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
-import { AcceptanceBlock, kindName } from "./Accettazione";
+import { AcceptanceBlock, kindName } from "./Acceptance";
 import { RegressionProposals } from "./RegressionProposals";
 import { Markdown } from "../../markdown";
-import { nomeAmbiente } from "../../ambienti";
+import { nomeAmbiente } from "../../environments";
 
 export function CyclePage({ id }: { id: string }) {
   const t = useT();

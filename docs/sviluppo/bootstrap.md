@@ -2,7 +2,7 @@
 
 Il primo caricamento parte da `web/src/main.tsx`. La lingua pubblica, la coppia di font scelta e la query di sessione partono in parallelo. I font locali usano il fallback del tema durante il caricamento. Il primo disegno non attende `document.fonts.load`.
 
-- Se la sessione è valida, `app.tsx` carica TanStack Router e il catalogo dell'applicazione. La route iniziale usa la risposta già disponibile in TanStack Query. La scelta della pagina per ruolo rimane in `partenza.tsx`.
+- Se la sessione è valida, `app.tsx` carica TanStack Router e il catalogo dell'applicazione. La route iniziale usa la risposta già disponibile in TanStack Query. La scelta della pagina per ruolo rimane in `landing.tsx`.
 - Dopo un 401, il client carica il login insieme alla configurazione OIDC. Il secondo fattore e il router vengono caricati solo quando servono. La risposta di login o della verifica MFA aggiorna la stessa query di sessione.
 - Gli inviti, la scelta della password e la pagina di errore OAuth continuano a usare le rispettive route indipendentemente dallo stato della sessione.
 - Solo una risposta della chiave esatta `["me"]` aggiorna lingua e preferenze. La chiave `["me", "profilo"]` descrive il profilo di lavoro.
@@ -20,7 +20,7 @@ Dalla radice del progetto, con le dipendenze di sviluppo e Chrome installati, es
 ```sh
 make web build
 cd web
-pnpm e2e e2e/avvio/bootstrap.spec.ts e2e/accessi/login.spec.ts e2e/interfaccia/lingua.spec.ts e2e/interfaccia/themes.spec.ts
+pnpm e2e e2e/setup/bootstrap.spec.ts e2e/access/login.spec.ts e2e/interface/language.spec.ts e2e/interface/themes.spec.ts
 ```
 
 La build esegue `web/compress.mjs` prima che Go incorpori il frontend. Il server serve le copie gzip di JS e CSS ai client compatibili, conserva gli originali e varia la risposta in base ad `Accept-Encoding`. Gli asset con hash restano in cache per un anno. L'HTML viene riverificato a ogni apertura.

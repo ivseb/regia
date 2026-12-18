@@ -11,7 +11,7 @@ Configurare un processo senza sapere come, e niente più JSON o sintassi nelle s
 ## Elenco dei processi (`web/src/pages/Processes.tsx`)
 
 - La condizione è una frase («Solo se …», con i nomi dei dati del tipo), mai il codice.
-- **Mappa dei processi**: schede con miniatura del diagramma (`Miniatura.tsx`), versione, bozza, stato di migrazione («12 richieste sono ancora su v2 …») e avviso di parità. Sul telefono è la vista predefinita e unica; sul resto si alterna con l'elenco. Il conteggio per versione viene già dall'API (`versions[].elements`): nessuna modifica al backend per questo.
+- **Mappa dei processi**: schede con miniatura del diagramma (`Thumbnail.tsx`), versione, bozza, stato di migrazione («12 richieste sono ancora su v2 …») e avviso di parità. Sul telefono è la vista predefinita e unica; sul resto si alterna con l'elenco. Il conteggio per versione viene già dall'API (`versions[].elements`): nessuna modifica al backend per questo.
 
 ## Rischi (`web/src/pages/RiskConfig.tsx`, `riskConfig/`)
 
@@ -25,4 +25,4 @@ Configurare un processo senza sapere come, e niente più JSON o sintassi nelle s
 
 ## Test
 
-`web/test/processiGuidati.test.ts` (modello), `internal/itest/process_editor_test.go` (priorità obbligatoria), `web/e2e/configurazione/ondata3-processi.spec.ts` (percorsi e 375 px).
+`web/test/guided-processes.test.ts` (modello), `internal/itest/process_editor_test.go` (priorità obbligatoria), `web/e2e/settings/process-steps.spec.ts` (percorsi e 375 px).

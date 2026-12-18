@@ -1,4 +1,4 @@
-// Administrator actions on someone else's behalf (internal/engine/by_admin.go, web/src/ufficio.ts).
+// Administrator actions on someone else's behalf (internal/engine/by_admin.go, web/src/byAdmin.ts).
 import type { Translation } from "../types";
 import type it from "../it/ufficio";
 

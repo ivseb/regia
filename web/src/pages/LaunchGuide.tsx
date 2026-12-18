@@ -10,7 +10,7 @@ import type { Key } from "../i18n/core";
 import { useMe } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { Select } from "../select";
-import type { ModelKey } from "../avvioApi";
+import type { ModelKey } from "../setupApi";
 import { modulesApi } from "../modules";
 import { goals, profile, suggest, toggleGoal, template, type LaunchDraft, type Plan } from "../launch";
 

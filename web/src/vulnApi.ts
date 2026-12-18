@@ -2,10 +2,10 @@ import type { WindowParams } from "./components/HistoryPages";
 // API delle vulnerabilità governate: cruscotto,
 // elenco con azioni in blocco, eccezioni, politica di SLA e di escalation con l'anteprima.
 // Modulo a parte, caricato con le sue pagine: il bundle iniziale non cresce.
-import type { ManualInfo } from "./rilieviApi";
+import type { ManualInfo } from "./findingsApi";
 import { call } from "./api";
 import { tr } from "./i18n/core";
-import { critLabel } from "./criticita";
+import { critLabel } from "./criticality";
 import type { Fasi } from "./vulnTriage";
 import type { OpItem } from "./vulnOpsApi";
 

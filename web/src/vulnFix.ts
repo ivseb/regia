@@ -1,4 +1,4 @@
-// Regole pure delle correzioni giudicate (DevSecOps, passo 3; pages/vulnerabilita/Correzioni.tsx):
+// Regole pure delle correzioni giudicate (DevSecOps, passo 3; pages/vulnerabilities/Fixes.tsx):
 // a che punto è la firma, i motivi del verdetto in ordine di peso, la copertura persa, i
 // controlli del correttore e la tabella della politica compilata tutta.
 // Niente import: le prove (web/test/vulnFix.test.ts) le usano così come sono.

@@ -1,4 +1,4 @@
-// I cinque pannelli DevSecOps: testi comuni, «Da decidere» e le azioni (pages/devsecops/parti.tsx, Decidere.tsx).
+// I cinque pannelli DevSecOps: testi comuni, «Da decidere» e le azioni (pages/devsecops/parti.tsx, Decide.tsx).
 import type { Source } from "../types";
 
 export default {

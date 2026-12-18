@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../../api";
-import type { ApprovalRequestMore } from "../../approvazioniApi";
+import type { ApprovalRequestMore } from "../../approvalsApi";
 import { changeApi } from "../../changeApi";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";

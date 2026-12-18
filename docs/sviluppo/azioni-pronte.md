@@ -32,7 +32,7 @@ Audit: `azione_pronta.<nome>` con `input`, `result`, `needs_approval`, `proposal
 1. Backend: una funzione `func (e *azioneEnv) nome(raw json.RawMessage) (*azioneResult, error)` e una riga in `azioniPronte()`. `azioneInput[T]` legge il corpo (rifiuta i campi sconosciuti), `e.t(chiave, P{…})` traduce, `res.say(frase)` aggiunge una frase. Per i processi usa `e.modificaProcesso(ref, note, func(w *engine.Workflow) error)` e poi `e.frasiProcesso(res, pe)`: salva la bozza, calcola la regola di transizione, pubblica via `process_publish` e racconta lo spostamento. Per una voce sensibile diversa usa `e.s.fe.SubmitOrApply(…)` e `e.approvazione(res, sub)`.
 2. Se l'oggetto è nuovo, registrare la voce in `four_eyes_entries.go` (vedi [quattro occhi](quattro-occhi.md)).
 3. Testi: `ready_actions_texts.go`; etichetta dell'audit (it/en); prefisso in `area.go`; errori `errors-azioni-pronte.ts`.
-4. Frontend: un modulo in `web/src/pages/AzioniPronte.tsx` (`FORMS[nome]`, chiama `onBody(corpo | null)`), il nome in `azioniProntaModel.ts`, i testi in `configurazione-azioni-pronte.ts`, la voce in `casa/domande.ts` e `casa/indice.ts` (permessi e `areas`), il percorso del modulo in `modules.ts`, e il link nella pagina dell'oggetto (`AzioneLink` / `AzioniOggetto`).
+4. Frontend: un modulo in `web/src/pages/ReadyActions.tsx` (`FORMS[nome]`, chiama `onBody(corpo | null)`), il nome in `readyActionsModel.ts`, i testi in `configurazione-azioni-pronte.ts`, la voce in `casa/questions.ts` e `casa/configIndex.ts` (permessi e `areas`), il percorso del modulo in `modules.ts`, e il link nella pagina dell'oggetto (`AzioneLink` / `AzioniOggetto`).
 
 ## Le cinque azioni
 
@@ -54,15 +54,15 @@ Dettagli:
 
 ## Interfaccia
 
-- `web/src/pages/AzioniPronte.tsx`, route `/configurazione/azioni/$nome?oggetto=&fase=`: due passi (domande, conferma) con le scelte che restano al passo indietro; selettori solo `OptionSelect`/`EntitySelect`, e solo gli oggetti che la persona può configurare (`can_edit`). Quando c'è una proposta il pulsante dice «Conferma e proponi» e la pagina finale porta il link alla modifica.
-- Impostazioni («Cosa vuoi fare?»: `casa/domande.ts`, con `areas` per i responsabili d'area) e indice (`casa/indice.ts`).
+- `web/src/pages/ReadyActions.tsx`, route `/configurazione/azioni/$nome?oggetto=&fase=`: due passi (domande, conferma) con le scelte che restano al passo indietro; selettori solo `OptionSelect`/`EntitySelect`, e solo gli oggetti che la persona può configurare (`can_edit`). Quando c'è una proposta il pulsante dice «Conferma e proponi» e la pagina finale porta il link alla modifica.
+- Impostazioni («Cosa vuoi fare?»: `casa/questions.ts`, con `areas` per i responsabili d'area) e indice (`casa/configIndex.ts`).
 - Pagina dell'oggetto: `AzioniOggetto` nel dettaglio del processo, `AzioneLink` nella configurazione delle valutazioni, delle vulnerabilità e nel pannello di un requisito normativo.
 - Testi: `configurazione-azioni-pronte.ts`, `casa-azioni-pronte.ts`, `errors-azioni-pronte.ts`, `configurazione-registro-azioni-pronte.ts` (it/en).
 
 ## Test
 
 - `internal/itest/ready_actions_test.go`: per ogni azione l'anteprima che non scrive (versioni, bozza, proposte, audit), la conferma, il 403 per chi gestisce un altro oggetto, l'audit; per `campo` il delegato che crea una proposta, il proponente che non approva, il secondo responsabile che approva e il controllo che poi blocca davvero; per `indietro` la richiesta ferma che passa alla versione nuova; per `norma` la proposta con il link e il valore che cambia solo dopo l'approvazione.
-- `web/test/azioni-pronte.test.ts` (chi vede quali azioni), `web/e2e/devsecops/azioni-pronte.spec.ts` (dalle Impostazioni e dalla pagina del processo, anche a 375 px).
+- `web/test/ready-actions.test.ts` (chi vede quali azioni), `web/e2e/devsecops/ready-actions.spec.ts` (dalle Impostazioni e dalla pagina del processo, anche a 375 px).
 
 ## Limiti noti
 

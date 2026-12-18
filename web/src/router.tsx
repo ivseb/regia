@@ -2,25 +2,25 @@ import { withTexts } from "./i18n/core";
 import { validDay } from "./badSearch";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root, useMe } from "./shell";
-import { reads } from "./letture";
-import { ElementoOAltrove } from "./altreOrganizzazioni";
-import { scorrimentoDaGestire } from "./scorrimento";
+import { reads } from "./reads";
+import { ElementoOAltrove } from "./otherOrganizations";
+import { scorrimentoDaGestire } from "./scroll";
 import { lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-router";
-import { SCHEDE_VULN, type SchedaVuln } from "./vulnConfigSchede";
+import { SCHEDE_VULN, type SchedaVuln } from "./vulnConfigTabs";
 import { lazy, Suspense } from "react";
 import { validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
 import { NotFound } from "./pages/NotFound";
-import { PERIODI, SOLO, type CruscottoSearch } from "./cruscotto";
-import { isAzione } from "./azioniProntaModel";
+import { PERIODI, SOLO, type CruscottoSearch } from "./dashboard";
+import { isAzione } from "./readyActionsModel";
 import { Loading } from "./ui";
 import type { Me } from "./api";
 import { queryClient } from "./session";
-import { Partenza, startPath } from "./partenza";
+import { Landing, startPath } from "./landing";
 
 const Requests = lazyRouteComponent(() => import("./pages/Requests"), "Requests");
 const NewRequest = lazyRouteComponent(() => import("./pages/NewRequest"), "NewRequest");
 const Inbox = lazyRouteComponent(() => import("./pages/Inbox"), "Inbox");
-const ApprovazioniFerme = lazyRouteComponent(() => import("./pages/ApprovazioniFerme"), "ApprovazioniFerme");
+const StalledApprovals = lazyRouteComponent(() => import("./pages/StalledApprovals"), "StalledApprovals");
 const TodoBanner = lazyRouteComponent(() => import("./pages/TodoBanner"), "TodoBanner");
 const ProcessDetail = lazyRouteComponent(() => import("./pages/Processes"), "ProcessDetail");
 const Processes = lazyRouteComponent(() => import("./pages/Processes"), "Processes");
@@ -41,13 +41,13 @@ const rootRoute = createRootRoute({ component: Root });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  // Ognuno parte dal proprio lavoro (partenza.tsx): il demand manager dalle richieste, il revisore dal
+  // Ognuno parte dal proprio lavoro (landing.tsx): il demand manager dalle richieste, il revisore dal
   // suo spazio, gli altri da «Da fare». Senza sessione si resta qui: dopo l'accesso decide Partenza.
   beforeLoad: async () => {
     const to = await startPath(queryClient.getQueryData<Me>(["me"]));
     if (to) throw redirect({ to: to as never });
   },
-  component: Partenza,
+  component: Landing,
 });
 
 // q: query; sel: anteprima; vista: lista o tabella; v: vista salvata; g: raggruppamento
@@ -80,7 +80,7 @@ const inboxRoute = createRoute({
 const stuckApprovalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/approvazioni/ferme",
-  component: ApprovazioniFerme,
+  component: StalledApprovals,
 });
 // «Da fare»: la pagina unica di ciò che aspetta la persona; le vecchie code rimandano qui.
 const todoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/da-fare", component: DaFare });
@@ -110,7 +110,7 @@ const architectureRoute = createRoute({
 
 const processesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/processi", component: Processes });
 // Automazioni: impostazioni dell'organizzazione e registro delle esecuzioni (process.admin).
-const AutomazioniPage = lazyRouteComponent(() => import("./pages/Automazioni"), "AutomazioniPage");
+const AutomazioniPage = lazyRouteComponent(() => import("./pages/Automations"), "AutomazioniPage");
 const AUTOMAZIONI_ESITI = ["problems", "applied", "not_applied", "error"] as const;
 type AutomazioniEsito = (typeof AUTOMAZIONI_ESITI)[number];
 const automazioniRoute = createRoute({
@@ -221,7 +221,7 @@ const meetingRoute = createRoute({
   },
 });
 // Portafoglio: graduatoria, budget, capacità, roadmap e scenari insieme.
-const CabinaPage = lazyRouteComponent(() => import("./pages/Cabina"), "CabinaPage");
+const CabinaPage = lazyRouteComponent(() => import("./pages/ControlRoom"), "CabinaPage");
 const cabinaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cabina",
@@ -236,8 +236,8 @@ const cabinaRoute = createRoute({
   },
 });
 // Campagna di demand per esercizio.
-const CampagnePage = lazyRouteComponent(() => import("./pages/campagne/CampagneElenco"), "CampagnePage");
-const CampagnaPage = lazyRouteComponent(() => import("./pages/campagne/CampagnaPagina"), "CampagnaPage");
+const CampagnePage = lazyRouteComponent(() => import("./pages/campaigns/CampaignsList"), "CampagnePage");
+const CampagnaPage = lazyRouteComponent(() => import("./pages/campaigns/CampaignPage"), "CampagnaPage");
 const campagneRoute = createRoute({ getParentRoute: () => rootRoute, path: "/campagne", component: CampagnePage });
 const campagnaRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -350,16 +350,16 @@ const requirementsConfigRoute = createRoute({
 const requirementRoutes = [verifyInboxRoute, requirementsConfigRoute];
 
 // DevSecOps (piano, passo 21): portafoglio e configurazione, caricati alla prima visita.
-const DeciderePage = lazyRouteComponent(() => import("./pages/devsecops/Decidere"), "DeciderePage");
-const SviluppoPage = lazyRouteComponent(() => import("./pages/devsecops/Sviluppo"), "SviluppoPage");
-const AmbientiPage = lazyRouteComponent(() => import("./pages/devsecops/Ambienti"), "AmbientiPage");
-const CruscottoPage = lazyRouteComponent(() => import("./pages/devsecops/Cruscotto"), "CruscottoPage");
-const InterventiPage = lazyRouteComponent(() => import("./pages/devsecops/Interventi"), "InterventiPage");
+const DeciderePage = lazyRouteComponent(() => import("./pages/devsecops/Decide"), "DeciderePage");
+const SviluppoPage = lazyRouteComponent(() => import("./pages/devsecops/Development"), "SviluppoPage");
+const AmbientiPage = lazyRouteComponent(() => import("./pages/devsecops/Environments"), "AmbientiPage");
+const CruscottoPage = lazyRouteComponent(() => import("./pages/devsecops/Dashboard"), "CruscottoPage");
+const InterventiPage = lazyRouteComponent(() => import("./pages/devsecops/Interventions"), "InterventiPage");
 const PercorsoApplicazionePage = lazyRouteComponent(
-  () => import("./pages/devsecops/PercorsoApplicazione"),
+  () => import("./pages/devsecops/ApplicationPath"),
   "PercorsoApplicazionePage",
 );
-const CollegamentiPage = lazyRouteComponent(() => import("./pages/devsecops/Collegamenti"), "CollegamentiPage");
+const CollegamentiPage = lazyRouteComponent(() => import("./pages/devsecops/Links"), "CollegamentiPage");
 const testo = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const vero = (v: unknown) => (v === true || v === "1" || v === 1 || v === "true" ? true : undefined);
 const cruscottoRoute = createRoute({
@@ -422,7 +422,7 @@ const percorsoRoute = createRoute({
 });
 const DevsecopsConfigPage = lazyRouteComponent(() => import("./pages/Devsecops"), "DevsecopsConfigPage");
 const GateConfigPage = lazyRouteComponent(() => import("./pages/GateConfig"), "GateConfigPage");
-const CalendariPage = lazyRouteComponent(() => import("./pages/Calendari"), "CalendariPage");
+const CalendariPage = lazyRouteComponent(() => import("./pages/Calendars"), "CalendariPage");
 const calendariRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/calendari",
@@ -436,13 +436,10 @@ const criticalityConfigRoute = createRoute({
   component: CriticalityConfigPage,
 });
 // Configurazione → Change → Modelli standard: quando un change si autorizza da solo.
-const ModelliStandardPage = lazyRouteComponent(() => import("./pages/cab/ModelliStandard"), "ModelliStandardPage");
-const IndicatoriPage = lazyRouteComponent(() => import("./pages/indicatori/Indicatori"), "IndicatoriPage");
-const IndicatoriConfigPage = lazyRouteComponent(
-  () => import("./pages/indicatori/Configurazione"),
-  "IndicatoriConfigPage",
-);
-const MonitoraggioPage = lazyRouteComponent(() => import("./pages/monitoraggio/Monitoraggio"), "MonitoraggioPage");
+const ModelliStandardPage = lazyRouteComponent(() => import("./pages/cab/StandardModels"), "ModelliStandardPage");
+const IndicatoriPage = lazyRouteComponent(() => import("./pages/indicators/Indicators"), "IndicatoriPage");
+const IndicatoriConfigPage = lazyRouteComponent(() => import("./pages/indicators/Settings"), "IndicatoriConfigPage");
+const MonitoraggioPage = lazyRouteComponent(() => import("./pages/monitoring/Monitoring"), "MonitoraggioPage");
 const indicatoriRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/indicatori",
@@ -492,8 +489,8 @@ const doraRoute = createRoute({
 });
 // Rilasci: gli elementi di un rilascio con le note, e la certificazione del rilascio per numero di
 // change (indirizzo stabile, da mettere nella change; ?versione=N mostra un'istantanea generata).
-const ReleasePage = lazyRouteComponent(() => import("./pages/Rilascio"), "ReleasePage");
-const CertificationPage = lazyRouteComponent(() => import("./pages/Certificazione"), "CertificationPage");
+const ReleasePage = lazyRouteComponent(() => import("./pages/Release"), "ReleasePage");
+const CertificationPage = lazyRouteComponent(() => import("./pages/Certification"), "CertificationPage");
 const releaseRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rilasci/$id",
@@ -532,11 +529,11 @@ const changeCalendarRoute = createRoute({
     filtro: typeof s.filtro === "string" ? s.filtro : undefined,
     q: typeof s.q === "string" ? s.q.slice(0, 140) : undefined,
   }),
-  component: lazyRouteComponent(() => import("./pages/ChangeCalendario"), "ChangeCalendarPage"),
+  component: lazyRouteComponent(() => import("./pages/ChangeCalendar"), "ChangeCalendarPage"),
 });
 // «Rilasci e certificazioni»: il pannello; con ?elenco o un filtro, l'elenco di tutti i rilasci e «Pianifica un rilascio».
-const RilasciPannello = lazyRouteComponent(() => import("./pages/devsecops/RilasciPannello"), "RilasciPannello");
-const ReleasesPage = lazyRouteComponent(() => import("./pages/Rilasci"), "ReleasesPage");
+const ReleasesPanel = lazyRouteComponent(() => import("./pages/devsecops/ReleasesPanel"), "ReleasesPanel");
+const ReleasesPage = lazyRouteComponent(() => import("./pages/Releases"), "ReleasesPage");
 const RELEASE_STATI = ["planned", "published", "released", "production", "cancelled"];
 const CabDesk = lazyRouteComponent(() => import("./pages/cab/CabDesk"), "CabDesk");
 const cabDeskRoute = createRoute({ getParentRoute: () => rootRoute, path: "/change/cab", component: CabDesk });
@@ -615,7 +612,7 @@ const releasesRoute = createRoute({
       search.pianifica;
     if (!elenco)
       return (
-        <RilasciPannello
+        <ReleasesPanel
           aperto={search.rilascio}
           planning={search.vista === "pianificazione"}
           filter={search.filtro}
@@ -634,7 +631,7 @@ const releasesRoute = createRoute({
 const decisioniGateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/gate",
-  component: lazyRouteComponent(() => import("./pages/DecisioniGate"), "DecisioniGatePage"),
+  component: lazyRouteComponent(() => import("./pages/GateDecisions"), "DecisioniGatePage"),
 });
 const devsecopsRoutes = [
   cabDeskRoute,
@@ -668,7 +665,7 @@ const VulnerabilityConfigPage = lazyRouteComponent(
   "VulnerabilityConfigPage",
 );
 // «Prepara le vulnerabilità»: per ogni applicazione i passi perché Regia veda e governi le vulnerabilità.
-const PreparaVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilita/Prepara"), "PreparaPage");
+const PreparaVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilities/Prepare"), "PreparaPage");
 type VistaVuln = "elenco" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne";
 const VISTE_VULN: VistaVuln[] = ["elenco", "cve", "correzioni", "eccezioni", "operazioni", "campagne"];
 type VulnSearch = {
@@ -685,7 +682,7 @@ const vulnerabilityRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/devsecops/vulnerabilita",
-    // Senza vista: che cosa fare, per intervento (Interventi.tsx), con app (chiave) e tutte (anche medie e basse).
+    // Senza vista: che cosa fare, per intervento (Interventions.tsx), con app (chiave) e tutte (anche medie e basse).
     // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
     // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
     validateSearch: (s: Record<string, unknown>): VulnSearch => {
@@ -826,14 +823,14 @@ const requestPageRoute = createRoute({
 // Configurazione → indice per obiettivo (casa unica delle impostazioni), caricato alla prima visita.
 const ConfigHome = lazyRouteComponent(() => import("./pages/ConfigHome"), "ConfigHome");
 // Procedura guidata «Coinvolgi un team».
-const CoinvolgiPage = lazyRouteComponent(() => import("./pages/Coinvolgi"), "CoinvolgiPage");
+const CoinvolgiPage = lazyRouteComponent(() => import("./pages/InvolveTeam"), "CoinvolgiPage");
 const coinvolgiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/coinvolgi",
   component: CoinvolgiPage,
 });
 // Azioni pronte: una pagina per tutte (/configurazione/azioni/<nome>?oggetto=<chiave>&fase=<fase>).
-const AzionePageLazy = lazy(() => import("./pages/AzioniPronte").then((m) => ({ default: m.AzionePage })));
+const AzionePageLazy = lazy(() => import("./pages/ReadyActions").then((m) => ({ default: m.AzionePage })));
 const azioneRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/azioni/$nome",
@@ -1033,17 +1030,17 @@ export const portalRequestRoute = createRoute({
     return <PortalRequestPage key={key} refKey={key} justSent={inviata} />;
   },
 });
-const PortalFirma = lazyRouteComponent(() => import("./pages/PortalFirma"), "PortalFirma");
+const PortalSignature = lazyRouteComponent(() => import("./pages/PortalSignature"), "PortalSignature");
 export const portalFirmaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portale/firma/$step",
   component: function PortalFirmaRoute() {
     const { step } = portalFirmaRoute.useParams();
-    return <PortalFirma key={step} step={step} />;
+    return <PortalSignature key={step} step={step} />;
   },
 });
 // Documenti da scrivere dal portale: l'autore indicato dal piano documentale scrive la sola pagina del suo documento.
-const PortalDocumento = lazyRouteComponent(() => import("./pages/PortalDocumenti"), "PortalDocumento");
+const PortalDocumento = lazyRouteComponent(() => import("./pages/PortalDocuments"), "PortalDocumento");
 export const portalDocumentoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portale/documenti/$key",
@@ -1058,12 +1055,12 @@ const progressConfigRoute = createRoute({
   component: ProgressConfig,
 });
 // Fornitori delegati (internal/api/suppliers.go): gestione in Configurazione (?sel=<id> o «nuovo») e
-// portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portale.tsx).
-const FornitoriPage = lazyRouteComponent(() => import("./pages/fornitori/Gestione"), "FornitoriPage");
-const FornitoreHome = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreHome");
-const FornitoreProblema = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreProblema");
-const FornitoreAvvisi = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreAvvisi");
-const FornitoreProfilo = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreProfilo");
+// portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portal.tsx).
+const FornitoriPage = lazyRouteComponent(() => import("./pages/suppliers/Management"), "FornitoriPage");
+const FornitoreHome = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreHome");
+const FornitoreProblema = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreProblema");
+const FornitoreAvvisi = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreAvvisi");
+const FornitoreProfilo = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreProfilo");
 export const fornitoriRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/fornitori",
@@ -1114,24 +1111,24 @@ const portalCatalogConfigRoute = createRoute({
   path: "/configurazione/portale",
   component: PortalCatalogConfig,
 });
-const ChiApprovaPage = lazyRouteComponent(() => import("./pages/chiApprova/ChiApprovaPage"), "ChiApprovaPage");
+const WhoApprovesPage = lazyRouteComponent(() => import("./pages/whoApproves/WhoApprovesPage"), "WhoApprovesPage");
 const chiApprovaPageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/chi-approva",
-  component: ChiApprovaPage,
+  component: WhoApprovesPage,
 });
 // Deroghe ed eccezioni uniformi: classi (configurazione) e coda delle scadenze.
-const DerogheClassiPage = lazyRouteComponent(() => import("./pages/DerogheClassi"), "DerogheClassiPage");
+const DerogheClassiPage = lazyRouteComponent(() => import("./pages/WaiverClasses"), "DerogheClassiPage");
 const derogheClassiRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/deroghe",
   component: DerogheClassiPage,
 });
-const ScadenzePage = lazyRouteComponent(() => import("./pages/Scadenze"), "ScadenzePage");
+const ScadenzePage = lazyRouteComponent(() => import("./pages/Deadlines"), "ScadenzePage");
 const scadenzeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scadenze", component: ScadenzePage });
 // Quattro occhi: modifiche sensibili in attesa di una seconda approvazione.
-const ModifichePage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModifichePage");
-const ModificaPage = lazyRouteComponent(() => import("./pages/QuattroOcchi"), "ModificaPage");
+const ModifichePage = lazyRouteComponent(() => import("./pages/FourEyes"), "ModifichePage");
+const ModificaPage = lazyRouteComponent(() => import("./pages/FourEyes"), "ModificaPage");
 const modificheRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/modifiche",
@@ -1142,7 +1139,7 @@ const modificaRoute = createRoute({
   path: "/configurazione/modifiche/$id",
   component: ModificaPage,
 });
-const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/AvvisiOrg"), "AvvisiOrganizzazione");
+const AvvisiOrganizzazione = lazyRouteComponent(() => import("./pages/OrgNotices"), "AvvisiOrganizzazione");
 const avvisiOrgRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/avvisi",
@@ -1224,7 +1221,7 @@ const inviteRoute = createRoute({
   },
 });
 // Consenso al collegamento di un'app con OAuth (server MCP): /autorizza?richiesta=<id> o ?errore=<codice>.
-const ConsentPage = lazyRouteComponent(() => import("./pages/AppCollegate"), "ConsentPage");
+const ConsentPage = lazyRouteComponent(() => import("./pages/ConnectedApps"), "ConsentPage");
 const consentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/autorizza",
@@ -1253,7 +1250,7 @@ const modulesRoute = createRoute({
   component: ModulesConfig,
 });
 // Primo avvio guidato: «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
-const AvvioPage = lazyRouteComponent(() => import("./pages/Avvio"), "AvvioPage");
+const AvvioPage = lazyRouteComponent(() => import("./pages/Setup"), "AvvioPage");
 const AVVIO_TABS = ["guida", "passi", "modelli", "applicato"] as const;
 const avvioRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1267,7 +1264,7 @@ const avvioRoute = createRoute({
   },
 });
 // Ambiente di prova e promuovi: tenant di prova collegato, confronto e promozione.
-const ProvaPage = lazyRouteComponent(() => import("./pages/Prova"), "ProvaPage");
+const ProvaPage = lazyRouteComponent(() => import("./pages/Sandbox"), "ProvaPage");
 const provaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/prova",
@@ -1275,7 +1272,7 @@ const provaRoute = createRoute({
 });
 // Mappa d'insieme dei processi. La guida di avvio è una sola, «Inizia da qui»:
 // il vecchio indirizzo del percorso guidato rimanda lì.
-const MappaProcessi = lazyRouteComponent(() => import("./pages/MappaProcessi"), "MappaProcessi");
+const ProcessMapPage = lazyRouteComponent(() => import("./pages/ProcessMapPage"), "ProcessMapPage");
 const guidaAdminRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
@@ -1284,7 +1281,7 @@ const guidaAdminRoutes = [
       throw redirect({ to: "/configurazione/avvio", search: { tab: "passi" } as never });
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/mappa-processi", component: MappaProcessi }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/mappa-processi", component: ProcessMapPage }),
 ];
 // Organizzazioni (tenant) dall'interfaccia, solo per il superamministratore dell'istanza.
 const OrganizationsPage = lazyRouteComponent(() => import("./pages/Organizations"), "OrganizationsPage");
@@ -1504,7 +1501,7 @@ const kbPageRoute = createRoute({
 });
 // Modelli comuni a tutti gli spazi: dalla pagina Impostazioni, anche per chi ha solo
 // l'area «Documenti».
-const ModelliComuniPage = lazyRouteComponent(() => import("./pages/ModelliComuni"), "ModelliComuniPage");
+const ModelliComuniPage = lazyRouteComponent(() => import("./pages/CommonModels"), "ModelliComuniPage");
 const kbCommonTemplatesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documenti/modelli-comuni",
@@ -1581,12 +1578,12 @@ const eaRoutes = [
 ];
 // Continuità operativa (docs/sviluppo/continuita.md): scheda di Architettura, BIA, piano dei test e configurazione.
 const ContinuityPage = lazy(() =>
-  import("./pages/continuita/ContinuityPage").then((m) => ({ default: m.ContinuityPage })),
+  import("./pages/continuity/ContinuityPage").then((m) => ({ default: m.ContinuityPage })),
 ); // i18n-ok: codice TypeScript letto come testo
-const BiaListPage = lazy(() => import("./pages/continuita/BiaListPage").then((m) => ({ default: m.BiaListPage }))); // i18n-ok: codice TypeScript letto come testo
-const TestPlanPage = lazy(() => import("./pages/continuita/TestPlanPage").then((m) => ({ default: m.TestPlanPage }))); // i18n-ok: codice TypeScript letto come testo
+const BiaListPage = lazy(() => import("./pages/continuity/BiaListPage").then((m) => ({ default: m.BiaListPage }))); // i18n-ok: codice TypeScript letto come testo
+const TestPlanPage = lazy(() => import("./pages/continuity/TestPlanPage").then((m) => ({ default: m.TestPlanPage }))); // i18n-ok: codice TypeScript letto come testo
 const ContinuityConfigPage = lazy(() =>
-  import("./pages/continuita/ContinuityConfigPage").then((m) => ({ default: m.ContinuityConfigPage })),
+  import("./pages/continuity/ContinuityConfigPage").then((m) => ({ default: m.ContinuityConfigPage })),
 ); // i18n-ok: codice TypeScript letto come testo
 const continuityRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1734,13 +1731,13 @@ const MigrationPageTM = lazy(() => import("./pages/test/MigrationPage").then((m)
 const testMigrationRoute = eaPage("/test/migrazione", MigrationPageTM);
 // Test di sicurezza pianificati (modulo DevSecOps): scadenze ed elenco, scheda del test, configurazione.
 const SicurezzaElencoPage = lazy(() =>
-  import("./pages/sicurezza/TestSicurezzaElenco").then((m) => ({ default: m.TestSicurezzaElenco })),
+  import("./pages/security/SecurityTestList").then((m) => ({ default: m.SecurityTestList })),
 ); // i18n-ok: codice TypeScript letto come testo
 const SicurezzaPage = lazy(() =>
-  import("./pages/sicurezza/TestSicurezza").then((m) => ({ default: m.TestSicurezzaPage })),
+  import("./pages/security/SecurityTest").then((m) => ({ default: m.TestSicurezzaPage })),
 ); // i18n-ok: codice TypeScript letto come testo
 const SicurezzaConfigPage = lazy(() =>
-  import("./pages/sicurezza/TestSicurezzaConfig").then((m) => ({ default: m.TestSicurezzaConfig })),
+  import("./pages/security/SecurityTestConfig").then((m) => ({ default: m.SecurityTestConfig })),
 ); // i18n-ok: codice TypeScript letto come testo
 const sicurezzaElencoRoute = eaPage("/sicurezza/test", SicurezzaElencoPage);
 const sicurezzaTestRoute = createRoute({
@@ -1980,18 +1977,18 @@ export const listRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 
 // Progetti: elenco, nuovo progetto, piano a tutta pagina, impostazioni.
-const ProjectsPage = lazyRouteComponent(() => import("./pages/progetti/ProjectsList"), "ProjectsPage");
-const NewProjectPage = lazyRouteComponent(() => import("./pages/progetti/ProjectsList"), "NewProjectPage");
-const ProjectPlanRoute = lazyRouteComponent(() => import("./pages/progetti/ProjectPlan"), "ProjectPlanRoute");
-const ProjectSettingsPage = lazyRouteComponent(() => import("./pages/progetti/ProjectSettings"), "ProjectSettingsPage");
+const ProjectsPage = lazyRouteComponent(() => import("./pages/projects/ProjectsList"), "ProjectsPage");
+const NewProjectPage = lazyRouteComponent(() => import("./pages/projects/ProjectsList"), "NewProjectPage");
+const ProjectPlanRoute = lazyRouteComponent(() => import("./pages/projects/ProjectPlan"), "ProjectPlanRoute");
+const ProjectSettingsPage = lazyRouteComponent(() => import("./pages/projects/ProjectSettings"), "ProjectSettingsPage");
 const PianoDocConfigPage = lazyRouteComponent(
-  () => import("./pages/progetti/PianoDocumentaleConfig"),
+  () => import("./pages/projects/DocumentPlanConfig"),
   "PianoDocumentaleConfigPage",
 );
-const ModelliPianoPage = lazyRouteComponent(() => import("./pages/progetti/ModelliPianoConfig"), "ModelliPianoPage");
-const ConfigProgettoPage = lazyRouteComponent(() => import("./pages/ConfigProgetto"), "ConfigProgetto");
-const FascicoloPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "FascicoloPage");
-const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "DocumentoStampaPage");
+const ModelliPianoPage = lazyRouteComponent(() => import("./pages/projects/PlanModelsConfig"), "ModelliPianoPage");
+const ConfigProgettoPage = lazyRouteComponent(() => import("./pages/ConfigProject"), "ConfigProject");
+const FascicoloPage = lazyRouteComponent(() => import("./pages/projects/Dossier"), "FascicoloPage");
+const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/projects/Dossier"), "DocumentoStampaPage");
 // Rimando: /progetti/PRJ-5 porta alla pagina vera del progetto.
 const progettoRimandoRoute = createRoute({
   getParentRoute: () => rootRoute,

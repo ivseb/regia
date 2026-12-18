@@ -10,15 +10,15 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 **API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/percorso`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
 
-**Interfaccia**: `web/src/pages/CorreggiFase.tsx` nel pannello Percorso, accanto a «Riprendi» (`PercorsoVersioni.tsx`); testi in `percorso-correggi.ts`, etichetta dell'audit in `configurazione-correggi.ts`, riga della storia `lavoro.elementsections.h.stateCorrected`.
+**Interfaccia**: `web/src/pages/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `percorso-correggi.ts`, etichetta dell'audit in `configurazione-correggi.ts`, riga della storia `lavoro.elementsections.h.stateCorrected`.
 
-**Test**: `internal/itest/stage_correction_test.go`, `web/e2e/progetti/correggi-fase.spec.ts`.
+**Test**: `internal/itest/stage_correction_test.go`, `web/e2e/projects/stage-correction.spec.ts`.
 
 ## Pubblicazione che sposta le richieste toccate (R2)
 
 `DefaultTransitionRule(prev, next)` (`internal/engine/versions.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
 
-**Test**: `TestVersioniUnit`, `internal/itest/publish_exits_test.go`, `web/e2e/governance/sposta-uscite.spec.ts`.
+**Test**: `TestVersioniUnit`, `internal/itest/publish_exits_test.go`, `web/e2e/governance/move-exits.spec.ts`.
 
 ## «Coinvolgi un team» (R6)
 
@@ -26,7 +26,7 @@ Vedi [Coinvolgi un team](coinvolgi-team.md): ora basta `process.admin`; un team 
 
 ## Impostazioni: «Cosa vuoi fare?» e sola lettura (R3)
 
-`web/src/casa/domande.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/indice.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/indice.test.ts` e `web/e2e/configurazione/configurazione-cosa-fare.spec.ts`.
+`web/src/casa/questions.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/casa/configIndex.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-cosa-fare.ts`; test `web/test/index.test.ts` e `web/e2e/settings/settings-what-to-do.spec.ts`.
 
 ## Seconda ondata: chi approva, sostituti, passi fermi
 

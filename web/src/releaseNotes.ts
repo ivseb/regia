@@ -1,6 +1,6 @@
 // Note di rilascio in Markdown, generate dagli elementi di un rilascio e raggruppate in novità,
 // correzioni e altro (pagina /rilasci/$id). Modulo puro: la lingua arriva con t.
-import type { NoteGroup, ReleaseDetail } from "./rilasciApi";
+import type { NoteGroup, ReleaseDetail } from "./releasesApi";
 
 export const NOTE_GROUPS: NoteGroup[] = ["new", "fix", "other"];
 

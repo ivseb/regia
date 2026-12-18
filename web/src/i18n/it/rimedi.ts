@@ -1,4 +1,4 @@
-// Il flusso di correzione delle vulnerabilità (pages/vulnerabilita/Rimedi.tsx, Avviso.tsx;
+// Il flusso di correzione delle vulnerabilità (pages/vulnerabilities/Rimedi.tsx, Advisory.tsx;
 // internal/modules/devsecops/remedies.go): l'avviso, i rimedi raggruppati, la scheda d'impatto.
 import type { Source } from "../types";
 
@@ -13,7 +13,7 @@ export default {
     "Azione non ancora approvata per questa applicazione: nessuna azione configurata per il suo servizio.",
   "rimedi.op.sblocca.prepara": "Vai in «Prepara le vulnerabilità»",
   "rimedi.op.sblocca.azioni": "Vai alle azioni consentite",
-  // Raggruppare l'elenco «Da correggere» per rimedio (pages/vulnerabilita/Rimedi.tsx).
+  // Raggruppare l'elenco «Da correggere» per rimedio (pages/vulnerabilities/Rimedi.tsx).
   // La stessa CVE su più pacchetti dello stesso servizio: una riga sola.
   "rimedi.stessa_cve": { one: "Stessa CVE in un altro pacchetto:", other: "Stessa CVE in altri {count} pacchetti:" },
   // Percorso della dipendenza (dal grafo dello SBOM) e scheda d'impatto di un aggiornamento.

@@ -2,7 +2,7 @@
 // soglia di attenzione, preavvisi e colonne del registro delle informazioni, politica di
 // accettazione, schemi di classificazione degli incidenti con criteri, regola dell'esito e
 // tappe di notifica. Tutto per tenant; export e import in JSON.
-import { ProposteInAttesa } from "./ProposteInAttesa";
+import { WaitingProposals } from "./WaitingProposals";
 import { Select } from "../select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,12 +24,12 @@ import { tr } from "../i18n/core";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { useTypeFacts } from "../casaApi";
 import type { FactInfo } from "../api";
-import { phrase } from "../casa/gruppi";
-import { ChiApprova } from "./chiApprova/ChiApprova";
-import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Scadenze";
-import { UltimeModifiche } from "../casa/UltimeModifiche";
-import { NormeEditor } from "./riskConfig/Norme";
-import { ConformitaImpostazioni } from "./riskConfig/ConformitaImpostazioni";
+import { phrase } from "../casa/groups";
+import { WhoApproves } from "./whoApproves/WhoApproves";
+import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Deadlines";
+import { LatestChanges } from "../casa/LatestChanges";
+import { NormeEditor } from "./riskConfig/Regulations";
+import { ComplianceSettings } from "./riskConfig/ComplianceSettings";
 
 const TONES: Record<Tone, string> = {
   get ok() {
@@ -59,8 +59,8 @@ export default function RiskConfig() {
         {!c.can_edit && t("configurazione.risk.perModificareMatriciE")}
       </p>
       <NormeEditor />
-      <ConformitaImpostazioni />
-      <ProposteInAttesa kinds={["risk_matrix", "risk_acceptance_policy"]} />
+      <ComplianceSettings />
+      <WaitingProposals kinds={["risk_matrix", "risk_acceptance_policy"]} />
       {c.matrices.map((m) => (
         <MatrixEditor key={m.key} m={m} c={c} />
       ))}
@@ -71,7 +71,7 @@ export default function RiskConfig() {
         <SchemeEditor key={s.key} s={s} canEdit={c.can_edit_schemes} />
       ))}
       {c.can_edit && <ImportExport />}
-      <UltimeModifiche area="risks" enabled={c.can_edit} />
+      <LatestChanges area="risks" enabled={c.can_edit} />
     </>
   );
 }
@@ -566,7 +566,7 @@ function PolicyEditor({ c }: { c: Config }) {
     <section className="flex flex-col gap-3" aria-label={t("configurazione.risk.politicaDiAccettazione")}>
       <SectionTitle>{t("configurazione.risk.accettazioneDelRischioResiduo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("chi.approva.nota.rischi")}</p>
-      <ChiApprova stage="@risk_acceptance" canCreate={c.can_edit} onSaved={saved} />
+      <WhoApproves stage="@risk_acceptance" canCreate={c.can_edit} onSaved={saved} />
     </section>
   );
 }

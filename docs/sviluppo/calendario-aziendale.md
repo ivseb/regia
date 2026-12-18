@@ -63,13 +63,13 @@ Se un destinatario aveva già un altro calendario, passa a quello nuovo: l'audit
 
 ## Interfaccia
 
-Pagina Configurazione → Calendari (`web/src/pages/Calendari.tsx`, `calendariApi.ts`): elenco, nome e paese, giorni della settimana, giorni speciali, destinatari (selettori comuni: unità, team, persone), anteprima del mese, modifica → «Cosa cambia» → salva con `casa/Bozza.tsx` e `differenze.ts`. Voce nell'indice (`casa/indice.ts`, `areas: ["organization"]`), domanda «Aggiungere una chiusura aziendale o il santo patrono», voce di menu.
+Pagina Configurazione → Calendari (`web/src/pages/Calendars.tsx`, `calendarsApi.ts`): elenco, nome e paese, giorni della settimana, giorni speciali, destinatari (selettori comuni: unità, team, persone), anteprima del mese, modifica → «Cosa cambia» → salva con `casa/Draft.tsx` e `differences.ts`. Voce nell'indice (`casa/configIndex.ts`, `areas: ["organization"]`), domanda «Aggiungere una chiusura aziendale o il santo patrono», voce di menu.
 
 ## Test
 
 - `internal/platform/calendar/org_test.go`: il predefinito coincide con le funzioni del pacchetto giorno per giorno; patrono annuale, chiusura, sabato lavorativo, periodo a cavallo d'anno; validazione.
 - `internal/itest/calendar_test.go`: con il predefinito i conti sono quelli di oggi; patrono e chiusura tolgono giorni a capacità e ore attese solo della sede; sabato lavorativo; scadenza che salta la chiusura; spostamento dei destinatari; permessi; audit con prima e dopo; isolamento tra organizzazioni; provisioning.
-- `web/e2e/lavoro/calendari.spec.ts`.
+- `web/e2e/work/calendars.spec.ts`.
 
 ## Cosa resta fuori
 

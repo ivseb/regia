@@ -1,5 +1,5 @@
 // Diagrammi C4: riquadro «Da dove vengono i riquadri», aggiunte dal diagramma e modulo di creazione
-// a due strade (web/src/pages/ea/C4Guida.tsx, DiagramsPage.tsx).
+// a due strade (web/src/pages/ea/C4Guide.tsx, DiagramsPage.tsx).
 import type { Source } from "../types";
 
 export default {

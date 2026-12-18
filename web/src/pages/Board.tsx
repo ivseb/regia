@@ -33,7 +33,7 @@ import { useNarrow } from "./timeline";
 import { BulkBar, SelectBox, useSelection } from "./BulkBar";
 import { Dialog, MineChip, PriorityDot, ReadOnlyBanner, SpacePicker, TimeLogForm, useSpaces } from "./work-ui";
 import { Avatar } from "../moduleIcon";
-import { phaseTint, typeTint } from "../tinte";
+import { phaseTint, typeTint } from "../tints";
 import {
   TYPE_MARK,
   fmtMinutes,
@@ -56,7 +56,7 @@ import { tr, type Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { CreateAssistant } from "./CreateAssistant";
 
-const IncomingLine = lazy(() => import("./progetti/IncomingWork").then((m) => ({ default: m.IncomingLine })));
+const IncomingLine = lazy(() => import("./projects/IncomingWork").then((m) => ({ default: m.IncomingLine })));
 
 export type BoardSearch = { spazio?: string; sprint?: string; q?: string; corsie?: Swimlane };
 

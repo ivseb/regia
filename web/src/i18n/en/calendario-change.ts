@@ -1,4 +1,4 @@
-// Change calendar (pages/ChangeCalendario.tsx): change windows, release freezes, CAB meetings and conflicts.
+// Change calendar (pages/ChangeCalendar.tsx): change windows, release freezes, CAB meetings and conflicts.
 import type { Translation } from "../types";
 import type it from "../it/calendario-change";
 

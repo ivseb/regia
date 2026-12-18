@@ -1,4 +1,4 @@
-// Configuration → Calendars (pages/Calendari.tsx): working days, company closures, patron saint
+// Configuration → Calendars (pages/Calendars.tsx): working days, company closures, patron saint
 // days and calendars per site, team or person.
 import type { Translation } from "../types";
 import type it from "../it/calendari-azienda";

@@ -1,5 +1,5 @@
 // Release gate where the work happens: panel of the application, the request and the change, trial by version and
-// time, and the decisions page (pages/GatePanel.tsx, pages/DecisioniGate.tsx).
+// time, and the decisions page (pages/GatePanel.tsx, pages/GateDecisions.tsx).
 import type { Translation } from "../types";
 import type it from "../it/gate-pannello";
 

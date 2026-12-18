@@ -1,4 +1,4 @@
-// Tuning 3-A: usability touches on the Vulnerabilities page (pages/Vulnerabilities.tsx, pages/vulnerabilita/):
+// Tuning 3-A: usability touches on the Vulnerabilities page (pages/Vulnerabilities.tsx, pages/vulnerabilities/):
 // actions in the detail, collapsible dashboard with reminders, triage explanations.
 import type { Source } from "../types";
 

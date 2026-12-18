@@ -1,6 +1,6 @@
 import type { ReleaseGate, ReleaseGateItem, ReleaseGateReply } from "./gateApi";
-import type { Componente, Rilascio } from "./pannelliApi";
-import type { ArrivedEnv, ReleaseDetail } from "./rilasciApi";
+import type { Componente, Rilascio } from "./panelsApi";
+import type { ArrivedEnv, ReleaseDetail } from "./releasesApi";
 
 export function releaseDestinations(c: Pick<Componente, "installed" | "waiting" | "replaced">) {
   const targets = new Map<string, { environment?: string; installed: boolean }>();

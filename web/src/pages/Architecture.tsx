@@ -9,16 +9,16 @@ import { api, type Asset, type ImportReport } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { CatalogId } from "../catalogId";
 import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading, useInvioUnico } from "../ui";
-import { useCriticalityLabels } from "../criticita";
-import { DataKindsPicker, dataText } from "./DatiApplicazione";
+import { useCriticalityLabels } from "../criticality";
+import { DataKindsPicker, dataText } from "./ApplicationData";
 import { workApi } from "../workApi";
 import { AreaTabs } from "./ea/tabs";
 import { useTypeNames } from "../typesApi";
 import { tr } from "../i18n/core";
-import { useNorme } from "../norme";
+import { useNorme } from "../regulations";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
-import { EtichettaTerzeParti } from "../ambienti";
+import { EtichettaTerzeParti } from "../environments";
 import { CreateAssistant } from "./CreateAssistant";
 
 // Catalogo di architettura (piano, passo 2): asset logici con la loro composizione,

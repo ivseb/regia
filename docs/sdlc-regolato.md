@@ -2,7 +2,7 @@
 
 Questa guida è per chi amministra un'organizzazione in cui lo sviluppo del software segue regole scritte: dimensione del progetto, documenti richiesti, firme ai cancelli, change autorizzati dal CAB, sicurezza per classe. Il modello «SDLC regolato» porta tutto questo in Regia in un colpo solo, con **contenuti d'esempio generici**. Non sono i vostri: servono a vedere il processo funzionare e a sostituirli un pezzo alla volta con i vostri questionari, il vostro catalogo e le vostre soglie.
 
-Ogni passo descritto qui sotto è provato da `web/e2e/delivery/sdlc-regolato.spec.ts`, che parte da un'organizzazione vuota e percorre i tre casi: il progetto grande, il correttivo e la vulnerabilità critica.
+Ogni passo descritto qui sotto è provato da `web/e2e/delivery/sdlc-regulated.spec.ts`, che parte da un'organizzazione vuota e percorre i tre casi: il progetto grande, il correttivo e la vulnerabilità critica.
 
 ## Come si applica
 

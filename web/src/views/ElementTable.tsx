@@ -18,7 +18,7 @@ import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { useTypeNames } from "../typesApi";
-import { FaseChip, IconaOrologio, Persona, Punteggio, Unita } from "../faseChip";
+import { StageChip, IconaOrologio, Persona, Punteggio, Unita } from "../stageChip";
 
 export type Column = {
   id: string;
@@ -210,7 +210,7 @@ export function useListColumns(
         width: 220,
         essential: true,
         cell: (el) =>
-          el.state ? <FaseChip states={reqStates} current={el.state} /> : <span className="text-muted">—</span>,
+          el.state ? <StageChip states={reqStates} current={el.state} /> : <span className="text-muted">—</span>,
       },
       { id: "type", label: t("altro.views.col.type"), width: 140, cell: (el) => tn.name(el.type, el.type_name) },
       {
@@ -347,7 +347,7 @@ export function useListColumns(
             essential: true,
             cell: (el) => (
               <span>
-                {el.state ? <FaseChip states={reqStates} current={el.state} /> : dash}
+                {el.state ? <StageChip states={reqStates} current={el.state} /> : dash}
                 {el.demand && (
                   <span className="ml-1.5 text-[12px] text-muted tabular">
                     · {t("tastiera.col.stageDays", { count: el.demand.days_in_state })}

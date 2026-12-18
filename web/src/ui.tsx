@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { EtichettaCritica } from "./EtichettaCritica";
-import { useNorme } from "./norme";
+import { CriticalFunctionLabel } from "./CriticalFunctionLabel";
+import { useNorme } from "./regulations";
 import { useBlocker } from "@tanstack/react-router";
 import { useMutation, type DefaultError, type UseMutationOptions, type UseMutationResult } from "@tanstack/react-query";
-import { confermaUscita, firma, leggiBozza, scriviBozza } from "./bozzaModulo";
-export { firma } from "./bozzaModulo";
+import { confermaUscita, firma, leggiBozza, scriviBozza } from "./formDraft";
+export { firma } from "./formDraft";
 import type { State } from "./api";
-import { critLabel, useCriticalityLabels } from "./criticita";
+import { critLabel, useCriticalityLabels } from "./criticality";
 import { tr } from "./i18n/core";
 import { useT } from "./i18n/react";
 import { fmtDate, fmtRelative } from "./i18n/format";
 import { moneyShort, moneyShortRange } from "./money";
 import { useStateName } from "./stateLabels";
-import { ConfidentialMark } from "./riservatezza";
+import { ConfidentialMark } from "./confidentiality";
 
 // Fasi fuori dal percorso principale dello stage-gate (sospensioni, esiti negativi):
 // le decide il processo (off_path); i nomi sono il ripiego per i workflow semplici.
@@ -322,8 +322,8 @@ export function Criticality({
       <span className={value === "critical" || value === "high" ? "font-semibold" : ""}>
         {value ? (CRITICALITY[value] ?? value) : "—"}
       </span>
-      {/* «DORA» solo se la norma vale per l'organizzazione, altrimenti «Funzione critica» (norme.ts). */}
-      {critical && <EtichettaCritica title={norme.dora ? t("common.doraTitle") : t("common.criticaTitle")} />}
+      {/* «DORA» solo se la norma vale per l'organizzazione, altrimenti «Funzione critica» (regulations.ts). */}
+      {critical && <CriticalFunctionLabel title={norme.dora ? t("common.doraTitle") : t("common.criticaTitle")} />}
     </span>
   );
 }

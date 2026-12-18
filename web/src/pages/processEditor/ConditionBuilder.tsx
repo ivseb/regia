@@ -4,8 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type FactInfo } from "../../api";
 import { ErrorNote } from "../../ui";
 import { OPS, conditionError, defaultOp, humanFact, refOf, refText, type CondRow, type Op } from "./model";
-import { Spiega } from "./Spiega";
-import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../casa/gruppi";
+import { Explain } from "./Explain";
+import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../casa/groups";
 import { casaApi, useDebounced, useTypeFacts, type CondCount } from "../../casaApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
@@ -488,7 +488,7 @@ function Row({
             onChange={(e) => onChange({ values: [e.target.value] })}
           />
         )}
-        {need === 1 && compare && <Spiega>{t("regole.cond.aiuto")}</Spiega>}
+        {need === 1 && compare && <Explain>{t("regole.cond.aiuto")}</Explain>}
         {need === "n" && (
           <Values values={row.values} suggestions={suggestions} onChange={(values) => onChange({ values })} />
         )}
