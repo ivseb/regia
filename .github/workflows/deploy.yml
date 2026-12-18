@@ -42,6 +42,7 @@ jobs:
     outputs:
       vai: ${{ steps.verde.outputs.vai }}
       sha: ${{ steps.verde.outputs.sha }}
+      giro_ci: ${{ steps.verde.outputs.giro_ci }}
     steps:
       - name: ci ed e2e verdi sull'ultimo commit di main
         id: verde
@@ -76,6 +77,10 @@ jobs:
             echo "$wf su ${sha:0:8}: $esito"
             if [ "$esito" != success ]; then echo "vai=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           done
+          # Il giro di ci.yml su questo commit ha già compilato l'interfaccia: il pacchetto la riusa.
+          giro_ci=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=1" \
+            --jq '.workflow_runs[0].id')
+          echo "giro_ci=$giro_ci" >> "$GITHUB_OUTPUT"
           echo "vai=si" >> "$GITHUB_OUTPUT"
 
   pacchetto:
@@ -93,18 +98,32 @@ jobs:
           ref: ${{ needs.cancello.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # L'interfaccia compilata dal giro di ci.yml sullo stesso commit; se l'artefatto non c'è più
+      # (dura un giorno) si ricompila qui.
+      - name: Interfaccia dal giro del CI
+        id: webui
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: webui
+          path: internal/webui/dist/app
+          run-id: ${{ needs.cancello.outputs.giro_ci }}
+          github-token: ${{ github.token }}
+      - if: steps.webui.outcome != 'success'
+        uses: pnpm/action-setup@v4
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@v4
+      - if: steps.webui.outcome != 'success'
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Interfaccia
+      - name: Interfaccia compilata qui
+        if: steps.webui.outcome != 'success'
         run: make web
       - name: Binario e script
         id: build
@@ -115,11 +134,12 @@ jobs:
           commit=$(git rev-parse --short HEAD)
           mkdir pacchetto
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia &
           # Il binario di sviluppo (tag devtools: finti connettori, AI finta, «regia dev») è per la
           # demo; quello di produzione, senza, è per l'istanza di prova.
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia-dev ./cmd/regia
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia-dev ./cmd/regia &
+          wait -n && wait -n
           tar -czf pacchetto/scripts.tgz scripts
           {
             echo "versione=$versione"
@@ -180,13 +200,26 @@ jobs:
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
 
+  # Con la politica «observe» (o senza) l'installazione non aspetta l'analisi, che gira accanto;
+  # con «enforce» installa «prova-gate», solo dopo il gate passato. Uno dei due salta sempre.
   prova:
     name: Istanza di prova
+    needs: pacchetto
+    if: vars.REGIA_DEPLOY_POLICY != 'enforce'
+    runs-on: regia-casa
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacchetto
+          path: pacchetto
+      - name: Installa
+        run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
+
+  prova-gate:
+    name: Istanza di prova (dopo il gate)
     needs: [pacchetto, analisi]
-    if: >-
-      !cancelled() && needs.pacchetto.result == 'success' &&
-      (vars.REGIA_DEPLOY_POLICY == '' || vars.REGIA_DEPLOY_POLICY == 'observe' ||
-      (vars.REGIA_DEPLOY_POLICY == 'enforce' && needs.analisi.result == 'success'))
+    if: vars.REGIA_DEPLOY_POLICY == 'enforce' && needs.analisi.result == 'success'
     runs-on: regia-casa
     timeout-minutes: 20
     steps:
@@ -199,7 +232,10 @@ jobs:
 
   dichiara-prova:
     name: Regia, deploy nell'istanza
-    needs: [pacchetto, prova]
+    needs: [pacchetto, prova, prova-gate]
+    if: >-
+      !cancelled() && needs.pacchetto.result == 'success' &&
+      (needs.prova.result == 'success' || needs.prova-gate.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -217,7 +253,10 @@ jobs:
 
   demo:
     name: Demo pubblica
-    needs: [pacchetto, prova]
+    needs: [pacchetto, prova, prova-gate]
+    if: >-
+      !cancelled() && needs.pacchetto.result == 'success' &&
+      (needs.prova.result == 'success' || needs.prova-gate.result == 'success')
     runs-on: regia-casa
     timeout-minutes: 20
     steps:
