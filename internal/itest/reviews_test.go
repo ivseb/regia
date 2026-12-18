@@ -90,7 +90,7 @@ func TestReviews(t *testing.T) {
 	}
 	// «Quando si apre»: le regole dei processi che aprono ogni tipo di valutazione.
 	trig := jsonString(cfg["triggers"])
-	for _, want := range []string{"dpia_preliminare", "parere_compliance", "security_review", "demand_standard"} {
+	for _, want := range []string{"preliminary_dpia", "compliance_opinion", "security_review", "demand_standard"} {
 		if !strings.Contains(trig, want) {
 			t.Fatalf("regole che aprono le valutazioni senza %s: %s", want, trig)
 		}
@@ -100,7 +100,7 @@ func TestReviews(t *testing.T) {
 	hasGate := false
 	for _, tr := range list(cur["transitions"]) {
 		m := obj(tr)
-		if m["to"] == "Approvazione" && strings.Contains(strings.Join(toStrings(m["gates"]), ","), "valutazioni") {
+		if m["to"] == "Approvazione" && strings.Contains(strings.Join(toStrings(m["gates"]), ","), "assessments") {
 			hasGate = true
 		}
 	}
@@ -121,7 +121,7 @@ func TestReviews(t *testing.T) {
 	}
 
 	// Responsabili dei team: sec2 per la Sicurezza, il DPO per la Privacy.
-	admin.do("PATCH", "/api/v1/review-config/teams/sicurezza", map[string]any{"lead_id": sec2.member}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/review-config/teams/security", map[string]any{"lead_id": sec2.member}, http.StatusOK)
 	admin.do("PATCH", "/api/v1/review-config/teams/privacy", map[string]any{"lead_id": dpo.member}, http.StatusOK)
 	man.do("PATCH", "/api/v1/review-config/teams/privacy", map[string]any{"sla_days": 1}, http.StatusForbidden)
 
@@ -174,7 +174,7 @@ func TestReviews(t *testing.T) {
 	}
 	got, facts := reviewsOf(brKey)
 	feKey, repKey := fe["key"].(string), rep["key"].(string)
-	for _, want := range []string{"dpia_preliminare/", "parere_compliance/", "security_review/" + feKey, "design_review/" + feKey, "design_review/" + repKey} {
+	for _, want := range []string{"preliminary_dpia/", "compliance_opinion/", "security_review/" + feKey, "design_review/" + feKey, "design_review/" + repKey} {
 		if _, ok := got[want]; !ok {
 			t.Fatalf("manca la valutazione %s: %v", want, got)
 		}
@@ -203,24 +203,24 @@ func TestReviews(t *testing.T) {
 	secKey := got["security_review/"+feKey].key
 	v := lead.do("GET", "/api/v1/reviews/"+secKey, nil, http.StatusOK)
 	ans := obj(v["answers"])
-	if obj(ans["criticita"])["value"] != "alta" || obj(ans["criticita"])["source"] != "prefill" || obj(ans["classificazione_dati"])["value"] != "personali" {
+	if obj(ans["criticality"])["value"] != "high" || obj(ans["criticality"])["source"] != "prefill" || obj(ans["data_classification"])["value"] != "personal" {
 		t.Fatalf("precompilazione: %v", ans)
 	}
 	if obj(obj(v["review"]))["template_version"] != 1.0 || obj(v["can"])["is_owner"] != true {
 		t.Fatalf("valutazione: %v %v", v["review"], v["can"])
 	}
 	visible := func(v map[string]any, q string) bool { return obj(obj(v["evaluation"])["visible"])[q] == true }
-	if visible(v, "autenticazione") || visible(v, "mfa") || visible(v, "elenco_terze_parti") {
+	if visible(v, "authentication") || visible(v, "mfa") || visible(v, "third_party_list") {
 		t.Fatalf("domande condizionali visibili troppo presto: %v", obj(v["evaluation"])["visible"])
 	}
 	save := func(u *user, key string, answers map[string]any, status int) map[string]any {
 		return u.do("PUT", "/api/v1/reviews/"+key+"/answers", map[string]any{"answers": answers}, status)
 	}
 	// Chi non compila non salva; il team valutatore può correggere.
-	save(curioso, secKey, map[string]any{"esposto_internet": true}, http.StatusForbidden)
-	save(man, secKey, map[string]any{"esposto_internet": true}, http.StatusForbidden)
-	v = save(lead, secKey, map[string]any{"esposto_internet": true, "autenticazione": "locale"}, http.StatusOK)
-	if !visible(v, "autenticazione") || !visible(v, "mfa") || obj(v["element"])["state"] != "In compilazione" {
+	save(curioso, secKey, map[string]any{"internet_exposed": true}, http.StatusForbidden)
+	save(man, secKey, map[string]any{"internet_exposed": true}, http.StatusForbidden)
+	v = save(lead, secKey, map[string]any{"internet_exposed": true, "authentication": "local"}, http.StatusOK)
+	if !visible(v, "authentication") || !visible(v, "mfa") || obj(v["element"])["state"] != "In compilazione" {
 		t.Fatalf("dopo «esposto su internet»: %v, fase %v", obj(v["evaluation"])["visible"], obj(v["element"])["state"])
 	}
 	derived := func(v map[string]any) map[string]string {
@@ -235,17 +235,17 @@ func TestReviews(t *testing.T) {
 	if p := derived(v); p["waf"] == "" || p["sso"] == "" || p["pentest"] == "" {
 		t.Fatalf("prescrizioni proposte: %v", v["prescriptions"])
 	}
-	v = save(lead, secKey, map[string]any{"autenticazione": "nessuna"}, http.StatusOK)
+	v = save(lead, secKey, map[string]any{"authentication": "no_auth"}, http.StatusOK)
 	if visible(v, "mfa") || derived(v)["sso"] != "" {
 		t.Fatalf("mfa nascosta e sso tolta senza credenziali locali: %v %v", obj(v["evaluation"])["visible"], derived(v))
 	}
-	save(lead, secKey, map[string]any{"autenticazione": "boh"}, http.StatusUnprocessableEntity)
+	save(lead, secKey, map[string]any{"authentication": "boh"}, http.StatusUnprocessableEntity)
 	save(lead, secKey, map[string]any{"inesistente": "x"}, http.StatusUnprocessableEntity)
 
 	// Sezione assegnata: il compilatore risponde solo alla sua.
-	lead.do("PUT", "/api/v1/reviews/"+secKey+"/assignments/dati", map[string]any{"member_id": curioso.member}, http.StatusOK)
-	save(curioso, secKey, map[string]any{"esposto_internet": false}, http.StatusForbidden)
-	save(curioso, secKey, map[string]any{"cifratura_riposo": false, "segreti": "config", "terze_parti": true}, http.StatusOK)
+	lead.do("PUT", "/api/v1/reviews/"+secKey+"/assignments/data", map[string]any{"member_id": curioso.member}, http.StatusOK)
+	save(curioso, secKey, map[string]any{"internet_exposed": false}, http.StatusForbidden)
+	save(curioso, secKey, map[string]any{"encryption_at_rest": false, "secrets": "config", "third_parties": true}, http.StatusOK)
 	if n := len(list(curioso.do("GET", "/api/v1/reviews/inbox", nil, http.StatusOK)["compile"])); n != 1 {
 		t.Fatalf("inbox del compilatore: %d", n)
 	}
@@ -254,12 +254,12 @@ func TestReviews(t *testing.T) {
 	if r := move(lead, sec, "Inviata al team", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "obbligatorie") {
 		t.Fatalf("gate del questionario: %v", r)
 	}
-	v = save(curioso, secKey, map[string]any{"elenco_terze_parti": "Servizio di invio SMS, solo numero di telefono"}, http.StatusOK)
+	v = save(curioso, secKey, map[string]any{"third_party_list": "Servizio di invio SMS, solo numero di telefono"}, http.StatusOK)
 	if m := list(obj(v["evaluation"])["missing"]); len(m) != 0 {
 		t.Fatalf("domande mancanti: %v", m)
 	}
 	p := derived(v)
-	if p["cifratura"] == "" || p["segreti"] == "" {
+	if p["encryption"] == "" || p["secrets"] == "" {
 		t.Fatalf("derivazioni sui dati: %v", p)
 	}
 	move(lead, sec, "Inviata al team", http.StatusOK)
@@ -278,7 +278,7 @@ func TestReviews(t *testing.T) {
 	setDay("2026-12-07")
 	move(sec1, sec, "Chiarimenti", http.StatusUnprocessableEntity)
 	move(sec1, sec, "Chiarimenti", http.StatusOK, "Che dati passano al servizio SMS?")
-	save(lead, secKey, map[string]any{"elenco_terze_parti": "Servizio SMS: solo il numero di telefono, nessun altro dato"}, http.StatusOK)
+	save(lead, secKey, map[string]any{"third_party_list": "Servizio SMS: solo il numero di telefono, nessun altro dato"}, http.StatusOK)
 	setDay("2026-12-10")
 	move(lead, sec, "In esame", http.StatusOK)
 	v = sec1.do("GET", "/api/v1/reviews/"+secKey, nil, http.StatusOK)
@@ -288,36 +288,36 @@ func TestReviews(t *testing.T) {
 	decide := func(u *user, key, outcome, note string, status int) map[string]any {
 		return u.do("POST", "/api/v1/reviews/"+key+"/decision", map[string]any{"outcome": outcome, "note": note}, status)
 	}
-	decide(lead, secKey, "favorevole", "", http.StatusForbidden)
-	decide(sec1, secKey, "favorevole", "", http.StatusUnprocessableEntity) // proposte da confermare
+	decide(lead, secKey, "favorable", "", http.StatusForbidden)
+	decide(sec1, secKey, "favorable", "", http.StatusUnprocessableEntity) // proposte da confermare
 	p = derived(v)
 	for k, id := range p {
 		status := "rejected"
-		if k == "waf" || k == "segreti" {
+		if k == "waf" || k == "secrets" {
 			status = "accepted"
 		}
 		lead.do("PATCH", "/api/v1/reviews/"+secKey+"/prescriptions/"+id, map[string]any{"status": status}, http.StatusForbidden)
 		sec1.do("PATCH", "/api/v1/reviews/"+secKey+"/prescriptions/"+id, map[string]any{"status": status}, http.StatusOK)
 	}
 	sec1.do("POST", "/api/v1/reviews/"+secKey+"/prescriptions", map[string]any{"text": "Log degli accessi al SIEM", "category": "Monitoraggio"}, http.StatusCreated)
-	decide(sec1, secKey, "favorevole", "", http.StatusUnprocessableEntity) // ci sono prescrizioni accettate
-	v = decide(sec1, secKey, "favorevole_con_prescrizioni", "Ok con le prescrizioni", http.StatusOK)
+	decide(sec1, secKey, "favorable", "", http.StatusUnprocessableEntity) // ci sono prescrizioni accettate
+	v = decide(sec1, secKey, "favorable_with_directives", "Ok con le prescrizioni", http.StatusOK)
 	if obj(v["element"])["state"] != "Conclusa" || obj(v["review"])["outcome_label"] != "Favorevole con prescrizioni" {
 		t.Fatalf("esito: %v %v", obj(v["element"])["state"], v["review"])
 	}
 	save(sec1, secKey, map[string]any{"mfa": true}, http.StatusUnprocessableEntity)
 
 	// --- Storia delle risposte: chi ha risposto cosa e quando, precompilazioni comprese.
-	h := list(lead.do("GET", "/api/v1/reviews/"+secKey+"/history?question=elenco_terze_parti", nil, http.StatusOK)["items"])
+	h := list(lead.do("GET", "/api/v1/reviews/"+secKey+"/history?question=third_party_list", nil, http.StatusOK)["items"])
 	if len(h) != 2 || obj(h[0])["by"] != "lead" || obj(h[1])["by"] != "curioso" {
 		t.Fatalf("storia della risposta: %v", h)
 	}
-	h = list(lead.do("GET", "/api/v1/reviews/"+secKey+"/history?question=criticita", nil, http.StatusOK)["items"])
+	h = list(lead.do("GET", "/api/v1/reviews/"+secKey+"/history?question=criticality", nil, http.StatusOK)["items"])
 	if len(h) != 1 || obj(h[0])["source"] != "prefill" || obj(h[0])["by"] != nil {
 		t.Fatalf("storia della precompilazione: %v", h)
 	}
 	err = d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `update questionnaire_answers set value = '"bassa"' where question_key = 'criticita'`)
+		_, err := tx.Exec(ctx, `update questionnaire_answers set value = '"low"' where question_key = 'criticality'`)
 		return err
 	})
 	if err == nil || !strings.Contains(err.Error(), "storia delle risposte") {
@@ -325,27 +325,27 @@ func TestReviews(t *testing.T) {
 	}
 
 	// --- DPIA: decide solo il responsabile (DPO); un esito non favorevole blocca il gate.
-	dpiaKey := got["dpia_preliminare/"].key
+	dpiaKey := got["preliminary_dpia/"].key
 	dv := man.do("GET", "/api/v1/reviews/"+dpiaKey, nil, http.StatusOK)
 	if obj(dv["can"])["is_owner"] != true {
 		t.Fatalf("il demand manager compila la DPIA: %v", dv["can"])
 	}
-	save(man, dpiaKey, map[string]any{"finalita": "Area clienti con profilo e contratti", "interessati": []any{"clienti", "minori"},
-		"dati_particolari": false, "profilazione": true, "larga_scala": true, "base_giuridica": "contratto",
-		"conservazione_mesi": 180, "extra_ue": false}, http.StatusOK)
+	save(man, dpiaKey, map[string]any{"purpose": "Area clienti con profilo e contratti", "data_subjects": []any{"customers", "minors"},
+		"special_data": false, "profiling": true, "large_scale": true, "legal_basis": "contract",
+		"retention_months": 180, "outside_eu": false}, http.StatusOK)
 	dpia := obj(dv["element"])["id"].(string)
 	move(man, dpia, "Inviata al team", http.StatusOK)
 	move(dpo, dpia, "In esame", http.StatusOK)
 	dv = dpo.do("GET", "/api/v1/reviews/"+dpiaKey, nil, http.StatusOK)
-	if p := derived(dv); p["dpia_completa"] == "" || p["minori"] == "" || p["conservazione"] == "" || p["registro"] == "" || p["trasferimenti"] != "" {
+	if p := derived(dv); p["full_dpia"] == "" || p["minors"] == "" || p["retention"] == "" || p["register"] == "" || p["transfers"] != "" {
 		t.Fatalf("derivazioni della DPIA: %v", p)
 	}
 	for _, id := range derived(dv) {
 		priv.do("PATCH", "/api/v1/reviews/"+dpiaKey+"/prescriptions/"+id, map[string]any{"status": "accepted"}, http.StatusOK)
 	}
-	decide(priv, dpiaKey, "non_favorevole", "Serve la DPIA completa", http.StatusForbidden)
-	decide(dpo, dpiaKey, "non_favorevole", "", http.StatusUnprocessableEntity)
-	decide(dpo, dpiaKey, "non_favorevole", "Profilazione su larga scala anche di minori: serve la DPIA completa", http.StatusOK)
+	decide(priv, dpiaKey, "unfavorable", "Serve la DPIA completa", http.StatusForbidden)
+	decide(dpo, dpiaKey, "unfavorable", "", http.StatusUnprocessableEntity)
+	decide(dpo, dpiaKey, "unfavorable", "Profilazione su larga scala anche di minori: serve la DPIA completa", http.StatusOK)
 	_, facts = reviewsOf(brKey)
 	if facts["unfavorable_assessments"] != 1.0 || facts["directives"].(float64) < 3 {
 		t.Fatalf("fatti dopo le decisioni: %v", facts)
@@ -355,8 +355,8 @@ func TestReviews(t *testing.T) {
 	// SLA 5 giorni, escalation dopo 3 di ritardo, responsabile l'amministratore).
 	setDay("2026-12-04")
 	desKey := got["design_review/"+repKey].key
-	save(man, desKey, map[string]any{"tipo_intervento": "modifica", "descrizione": "Nuovi report", "hosting": "cloud_ue",
-		"nuove_tecnologie": false, "nuove_api": false}, http.StatusOK)
+	save(man, desKey, map[string]any{"change_kind": "change", "description": "Nuovi report", "hosting": "eu_cloud",
+		"new_technologies": false, "new_apis": false}, http.StatusOK)
 	des := obj(man.do("GET", "/api/v1/reviews/"+desKey, nil, http.StatusOK)["element"])["id"].(string)
 	move(man, des, "Inviata al team", http.StatusOK)
 	sla := func(day string) reviews.SLAReport {
@@ -410,9 +410,9 @@ func TestReviews(t *testing.T) {
 		t.Fatalf("gate delle valutazioni: %v", r)
 	}
 	// La DPIA si riapre a mano: la nuova sostituisce quella non favorevole.
-	nv := man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusCreated)
-	man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusUnprocessableEntity)
-	curioso.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusForbidden)
+	nv := man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "preliminary_dpia"}, http.StatusCreated)
+	man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "preliminary_dpia"}, http.StatusUnprocessableEntity)
+	curioso.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "preliminary_dpia"}, http.StatusForbidden)
 	if _, facts = reviewsOf(brKey); facts["unfavorable_assessments"] != 0.0 {
 		t.Fatalf("la DPIA sostituita conta ancora: %v", facts)
 	}
@@ -437,23 +437,23 @@ func TestReviews(t *testing.T) {
 	move(man, brID, "Approvazione", http.StatusOK)
 
 	// --- Versioni del modello: le pubblicate sono immutabili, le valutazioni restano sulla loro.
-	tpl := admin.do("GET", "/api/v1/review-config/templates/security_applicativa", nil, http.StatusOK)
+	tpl := admin.do("GET", "/api/v1/review-config/templates/application_security", nil, http.StatusOK)
 	def := obj(obj(tpl["current"])["definition"])
 	secs := list(def["sections"])
 	first := obj(secs[0])
 	// Una condizione che usa una domanda successiva è un errore.
-	first["questions"] = append(list(first["questions"]), map[string]any{"key": "nota", "label": "Nota", "type": "text", "visible_when": "segreti: vault"})
-	dt := admin.do("PUT", "/api/v1/review-config/templates/security_applicativa/draft", map[string]any{"definition": def}, http.StatusOK)
+	first["questions"] = append(list(first["questions"]), map[string]any{"key": "remark", "label": "Nota", "type": "text", "visible_when": "secrets: vault"})
+	dt := admin.do("PUT", "/api/v1/review-config/templates/application_security/draft", map[string]any{"definition": def}, http.StatusOK)
 	if !strings.Contains(jsonString(dt["draft_problems"]), "non viene prima") {
 		t.Fatalf("problemi della bozza: %v", dt["draft_problems"])
 	}
-	admin.do("POST", "/api/v1/review-config/templates/security_applicativa/publish", map[string]any{}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/review-config/templates/application_security/publish", map[string]any{}, http.StatusUnprocessableEntity)
 	q := list(first["questions"])
-	obj(q[len(q)-1])["visible_when"] = "criticita: alta, critica"
+	obj(q[len(q)-1])["visible_when"] = "criticality: high, critical"
 	first["questions"] = q
-	lead.do("PUT", "/api/v1/review-config/templates/security_applicativa/draft", map[string]any{"definition": def}, http.StatusForbidden)
-	admin.do("PUT", "/api/v1/review-config/templates/security_applicativa/draft", map[string]any{"definition": def, "notes": "Nota libera"}, http.StatusOK)
-	pub := admin.do("POST", "/api/v1/review-config/templates/security_applicativa/publish", map[string]any{}, http.StatusOK)
+	lead.do("PUT", "/api/v1/review-config/templates/application_security/draft", map[string]any{"definition": def}, http.StatusForbidden)
+	admin.do("PUT", "/api/v1/review-config/templates/application_security/draft", map[string]any{"definition": def, "notes": "Nota libera"}, http.StatusOK)
+	pub := admin.do("POST", "/api/v1/review-config/templates/application_security/publish", map[string]any{}, http.StatusOK)
 	if obj(pub["current"])["version"] != 2.0 {
 		t.Fatalf("versione pubblicata: %v", pub["current"])
 	}
@@ -461,7 +461,7 @@ func TestReviews(t *testing.T) {
 		t.Fatalf("la valutazione conclusa deve restare sulla versione 1: %v", v["review"])
 	}
 	err = d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "update questionnaire_templates set definition = '{}' where key = 'security_applicativa' and version = 1")
+		_, err := tx.Exec(ctx, "update questionnaire_templates set definition = '{}' where key = 'application_security' and version = 1")
 		return err
 	})
 	if err == nil || !strings.Contains(err.Error(), "non si può modificare") {

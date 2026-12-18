@@ -18,8 +18,8 @@ export default {
   "notifications.voluntary.title": "Notifiche volontarie",
   "notifications.voluntary.intro":
     "Senza scadenza: si preparano quando una minaccia o un incidente può servire all'autorità o al CSIRT, anche se non scatta l'obbligo.",
-  "notifications.voluntary.dora_volontaria": "DORA · minaccia informatica significativa (art. 19, par. 2)",
-  "notifications.voluntary.nis2_volontaria": "NIS2 · notifica volontaria (art. 30)",
+  "notifications.voluntary.dora_voluntary": "DORA · minaccia informatica significativa (art. 19, par. 2)",
+  "notifications.voluntary.nis2_voluntary": "NIS2 · notifica volontaria (art. 30)",
   "notifications.voluntary.create": "Prepara la notifica volontaria",
   "notifications.voluntary.mandatory": "L'incidente va già notificato per obbligo secondo questo regime.",
   "notifications.voluntary.regime_inactive":

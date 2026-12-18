@@ -138,7 +138,7 @@ export const SPENTO: Partial<Record<OpAvailability, string>> = {
 /** Il collegamento al posto dove si sblocca un pulsante spento (vuoto se non c'è un posto). */
 export function UnlockWith({ reason }: { reason: OpAvailability }) {
   switch (doveSbloccare(reason)) {
-    case "prepara":
+    case "prepare":
       return (
         <Link
           to="/devsecops/vulnerabilities/prepare"
@@ -148,7 +148,7 @@ export function UnlockWith({ reason }: { reason: OpAvailability }) {
           {tr("remedies.op.unlock.prepara")}
         </Link>
       );
-    case "azioni":
+    case "actions":
       return (
         <Link
           to="/settings/vulnerabilities"

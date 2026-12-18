@@ -17,24 +17,24 @@
     ],
     "initial": "Richiesto",
     "gates": [
-      {"key": "preparazione", "name": "Preparazione completa", "check": "sectest_checklist", "message": "chiudi tutte le voci della lista di controllo prima di avviare il test"},
-      {"key": "esito", "name": "Esito registrato", "check": "sectest_esito", "message": "registra l'esito del test prima di concluderlo"}
+      {"key": "preparation", "name": "Preparazione completa", "check": "sectest_checklist", "message": "chiudi tutte le voci della lista di controllo prima di avviare il test"},
+      {"key": "outcome", "name": "Esito registrato", "check": "sectest_outcome", "message": "registra l'esito del test prima di concluderlo"}
     ],
     "transitions": [
       {"from": ["Richiesto"], "to": "In preparazione", "label": "Avvia la preparazione"},
       {"from": ["In preparazione"], "to": "Pianificato", "label": "Conferma la finestra"},
-      {"from": ["In preparazione", "Pianificato"], "to": "In esecuzione", "label": "Avvia il test", "gates": ["preparazione"]},
-      {"from": ["In esecuzione"], "to": "Concluso", "label": "Concludi il test", "gates": ["esito"]},
+      {"from": ["In preparazione", "Pianificato"], "to": "In esecuzione", "label": "Avvia il test", "gates": ["preparation"]},
+      {"from": ["In esecuzione"], "to": "Concluso", "label": "Concludi il test", "gates": ["outcome"]},
       {"from": ["Richiesto", "In preparazione", "Pianificato", "In esecuzione"], "to": "Annullato", "label": "Annulla", "comment_required": true},
       {"from": ["Annullato"], "to": "Richiesto", "label": "Riapri"}
     ],
     "rules": [
-      {"key": "stadio_richiesto", "name": "Richiesto", "on": "enter:Richiesto", "actions": [{"kind": "sectest_stage", "ref": "requested"}]},
-      {"key": "stadio_preparazione", "name": "In preparazione", "on": "enter:In preparazione", "actions": [{"kind": "sectest_stage", "ref": "preparing"}]},
-      {"key": "stadio_pianificato", "name": "Pianificato", "on": "enter:Pianificato", "actions": [{"kind": "sectest_stage", "ref": "planned"}]},
-      {"key": "stadio_esecuzione", "name": "In esecuzione", "on": "enter:In esecuzione", "actions": [{"kind": "sectest_stage", "ref": "running"}]},
-      {"key": "stadio_concluso", "name": "Concluso", "on": "enter:Concluso", "actions": [{"kind": "sectest_stage", "ref": "concluded"}]},
-      {"key": "stadio_annullato", "name": "Annullato", "on": "enter:Annullato", "actions": [{"kind": "sectest_stage", "ref": "cancelled"}]}
+      {"key": "stage_requested", "name": "Richiesto", "on": "enter:Richiesto", "actions": [{"kind": "sectest_stage", "ref": "requested"}]},
+      {"key": "stage_preparing", "name": "In preparazione", "on": "enter:In preparazione", "actions": [{"kind": "sectest_stage", "ref": "preparing"}]},
+      {"key": "stage_planned", "name": "Pianificato", "on": "enter:Pianificato", "actions": [{"kind": "sectest_stage", "ref": "planned"}]},
+      {"key": "stage_running", "name": "In esecuzione", "on": "enter:In esecuzione", "actions": [{"kind": "sectest_stage", "ref": "running"}]},
+      {"key": "stage_concluded", "name": "Concluso", "on": "enter:Concluso", "actions": [{"kind": "sectest_stage", "ref": "concluded"}]},
+      {"key": "stage_cancelled", "name": "Annullato", "on": "enter:Annullato", "actions": [{"kind": "sectest_stage", "ref": "cancelled"}]}
     ]
   }
 }

@@ -100,7 +100,7 @@ func TestViolationSeenFromIncident(t *testing.T) {
 		t.Fatalf("avviso per il secondo incidente: %d", n)
 	}
 	// Un altro collegamento non ripete l'avviso.
-	admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "CRM", "code": "CRM", "data_classification": "particolari"}, http.StatusCreated)
+	admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "CRM", "code": "CRM", "data_classification": "special"}, http.StatusCreated)
 	im.do("POST", "/api/v1/incidents/"+lk+"/links", map[string]any{"target": "CRM"}, http.StatusOK)
 	if n := alerts(); n != 2 {
 		t.Fatalf("l'avviso parte una volta sola: %d", n)

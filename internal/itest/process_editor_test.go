@@ -109,9 +109,9 @@ func TestProcessEditorMeta(t *testing.T) {
 		}
 		return s
 	}(), ",")
-	// requisiti_rilascio: gate di rilascio dei requisiti; bia_completa ed esito_test: continuità operativa.
-	// sectest_checklist e sectest_esito: lista di preparazione ed esito dei test di sicurezza.
-	if checks != "bia_completa,esito_test,estimate,requisiti_rilascio,sectest_checklist,sectest_esito,sponsor" {
+	// requisiti_rilascio: gate di rilascio dei requisiti; bia_complete e test_outcome: continuità operativa.
+	// sectest_checklist e sectest_outcome: lista di preparazione ed esito dei test di sicurezza.
+	if checks != "bia_complete,estimate,requisiti_rilascio,sectest_checklist,sectest_outcome,sponsor,test_outcome" {
 		t.Fatalf("controlli: %s", checks)
 	}
 	var policy map[string]any

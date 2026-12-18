@@ -27,9 +27,9 @@ func TestPianoDocumentale(t *testing.T) {
 		}
 		return out
 	}
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": "dimensione_progetto", "name": "Dimensione", "data_type": "enum", "options": opt("Piccola", "Media", "Grande")}, http.StatusCreated)
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": "metodologia", "name": "Metodologia", "data_type": "enum", "options": opt("Standard", "Correttiva")}, http.StatusCreated)
-	for _, k := range []string{"dimensione_progetto", "metodologia"} {
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "project_size", "name": "Dimensione", "data_type": "enum", "options": opt("Piccola", "Media", "Grande")}, http.StatusCreated)
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "methodology", "name": "Metodologia", "data_type": "enum", "options": opt("Standard", "Correttiva")}, http.StatusCreated)
+	for _, k := range []string{"project_size", "methodology"} {
 		admin.do("PUT", "/api/v1/fields/"+k+"/types/project", map[string]any{}, http.StatusOK)
 	}
 
@@ -37,9 +37,9 @@ func TestPianoDocumentale(t *testing.T) {
 	plan := map[string]any{
 		"settings": map[string]any{"space_key": "DOC", "gate_mode": "block"},
 		"rows": []map[string]any{
-			{"key": "analisi", "name": "Analisi dei requisiti", "condition": "dimensione_progetto: Media oppure dimensione_progetto: Grande",
+			{"key": "analysis", "name": "Analisi dei requisiti", "condition": "project_size: Media oppure project_size: Grande",
 				"phase": "Analisi", "author_role": "business_owner", "reviewer_role": "project_manager", "approver_role": "sponsor", "template": "policy", "source": "Procedura interna di progetto"},
-			{"key": "chiusura", "name": "Chiusura formale", "condition": "dimensione_progetto: Grande", "phase": "Rilascio",
+			{"key": "closure", "name": "Chiusura formale", "condition": "project_size: Grande", "phase": "Rilascio",
 				"author_role": "business_owner", "template": "minutes"},
 		},
 	}
@@ -50,7 +50,7 @@ func TestPianoDocumentale(t *testing.T) {
 		mut(rows[0])
 		admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{"rows": rows}, http.StatusUnprocessableEntity)
 	}
-	bad(func(r map[string]any) { r["condition"] = "dimensione_progetto senza due punti" })
+	bad(func(r map[string]any) { r["condition"] = "project_size senza due punti" })
 	bad(func(r map[string]any) { r["author_role"] = "ruolo_che_non_esiste" })
 	bad(func(r map[string]any) { r["template"] = "modello_che_non_esiste" })
 	bad(func(r map[string]any) { r["approver_group"] = "Gruppo inesistente" })
@@ -94,12 +94,12 @@ func TestPianoDocumentale(t *testing.T) {
 		r := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": src, "element": pk}, http.StatusOK)
 		return r["result"] == true
 	}
-	setField(admin, pk, "dimensione_progetto", "Media")
+	setField(admin, pk, "project_size", "Media")
 	it := items()
-	if len(it) != 1 || it["analisi"] == nil {
+	if len(it) != 1 || it["analysis"] == nil {
 		t.Fatalf("un progetto medio riceve il documento di analisi: %v", it)
 	}
-	a := it["analisi"]
+	a := it["analysis"]
 	if a["status"] != "pending" || a["phase"] != "Analisi" || a["has_approver"] != true || a["author"] != "Req" || a["page_key"] == "" ||
 		len(a["approvers"].([]any)) != 1 || a["approvers"].([]any)[0] != "Spo" || a["source"] != "Procedura interna di progetto" {
 		t.Fatalf("documento di analisi: %v", a)
@@ -157,7 +157,7 @@ func TestPianoDocumentale(t *testing.T) {
 	pageID := pg["id"].(string)
 	req.do("PUT", "/api/v1/kb/pages/"+pageKey, map[string]any{"body": pg["body"].(string) + "\n\n## Requisiti\nElenco dei requisiti.", "note": "Prima stesura", "base_version": pg["version"]}, http.StatusOK)
 	req.do("POST", "/api/v1/elements/"+pageID+"/transitions", map[string]any{"to": "In revisione"}, http.StatusOK)
-	if s := items()["analisi"]["status"]; s != "delivered" {
+	if s := items()["analysis"]["status"]; s != "delivered" {
 		t.Fatalf("in revisione il deliverable è consegnato: %v", s)
 	}
 	stepFor := func(u *user) string {
@@ -175,7 +175,7 @@ func TestPianoDocumentale(t *testing.T) {
 	pm.do("POST", "/api/v1/approvals/steps/"+stepFor(pm)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	spo.do("POST", "/api/v1/approvals/steps/"+stepFor(spo)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	decided := 2
-	if s := items()["analisi"]["status"]; s != "accepted" {
+	if s := items()["analysis"]["status"]; s != "accepted" {
 		t.Fatalf("approvata la pagina il deliverable è accettato: %v (decisi %d, pagina %v)", s, decided, admin.do("GET", "/api/v1/kb/pages/"+pageKey, nil, http.StatusOK)["page"])
 	}
 	if !cond("unapproved_required_documents: 0") {
@@ -184,9 +184,9 @@ func TestPianoDocumentale(t *testing.T) {
 	admin.do("POST", "/api/v1/plan-phases/"+analysisPhase+"/gate", nil, http.StatusUnprocessableEntity) // già in approvazione dal giro «avviso»
 
 	// --- Documento senza approvatore: lo completa l'autore -----------------------------------------------
-	setField(admin, pk, "dimensione_progetto", "Grande")
+	setField(admin, pk, "project_size", "Grande")
 	it = items()
-	c := it["chiusura"]
+	c := it["closure"]
 	if c == nil || c["has_approver"] != false || c["status"] != "pending" || len(it) != 2 {
 		t.Fatalf("un progetto grande riceve anche la chiusura formale, senza approvatore: %v", it)
 	}
@@ -204,7 +204,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if r := admin.do("POST", "/api/v1/deliverables/"+delID+"/remind", nil, http.StatusOK); r["already"] != true {
 		t.Fatalf("secondo sollecito nello stesso giorno: %v", r["already"])
 	}
-	if items()["chiusura"]["reminded"] != true {
+	if items()["closure"]["reminded"] != true {
 		t.Fatal("la scheda dice che l'autore è già stato sollecitato")
 	}
 	altro.do("POST", "/api/v1/deliverables/"+delID+"/remind", nil, http.StatusForbidden)
@@ -216,7 +216,7 @@ func TestPianoDocumentale(t *testing.T) {
 	}
 	req.do("PUT", "/api/v1/kb/pages/"+c["page_key"].(string), map[string]any{"body": "Chiusura: tutto consegnato e accettato.", "note": "Testo", "base_version": cpage["version"]}, http.StatusOK)
 	req.do("POST", "/api/v1/deliverables/"+delID+"/complete", nil, http.StatusOK)
-	if items()["chiusura"]["status"] != "accepted" || !cond("unapproved_required_documents: 0") {
+	if items()["closure"]["status"] != "accepted" || !cond("unapproved_required_documents: 0") {
 		t.Fatal("completato dall'autore il documento è a posto")
 	}
 
@@ -244,8 +244,8 @@ func TestPianoDocumentale(t *testing.T) {
 
 	// --- Il dato torna a «Piccola»: quel che non era approvato non serve più, niente si cancella ------
 	// Il documento della chiusura era già completato (resta richiesto), l'analisi è approvata: restano.
-	setField(admin, pk, "dimensione_progetto", "Piccola")
-	if n := len(items()); n != 2 || items()["analisi"]["status"] != "accepted" {
+	setField(admin, pk, "project_size", "Piccola")
+	if n := len(items()); n != 2 || items()["analysis"]["status"] != "accepted" {
 		t.Fatalf("i documenti già a posto restano: %v", items())
 	}
 	// Un secondo progetto, con documenti non ancora approvati.
@@ -253,7 +253,7 @@ func TestPianoDocumentale(t *testing.T) {
 	k2 := p2["key"].(string)
 	admin.do("PUT", "/api/v1/elements/"+k2+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": pm.member}, http.StatusOK)
 	admin.do("PUT", "/api/v1/elements/"+k2+"/stakeholders/business_owner", map[string]any{"reason": "prova", "member_id": req.member}, http.StatusOK)
-	setField(admin, k2, "dimensione_progetto", "Grande")
+	setField(admin, k2, "project_size", "Grande")
 	items2 := func() map[string]map[string]any {
 		out := map[string]map[string]any{}
 		for _, x := range admin.do("GET", "/api/v1/projects/"+k2+"/document-plan", nil, http.StatusOK)["items"].([]any) {
@@ -265,10 +265,10 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatalf("progetto grande: %v", items2())
 	}
 	// Senza approvatore (nessuno ha il ruolo sponsor) il documento resta richiesto ma senza firme da attendere.
-	if items2()["analisi"]["has_approver"] != false {
-		t.Fatalf("senza titolari del ruolo non ci sono approvatori: %v", items2()["analisi"])
+	if items2()["analysis"]["has_approver"] != false {
+		t.Fatalf("senza titolari del ruolo non ci sono approvatori: %v", items2()["analysis"])
 	}
-	setField(admin, k2, "dimensione_progetto", "Piccola")
+	setField(admin, k2, "project_size", "Piccola")
 	for k, x := range items2() {
 		if x["status"] != "cancelled" || x["no_longer_required"] != true || x["required"] != false {
 			t.Fatalf("%s doveva diventare «non più richiesto»: %v", k, x)
@@ -277,7 +277,7 @@ func TestPianoDocumentale(t *testing.T) {
 	// Nell'albero dello spazio la pagina dice di quale progetto è.
 	inAlbero := false
 	for _, x := range admin.do("GET", "/api/v1/kb/spaces/DOC", nil, http.StatusOK)["pages"].([]any) {
-		if m := x.(map[string]any); m["key"] == items2()["analisi"]["page_key"] {
+		if m := x.(map[string]any); m["key"] == items2()["analysis"]["page_key"] {
 			inAlbero = m["project_key"] == k2 && m["project_title"] == "Sito vetrina"
 		}
 	}
@@ -285,9 +285,9 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatal("l'albero non dice di quale progetto è il documento")
 	}
 	// La pagina non si è cancellata.
-	admin.do("GET", "/api/v1/kb/pages/"+items2()["analisi"]["page_key"].(string), nil, http.StatusOK)
-	setField(admin, k2, "dimensione_progetto", "Media")
-	if x := items2()["analisi"]; x["status"] != "pending" || x["required"] != true {
+	admin.do("GET", "/api/v1/kb/pages/"+items2()["analysis"]["page_key"].(string), nil, http.StatusOK)
+	setField(admin, k2, "project_size", "Media")
+	if x := items2()["analysis"]; x["status"] != "pending" || x["required"] != true {
 		t.Fatalf("la condizione torna vera: il documento torna richiesto: %v", x)
 	}
 	// «Ricalcola» a mano: chi pianifica il progetto sì, gli altri no.
@@ -322,24 +322,24 @@ func TestPianoDocumentale(t *testing.T) {
 		return strings.Join(n, ",")
 	}
 	corto := map[string]any{"name": "Secondo la dimensione", "phases": []map[string]any{
-		{"name": "Idea"}, {"name": "Progettazione", "gate": true, "when": "dimensione_progetto: Grande"}, {"name": "Sviluppo", "build": true}, {"name": "Rilascio", "gate": true}}}
-	admin.do("PUT", "/api/v1/plan-templates/corto", map[string]any{"name": "Sbagliato", "phases": []map[string]any{{"name": "A", "when": "dimensione_progetto senza due punti"}}}, http.StatusUnprocessableEntity)
-	admin.do("PUT", "/api/v1/plan-templates/corto", corto, http.StatusOK)
+		{"name": "Idea"}, {"name": "Progettazione", "gate": true, "when": "project_size: Grande"}, {"name": "Sviluppo", "build": true}, {"name": "Rilascio", "gate": true}}}
+	admin.do("PUT", "/api/v1/plan-templates/short", map[string]any{"name": "Sbagliato", "phases": []map[string]any{{"name": "A", "when": "project_size senza due punti"}}}, http.StatusUnprocessableEntity)
+	admin.do("PUT", "/api/v1/plan-templates/short", corto, http.StatusOK)
 	const tutte, senza = "Idea,Progettazione,Sviluppo,Rilascio", "Idea,Sviluppo,Rilascio"
-	kc := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Fasi secondo la dimensione", "template": "corto"}, http.StatusCreated)["key"].(string)
+	kc := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Fasi secondo la dimensione", "template": "short"}, http.StatusCreated)["key"].(string)
 	if f := fasi(kc); f != tutte {
 		t.Fatalf("senza dimensione il progetto nasce con tutte le fasi: %s", f)
 	}
 	// Con ask lo dice e non toglie niente; confermato, la fase esce; con «Grande» rientra al suo posto.
 	prima := admin.do("GET", "/api/v1/elements/"+kc, nil, http.StatusOK)["element"].(map[string]any)
-	if x := admin.do("PATCH", "/api/v1/elements/"+kc, map[string]any{"version": prima["version"], "ask": true, "fields": map[string]any{"dimensione_progetto": "Piccola"}}, http.StatusConflict); x["effects"].(map[string]any)["phases"].([]any)[0] != "Progettazione" || fasi(kc) != tutte {
+	if x := admin.do("PATCH", "/api/v1/elements/"+kc, map[string]any{"version": prima["version"], "ask": true, "fields": map[string]any{"project_size": "Piccola"}}, http.StatusConflict); x["effects"].(map[string]any)["phases"].([]any)[0] != "Progettazione" || fasi(kc) != tutte {
 		t.Fatalf("conferma della fase che esce: %v, %s", x, fasi(kc))
 	}
-	setField(admin, kc, "dimensione_progetto", "Piccola")
+	setField(admin, kc, "project_size", "Piccola")
 	if f := fasi(kc); f != senza {
 		t.Fatalf("un progetto piccolo non ha la progettazione: %s", f)
 	}
-	setField(admin, kc, "dimensione_progetto", "Grande")
+	setField(admin, kc, "project_size", "Grande")
 	if f := fasi(kc); f != tutte {
 		t.Fatalf("diventato grande, la progettazione rientra: %s", f)
 	}
@@ -348,7 +348,7 @@ func TestPianoDocumentale(t *testing.T) {
 		and project_id = (select id from elements where tenant_id = $1 and ref = $2)`, e.ten.TenantID, kc); err != nil {
 		t.Fatal(err)
 	}
-	setField(admin, kc, "dimensione_progetto", "Piccola")
+	setField(admin, kc, "project_size", "Piccola")
 	if f := fasi(kc); f != tutte {
 		t.Fatalf("un progetto già partito non perde fasi: %s", f)
 	}
@@ -369,7 +369,7 @@ func TestPianoDocumentale(t *testing.T) {
 	raw, _ := json.Marshal(std)
 	var bundle map[string]any
 	_ = json.Unmarshal(raw, &bundle)
-	bundle["key"], bundle["name"], bundle["applies_when"], bundle["priority"] = "project_correttivo", "Progetto correttivo", "metodologia: Correttiva", 50
+	bundle["key"], bundle["name"], bundle["applies_when"], bundle["priority"] = "project_fix", "Progetto correttivo", "methodology: Correttiva", 50
 	def := bundle["definition"].(map[string]any)
 	for _, p := range def["phases"].([]any) {
 		if m := p.(map[string]any); m["name"] == "In pianificazione" {
@@ -397,12 +397,12 @@ func TestPianoDocumentale(t *testing.T) {
 	if k, st := proc(); k != "project_standard" || st != "In pianificazione" {
 		t.Fatalf("alla nascita vale il processo standard: %s %s", k, st)
 	}
-	setField(admin, vk, "metodologia", "Standard")
+	setField(admin, vk, "methodology", "Standard")
 	if k, _ := proc(); k != "project_standard" {
 		t.Fatalf("un'altra metodologia non sposta: %s", k)
 	}
-	setField(admin, vk, "metodologia", "Correttiva")
-	if k, st := proc(); k != "project_correttivo" || st != "Analisi correttiva" {
+	setField(admin, vk, "methodology", "Correttiva")
+	if k, st := proc(); k != "project_fix" || st != "Analisi correttiva" {
 		t.Fatalf("la metodologia Correttiva sposta il progetto sul processo correttivo: %s %s", k, st)
 	}
 	hist := admin.do("GET", "/api/v1/elements/"+vp["id"].(string)+"/activity", nil, http.StatusOK)["items"].([]any)
@@ -416,20 +416,20 @@ func TestPianoDocumentale(t *testing.T) {
 		t.Fatalf("lo spostamento resta nella storia: %v", hist)
 	}
 	// Tornando a «Standard» il progetto è ancora in una fase iniziale: torna sul processo standard.
-	setField(admin, vk, "metodologia", "Standard")
+	setField(admin, vk, "methodology", "Standard")
 	if k, st := proc(); k != "project_standard" || st != "In pianificazione" {
 		t.Fatalf("la variante si ricalcola: %s %s", k, st)
 	}
 	// Un progetto già avviato passa per nome di fase: «In esecuzione» c'è in entrambi i processi.
 	admin.do("POST", "/api/v1/elements/"+vp["id"].(string)+"/transitions", map[string]any{"to": "In esecuzione"}, http.StatusOK)
-	setField(admin, vk, "metodologia", "Correttiva")
-	if k, st := proc(); k != "project_correttivo" || st != "In esecuzione" {
+	setField(admin, vk, "methodology", "Correttiva")
+	if k, st := proc(); k != "project_fix" || st != "In esecuzione" {
 		t.Fatalf("la fase si porta per nome: %s %s", k, st)
 	}
 	// Un progetto chiuso non cambia strada: non si sposta e la scheda lo dice.
 	admin.do("POST", "/api/v1/elements/"+vp["id"].(string)+"/transitions", map[string]any{"to": "Annullato", "comment": "prova"}, http.StatusOK)
-	setField(admin, vk, "metodologia", "Standard")
-	if k, st := proc(); k != "project_correttivo" || st != "Annullato" {
+	setField(admin, vk, "methodology", "Standard")
+	if k, st := proc(); k != "project_fix" || st != "Annullato" {
 		t.Fatalf("un progetto finito non si sposta: %s %s", k, st)
 	}
 	if n := admin.do("GET", "/api/v1/projects/"+vk+"/document-plan", nil, http.StatusOK)["variant_notice"]; n == nil || n.(map[string]any)["reason"] != "finished" {
@@ -443,21 +443,21 @@ func TestDocumentPlanAuthorGroup(t *testing.T) {
 	e := newTodoEnv(t)
 	admin, altro := e.users["admin"], e.users["altro"]
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": "dimensione_progetto", "name": "Dimensione", "data_type": "enum",
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "project_size", "name": "Dimensione", "data_type": "enum",
 		"options": []map[string]any{{"name": "Media"}, {"name": "Grande"}}}, http.StatusCreated)
-	admin.do("PUT", "/api/v1/fields/dimensione_progetto/types/project", map[string]any{}, http.StatusOK)
+	admin.do("PUT", "/api/v1/fields/project_size/types/project", map[string]any{}, http.StatusOK)
 	g := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Redattori"}, http.StatusCreated)["id"].(string)
 	admin.do("POST", "/api/v1/admin/groups/"+g+"/members", map[string]any{"member_id": altro.member}, http.StatusNoContent)
 	admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{
 		"settings": map[string]any{"space_key": "DOC", "gate_mode": "block"},
 		"rows": []map[string]any{
-			{"key": "verbale", "name": "Verbale di avvio", "condition": "dimensione_progetto: Grande", "author_group": "Redattori", "template": "minutes"},
-			{"key": "nota", "name": "Nota di chiusura", "condition": "dimensione_progetto: Grande", "author_group": "Redattori", "template": "minutes"},
+			{"key": "minutes", "name": "Verbale di avvio", "condition": "project_size: Grande", "author_group": "Redattori", "template": "minutes"},
+			{"key": "memo", "name": "Nota di chiusura", "condition": "project_size: Grande", "author_group": "Redattori", "template": "minutes"},
 		},
 	}, http.StatusOK)
 	pk := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Archivio sinistri", "template": "mixed"}, http.StatusCreated)["key"].(string)
 	el := admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["element"].(map[string]any)
-	admin.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "fields": map[string]any{"dimensione_progetto": "Grande"}}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "fields": map[string]any{"project_size": "Grande"}}, http.StatusOK)
 	for _, u := range []*user{admin, altro} {
 		v := u.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)
 		items := v["items"].([]any)

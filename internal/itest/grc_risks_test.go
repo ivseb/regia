@@ -122,19 +122,19 @@ func TestGRCRisks(t *testing.T) {
 	matrix3 := map[string]any{"name": "Matrice 3×3", "appetite_score": 4,
 		"likelihood": []any{map[string]any{"value": 1, "name": "Bassa"}, map[string]any{"value": 2, "name": "Media"}, map[string]any{"value": 3, "name": "Alta"}},
 		"impact":     []any{map[string]any{"value": 1, "name": "Basso"}, map[string]any{"value": 2, "name": "Medio"}, map[string]any{"value": 3, "name": "Alto"}},
-		"bands": []any{map[string]any{"key": "basso", "name": "Basso", "min": 1, "max": 2, "tone": "ok"},
-			map[string]any{"key": "medio", "name": "Medio", "min": 3, "max": 4, "tone": "neutral"},
-			map[string]any{"key": "alto", "name": "Alto", "min": 5, "max": 9, "tone": "danger"}}}
+		"bands": []any{map[string]any{"key": "low", "name": "Basso", "min": 1, "max": 2, "tone": "ok"},
+			map[string]any{"key": "medium", "name": "Medio", "min": 3, "max": 4, "tone": "neutral"},
+			map[string]any{"key": "high", "name": "Alto", "min": 5, "max": 9, "tone": "danger"}}}
 	// Fasce con un buco, tono non del tema (l'arancione è riservato), permessi.
 	bad := map[string]any{}
 	for k, v := range matrix3 {
 		bad[k] = v
 	}
-	bad["bands"] = []any{map[string]any{"key": "basso", "name": "Basso", "min": 1, "max": 2, "tone": "ok"}, map[string]any{"key": "alto", "name": "Alto", "min": 4, "max": 9, "tone": "danger"}}
+	bad["bands"] = []any{map[string]any{"key": "low", "name": "Basso", "min": 1, "max": 2, "tone": "ok"}, map[string]any{"key": "high", "name": "Alto", "min": 4, "max": 9, "tone": "danger"}}
 	if r := rm1.do("PUT", "/api/v1/risk-config/matrices/tre", bad, http.StatusUnprocessableEntity); !strings.Contains(jsonString(r), "senza buchi") {
 		t.Fatalf("fasce con un buco accettate: %v", r)
 	}
-	bad["bands"] = []any{map[string]any{"key": "basso", "name": "Basso", "min": 1, "max": 4, "tone": "flag"}, map[string]any{"key": "alto", "name": "Alto", "min": 5, "max": 9, "tone": "danger"}}
+	bad["bands"] = []any{map[string]any{"key": "low", "name": "Basso", "min": 1, "max": 4, "tone": "flag"}, map[string]any{"key": "high", "name": "Alto", "min": 5, "max": 9, "tone": "danger"}}
 	rm1.do("PUT", "/api/v1/risk-config/matrices/tre", bad, http.StatusUnprocessableEntity)
 	im.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusForbidden)
 	editor.do("PUT", "/api/v1/risk-config/matrices/tre", matrix3, http.StatusForbidden)
@@ -164,7 +164,7 @@ func TestGRCRisks(t *testing.T) {
 	r1 := rm1.do("POST", "/api/v1/risks", map[string]any{"title": "Indisponibilità del gateway di pagamento", "category": "Terze parti",
 		"inherent_likelihood": 4, "inherent_impact": 4, "owner_id": owner.member, "targets": []string{apps["PAG"]}}, http.StatusCreated)
 	r1Key := r1["key"].(string)
-	if inh := obj(r1["inherent"]); inh["score"] != 16.0 || inh["band"] != "alto" || inh["over_appetite"] != true || inh["likelihood_name"] != "Probabile" {
+	if inh := obj(r1["inherent"]); inh["score"] != 16.0 || inh["band"] != "high" || inh["over_appetite"] != true || inh["likelihood_name"] != "Probabile" {
 		t.Fatalf("valutazione inerente: %v", inh)
 	}
 	if len(list(r1["targets"])) != 1 || obj(r1["element"])["state"] != "Identificato" || r1["owner"] != "owner" {
@@ -183,9 +183,9 @@ func TestGRCRisks(t *testing.T) {
 	rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"residual_likelihood": 5, "residual_impact": 5}, http.StatusUnprocessableEntity)
 	rm1.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"residual_likelihood": 2}, http.StatusUnprocessableEntity)
 	owner.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"title": "Altro titolo"}, http.StatusForbidden)
-	viewer.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"treatment": "accettare"}, http.StatusForbidden)
-	r1 = owner.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"residual_likelihood": 2, "residual_impact": 3, "treatment": "accettare"}, http.StatusOK)
-	if res := obj(r1["residual"]); res["score"] != 6.0 || res["band"] != "medio" || res["over_appetite"] != false || r1["treatment_name"] != "accettare" {
+	viewer.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"treatment": "accept"}, http.StatusForbidden)
+	r1 = owner.do("PATCH", "/api/v1/risks/"+r1Key, map[string]any{"residual_likelihood": 2, "residual_impact": 3, "treatment": "accept"}, http.StatusOK)
+	if res := obj(r1["residual"]); res["score"] != 6.0 || res["band"] != "medium" || res["over_appetite"] != false || r1["treatment_name"] != "accettare" {
 		t.Fatalf("valutazione residua: %v %v", res, r1["treatment_name"])
 	}
 	// Valutazione: il passaggio vuole la valutazione inerente (c'è) ed è del titolare o del comitato.
@@ -225,7 +225,7 @@ func TestGRCRisks(t *testing.T) {
 	// --- Residuo 12 (oltre la soglia): due passi, titolare e poi comitato; chi ha chiesto
 	// (rm1, nel comitato) non decide il secondo passo, rm2 sì.
 	r2 := rm1.do("POST", "/api/v1/risks", map[string]any{"title": "Perdita di dati per configurazione errata del cloud", "category": "Cloud",
-		"inherent_likelihood": 4, "inherent_impact": 5, "residual_likelihood": 3, "residual_impact": 4, "treatment": "accettare",
+		"inherent_likelihood": 4, "inherent_impact": 5, "residual_likelihood": 3, "residual_impact": 4, "treatment": "accept",
 		"owner_id": owner.member}, http.StatusCreated)
 	r2Key := r2["key"].(string)
 	rm1.do("POST", "/api/v1/elements/"+eid(r2Key)+"/transitions", map[string]any{"to": "Valutato"}, http.StatusOK)
@@ -249,7 +249,7 @@ func TestGRCRisks(t *testing.T) {
 	r3Key := r3["key"].(string)
 	rm1.do("POST", "/api/v1/elements/"+eid(r3Key)+"/transitions", map[string]any{"to": "Valutato"}, http.StatusOK)
 	// Il trattamento con piano va in trattamento; senza piano il gate blocca.
-	rm1.do("PATCH", "/api/v1/risks/"+r3Key, map[string]any{"treatment": "mitigare"}, http.StatusOK)
+	rm1.do("PATCH", "/api/v1/risks/"+r3Key, map[string]any{"treatment": "mitigate"}, http.StatusOK)
 	if r := rm1.do("POST", "/api/v1/elements/"+eid(r3Key)+"/transitions", map[string]any{"to": "In trattamento"}, http.StatusUnprocessableEntity); !strings.Contains(jsonString(r), "piano") {
 		t.Fatalf("gate del piano di trattamento: %v", r)
 	}
@@ -260,7 +260,7 @@ func TestGRCRisks(t *testing.T) {
 	if r3["acceptance"] != "rejected" || obj(r3["element"])["state"] != "Valutato" {
 		t.Fatalf("accettazione respinta: %v %v", r3["acceptance"], obj(r3["element"])["state"])
 	}
-	rm1.do("PATCH", "/api/v1/risks/"+r3Key, map[string]any{"treatment": "mitigare", "treatment_plan": "Seconda persona formata e procedura scritta",
+	rm1.do("PATCH", "/api/v1/risks/"+r3Key, map[string]any{"treatment": "mitigate", "treatment_plan": "Seconda persona formata e procedura scritta",
 		"treatment_due": day(20)}, http.StatusOK)
 	rm1.do("POST", "/api/v1/elements/"+eid(r3Key)+"/transitions", map[string]any{"to": "In trattamento"}, http.StatusOK)
 
@@ -293,10 +293,10 @@ func TestGRCRisks(t *testing.T) {
 	if it := reg("?over_threshold=true"); len(it) != 1 || obj(it[0])["key"] != r2Key {
 		t.Fatalf("filtro oltre la soglia: %v", it)
 	}
-	if it := reg("?treatment=accettare"); len(it) != 2 {
+	if it := reg("?treatment=accept"); len(it) != 2 {
 		t.Fatalf("filtro trattamento: %d", len(it))
 	}
-	if it := reg("?level=medio&category=Terze%20parti"); len(it) != 1 || obj(it[0])["key"] != r1Key {
+	if it := reg("?level=medium&category=Terze%20parti"); len(it) != 1 || obj(it[0])["key"] != r1Key {
 		t.Fatalf("filtro livello e categoria: %v", it)
 	}
 	if it := reg("?linked=" + apps["REP"]); len(it) != 1 || obj(it[0])["key"] != r3Key {
@@ -338,7 +338,7 @@ func TestGRCRisks(t *testing.T) {
 	editor.do("POST", "/api/v1/ict/providers", map[string]any{"name": "x"}, http.StatusForbidden)
 	rm1.do("POST", "/api/v1/ict/providers", map[string]any{"name": "x", "lei": "corto"}, http.StatusUnprocessableEntity)
 	p1 := rm1.do("POST", "/api/v1/ict/providers", map[string]any{"name": "Nuvola Calcolo", "legal_name": "Nuvola Calcolo S.r.l.",
-		"lei": "815600ABCDEF12345678", "country": "it", "provider_type": "Servizi cloud", "substitutability": "difficile",
+		"lei": "815600ABCDEF12345678", "country": "it", "provider_type": "Servizi cloud", "substitutability": "hard",
 		"owner_id": owner.member, "applications": []string{apps["PAG"]}}, http.StatusCreated)
 	p2 := rm1.do("POST", "/api/v1/ict/providers", map[string]any{"name": "Archivia Dati", "country": "DE", "applications": []string{apps["REP"]}}, http.StatusCreated)
 	p1Key, p2Key := p1["key"].(string), p2["key"].(string)
@@ -366,7 +366,7 @@ func TestGRCRisks(t *testing.T) {
 	// scade fra 40 giorni con 30 di preavviso: è in scadenza.
 	rm1.do("POST", "/api/v1/ict/providers/"+p2Key+"/contracts", map[string]any{"reference": "C-2025-01", "start_date": day(60), "end_date": day(10)}, http.StatusUnprocessableEntity)
 	c2 := rm1.do("POST", "/api/v1/ict/providers/"+p2Key+"/contracts", map[string]any{"reference": "C-2025-07", "service_type": "Archiviazione",
-		"services": "Conservazione dei documenti", "functions": "Archivio contratti", "supports_critical_function": true, "criticality": "alta",
+		"services": "Conservazione dei documenti", "functions": "Archivio contratti", "supports_critical_function": true, "criticality": "high",
 		"start_date": "2025-01-01", "end_date": day(40), "notice_days": 30, "data_locations": []string{"de", "IT"},
 		"subcontractors": []any{map[string]any{"name": "Server Nord", "country": "AT", "service": "Data center"}}}, http.StatusCreated)
 	if c2["expiring"] != true || c2["criticality_name"] != "alta" || len(list(c2["data_locations"])) != 2 {
@@ -419,16 +419,16 @@ func TestGRCRisks(t *testing.T) {
 		!strings.Contains(out, "DE, IT") || !strings.Contains(out, "Server Nord (AT)") {
 		t.Fatalf("registro delle informazioni: %q", out)
 	}
-	out = revisore.raw("/api/v1/ict/register.csv?columns=fornitore.nome,fornitore.critico&grain=provider", http.StatusOK)
+	out = revisore.raw("/api/v1/ict/register.csv?columns=provider.name,provider.critical&grain=provider", http.StatusOK)
 	if lines := strings.Split(strings.TrimSpace(out), "\n"); len(lines) != 3 || strings.TrimPrefix(lines[0], "\ufeff") != "Fornitore;Fornitore critico (calcolato)" ||
 		!strings.Contains(out, "Archivia Dati;sì") {
 		t.Fatalf("registro con colonne scelte: %q", out)
 	}
-	if code, _, _ := revisore.get("/api/v1/ict/register.csv?columns=fornitore.inventata"); code != http.StatusUnprocessableEntity {
+	if code, _, _ := revisore.get("/api/v1/ict/register.csv?columns=provider.invented"); code != http.StatusUnprocessableEntity {
 		t.Fatalf("colonna sconosciuta: %d", code)
 	}
 	st := obj(cfg["settings"])
-	st["register_columns"] = []any{map[string]any{"key": "contratto.riferimento", "label": "Contratto"}, map[string]any{"key": "fornitore.nome"}}
+	st["register_columns"] = []any{map[string]any{"key": "contract.reference", "label": "Contratto"}, map[string]any{"key": "provider.name"}}
 	rm1.do("PUT", "/api/v1/risk-config/settings", st, http.StatusOK)
 	if out := revisore.raw("/api/v1/ict/register.csv", http.StatusOK); !strings.HasPrefix(strings.TrimPrefix(out, "\ufeff"), "Contratto;Fornitore\r\n") &&
 		!strings.HasPrefix(strings.TrimPrefix(out, "\ufeff"), "Contratto;Fornitore\n") {
@@ -461,7 +461,7 @@ func TestGRCRisks(t *testing.T) {
 		return out
 	}
 	if results["dora"]["positive"] != true || results["nis2"]["positive"] != false ||
-		strings.Join(met(results["dora"]), ",") != "servizi_critici,clienti,durata" {
+		strings.Join(met(results["dora"]), ",") != "critical_services,clients,duration" {
 		t.Fatalf("classificazione in anteprima: %s", jsonString(prevw))
 	}
 	// L'anteprima non salva nulla.
@@ -489,27 +489,27 @@ func TestGRCRisks(t *testing.T) {
 		return out
 	}
 	ns := notices(inc)
-	if inc["major"] != true || len(ns) != 3 || ns["dora/iniziale"].due == nil || !ns["dora/iniziale"].due.Equal(base.Add(4*time.Hour)) ||
-		ns["dora/intermedia"].due != nil || ns["dora/finale"].due != nil {
+	if inc["major"] != true || len(ns) != 3 || ns["dora/initial"].due == nil || !ns["dora/initial"].due.Equal(base.Add(4*time.Hour)) ||
+		ns["dora/intermediate"].due != nil || ns["dora/final"].due != nil {
 		t.Fatalf("notifiche DORA alla classificazione: %s", jsonString(inc["notifications"]))
 	}
 	if !hasRiskNote(login(t, srv.URL, "im2@"+slug+".test", testPassword), "incident_classified") {
 		t.Fatalf("avviso della classificazione: %v", im.notes())
 	}
 	// La notifica iniziale: bozza, poi invio registrato; la scadenza dell'intermedia parte da lì.
-	editor.do("PUT", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/draft", map[string]any{"content": "x"}, http.StatusForbidden)
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/submit", map[string]any{}, http.StatusUnprocessableEntity)
-	if n := im.do("PUT", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/draft", map[string]any{"content": "Prima notifica"}, http.StatusOK); n["status"] != "draft" {
+	editor.do("PUT", "/api/v1/regulatory-notifications/"+ns["dora/initial"].id+"/draft", map[string]any{"content": "x"}, http.StatusForbidden)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/initial"].id+"/submit", map[string]any{}, http.StatusUnprocessableEntity)
+	if n := im.do("PUT", "/api/v1/regulatory-notifications/"+ns["dora/initial"].id+"/draft", map[string]any{"content": "Prima notifica"}, http.StatusOK); n["status"] != "draft" {
 		t.Fatalf("bozza: %v", n)
 	}
 	sent := base.Add(3 * time.Hour)
 	setTime(sent)
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/submit", map[string]any{"reference": "PROT-1", "channel": "portale dell'autorità"}, http.StatusOK)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/initial"].id+"/submit", map[string]any{"reference": "PROT-1", "channel": "portale dell'autorità"}, http.StatusOK)
 	ns = notices(im.do("GET", "/api/v1/incidents/"+incKey, nil, http.StatusOK))
-	if ns["dora/iniziale"].status != "submitted" || ns["dora/intermedia"].due == nil || !ns["dora/intermedia"].due.Equal(sent.Add(72*time.Hour)) || ns["dora/finale"].due != nil {
+	if ns["dora/initial"].status != "submitted" || ns["dora/intermediate"].due == nil || !ns["dora/intermediate"].due.Equal(sent.Add(72*time.Hour)) || ns["dora/final"].due != nil {
 		t.Fatalf("scadenza della relazione intermedia: %+v", ns)
 	}
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/iniziale"].id+"/submit", map[string]any{"content": "di nuovo"}, http.StatusUnprocessableEntity)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/initial"].id+"/submit", map[string]any{"content": "di nuovo"}, http.StatusUnprocessableEntity)
 	// Più clienti in percentuale: l'incidente diventa significativo anche per NIS2.
 	// Un numero scritto per errore si svuota; uno che manca dalla modifica resta com'è.
 	im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"member_states": 3, "clients_affected": 40}, http.StatusOK)
@@ -519,8 +519,8 @@ func TestGRCRisks(t *testing.T) {
 	im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"clear": []string{"clients_affected"}}, http.StatusOK)
 	inc = im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"clients_affected_pct": 12}, http.StatusOK)
 	ns = notices(inc)
-	if len(ns) != 6 || ns["nis2/preallarme"].due == nil || !ns["nis2/preallarme"].due.Equal(detected.Add(24*time.Hour)) ||
-		!ns["nis2/notifica"].due.Equal(detected.Add(72*time.Hour)) || ns["nis2/finale"].due != nil {
+	if len(ns) != 6 || ns["nis2/early_warning"].due == nil || !ns["nis2/early_warning"].due.Equal(detected.Add(24*time.Hour)) ||
+		!ns["nis2/notification"].due.Equal(detected.Add(72*time.Hour)) || ns["nis2/final"].due != nil {
 		t.Fatalf("notifiche NIS2 dopo la riclassificazione: %s", jsonString(inc["notifications"]))
 	}
 	if f := im.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "major: sì classification: nis2 open_notifications: 5 critical_function: sì", "element": incKey}, http.StatusOK); f["result"] != true {
@@ -543,13 +543,13 @@ func TestGRCRisks(t *testing.T) {
 		t.Fatalf("cruscotto degli incidenti: %s", jsonString(dash["open_incidents"]))
 	}
 	setTime(detected.Add(26 * time.Hour))
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["nis2/preallarme"].id+"/submit", map[string]any{"content": "Preallarme", "reference": "CSIRT-9"}, http.StatusOK)
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["nis2/notifica"].id+"/submit", map[string]any{"content": "Notifica"}, http.StatusOK)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["nis2/early_warning"].id+"/submit", map[string]any{"content": "Preallarme", "reference": "CSIRT-9"}, http.StatusOK)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["nis2/notification"].id+"/submit", map[string]any{"content": "Notifica"}, http.StatusOK)
 	ns = notices(im.do("GET", "/api/v1/incidents/"+incKey, nil, http.StatusOK))
-	if ns["nis2/finale"].due == nil || !ns["nis2/finale"].due.Equal(detected.Add(26*time.Hour).Add(30*24*time.Hour)) {
-		t.Fatalf("scadenza della relazione finale NIS2: %+v", ns["nis2/finale"])
+	if ns["nis2/final"].due == nil || !ns["nis2/final"].due.Equal(detected.Add(26*time.Hour).Add(30*24*time.Hour)) {
+		t.Fatalf("scadenza della relazione finale NIS2: %+v", ns["nis2/final"])
 	}
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/intermedia"].id+"/not-required", map[string]any{}, http.StatusUnprocessableEntity)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/intermediate"].id+"/not-required", map[string]any{}, http.StatusUnprocessableEntity)
 
 	// --- Timeline, rischio concretizzato, risoluzione, postmortem e azioni correttive.
 	im.do("POST", "/api/v1/incidents/"+incKey+"/events", map[string]any{"kind": "update", "text": "Failover sul sito secondario"}, http.StatusOK)
@@ -586,9 +586,9 @@ func TestGRCRisks(t *testing.T) {
 	}
 	// Le notifiche rimaste: l'intermedia e le finali; una dichiarata non dovuta, le altre inviate.
 	ns = notices(inc)
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/intermedia"].id+"/submit", map[string]any{"content": "Relazione intermedia"}, http.StatusOK)
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/finale"].id+"/submit", map[string]any{"content": "Relazione finale"}, http.StatusOK)
-	im.do("POST", "/api/v1/regulatory-notifications/"+ns["nis2/finale"].id+"/not-required", map[string]any{"note": "Assorbita dalla relazione DORA, d'accordo con l'autorità"}, http.StatusOK)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/intermediate"].id+"/submit", map[string]any{"content": "Relazione intermedia"}, http.StatusOK)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/final"].id+"/submit", map[string]any{"content": "Relazione finale"}, http.StatusOK)
+	im.do("POST", "/api/v1/regulatory-notifications/"+ns["nis2/final"].id+"/not-required", map[string]any{"note": "Assorbita dalla relazione DORA, d'accordo con l'autorità"}, http.StatusOK)
 	im.do("POST", "/api/v1/elements/"+eid(incKey)+"/transitions", map[string]any{"to": "Chiuso"}, http.StatusOK)
 	if st := state(t, im, incKey); st != "Chiuso" {
 		t.Fatalf("incidente chiuso: %s", st)
@@ -633,7 +633,7 @@ func TestGRCRisks(t *testing.T) {
 	if obj(pv["result"])["positive"] != true {
 		t.Fatalf("anteprima dello schema: %v", pv)
 	}
-	nis2["stages"] = []any{map[string]any{"key": "preallarme", "name": "Preallarme", "due": []any{map[string]any{"from": "detected", "hours": 12}}}}
+	nis2["stages"] = []any{map[string]any{"key": "early_warning", "name": "Preallarme", "due": []any{map[string]any{"from": "detected", "hours": 12}}}}
 	if sc := im.do("PUT", "/api/v1/risk-config/schemes/nis2", nis2, http.StatusOK); len(list(sc["stages"])) != 1 {
 		t.Fatalf("schema salvato: %v", sc)
 	}
@@ -656,7 +656,7 @@ func TestGRCRisks(t *testing.T) {
 	other.do("GET", "/api/v1/incidents/"+incKey, nil, http.StatusNotFound)
 	other.do("GET", "/api/v1/ict/providers/"+p1Key, nil, http.StatusNotFound)
 	other.do("PATCH", "/api/v1/ict/contracts/"+c1["id"].(string), map[string]any{"services": "x"}, http.StatusNotFound)
-	other.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/finale"].id+"/submit", map[string]any{"content": "x"}, http.StatusNotFound)
+	other.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/final"].id+"/submit", map[string]any{"content": "x"}, http.StatusNotFound)
 	if n := len(list(other.do("GET", "/api/v1/risks", nil, http.StatusOK)["items"])); n != 0 {
 		t.Fatalf("rischi visibili dall'altro tenant: %d", n)
 	}

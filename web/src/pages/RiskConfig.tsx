@@ -88,8 +88,8 @@ function useSaved() {
 function ThresholdPreview({ matrix }: { matrix: Matrix }) {
   const t = useT();
   const reg = useQuery({
-    queryKey: ["risk", "register", { fase: "aperti" }],
-    queryFn: () => riskApi.risks({ stage: "aperti" }),
+    queryKey: ["risk", "register", { stage: "open" }],
+    queryFn: () => riskApi.risks({ stage: "open" }),
     retry: false,
   });
   if (reg.isPending) return <Loading rows={1} />;
@@ -386,9 +386,9 @@ function NewMatrix() {
           ],
         })),
         bands: [
-          { key: "basso", name: t("settings.risk.level.lowM"), min: 1, max: 2, tone: "ok" },
-          { key: "medio", name: t("settings.risk.level.mediumM"), min: 3, max: 4, tone: "neutral" },
-          { key: "alto", name: t("settings.risk.level.highM"), min: 5, max: 9, tone: "danger" },
+          { key: "low", name: t("settings.risk.level.lowM"), min: 1, max: 2, tone: "ok" },
+          { key: "medium", name: t("settings.risk.level.mediumM"), min: 3, max: 4, tone: "neutral" },
+          { key: "high", name: t("settings.risk.level.highM"), min: 5, max: 9, tone: "danger" },
         ],
       }),
     onSuccess: () => (setKey(""), saved()),

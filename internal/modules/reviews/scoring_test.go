@@ -25,7 +25,7 @@ func scoredDef() *Definition {
 			{Key: "extra", Label: "Extra", Type: QYesNo, YesScore: f(10), VisibleWhen: "mfa: no"},
 		}},
 	}, Scoring: &Scoring{Thresholds: []Threshold{
-		{Min: 0, Outcome: "non_favorevole"}, {Min: 50, Outcome: "favorevole_con_prescrizioni"}, {Min: 80, Outcome: "favorevole"}}}}
+		{Min: 0, Outcome: "unfavorable"}, {Min: 50, Outcome: "favorable_with_directives"}, {Min: 80, Outcome: "favorable"}}}}
 }
 
 func TestScoring(t *testing.T) {
@@ -35,19 +35,19 @@ func TestScoring(t *testing.T) {
 	}
 	// Vuoto: massimo = 10 + 2*10 + 4 (scala 1-5) + 8 (matrice); "extra" è nascosta.
 	ev := Evaluate(d, engine.Facts{}, map[string]any{})
-	if !ev.Scored || ev.MaxScore != 10+20+4+8 || ev.Score != 0 || ev.Proposed != "non_favorevole" {
+	if !ev.Scored || ev.MaxScore != 10+20+4+8 || ev.Score != 0 || ev.Proposed != "unfavorable" {
 		t.Fatalf("vuoto: %+v", ev)
 	}
 	// Tutto al meglio. Scala invertita: 1 vale 4 punti.
 	ev = Evaluate(d, engine.Facts{}, map[string]any{"mfa": true, "cifratura": "totale", "maturita": 1.0,
 		"controlli": map[string]any{"log": "si", "backup": "si"}})
-	if ev.Percent != 100 || ev.Proposed != "favorevole" || ev.Score != ev.MaxScore {
+	if ev.Percent != 100 || ev.Proposed != "favorable" || ev.Score != ev.MaxScore {
 		t.Fatalf("pieno: %+v", ev)
 	}
 	// Parziale: cifratura a riposo (peso 2: 10), mfa no (0), maturità 5 (0), una riga su due (4) = 14.
 	ev = Evaluate(d, engine.Facts{}, map[string]any{"mfa": false, "cifratura": "riposo", "maturita": 5.0,
 		"controlli": map[string]any{"log": "si"}})
-	if ev.Score != 14 || ev.MaxScore != 42+10 || ev.Proposed != "non_favorevole" {
+	if ev.Score != 14 || ev.MaxScore != 42+10 || ev.Proposed != "unfavorable" {
 		// con mfa: no la domanda "extra" è visibile e vale 10 in più al massimo
 		t.Fatalf("parziale: %+v", ev)
 	}
@@ -70,7 +70,7 @@ func TestScoring(t *testing.T) {
 
 func TestScoringValidation(t *testing.T) {
 	d := scoredDef()
-	d.Scoring.Thresholds = []Threshold{{Min: 50, Outcome: "favorevole"}, {Min: 50, Outcome: "x"}, {Min: 120, Outcome: "Bad Key"}}
+	d.Scoring.Thresholds = []Threshold{{Min: 50, Outcome: "favorable"}, {Min: 50, Outcome: "x"}, {Min: 120, Outcome: "Bad Key"}}
 	ps := d.Validate()
 	var msgs []string
 	for _, p := range ps {

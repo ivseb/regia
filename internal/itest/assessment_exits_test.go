@@ -73,18 +73,18 @@ func TestAssessmentOutputs(t *testing.T) {
 	admin.do("PUT", "/api/v1/review-config/templates/quest_dim/draft", map[string]any{"definition": map[string]any{
 		"name": "Dimensione",
 		"sections": []any{map[string]any{"key": "g", "title": "Generale", "questions": []any{
-			map[string]any{"key": "utenti", "label": "Quanti utenti?", "type": "scale", "min": 1, "max": 5, "required": true},
+			map[string]any{"key": "users", "label": "Quanti utenti?", "type": "scale", "min": 1, "max": 5, "required": true},
 		}}},
 		"scoring": map[string]any{"thresholds": []any{
-			map[string]any{"min": 0, "outcome": "piccolo"}, map[string]any{"min": 40, "outcome": "medio"}, map[string]any{"min": 75, "outcome": "grande"},
+			map[string]any{"min": 0, "outcome": "small"}, map[string]any{"min": 40, "outcome": "medium"}, map[string]any{"min": 75, "outcome": "large"},
 		}},
 	}}, http.StatusOK)
 	admin.do("POST", "/api/v1/review-config/templates/quest_dim/publish", map[string]any{}, http.StatusOK)
 
 	outcomes := []any{
-		map[string]any{"key": "piccolo", "label": "Piccolo", "polarity": "positive"},
-		map[string]any{"key": "medio", "label": "Medio", "polarity": "positive"},
-		map[string]any{"key": "grande", "label": "Grande", "polarity": "positive"},
+		map[string]any{"key": "small", "label": "Piccolo", "polarity": "positive"},
+		map[string]any{"key": "medium", "label": "Medio", "polarity": "positive"},
+		map[string]any{"key": "large", "label": "Grande", "polarity": "positive"},
 	}
 	typ := func(extra map[string]any, status int) map[string]any {
 		in := map[string]any{"key": "dimensione", "name": "Dimensione", "team": "Architetture", "scope": "request", "template_key": "quest_dim", "outcomes": outcomes}
@@ -96,11 +96,11 @@ func TestAssessmentOutputs(t *testing.T) {
 	uscita := func(field string, m map[string]string) map[string]any {
 		return map[string]any{"source": "outcome", "field": field, "map": m}
 	}
-	mapDim := map[string]string{"piccolo": "Piccolo", "medio": "Medio", "grande": "Grande"}
+	mapDim := map[string]string{"small": "Piccolo", "medium": "Medio", "large": "Grande"}
 	// Validazione: il campo deve esistere sul tipo d'elemento e le opzioni mappate devono essere valide.
 	for want, outs := range map[string][]any{
 		"validation.reviews.output_field_unknown":   {uscita("inventato", mapDim)},
-		"validation.reviews.output_option_unknown":  {uscita("dimensione", map[string]string{"piccolo": "Enorme"})},
+		"validation.reviews.output_option_unknown":  {uscita("dimensione", map[string]string{"small": "Enorme"})},
 		"validation.reviews.output_map_required":    {uscita("dimensione", nil)},
 		"validation.reviews.output_outcome_unknown": {uscita("dimensione", map[string]string{"boh": "Grande"})},
 	} {
@@ -171,7 +171,7 @@ func TestAssessmentOutputs(t *testing.T) {
 		rv := admin.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dimensione"}, http.StatusCreated)
 		key := obj(rv["review"])["key"].(string)
 		id := obj(rv["element"])["id"].(string)
-		admin.do("PUT", "/api/v1/reviews/"+key+"/answers", map[string]any{"answers": map[string]any{"utenti": scale}}, http.StatusOK)
+		admin.do("PUT", "/api/v1/reviews/"+key+"/answers", map[string]any{"answers": map[string]any{"users": scale}}, http.StatusOK)
 		admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata al team"}, http.StatusOK)
 		arch.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "In esame"}, http.StatusOK)
 		out := arch.do("POST", "/api/v1/reviews/"+key+"/decision", map[string]any{"outcome": outcome, "note": note}, decisionStatus)
@@ -188,7 +188,7 @@ func TestAssessmentOutputs(t *testing.T) {
 	}
 
 	// Punteggio pieno (5 su 5 = 100%): esito proposto «grande», nessuna nota necessaria.
-	el, brKey := conclude("Portale clienti", 5, "grande", "", http.StatusOK)
+	el, brKey := conclude("Portale clienti", 5, "large", "", http.StatusOK)
 	if got := jsonString(fieldOf(el, "dimensione")); got == "null" || got == `""` {
 		t.Fatalf("il campo dimensione non è stato scritto: %v", obj(el["element"])["fields"])
 	}
@@ -213,7 +213,7 @@ func TestAssessmentOutputs(t *testing.T) {
 	}
 
 	// Punteggio basso (1 su 5 = 0%): «piccolo», la Design Authority non si apre.
-	el, brKey = conclude("Pagina di servizio", 1, "piccolo", "", http.StatusOK)
+	el, brKey = conclude("Pagina di servizio", 1, "small", "", http.StatusOK)
 	if got := fieldOf(el, "punti_dim"); got != 0.0 {
 		t.Fatalf("percentuale: %v", got)
 	}
@@ -225,11 +225,11 @@ func TestAssessmentOutputs(t *testing.T) {
 	br := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Integrazione", "driver": "regulatory"}, http.StatusCreated)
 	rv := admin.do("POST", "/api/v1/elements/"+br["key"].(string)+"/reviews", map[string]any{"type": "dimensione"}, http.StatusCreated)
 	key, id := obj(rv["review"])["key"].(string), obj(rv["element"])["id"].(string)
-	admin.do("PUT", "/api/v1/reviews/"+key+"/answers", map[string]any{"answers": map[string]any{"utenti": 5.0}}, http.StatusOK)
+	admin.do("PUT", "/api/v1/reviews/"+key+"/answers", map[string]any{"answers": map[string]any{"users": 5.0}}, http.StatusOK)
 	admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata al team"}, http.StatusOK)
 	arch.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "In esame"}, http.StatusOK)
 	decide := func(note string, status int) map[string]any {
-		return arch.do("POST", "/api/v1/reviews/"+key+"/decision", map[string]any{"outcome": "medio", "note": note}, status)
+		return arch.do("POST", "/api/v1/reviews/"+key+"/decision", map[string]any{"outcome": "medium", "note": note}, status)
 	}
 	if got := jsonString(decide("", http.StatusUnprocessableEntity)); !strings.Contains(got, "validation.reviews.outcome_override_reason") {
 		t.Fatalf("forzatura senza nota: %s", got)
@@ -240,7 +240,7 @@ func TestAssessmentOutputs(t *testing.T) {
 		where t.slug = $1 and a.action = 'review.decide' and a.entity_id::text = $2`, slug, id).Scan(&proposed, &overridden); err != nil {
 		t.Fatal(err)
 	}
-	if proposed != "grande" || overridden != "true" {
+	if proposed != "large" || overridden != "true" {
 		t.Fatalf("audit della forzatura: proposto %q forzato %q", proposed, overridden)
 	}
 	got := admin.do("GET", "/api/v1/elements/"+br["id"].(string), nil, http.StatusOK)

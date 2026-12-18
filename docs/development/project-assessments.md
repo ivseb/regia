@@ -55,7 +55,7 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 ## Modello «Demand snello, valutazioni nel progetto»
 
 - Codice: `internal/modules/reviews/lean_model.go` (`ApplyLean`, `LeanDefinition`), pacchetto `starter/assessments_project.json`.
-- Tipi nuovi: `security_review_wp`, `design_review_wp`, `dpia_applicazione` (ambito work package) e `parere_compliance_progetto` (ambito progetto), con i team e i modelli di questionario di partenza. I tipi sulla richiesta restano.
+- Tipi nuovi: `security_review_wp`, `design_review_wp`, `application_dpia` (ambito work package) e `project_compliance_opinion` (ambito progetto), con i team e i modelli di questionario di partenza. I tipi sulla richiesta restano.
 - `work_package_standard`: regole su `enter:Proposto` e gate `valutazioni` sui passaggi verso «In corso».
 - `project_standard`: gate `valutazioni` sui passaggi verso «In esecuzione».
 - `demand_standard`: nuova versione senza gate con `valutazioni_*`, senza regole `open_review`, senza `analisi_tecnica` verso «Prioritizzazione», e con la fase «Valutazione» che diventa «Stima di massima» (passaggi, regole `enter:`/`exit:` e fase iniziale seguono). Il testo per il richiedente nel portale è in `report/portal.go`.

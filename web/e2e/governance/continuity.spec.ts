@@ -39,7 +39,7 @@ test("BIA: griglia degli impatti, proposta di MTPD e RTO, valori salvati", async
     .toBe(60);
   const v = await call(page.request, "GET", `/api/v1/continuity/bia/${bia.key}`);
   expect(v.mtpd_minutes).toBe(240);
-  expect(v.impacts.economico["4h"]).toBe(4);
+  expect(v.impacts.economic["4h"]).toBe(4);
 });
 
 test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) => {

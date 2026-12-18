@@ -12,7 +12,7 @@ import { useMe } from "../../shell";
 import { canWriteEA } from "../../eaApi";
 import { moduleOn, type ModuleKey } from "../../modules";
 
-export type EaTab = "mappa" | "capability" | "dipendenze" | "razionalizzazione" | "diagrammi" | "continuita";
+export type EaTab = "map" | "capability" | "dependencies" | "rationalization" | "diagrams" | "continuity";
 export type CatalogTab = "applications" | "asset" | "team";
 
 export const CATALOG_TABS: { id: CatalogTab; label: Key }[] = [
@@ -22,12 +22,12 @@ export const CATALOG_TABS: { id: CatalogTab; label: Key }[] = [
 ];
 
 export const EA_TABS: { id: EaTab; label: Key; to: string; module?: ModuleKey }[] = [
-  { id: "dipendenze", label: "ea.tabs.dependencies", to: "/architecture/dependencies" },
+  { id: "dependencies", label: "ea.tabs.dependencies", to: "/architecture/dependencies" },
   { id: "capability", label: "ea.tabs.capability", to: "/architecture/capability" },
-  { id: "mappa", label: "ea.tabs.map", to: "/architecture/map" },
-  { id: "diagrammi", label: "ea.tabs.diagrams", to: "/architecture/diagrams" },
-  { id: "razionalizzazione", label: "ea.tabs.rationalization", to: "/architecture/rationalization" },
-  { id: "continuita", label: "continuity.tab", to: "/architecture/continuity", module: "continuity" },
+  { id: "map", label: "ea.tabs.map", to: "/architecture/map" },
+  { id: "diagrams", label: "ea.tabs.diagrams", to: "/architecture/diagrams" },
+  { id: "rationalization", label: "ea.tabs.rationalization", to: "/architecture/rationalization" },
+  { id: "continuity", label: "continuity.tab", to: "/architecture/continuity", module: "continuity" },
 ];
 
 const tabClass = (on: boolean) =>
@@ -49,7 +49,7 @@ function GroupLabel({ children, first }: { children: ReactNode; first?: boolean 
  * il collegamento alle impostazioni. Lo stesso ordine in tutte le pagine; su schermi stretti scorre
  * soltanto la barra.
  */
-export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: EaTab | "impostazioni" }) {
+export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: EaTab | "settings" }) {
   const t = useT();
   const me = useMe().data;
   const canConfigure = canWriteEA(me?.active_tenant?.permissions ?? []);
@@ -91,7 +91,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
             to="/architecture/settings"
             data-testid="link-impostazioni-architettura"
             title={t("ea.order.impostazioni")}
-            className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "impostazioni" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
+            className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "settings" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
           >
             {t("ea.order.settingsShort")}
           </Link>
@@ -109,7 +109,7 @@ export function EaPage({
   children,
   wide,
 }: {
-  active: EaTab | "impostazioni";
+  active: EaTab | "settings";
   title?: string;
   actions?: ReactNode;
   children: ReactNode;

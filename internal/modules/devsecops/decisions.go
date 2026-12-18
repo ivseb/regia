@@ -59,7 +59,7 @@ type Decision struct {
 	Since     *time.Time `json:"since"`
 	Urgent    bool       `json:"urgent"`
 	// Action: l'azione che si può chiedere da qui (rerun, rescan, rebuild_image, remove_environment, renovate,
-	// assign); Panel: il pannello dove c'è il dettaglio (sviluppo, rilasci, ambienti, vulnerabilita).
+	// assign); Panel: il pannello dove c'è il dettaglio (development, releases, environments, vulnerabilities).
 	Action  string  `json:"action"`
 	Panel   string  `json:"panel"`
 	Finding string  `json:"finding,omitempty"`
@@ -123,13 +123,13 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ds := b.decisions(now, days, by[b.ID], groups)
 		for _, r := range b.Running {
 			if health[b.ID+"|"+r.EnvID] == "degraded" {
-				ds = append(ds, Decision{Code: "degraded", Env: r.Env, Version: r.Version, Urgent: r.Production, Panel: "ambienti"})
+				ds = append(ds, Decision{Code: "degraded", Env: r.Env, Version: r.Version, Urgent: r.Production, Panel: "environments"})
 			}
 		}
 		for _, t := range temps {
 			if t.ServiceID == b.ID && t.Forgotten != "" {
 				at := t.LastAt
-				ds = append(ds, Decision{Code: "temporary", Name: t.Name, Days: daysSince(now, at), Since: &at, Action: "remove_environment", Panel: "ambienti", EnvID: t.ID, Branch: t.Branch})
+				ds = append(ds, Decision{Code: "temporary", Name: t.Name, Days: daysSince(now, at), Since: &at, Action: "remove_environment", Panel: "environments", EnvID: t.ID, Branch: t.Branch})
 			}
 		}
 		for i := range ds {
@@ -214,12 +214,12 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 			g := group(it.Release)
 			if g != nil && g.PlannedFor != nil && g.PlannedFor.After(*it.DueAt) {
 				out = append(out, Decision{Code: "late_release", N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, DueAt: it.DueAt, PlannedAt: g.PlannedFor,
-					Urgent: true, Panel: "rilasci", Release: it.Release, Name: g.Title})
+					Urgent: true, Panel: "releases", Release: it.Release, Name: g.Title})
 			}
 			waitingSaid[it.Target] = true
 		case it.State != InterventionTodo:
 		case it.Kind == "secret":
-			d := Decision{Code: "secret", Name: it.Title, DueAt: it.DueAt, Urgent: true, Action: "assign", Panel: "vulnerabilita", Finding: it.ID}
+			d := Decision{Code: "secret", Name: it.Title, DueAt: it.DueAt, Urgent: true, Action: "assign", Panel: "vulnerabilities", Finding: it.ID}
 			if !it.InProgress {
 				out = append(out, d)
 			}
@@ -234,7 +234,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 			} else if it.Target == "" && !isSoon(it.DueAt) {
 				continue // nessuna versione nuova da installare: si tiene d'occhio
 			}
-			d := Decision{Code: code, N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, Current: it.Current, DueAt: it.DueAt, Urgent: it.KEV || isSoon(it.DueAt), Panel: "vulnerabilita"}
+			d := Decision{Code: code, N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, Current: it.Current, DueAt: it.DueAt, Urgent: it.KEV || isSoon(it.DueAt), Panel: "vulnerabilities"}
 			if it.Update != nil && it.Update.State == "pending_approval" {
 				d.Action, d.Update = "renovate", it.Update.ID
 			} else if it.Update != nil {
@@ -242,7 +242,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 			}
 			out = append(out, d)
 		case it.Kind == RemedyImage:
-			out = append(out, Decision{Code: "rebuild", N: it.Count, Critical: it.Critical, High: it.High, DueAt: it.DueAt, Urgent: it.KEV || isSoon(it.DueAt), Action: "rebuild_image", Panel: "vulnerabilita"})
+			out = append(out, Decision{Code: "rebuild", N: it.Count, Critical: it.Critical, High: it.High, DueAt: it.DueAt, Urgent: it.KEV || isSoon(it.DueAt), Action: "rebuild_image", Panel: "vulnerabilities"})
 		default:
 			libs = append(libs, it)
 		}
@@ -251,7 +251,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 		if len(l) == 0 {
 			return
 		}
-		d := Decision{Code: code, N: len(l), Panel: "vulnerabilita"}
+		d := Decision{Code: code, N: len(l), Panel: "vulnerabilities"}
 		for _, it := range l {
 			d.Count, d.Critical, d.High = d.Count+it.Count, d.Critical+it.Critical, d.High+it.High
 			if it.DueAt != nil && (d.DueAt == nil || it.DueAt.Before(*d.DueAt)) {
@@ -285,7 +285,7 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 		if !w.Production {
 			continue
 		}
-		d := Decision{Code: "waiting", Version: w.Version, Env: w.Env, Name: w.Note, Days: daysSince(now, w.At), Since: &w.At, Panel: "ambienti"}
+		d := Decision{Code: "waiting", Version: w.Version, Env: w.Env, Name: w.Note, Days: daysSince(now, w.At), Since: &w.At, Panel: "environments"}
 		for _, r := range b.Running {
 			if r.EnvID == w.EnvID {
 				d.Current = r.Version
@@ -329,15 +329,15 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 					urgent = urgent || m.Code == "hotfix" && slices.Contains(m.Names, b.Name)
 				}
 			}
-			out = append(out, Decision{Code: "hotfix", Name: r.Ref, Version: a.Name, Urgent: urgent, Panel: "sviluppo", Branch: r.Ref, URL: r.URL})
+			out = append(out, Decision{Code: "hotfix", Name: r.Ref, Version: a.Name, Urgent: urgent, Panel: "development", Branch: r.Ref, URL: r.URL})
 		case "unmerged":
-			out = append(out, Decision{Code: "unmerged", Name: r.Ref, Version: a.Name, N: a.N, Panel: "sviluppo", Branch: r.Ref, URL: r.URL})
+			out = append(out, Decision{Code: "unmerged", Name: r.Ref, Version: a.Name, N: a.N, Panel: "development", Branch: r.Ref, URL: r.URL})
 		case "failed":
 			if r.Lasting {
-				out = append(out, Decision{Code: "failed", Name: a.Name, Branch: r.Ref, Days: a.Days, Since: &at, Action: "rerun", Panel: "sviluppo", URL: r.URL})
+				out = append(out, Decision{Code: "failed", Name: a.Name, Branch: r.Ref, Days: a.Days, Since: &at, Action: "rerun", Panel: "development", URL: r.URL})
 			}
 		case "new_vulns":
-			out = append(out, Decision{Code: "new_vulns", Name: r.Ref, N: a.N, Branch: r.Ref, Panel: "sviluppo", URL: r.URL})
+			out = append(out, Decision{Code: "new_vulns", Name: r.Ref, N: a.N, Branch: r.Ref, Panel: "development", URL: r.URL})
 		case "blocked":
 			blocked = append(blocked, *a)
 		case "never_ran":
@@ -347,14 +347,14 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 		case "ready":
 			ready = append(ready, *a)
 		case "never_scanned":
-			out = append(out, Decision{Code: "never_scanned", Branch: r.Ref, Action: "rescan", Panel: "sviluppo"})
+			out = append(out, Decision{Code: "never_scanned", Branch: r.Ref, Action: "rescan", Panel: "development"})
 		}
 	}
 	for code, l := range map[string][]Attention{"blocked": blocked, "never_ran": neverRan, "ready": ready} {
 		if len(l) == 0 {
 			continue
 		}
-		d := Decision{Code: code, N: len(l), Panel: "sviluppo"}
+		d := Decision{Code: code, N: len(l), Panel: "development"}
 		for _, a := range l {
 			d.Days, d.Count = max(d.Days, a.Days), d.Count+a.N
 		}
@@ -381,13 +381,13 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 			closes = max(0, *g.Before-*g.After)
 		}
 		at := g.At
-		out = append(out, Decision{Code: "release", Name: g.Title, N: len(g.Missing), Count: closes, Since: &at, PlannedAt: g.PlannedFor, Panel: "rilasci", Release: g.Key})
+		out = append(out, Decision{Code: "release", Name: g.Title, N: len(g.Missing), Count: closes, Since: &at, PlannedAt: g.PlannedFor, Panel: "releases", Release: g.Key})
 	}
 
 	// Ciò che gira e non è mai stato analizzato.
 	for _, r := range b.Running {
 		if b.scan(r.Version) == nil && (r.Production || len(b.Running) == 1) {
-			out = append(out, Decision{Code: "never_scanned", Env: r.Env, Version: r.Version, Action: "rescan", Panel: "ambienti"})
+			out = append(out, Decision{Code: "never_scanned", Env: r.Env, Version: r.Version, Action: "rescan", Panel: "environments"})
 			break
 		}
 	}

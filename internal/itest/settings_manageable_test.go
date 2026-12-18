@@ -131,7 +131,7 @@ func TestRequirementScope(t *testing.T) {
 	}
 	feKey, repKey := impact("FE"), impact("REP")
 
-	made := man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Manuale aggiornato", "scope": "project", "verifier_team": "architetture"}, http.StatusCreated)
+	made := man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Manuale aggiornato", "scope": "project", "verifier_team": "architecture"}, http.StatusCreated)
 	r := obj(made["requirement"])
 	key, id := r["key"].(string), r["id"].(string)
 	if len(list(made["cells"])) != 2 {

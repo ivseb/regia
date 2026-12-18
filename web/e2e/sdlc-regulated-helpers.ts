@@ -104,7 +104,14 @@ export async function concludeAssessment(
 
 /** Il questionario di dimensione: sei domande sì/no, tutte «sì» dà «Grande», tutte «no» dà «Piccola». */
 export function dimensionAnswers(grande: boolean): Record<string, boolean> {
-  return { durata: grande, persone: grande, applicazioni: grande, budget: grande, utenti: grande, dipendenze: grande };
+  return {
+    duration: grande,
+    people: grande,
+    applications: grande,
+    budget: grande,
+    users: grande,
+    dependencies: grande,
+  };
 }
 
 /** Un token di pipeline con i permessi per inviare dati e chiedere il gate. */

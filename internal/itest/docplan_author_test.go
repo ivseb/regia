@@ -26,15 +26,15 @@ func TestAuthorFromPortal(t *testing.T) {
 
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documenti dei progetti"}, http.StatusCreated)
 	altra := admin.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Procedura riservata"}, http.StatusCreated)["page"].(map[string]any)
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": "dimensione_progetto", "name": "Dimensione", "data_type": "enum",
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "project_size", "name": "Dimensione", "data_type": "enum",
 		"options": []map[string]any{{"name": "Media"}, {"name": "Grande"}}}, http.StatusCreated)
-	admin.do("PUT", "/api/v1/fields/dimensione_progetto/types/project", map[string]any{}, http.StatusOK)
+	admin.do("PUT", "/api/v1/fields/project_size/types/project", map[string]any{}, http.StatusOK)
 	admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{
 		"settings": map[string]any{"space_key": "DOC", "gate_mode": "block"},
 		"rows": []map[string]any{
-			{"key": "requisiti_business", "name": "Requisiti di business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
+			{"key": "business_requirements", "name": "Requisiti di business", "condition": "project_size: Media", "phase": "Analisi",
 				"author_role": "business_owner", "reviewer_role": "project_manager", "approver_role": "sponsor", "template": "policy"},
-			{"key": "note_business", "name": "Note del business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
+			{"key": "business_notes", "name": "Note del business", "condition": "project_size: Media", "phase": "Analisi",
 				"author_role": "business_owner", "template": "minutes"},
 		},
 	}, http.StatusOK)
@@ -44,7 +44,7 @@ func TestAuthorFromPortal(t *testing.T) {
 		admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/"+role, map[string]any{"reason": "prova", "member_id": who.member}, http.StatusOK)
 	}
 	el := admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["element"].(map[string]any)
-	admin.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "fields": map[string]any{"dimensione_progetto": "Media"}}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "fields": map[string]any{"project_size": "Media"}}, http.StatusOK)
 	items := func() map[string]map[string]any {
 		out := map[string]map[string]any{}
 		for _, it := range admin.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)["items"].([]any) {
@@ -53,7 +53,7 @@ func TestAuthorFromPortal(t *testing.T) {
 		}
 		return out
 	}
-	doc := items()["requisiti_business"]
+	doc := items()["business_requirements"]
 	if doc == nil || doc["author"] != "Bea Business" {
 		t.Fatalf("documento dei requisiti di business con l'autrice: %v", doc)
 	}
@@ -119,7 +119,7 @@ func TestAuthorFromPortal(t *testing.T) {
 	if pg["doc"].(map[string]any)["state"] != "In revisione" || pg["can_edit"] != false || pg["can_send"] != false {
 		t.Fatalf("in revisione: %s", jsonString(pg))
 	}
-	if s := items()["requisiti_business"]["status"]; s != "delivered" {
+	if s := items()["business_requirements"]["status"]; s != "delivered" {
 		t.Fatalf("in revisione il deliverable è consegnato: %v", s)
 	}
 	r = biz.do("PUT", base+key, map[string]any{"body": "altro", "base_version": 2}, http.StatusUnprocessableEntity)
@@ -150,7 +150,7 @@ func TestAuthorFromPortal(t *testing.T) {
 	biz.do("POST", base+key+"/review", map[string]any{}, http.StatusOK)
 	pm.do("POST", "/api/v1/approvals/steps/"+stepFor(pm)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	spo.do("POST", "/api/v1/approvals/steps/"+stepFor(spo)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-	if s := items()["requisiti_business"]["status"]; s != "accepted" {
+	if s := items()["business_requirements"]["status"]; s != "accepted" {
 		t.Fatalf("approvato il documento è accettato: %v", s)
 	}
 	pg = biz.do("GET", base+key, nil, http.StatusOK)
@@ -159,7 +159,7 @@ func TestAuthorFromPortal(t *testing.T) {
 	}
 
 	// --- Documento senza approvatori: lo completa dal portale ---------------------------------------------
-	note := items()["note_business"]["page_key"].(string)
+	note := items()["business_notes"]["page_key"].(string)
 	r = biz.do("POST", base+note+"/review", map[string]any{}, http.StatusUnprocessableEntity)
 	if r["code"] != "validation.docplan.author_no_review" {
 		t.Fatalf("senza approvatori non va in revisione: %v", r)
@@ -168,7 +168,7 @@ func TestAuthorFromPortal(t *testing.T) {
 	np := biz.do("GET", base+note, nil, http.StatusOK)
 	biz.do("PUT", base+note, map[string]any{"body": "Note: nessun vincolo di calendario.", "base_version": np["doc"].(map[string]any)["version"]}, http.StatusOK)
 	biz.do("POST", base+note+"/complete", nil, http.StatusOK)
-	if s := items()["note_business"]["status"]; s != "accepted" {
+	if s := items()["business_notes"]["status"]; s != "accepted" {
 		t.Fatalf("completato dall'autrice: %v", s)
 	}
 

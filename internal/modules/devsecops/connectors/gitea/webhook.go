@@ -68,7 +68,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'gitea')::text", integrationID).Scan(&tenantID)
 	}); err != nil {
-		s.o.Log.Warn("webhook Gitea", "errore", err)
+		s.o.Log.Warn("webhook Gitea", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
 	}
 	if tenantID == nil {
@@ -141,7 +141,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 		return notFound
 	}
 	if err != nil {
-		s.o.Log.Warn("webhook Gitea", "integrazione", integrationID, "errore", err)
+		s.o.Log.Warn("webhook Gitea", "integration", integrationID, "error", err)
 		return WebhookResult{Status: http.StatusInternalServerError, Message: "errore interno"}
 	}
 	if scope != nil {
@@ -149,7 +149,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 			return WebhookResult{Status: http.StatusOK, Message: "integrazione disattivata"}
 		}
 		if err := s.SyncScoped(ctx, *tenantID, integrationID, *scope, background); err != nil {
-			s.o.Log.Warn("webhook Gitea: sincronizzazione mirata", "integrazione", integrationID, "errore", err)
+			s.o.Log.Warn("webhook Gitea: sincronizzazione mirata", "integration", integrationID, "error", err)
 		}
 	}
 	return res

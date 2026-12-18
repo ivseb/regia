@@ -39,12 +39,12 @@ var starters embed.FS
 const (
 	ModelKey = "regulated_sdlc"
 	// CatalogKey è il catalogo d'esempio dei requisiti.
-	CatalogKey = "catalogo_regolato"
+	CatalogKey = "regulated_catalog"
 	// CorrectiveProcess è la variante del processo del progetto scelta dalla metodologia «Correttiva».
-	CorrectiveProcess = "project_correttiva"
+	CorrectiveProcess = "project_corrective"
 	// CascadeTemplate e CorrectiveTemplate sono i modelli di piano dell'organizzazione.
-	CascadeTemplate    = "cascata_sdlc"
-	CorrectiveTemplate = "correttiva"
+	CascadeTemplate    = "waterfall_sdlc"
+	CorrectiveTemplate = "corrective"
 )
 
 // Deps sono i servizi dei moduli che il modello chiama. Li costruisce chi applica il modello (il server
@@ -202,7 +202,7 @@ func applyCriticality(ctx context.Context, tx pgx.Tx, res *Result) error {
 			}
 		}
 	}
-	res.add("setting", "criticita_etichette", "Nomi della criticità delle applicazioni", !ok, len(criticalityLabels))
+	res.add("setting", "criticality_labels", "Nomi della criticità delle applicazioni", !ok, len(criticalityLabels))
 	return nil
 }
 
@@ -332,7 +332,7 @@ func applyPlans(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 			return err
 		}
 	}
-	res.add("setting", "modello_piano_predefinito", "Modello di piano predefinito: cascata a sette fasi", isNew)
+	res.add("setting", "default_plan_template", "Modello di piano predefinito: cascata a sette fasi", isNew)
 	return nil
 }
 

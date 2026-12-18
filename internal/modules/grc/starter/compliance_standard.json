@@ -4,17 +4,17 @@
   "description": "Pacchetto di partenza: corrispondenze tra le normative incluse e regole di applicabilità sui fatti delle applicazioni. Si applica normativa per normativa, quando la si importa: corrispondenze e regole entrano solo se le normative citate ci sono.",
   "settings": {"expiry_notice_days": 30, "default_validity_days": 365, "process_types": ["business_process"]},
   "rules": [
-    {"key": "dora_funzioni_critiche", "name": "DORA: applicazioni che supportano funzioni essenziali o importanti",
+    {"key": "dora_critical_functions", "name": "DORA: applicazioni che supportano funzioni essenziali o importanti",
      "description": "Continuità, backup, test avanzati e clausole contrattuali valgono per le applicazioni a supporto di funzioni critiche.",
      "framework": "dora", "refs": ["Art. 11", "Art. 12", "Art. 26", "Art. 30"], "scope": "application", "condition": "critical_function: sì"},
-    {"key": "gdpr_dati_personali", "name": "GDPR: applicazioni che trattano dati personali",
+    {"key": "gdpr_personal_data", "name": "GDPR: applicazioni che trattano dati personali",
      "description": "Protezione fin dalla progettazione e sicurezza del trattamento per le applicazioni con dati personali.",
      "framework": "gdpr", "refs": ["Art. 25", "Art. 32"], "scope": "application",
-     "condition": "data_classification: personali, particolari, sanitari, finanziari, credenziali"},
+     "condition": "data_classification: personal, special, financial, credentials"},
     {"key": "gdpr_dpia", "name": "GDPR: valutazione d'impatto per i trattamenti a rischio elevato",
      "description": "Dati personali su applicazioni ad alta criticità: serve la valutazione d'impatto.",
      "framework": "gdpr", "refs": ["Art. 35"], "scope": "application",
-     "condition": "data_classification: personali, particolari, sanitari criticality: alta, critica"}
+     "condition": "data_classification: personal, special criticality: high, critical"}
   ],
   "mappings": [
     {"from": "nis2:Art. 21(2)(b)", "to": "dora:Art. 17", "relation": "related"},

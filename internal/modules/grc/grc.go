@@ -70,9 +70,9 @@ func Register(eng *engine.Service) *Service {
 	registerDeadlines()
 	s := &Service{eng: eng, Now: time.Now}
 	// Date per le automazioni a tempo (at:<data>:<giorni>, docs/development/automations.md).
-	eng.DescribeDate(EvidenceType, "evidenza.scadenza", "Scadenza dell'evidenza",
+	eng.DescribeDate(EvidenceType, "evidence.expiry", "Scadenza dell'evidenza",
 		`select element_id, valid_until as at from ext_evidence where valid_until is not null`)
-	eng.DescribeDate(ControlType, "evidenze.prossima_scadenza", "Prossima scadenza delle evidenze valide",
+	eng.DescribeDate(ControlType, "evidence.next_expiry", "Prossima scadenza delle evidenze valide",
 		`select g.control_element_id as element_id, min(ev.valid_until) as at
 		 from grc_evidence_controls g join ext_evidence ev on ev.element_id = g.evidence_element_id
 		 where ev.status = 'valid' and ev.valid_until > now() - interval '30 days'
@@ -81,8 +81,8 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(AppType, s.appFacts)
 	eng.DescribeFacts(ControlType,
 		engine.FactInfo{Key: "owner", Name: "Responsabile del controllo", Kind: "text"},
-		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continua", "mensile", "trimestrale", "semestrale", "annuale", "biennale"}},
-		engine.FactInfo{Key: "effectiveness", Name: "Efficacia", Kind: "text", Values: []string{"non valutata", "efficace", "parziale", "inefficace"}},
+		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continuous", "monthly", "quarterly", "semiannual", "annual", "biennial"}},
+		engine.FactInfo{Key: "effectiveness", Name: "Efficacia", Kind: "text", Values: []string{"not_assessed", "effective", "partial", "ineffective"}},
 		engine.FactInfo{Key: "requirements", Name: "Requisiti normativi coperti", Kind: "number", Example: "4"},
 		engine.FactInfo{Key: "regulations", Name: "Normative coperte", Kind: "text", Example: "dora, iso27001"},
 		engine.FactInfo{Key: "valid_evidence", Name: "Evidenze valide", Kind: "number", Example: "2"},

@@ -228,7 +228,7 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		changed = append(changed, "back_to_draft")
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "corretta", changed, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "corrected", changed, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.evidence.update", EvidenceType, id, map[string]any{"fields": changed, "was_expired": expired}); err != nil {

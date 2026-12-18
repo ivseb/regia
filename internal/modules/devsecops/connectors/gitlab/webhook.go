@@ -55,7 +55,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'gitlab')::text", integrationID).Scan(&tenantID)
 	}); err != nil {
-		s.o.Log.Warn("webhook GitLab", "errore", err)
+		s.o.Log.Warn("webhook GitLab", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
 	}
 	if tenantID == nil {
@@ -118,7 +118,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 		return notFound
 	}
 	if err != nil {
-		s.o.Log.Warn("webhook GitLab", "integrazione", integrationID, "errore", err)
+		s.o.Log.Warn("webhook GitLab", "integration", integrationID, "error", err)
 		return WebhookResult{Status: http.StatusInternalServerError, Message: "errore interno"}
 	}
 	if scope != nil {
@@ -126,7 +126,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 			return WebhookResult{Status: http.StatusOK, Message: "integrazione disattivata"}
 		}
 		if err := s.SyncScoped(ctx, *tenantID, integrationID, *scope, background); err != nil {
-			s.o.Log.Warn("webhook GitLab: sincronizzazione mirata", "integrazione", integrationID, "errore", err)
+			s.o.Log.Warn("webhook GitLab: sincronizzazione mirata", "integration", integrationID, "error", err)
 		}
 	}
 	return res

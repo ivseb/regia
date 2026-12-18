@@ -82,7 +82,7 @@ func TestChangeCalendar(t *testing.T) {
 		t.Fatalf("change nel calendario: %v", chs)
 	}
 	first := obj(chs[0])
-	if first["key"] != e.keyOf("CHG-W-1") || first["class"] != "normale" || first["authorized"] != false || len(list(first["applications"])) != 1 || obj(list(first["applications"])[0])["code"] != "POL" {
+	if first["key"] != e.keyOf("CHG-W-1") || first["class"] != "normal" || first["authorized"] != false || len(list(first["applications"])) != 1 || obj(list(first["applications"])[0])["code"] != "POL" {
 		t.Fatalf("primo change: %v", first)
 	}
 	if obj(chs[1])["authorized"] != true || obj(chs[1])["class"] != "standard" {

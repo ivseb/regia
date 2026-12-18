@@ -113,24 +113,24 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 
 	// --- Export: colonne nuove nel catalogo, grani entity ed entity_contract.
 	cfg := viewer.do("GET", "/api/v1/risk-config", nil, http.StatusOK)
-	if s := jsonString(cfg["column_catalog"]); !strings.Contains(s, "entita.lei") || !strings.Contains(s, "registro.lei") || !strings.Contains(s, "entita.madre_lei") {
+	if s := jsonString(cfg["column_catalog"]); !strings.Contains(s, "entity.lei") || !strings.Contains(s, "register.lei") || !strings.Contains(s, "entity.parent_lei") {
 		t.Fatalf("catalogo delle colonne senza le entità: %s", s)
 	}
 	csvOf := func(q string) []string {
 		out := strings.TrimPrefix(rm.raw("/api/v1/ict/register.csv?"+q, http.StatusOK), "\ufeff")
 		return strings.Split(strings.TrimSpace(out), "\n")
 	}
-	if rows := csvOf("grain=entity&columns=registro.lei,entita.lei,entita.nome,entita.tipo,entita.madre_lei,entita.madre_nome,entita.inclusione"); len(rows) != 3 ||
+	if rows := csvOf("grain=entity&columns=register.lei,entity.lei,entity.name,entity.type,entity.parent_lei,entity.parent_name,entity.included_on"); len(rows) != 3 ||
 		rows[0] != "LEI dell'entità che tiene il registro;LEI dell'entità;Nome dell'entità;Tipo di entità;LEI dell'entità madre;Entità madre;Data di inclusione nel perimetro" ||
 		rows[1] != holderLEI+";"+holderLEI+";Banca Prova S.p.A.;ente creditizio;"+parentLEI+";Gruppo Prova Holding;2025-01-17" ||
 		rows[2] != holderLEI+";"+subLEI+";Prova Pagamenti S.r.l.;istituto di pagamento;"+holderLEI+";Banca Prova S.p.A.;" {
 		t.Fatalf("registro per entità: %q", rows)
 	}
-	if rows := csvOf("grain=entity_contract&columns=entita.lei,contratto.riferimento,fornitore.nome"); len(rows) != 4 ||
+	if rows := csvOf("grain=entity_contract&columns=entity.lei,contract.reference,provider.name"); len(rows) != 4 ||
 		rows[1] != holderLEI+";C-1;Nuvola Prova" || rows[2] != holderLEI+";C-2;Nuvola Prova" || rows[3] != subLEI+";C-1;Nuvola Prova" {
 		t.Fatalf("registro per entità e contratto: %q", rows)
 	}
-	if rows := csvOf("columns=contratto.riferimento,entita.lei"); len(rows) != 3 || rows[1] != "C-1;"+holderLEI+", "+subLEI {
+	if rows := csvOf("columns=contract.reference,entity.lei"); len(rows) != 3 || rows[1] != "C-1;"+holderLEI+", "+subLEI {
 		t.Fatalf("registro per contratto con le entità: %q", rows)
 	}
 	if code, _, _ := rm.get("/api/v1/ict/register.csv?grain=altro"); code != http.StatusUnprocessableEntity {
@@ -147,7 +147,7 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 	for _, o := range list(inc["voluntary"]) {
 		vol[obj(o)["key"].(string)] = obj(o)
 	}
-	if vol["dora_volontaria"]["available"] != true || vol["nis2_volontaria"]["available"] != true {
+	if vol["dora_voluntary"]["available"] != true || vol["nis2_voluntary"]["available"] != true {
 		t.Fatalf("notifiche volontarie prima della classificazione: %s", jsonString(inc["voluntary"]))
 	}
 	im.do("POST", "/api/v1/incidents/"+key+"/classify", nil, http.StatusOK)
@@ -155,9 +155,9 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 	var preallarme, notifica map[string]any
 	for _, n := range list(iv["notifications"]) {
 		switch obj(n)["stage_key"] {
-		case "preallarme":
+		case "early_warning":
 			preallarme = obj(n)
-		case "notifica":
+		case "notification":
 			notifica = obj(n)
 		}
 	}
@@ -195,17 +195,17 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 	for _, o := range list(iv["voluntary"]) {
 		vol[obj(o)["key"].(string)] = obj(o)
 	}
-	if vol["nis2_volontaria"]["reason"] != "mandatory" || vol["dora_volontaria"]["available"] != true {
+	if vol["nis2_voluntary"]["reason"] != "mandatory" || vol["dora_voluntary"]["available"] != true {
 		t.Fatalf("notifiche volontarie dopo la classificazione: %s", jsonString(iv["voluntary"]))
 	}
-	viewer.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "dora_volontaria"}, http.StatusForbidden)
-	im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "nis2_volontaria"}, http.StatusUnprocessableEntity)
+	viewer.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "dora_voluntary"}, http.StatusForbidden)
+	im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "nis2_voluntary"}, http.StatusUnprocessableEntity)
 	im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "altro"}, http.StatusUnprocessableEntity)
-	vn := im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "dora_volontaria"}, http.StatusCreated)
-	if vn["due_at"] != nil || vn["status"] != "pending" || vn["stage_name"] != "Notifica volontaria" || vn["scheme_key"] != "dora_volontaria" {
+	vn := im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "dora_voluntary"}, http.StatusCreated)
+	if vn["due_at"] != nil || vn["status"] != "pending" || vn["stage_name"] != "Notifica volontaria" || vn["scheme_key"] != "dora_voluntary" {
 		t.Fatalf("notifica volontaria DORA: %s", jsonString(vn))
 	}
-	im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "dora_volontaria"}, http.StatusUnprocessableEntity)
+	im.do("POST", "/api/v1/incidents/"+key+"/voluntary-notifications", map[string]any{"kind": "dora_voluntary"}, http.StatusUnprocessableEntity)
 	tpl = im.do("GET", "/api/v1/regulatory-notifications/"+vn["id"].(string)+"/template", nil, http.StatusOK)
 	fields = map[string]map[string]any{}
 	for _, f := range list(tpl["fields"]) {
@@ -219,7 +219,7 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 	im.do("PUT", "/api/v1/regulatory-notifications/"+vn["id"].(string)+"/draft", map[string]any{"content": tpl["markdown"]}, http.StatusOK)
 	im.do("POST", "/api/v1/incidents/"+key+"/classify", nil, http.StatusOK)
 	for _, n := range list(im.do("GET", "/api/v1/incidents/"+key, nil, http.StatusOK)["notifications"]) {
-		if obj(n)["scheme_key"] == "dora_volontaria" && obj(n)["status"] != "draft" {
+		if obj(n)["scheme_key"] == "dora_voluntary" && obj(n)["status"] != "draft" {
 			t.Fatalf("la riclassificazione ha toccato la volontaria: %s", jsonString(n))
 		}
 	}
@@ -234,11 +234,11 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 	}
 	inc2 := im.do("POST", "/api/v1/incidents", map[string]any{"title": "Tentativo di phishing", "detected_at": base.Add(-time.Hour).Format(time.RFC3339)}, http.StatusCreated)
 	for _, o := range list(inc2["voluntary"]) {
-		if obj(o)["key"] == "dora_volontaria" && obj(o)["reason"] != "regime_inactive" {
+		if obj(o)["key"] == "dora_voluntary" && obj(o)["reason"] != "regime_inactive" {
 			t.Fatalf("minaccia DORA senza il regime: %s", jsonString(o))
 		}
 	}
-	nv := im.do("POST", "/api/v1/incidents/"+inc2["key"].(string)+"/voluntary-notifications", map[string]any{"kind": "nis2_volontaria"}, http.StatusCreated)
+	nv := im.do("POST", "/api/v1/incidents/"+inc2["key"].(string)+"/voluntary-notifications", map[string]any{"kind": "nis2_voluntary"}, http.StatusCreated)
 	tpl = im.do("GET", "/api/v1/regulatory-notifications/"+nv["id"].(string)+"/template", nil, http.StatusOK)
 	if !strings.Contains(tpl["markdown"].(string), "minaccia informatica o quasi incidente") || !strings.Contains(tpl["markdown"].(string), "art. 30") {
 		t.Fatalf("modello della notifica volontaria NIS2: %s", tpl["markdown"])

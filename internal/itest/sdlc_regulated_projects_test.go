@@ -70,20 +70,20 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 
 	// --- Progetto grande con dati personali, AI e funzione critica -----------------------------------
 	big := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Piattaforma clienti"}, http.StatusCreated)
-	setFields(big, map[string]any{"dimensione_progetto": "Grande", "tipo_intervento": "Prodotto nuovo", "esposizione_progetto": "Internet",
-		"dati_personali": true, "usa_ai": true, "funzione_critica_progetto": true, "coinvolgimento_da": "Coinvolta"})
+	setFields(big, map[string]any{"project_size": "Grande", "tipo_intervento": "Prodotto nuovo", "project_exposure": "Internet",
+		"personal_data": true, "uses_ai": true, "project_critical_function": true, "da_involvement": "Coinvolta"})
 	got := reviewTypes(big["key"].(string))
-	for _, want := range []string{"dimensione_progetto", "coinvolgimento_da", "privacy_progetto", "rischi_ai_progetto", "parere_compliance_progetto"} {
+	for _, want := range []string{"project_size", "da_involvement", "project_privacy", "project_ai_risks", "project_compliance_opinion"} {
 		if !slices.Contains(got, want) {
 			t.Errorf("progetto grande: manca la valutazione %s (aperte: %v)", want, got)
 		}
 	}
 	// Il parere di conformità è uno solo, anche se il campo si cambia di nuovo.
-	setFields(big, map[string]any{"funzione_critica_progetto": false})
-	setFields(big, map[string]any{"funzione_critica_progetto": true})
+	setFields(big, map[string]any{"project_critical_function": false})
+	setFields(big, map[string]any{"project_critical_function": true})
 	n := 0
 	for _, k := range reviewTypes(big["key"].(string)) {
-		if k == "parere_compliance_progetto" {
+		if k == "project_compliance_opinion" {
 			n++
 		}
 	}
@@ -91,7 +91,7 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 		t.Errorf("parere di conformità aperto %d volte sul progetto", n)
 	}
 	el := admin.do("GET", "/api/v1/elements/"+big["id"].(string), nil, http.StatusOK)
-	if cl := obj(obj(el["element"])["fields"])["classe_sicurezza"]; cl != "Critica" {
+	if cl := obj(obj(el["element"])["fields"])["security_class"]; cl != "Critica" {
 		t.Errorf("classe di sicurezza del progetto grande: %v (campi %v)", cl, obj(el["element"])["fields"])
 	}
 	dp := admin.do("POST", "/api/v1/projects/"+big["key"].(string)+"/document-plan/recalc", nil, http.StatusOK)
@@ -105,25 +105,25 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 		return out
 	}
 	have := req(dp)
-	for _, want := range []string{"requisiti_business", "statement_architetturale", "valutazione_rischio_sicurezza", "valutazione_impatto_privacy", "registro_rischi_ai"} {
+	for _, want := range []string{"business_requirements", "architecture_statement", "security_risk_assessment", "privacy_impact_assessment", "ai_risk_register"} {
 		if !slices.Contains(have, want) {
 			t.Errorf("progetto grande: documento %s non richiesto (richiesti: %v)", want, have)
 		}
 	}
-	if slices.Contains(have, "autorizzazione_cloud") || slices.Contains(have, "correttivo_analisi") {
+	if slices.Contains(have, "cloud_authorization") || slices.Contains(have, "corrective_analysis") {
 		t.Errorf("progetto grande: documenti richiesti di troppo: %v", have)
 	}
 
 	// --- Progetto piccolo senza funzione critica: nessun parere di conformità ------------------------
 	small := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Sito vetrina"}, http.StatusCreated)
-	setFields(small, map[string]any{"dimensione_progetto": "Piccola", "funzione_critica_progetto": false})
-	if slices.Contains(reviewTypes(small["key"].(string)), "parere_compliance_progetto") {
+	setFields(small, map[string]any{"project_size": "Piccola", "project_critical_function": false})
+	if slices.Contains(reviewTypes(small["key"].(string)), "project_compliance_opinion") {
 		t.Errorf("parere di conformità aperto senza funzione critica")
 	}
 
 	// --- Correttivo ---------------------------------------------------------------------------------
 	corr := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Correzione del calcolo"}, http.StatusCreated)
-	setFields(corr, map[string]any{"metodologia": "Correttiva"})
+	setFields(corr, map[string]any{"methodology": "Correttiva"})
 	el = admin.do("GET", "/api/v1/elements/"+corr["id"].(string), nil, http.StatusOK)
 	var procKey string
 	if err := d.Owner.QueryRow(ctx, `select p.key from process_versions v join process_definitions p on p.id = v.process_id where v.id::text = $1`,
@@ -135,12 +135,12 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 	}
 	dp = admin.do("POST", "/api/v1/projects/"+corr["key"].(string)+"/document-plan/recalc", nil, http.StatusOK)
 	have = req(dp)
-	for _, want := range []string{"correttivo_analisi", "correttivo_test", "correttivo_note_rilascio", "correttivo_chiusura"} {
+	for _, want := range []string{"corrective_analysis", "corrective_test", "corrective_release_notes", "corrective_closure"} {
 		if !slices.Contains(have, want) {
 			t.Errorf("correttivo: documento %s non richiesto (richiesti: %v)", want, have)
 		}
 	}
-	if slices.Contains(have, "requisiti_business") {
+	if slices.Contains(have, "business_requirements") {
 		t.Errorf("correttivo: i requisiti di business non servono: %v", have)
 	}
 
@@ -149,7 +149,7 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Owner.Exec(ctx, `update review_teams set lead_id = $2 where key = 'sicurezza' and tenant_id = (select id from tenants where slug = $1)`, slug, sec); err != nil {
+	if _, err := d.Owner.Exec(ctx, `update review_teams set lead_id = $2 where key = 'security' and tenant_id = (select id from tenants where slug = $1)`, slug, sec); err != nil {
 		t.Fatal(err)
 	}
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web", "lead_id": admin.member}, http.StatusCreated)

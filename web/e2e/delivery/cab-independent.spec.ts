@@ -80,7 +80,7 @@ test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile",
   const search = page.getByRole("searchbox");
   await search.fill(plan.version);
   await page.getByRole("link", { name: "Contenuto e dipendenze" }).click();
-  await expect(page).toHaveURL(new RegExp("piano=" + plan.id));
+  await expect(page).toHaveURL(new RegExp("plan_id=" + plan.id));
   await page.reload();
   await expect(search).toHaveValue(plan.version);
   await expect(page.getByTestId("plan-content")).toContainText("Nessun elemento collegato");

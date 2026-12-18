@@ -353,7 +353,7 @@ def _automations():
         ]},
     ])
     added += add_rules("control_standard", [
-        {"key": "demo_evidenze_scadenza", "name": "Evidenze in scadenza", "on": "at:evidenze.prossima_scadenza:-30", "actions": [
+        {"key": "demo_evidenze_scadenza", "name": "Evidenze in scadenza", "on": "at:evidence.next_expiry:-30", "actions": [
             act("create_linked", type="task", title="Rinnovare le evidenze di {{chiave}} «{{titolo}}»", relation="concerns", space="INT"),
             act("notify", role="control_owner", message="Le evidenze di {{chiave}} scadono fra 30 giorni: c'è un'attività per rinnovarle."),
         ]},

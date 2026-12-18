@@ -63,10 +63,10 @@ export default {
   "security.due.intro":
     "Each application has a maximum time between one test and the next, according to its criticality. Here you see the overdue tests and those coming up.",
   "security.due.none": "No test due.",
-  "security.due.scaduto": "Overdue since {date}",
-  "security.due.in_scadenza": "Due on {date}, in {days} days",
-  "security.due.mai_fatto": "Never done",
-  "security.due.in_regola": "In order until {date}",
+  "security.due.overdue": "Overdue since {date}",
+  "security.due.due_soon": "Due on {date}, in {days} days",
+  "security.due.never_done": "Never done",
+  "security.due.ok": "In order until {date}",
   "security.due.book": "Book",
   "security.due.booked": "Already requested: {key}",
 

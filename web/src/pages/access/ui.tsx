@@ -9,7 +9,7 @@ import { daysTo, type Campaign, type Item, type Outcome } from "../../accessApi"
 export type ReviewsTab = "campaigns" | "applications" | "deadlines";
 
 /** Sotto-navigazione di Revisione degli accessi. */
-export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "applicazione" }) {
+export function ReviewsNav({ active }: { active: ReviewsTab | "campaign" | "application" }) {
   const t = useT();
   const cls = (on: boolean) =>
     `shrink-0 pb-2.5 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
@@ -19,7 +19,7 @@ export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "appl
     { k: "deadlines", label: t("access.nav.expiring") },
   ];
   const on = (k: ReviewsTab) =>
-    active === k || (k === "campaigns" && active === "campagna") || (k === "applications" && active === "applicazione");
+    active === k || (k === "campaigns" && active === "campaign") || (k === "applications" && active === "application");
   return (
     <nav aria-label={t("access.nav.label")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
       {tabs.map((x) => (

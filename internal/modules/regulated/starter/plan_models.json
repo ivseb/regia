@@ -1,6 +1,6 @@
 [
   {
-    "key": "cascata_sdlc",
+    "key": "waterfall_sdlc",
     "name": "Cascata a sette fasi",
     "description": "Requisiti, analisi funzionale, analisi tecnica, sviluppo, test e accettazione, deployment, verifiche post-deployment. Il cancello controlla i documenti richiesti dal piano documentale.",
     "phases": [
@@ -14,7 +14,7 @@
     ]
   },
   {
-    "key": "correttiva",
+    "key": "corrective",
     "name": "Correttiva",
     "description": "Il percorso corto delle correzioni: analisi del difetto, correzione, test, rilascio.",
     "phases": [

@@ -57,7 +57,7 @@ type CalendarChange struct {
 	Number       string        `json:"number,omitempty"`
 	Title        string        `json:"title"`
 	Phase        string        `json:"phase"`
-	Class        string        `json:"class"` // standard | normale | emergenza | ""
+	Class        string        `json:"class"` // standard | normal | emergency | ""
 	Start        time.Time     `json:"start"`
 	End          time.Time     `json:"end"`
 	Authorized   bool          `json:"authorized"`

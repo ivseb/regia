@@ -54,14 +54,14 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 	run := func() {
 		rep, err := s.CheckVulnerabilities(ctx, d)
 		if err != nil {
-			log.Warn("scadenze e escalation delle vulnerabilità", "errore", err)
+			log.Warn("scadenze e escalation delle vulnerabilità", "error", err)
 		} else if rep.total() > 0 {
-			log.Info("scadenze e escalation delle vulnerabilità", "ricalcolate", rep.Recomputed, "eccezioni_scadute", rep.ExpiredExceptions,
-				"avvisi_eccezioni", rep.ExceptionNotices, "notifiche", rep.Notifications, "vulnerabilita", rep.Findings, "senza_destinatari", rep.NoRecipients, "triage_scaduti", rep.StatementsEnded, "tappe_in_ritardo", rep.LateSteps)
+			log.Info("scadenze e escalation delle vulnerabilità", "recomputed", rep.Recomputed, "expired_exceptions", rep.ExpiredExceptions,
+				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps)
 		}
 	}
 	if err := s.RealignUndeployed(ctx, d); err != nil {
-		log.Warn("vulnerabilità dei servizi fuori produzione", "errore", err)
+		log.Warn("vulnerabilità dei servizi fuori produzione", "error", err)
 	}
 	run()
 	t := time.NewTicker(interval)

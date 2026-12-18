@@ -127,7 +127,7 @@ func TestWave2AViolationAndRisk(t *testing.T) {
 			continue
 		}
 		for _, g := range list(obj(tr)["gates"]) {
-			if obj(g)["key"] == "valutazione_inerente" && obj(g)["passed"] == false {
+			if obj(g)["key"] == "inherent_assessment" && obj(g)["passed"] == false {
 				remedy = obj(obj(g)["remedy"])
 			}
 		}

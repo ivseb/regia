@@ -415,7 +415,7 @@ func (s *Service) guardTest(ctx context.Context, tx pgx.Tx, el *engine.Element) 
 // testTransition: con l'esito registrato nasce l'evidenza automatica (una volta sola).
 func (s *Service) testTransition(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	el := ev.Element
-	if el.StateCategory == "cancelled" || (!slices.Contains(ev.Transition.Gates, "esito") && el.StateCategory != "done") {
+	if el.StateCategory == "cancelled" || (!slices.Contains(ev.Transition.Gates, "outcome") && el.StateCategory != "done") {
 		return nil
 	}
 	var outcome *string

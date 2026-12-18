@@ -75,8 +75,8 @@ type Question struct {
 	Prefill string `json:"prefill,omitempty"`
 	// Dossier: dato del dossier a cui la domanda è legata (dossier.go): un campo del progetto o del
 	// work package (la chiave del campo), oppure un dato dell'applicazione in sola lettura
-	// («applicazione.criticita», «applicazione.classificazione_dati», «applicazione.hosting»,
-	// «applicazione.funzione_critica»). Si precompila dal dato, lo compila se è vuoto e la
+	// («application.criticality», «application.data_classification», «application.hosting»,
+	// «application.critical_function»). Si precompila dal dato, lo compila se è vuoto e la
 	// valutazione conclusa che lo usava si segna «da rivedere» se il dato cambia.
 	Dossier   string   `json:"dossier,omitempty"`
 	Options   []Option `json:"options,omitempty"`   // scelta singola o multipla

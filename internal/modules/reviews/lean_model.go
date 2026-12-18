@@ -156,7 +156,7 @@ func LeanDefinition(w *engine.Workflow) bool {
 	// Cancelli delle valutazioni: via dai passaggi e dall'elenco.
 	var gone []string
 	w.Gates = slices.DeleteFunc(w.Gates, func(g engine.Gate) bool {
-		if strings.Contains(g.Condition, "valutazioni_") {
+		if assessmentGate(g.Condition) {
 			gone = append(gone, g.Key)
 			return true
 		}
@@ -220,4 +220,10 @@ func LeanDefinition(w *engine.Workflow) bool {
 		}
 	}
 	return changed
+}
+
+// assessmentGate dice se la condizione di un cancello legge i fatti delle valutazioni
+// (open_mandatory_assessments, unfavorable_assessments…).
+func assessmentGate(condition string) bool {
+	return strings.Contains(condition, "_assessments")
 }

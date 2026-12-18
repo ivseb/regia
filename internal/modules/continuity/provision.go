@@ -93,7 +93,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	// Il motore che importa i pacchetti deve conoscere i controlli dei gate (la validazione li
 	// cerca); quelli veri li registra Register sul motore del server.
 	imp := engine.New()
-	for _, g := range []string{"bia_completa", "esito_test"} {
+	for _, g := range []string{"bia_complete", "test_outcome"} {
 		imp.Guard(g, func(context.Context, pgx.Tx, *engine.Element) error { return nil })
 	}
 	for _, f := range starterFiles {

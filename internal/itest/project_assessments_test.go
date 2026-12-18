@@ -213,11 +213,11 @@ func TestProjectAssessments(t *testing.T) {
 		}
 	}
 	types := list(prjRev["types"])
-	if !slices.ContainsFunc(types, func(x any) bool { return obj(x)["key"] == "parere_compliance_progetto" }) ||
+	if !slices.ContainsFunc(types, func(x any) bool { return obj(x)["key"] == "project_compliance_opinion" }) ||
 		slices.ContainsFunc(types, func(x any) bool { return obj(x)["key"] == "security_review" }) {
 		t.Fatalf("tipi apribili sul progetto: %v", types)
 	}
-	opened := admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "parere_compliance_progetto"}, http.StatusCreated)
+	opened := admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "project_compliance_opinion"}, http.StatusCreated)
 	compKey := obj(opened["review"])["key"].(string)
 	// Il tipo sulla richiesta non si apre sul progetto.
 	admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "security_review"}, http.StatusUnprocessableEntity)

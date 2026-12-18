@@ -201,9 +201,9 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 			return
 		case <-t.C:
 			if n, err := s.RunDue(ctx); err != nil {
-				s.o.Log.Warn("connettore GitLab", "errore", err)
+				s.o.Log.Warn("connettore GitLab", "error", err)
 			} else if n > 0 {
-				s.o.Log.Debug("connettore GitLab: sincronizzazioni eseguite", "numero", n)
+				s.o.Log.Debug("connettore GitLab: sincronizzazioni eseguite", "count", n)
 			}
 		}
 	}
@@ -464,7 +464,7 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		return err
 	})
 	if err != nil {
-		s.o.Log.Warn("connettore GitLab: esito della sincronizzazione non salvato", "integrazione", c.integrationID, "errore", err)
+		s.o.Log.Warn("connettore GitLab: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
 	}
 }
 

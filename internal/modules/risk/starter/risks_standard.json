@@ -24,10 +24,10 @@
         {"value": 5, "name": "Critico", "description": "Funzione critica ferma a lungo, perdita di dati o danno economico e reputazionale serio."}
       ],
       "bands": [
-        {"key": "basso", "name": "Basso", "min": 1, "max": 4, "tone": "ok"},
-        {"key": "medio", "name": "Medio", "min": 5, "max": 9, "tone": "neutral"},
-        {"key": "alto", "name": "Alto", "min": 10, "max": 16, "tone": "danger"},
-        {"key": "critico", "name": "Critico", "min": 17, "max": 25, "tone": "danger"}
+        {"key": "low", "name": "Basso", "min": 1, "max": 4, "tone": "ok"},
+        {"key": "medium", "name": "Medio", "min": 5, "max": 9, "tone": "neutral"},
+        {"key": "high", "name": "Alto", "min": 10, "max": 16, "tone": "danger"},
+        {"key": "critical", "name": "Critico", "min": 17, "max": 25, "tone": "danger"}
       ]
     }
   ],
@@ -51,19 +51,19 @@
       "active": true,
       "ordinal": 1,
       "criteria": [
-        {"key": "servizi_critici", "name": "Servizi critici colpiti", "condition": "critical_function: sì", "primary": true, "help": "Almeno un'applicazione impattata supporta una funzione critica o importante."},
-        {"key": "perdita_dati", "name": "Perdita di dati", "condition": "data_loss: presente", "help": "Disponibilità, integrità, riservatezza o autenticità dei dati compromesse."},
-        {"key": "clienti", "name": "Clienti coinvolti", "condition": "affected_customers_pct: >=10 oppure affected_customers: >=100000", "help": "Soglia di esempio: 10% dei clienti o 100.000 clienti."},
-        {"key": "durata", "name": "Durata e fermo", "condition": "duration_hours: >24 oppure downtime_minutes: >120", "help": "Soglia di esempio: oltre 24 ore di durata o oltre 2 ore di fermo del servizio."},
-        {"key": "diffusione", "name": "Diffusione geografica", "condition": "member_states: >=2", "help": "Effetti in almeno due Stati membri."},
-        {"key": "economico", "name": "Impatto economico", "condition": "financial_impact: >=100000", "help": "Soglia di esempio: 100.000 euro tra costi e perdite."},
-        {"key": "reputazione", "name": "Impatto reputazionale", "condition": "reputational_impact: sì", "help": "Copertura dei media, reclami, attenzione delle autorità."}
+        {"key": "critical_services", "name": "Servizi critici colpiti", "condition": "critical_function: sì", "primary": true, "help": "Almeno un'applicazione impattata supporta una funzione critica o importante."},
+        {"key": "data_losses", "name": "Perdita di dati", "condition": "data_loss: presente", "help": "Disponibilità, integrità, riservatezza o autenticità dei dati compromesse."},
+        {"key": "clients", "name": "Clienti coinvolti", "condition": "affected_customers_pct: >=10 oppure affected_customers: >=100000", "help": "Soglia di esempio: 10% dei clienti o 100.000 clienti."},
+        {"key": "duration", "name": "Durata e fermo", "condition": "duration_hours: >24 oppure downtime_minutes: >120", "help": "Soglia di esempio: oltre 24 ore di durata o oltre 2 ore di fermo del servizio."},
+        {"key": "geographical_spread", "name": "Diffusione geografica", "condition": "member_states: >=2", "help": "Effetti in almeno due Stati membri."},
+        {"key": "economic_impact", "name": "Impatto economico", "condition": "financial_impact: >=100000", "help": "Soglia di esempio: 100.000 euro tra costi e perdite."},
+        {"key": "reputational_impact", "name": "Impatto reputazionale", "condition": "reputational_impact: sì", "help": "Copertura dei media, reclami, attenzione delle autorità."}
       ],
-      "when": "criterion.servizi_critici: sì criterion.perdita_dati: sì oppure criterion.servizi_critici: sì secondary_criteria: >=2",
+      "when": "criterion.critical_services: sì criterion.data_losses: sì oppure criterion.critical_services: sì secondary_criteria: >=2",
       "stages": [
-        {"key": "iniziale", "name": "Notifica iniziale", "due": [{"from": "classified", "hours": 4}, {"from": "detected", "hours": 24}], "hint": "Cosa è successo, quando è stato rilevato, servizi e clienti coinvolti, prime misure."},
-        {"key": "intermedia", "name": "Relazione intermedia", "due": [{"from": "stage:iniziale", "hours": 72}], "hint": "Aggiornamento su impatto, cause note, azioni di ripristino in corso."},
-        {"key": "finale", "name": "Relazione finale", "due": [{"from": "stage:intermedia", "days": 30}], "hint": "Cause, impatto definitivo, costi, azioni correttive e lezioni apprese."}
+        {"key": "initial", "name": "Notifica iniziale", "due": [{"from": "classified", "hours": 4}, {"from": "detected", "hours": 24}], "hint": "Cosa è successo, quando è stato rilevato, servizi e clienti coinvolti, prime misure."},
+        {"key": "intermediate", "name": "Relazione intermedia", "due": [{"from": "stage:initial", "hours": 72}], "hint": "Aggiornamento su impatto, cause note, azioni di ripristino in corso."},
+        {"key": "final", "name": "Relazione finale", "due": [{"from": "stage:intermediate", "days": 30}], "hint": "Cause, impatto definitivo, costi, azioni correttive e lezioni apprese."}
       ]
     },
     {
@@ -75,15 +75,15 @@
       "active": true,
       "ordinal": 2,
       "criteria": [
-        {"key": "perturbazione", "name": "Grave perturbazione dei servizi", "condition": "downtime_minutes: >=240 oppure affected_customers_pct: >=10", "primary": true, "help": "Soglia di esempio: almeno 4 ore di fermo o il 10% dei clienti."},
-        {"key": "perdita_economica", "name": "Perdita economica rilevante", "condition": "financial_impact: >=500000", "primary": true, "help": "Soglia di esempio: 500.000 euro."},
-        {"key": "danni_a_terzi", "name": "Danni ad altre persone", "condition": "data_loss: riservatezza affected_customers: >=1000", "primary": true, "help": "Dati di almeno 1.000 persone esposti."}
+        {"key": "service_disruption", "name": "Grave perturbazione dei servizi", "condition": "downtime_minutes: >=240 oppure affected_customers_pct: >=10", "primary": true, "help": "Soglia di esempio: almeno 4 ore di fermo o il 10% dei clienti."},
+        {"key": "financial_loss", "name": "Perdita economica rilevante", "condition": "financial_impact: >=500000", "primary": true, "help": "Soglia di esempio: 500.000 euro."},
+        {"key": "harm_to_others", "name": "Danni ad altre persone", "condition": "data_loss: confidentiality affected_customers: >=1000", "primary": true, "help": "Dati di almeno 1.000 persone esposti."}
       ],
       "when": "criteria_met: >=1",
       "stages": [
-        {"key": "preallarme", "name": "Preallarme", "due": [{"from": "detected", "hours": 24}], "hint": "Segnalazione rapida: possibile atto illecito o malevolo, possibili effetti transfrontalieri."},
-        {"key": "notifica", "name": "Notifica dell'incidente", "due": [{"from": "detected", "hours": 72}], "hint": "Valutazione iniziale: gravità, impatto e indicatori di compromissione."},
-        {"key": "finale", "name": "Relazione finale", "due": [{"from": "stage:notifica", "days": 30}], "hint": "Descrizione dettagliata, causa probabile, misure adottate, effetti transfrontalieri."}
+        {"key": "early_warning", "name": "Preallarme", "due": [{"from": "detected", "hours": 24}], "hint": "Segnalazione rapida: possibile atto illecito o malevolo, possibili effetti transfrontalieri."},
+        {"key": "notification", "name": "Notifica dell'incidente", "due": [{"from": "detected", "hours": 72}], "hint": "Valutazione iniziale: gravità, impatto e indicatori di compromissione."},
+        {"key": "final", "name": "Relazione finale", "due": [{"from": "stage:notification", "days": 30}], "hint": "Descrizione dettagliata, causa probabile, misure adottate, effetti transfrontalieri."}
       ]
     }
   ]

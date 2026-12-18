@@ -28,7 +28,7 @@ const (
 
 	ActionStage    = "sectest_stage"
 	CheckChecklist = "sectest_checklist"
-	CheckOutcome   = "sectest_esito"
+	CheckOutcome   = "sectest_outcome"
 )
 
 // Tipi di test (coincidono con i metodi di verifica dei requisiti dove esistono).

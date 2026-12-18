@@ -177,7 +177,7 @@ func registerEA(s *Service, eng *engine.Service) {
 	eng.Facts(AppType, s.eaAppFacts)
 	eng.Facts(ImpactType, s.eaImpactFacts)
 	eng.Facts(RequestType, s.eaRequestFacts)
-	times := []string{"tollerare", "investire", "migrare", "eliminare"}
+	times := []string{"tolerate", "invest", "migrate", "eliminate"}
 	eng.DescribeFacts(AppType,
 		engine.FactInfo{Key: "capability", Name: "Capability supportate (anche quelle che le contengono)", Kind: "text"},
 		engine.FactInfo{Key: "dependents", Name: "Applicazioni che ne dipendono (tutti i livelli)", Kind: "number", Example: "5"},

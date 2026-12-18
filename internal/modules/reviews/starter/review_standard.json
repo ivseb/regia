@@ -19,7 +19,7 @@
     "initial": "Da compilare",
     "gates": [
       {
-        "key": "questionario_completo",
+        "key": "questionnaire_complete",
         "name": "Questionario completo",
         "condition": "missing_questions: 0",
         "message": "mancano risposte obbligatorie nel questionario"
@@ -27,19 +27,19 @@
     ],
     "transitions": [
       {"from": ["Da compilare"], "to": "In compilazione", "label": "Inizia la compilazione", "roles": ["review_owner", "review_compiler"]},
-      {"from": ["Da compilare", "In compilazione"], "to": "Inviata al team", "label": "Invia al team", "roles": ["review_owner"], "gates": ["questionario_completo"]},
+      {"from": ["Da compilare", "In compilazione"], "to": "Inviata al team", "label": "Invia al team", "roles": ["review_owner"], "gates": ["questionnaire_complete"]},
       {"from": ["Inviata al team"], "to": "In esame", "label": "Prendi in carico", "roles": ["reviewer", "review_lead"]},
       {"from": ["In esame"], "to": "Chiarimenti", "label": "Chiedi chiarimenti", "roles": ["reviewer", "review_lead"], "comment_required": true},
-      {"from": ["Chiarimenti"], "to": "In esame", "label": "Rimanda indietro", "roles": ["review_owner", "review_compiler"], "gates": ["questionario_completo"]},
+      {"from": ["Chiarimenti"], "to": "In esame", "label": "Rimanda indietro", "roles": ["review_owner", "review_compiler"], "gates": ["questionnaire_complete"]},
       {"from": ["In esame"], "to": "Conclusa", "system": true},
       {"from": ["Da compilare", "In compilazione", "Inviata al team", "In esame", "Chiarimenti"], "to": "Annullata", "label": "Annulla: non necessaria", "roles": ["review_lead"], "comment_required": true}
     ],
     "rules": [
-      {"key": "stadio_compilazione", "name": "Si compila", "on": "enter:In compilazione", "actions": [{"kind": "review_stage", "ref": "compile"}]},
-      {"key": "stadio_invio", "name": "Parte lo SLA del team", "on": "enter:Inviata al team", "actions": [{"kind": "review_stage", "ref": "submitted"}]},
-      {"key": "stadio_esame", "name": "Esame del team", "on": "enter:In esame", "actions": [{"kind": "review_stage", "ref": "exam"}]},
-      {"key": "stadio_chiarimenti", "name": "SLA sospeso durante i chiarimenti", "on": "enter:Chiarimenti", "actions": [{"kind": "review_stage", "ref": "clarification"}]},
-      {"key": "stadio_annullata", "name": "Valutazione non necessaria", "on": "enter:Annullata", "actions": [{"kind": "review_stage", "ref": "cancelled"}]}
+      {"key": "stage_compile", "name": "Si compila", "on": "enter:In compilazione", "actions": [{"kind": "review_stage", "ref": "compile"}]},
+      {"key": "stage_submitted", "name": "Parte lo SLA del team", "on": "enter:Inviata al team", "actions": [{"kind": "review_stage", "ref": "submitted"}]},
+      {"key": "stage_exam", "name": "Esame del team", "on": "enter:In esame", "actions": [{"kind": "review_stage", "ref": "exam"}]},
+      {"key": "stage_clarification", "name": "SLA sospeso durante i chiarimenti", "on": "enter:Chiarimenti", "actions": [{"kind": "review_stage", "ref": "clarification"}]},
+      {"key": "stage_cancelled", "name": "Valutazione non necessaria", "on": "enter:Annullata", "actions": [{"kind": "review_stage", "ref": "cancelled"}]}
     ]
   }
 }

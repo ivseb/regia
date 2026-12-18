@@ -275,7 +275,7 @@ test("questionario: l'ultima risposta si salva anche cambiando pagina subito", a
 }) => {
   const dm = await apiAs(playwright, baseURL!, "dm");
   const { id } = await newRequest(dm.req, uniq("Nuovo portale clienti"));
-  const opened = await call(dm.req, "POST", `/api/v1/elements/${id}/reviews`, { type: "dpia_preliminare" });
+  const opened = await call(dm.req, "POST", `/api/v1/elements/${id}/reviews`, { type: "preliminary_dpia" });
   const rk = opened.review.key as string;
 
   await login(page, "dm");

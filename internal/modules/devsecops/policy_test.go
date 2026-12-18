@@ -22,11 +22,14 @@ func TestPolicyClassOf(t *testing.T) {
 		a    AppAttrs
 		want string
 	}{
-		{AppAttrs{Criticality: "critical", CriticalFunction: true}, "funzione_critica"},
-		{AppAttrs{Criticality: "high"}, "criticita_alta"},
+		{AppAttrs{Criticality: "critical", CriticalFunction: true}, "critical_function"},
+		{AppAttrs{Criticality: "high"}, "high_criticality"},
 		{AppAttrs{Criticality: "low", Data: "Personali", Exposure: "Internet"}, "dati"},
-		{AppAttrs{Criticality: "low", Data: "personali", Exposure: "interna"}, "altre"},
-		{AppAttrs{}, "altre"},
+		{AppAttrs{Criticality: "low", Data: "personali", Exposure: "interna"}, "others"},
+		// Applicazione salvata con i codici della scelta guidata, politica con le parole italiane.
+		{AppAttrs{Criticality: "low", Data: "personal, financial", Exposure: "internet"}, "dati"},
+		{AppAttrs{Criticality: "low", Data: "financial", Exposure: "internet"}, "others"},
+		{AppAttrs{}, "others"},
 	}
 	for _, c := range cases {
 		if got := d.ClassOf(c.a).Key; got != c.want {

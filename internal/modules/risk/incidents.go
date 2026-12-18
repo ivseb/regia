@@ -27,10 +27,12 @@ var dataLoss = map[string]string{"availability": "disponibilità", "integrity": 
 var causes = map[string]string{"cyber": "attacco informatico", "process": "errore di processo", "system": "guasto di sistema", "external": "evento esterno", "human": "errore umano", "provider": "fornitore terzo"}
 var eventKinds = []string{"detected", "classified", "contained", "resolved", "update", "communication", "decision", "notification", "action", "closed"}
 
-func causeNames() []string {
+// causeCodes sono i valori proposti per il fatto «cause»; il fatto porta anche il nome italiano,
+// così le condizioni già scritte con il nome continuano a valere.
+func causeCodes() []string {
 	out := make([]string, 0, len(causes))
-	for _, v := range causes {
-		out = append(out, v)
+	for k := range causes {
+		out = append(out, k)
 	}
 	slices.Sort(out)
 	return out

@@ -53,7 +53,7 @@ func TestPipelinePolicy(t *testing.T) {
 		t.Fatalf("impatto iniziale: %v", im)
 	}
 	// Una definizione sbagliata dà i problemi per punto.
-	bad := map[string]any{"controls": []any{map[string]any{"key": "Test Uno", "name": "x"}}, "classes": []any{}, "fallback": map[string]any{"key": "altre", "name": "Altre"}}
+	bad := map[string]any{"controls": []any{map[string]any{"key": "Test Uno", "name": "x"}}, "classes": []any{}, "fallback": map[string]any{"key": "others", "name": "Altre"}}
 	if r := e.admin.do("PUT", "/api/v1/devsecops/policy", map[string]any{"definition": bad}, http.StatusUnprocessableEntity); len(list(r["problems"])) == 0 {
 		t.Fatalf("problemi di validazione assenti: %v", r)
 	}
@@ -96,10 +96,10 @@ func TestPipelinePolicy(t *testing.T) {
 		}
 		return nil
 	}
-	if got := status("Ordini"); got != "fuori_politica" {
+	if got := status("Ordini"); got != "out_of_policy" {
 		t.Fatalf("una pipeline di un altro branch ha cambiato lo stato di Ordini: %v", got)
 	}
-	if got := status("Catalogo web"); got != "non_in_pipeline" {
+	if got := status("Catalogo web"); got != "not_on_pipeline" {
 		t.Fatalf("Catalogo web senza branch noto né rilascio: %v", got)
 	}
 	bearerDo(t, e.base, tok, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
@@ -114,19 +114,19 @@ func TestPipelinePolicy(t *testing.T) {
 	for _, a := range list(ad["applications"]) {
 		byApp[obj(a)["name"].(string)] = obj(a)
 	}
-	want := map[string]string{"Ordini": "fuori_politica", "Catalogo web": "aderente", "Pagamenti": "non_in_pipeline", "Strumenti interni": "non_in_pipeline"}
+	want := map[string]string{"Ordini": "out_of_policy", "Catalogo web": "adherent", "Pagamenti": "not_on_pipeline", "Strumenti interni": "not_on_pipeline"}
 	for name, s := range want {
 		if byApp[name]["status"] != s {
 			t.Fatalf("aderenza di %s: %v, atteso %s", name, byApp[name]["status"], s)
 		}
 	}
-	if p := obj(byApp["Pagamenti"]); len(list(p["services"])) != 1 || obj(list(p["services"])[0])["status"] != "non_in_pipeline" {
+	if p := obj(byApp["Pagamenti"]); len(list(p["services"])) != 1 || obj(list(p["services"])[0])["status"] != "not_on_pipeline" {
 		t.Fatalf("Pagamenti: %v", p)
 	}
-	if o := obj(byApp["Ordini"]); o["class_key"] != "funzione_critica" || len(list(o["missing"])) != 3 {
+	if o := obj(byApp["Ordini"]); o["class_key"] != "critical_function" || len(list(o["missing"])) != 3 {
 		t.Fatalf("Ordini: classe %v, mancanti %v", o["class_key"], o["missing"])
 	}
-	if c := obj(ad["apps"]); num(c["total"]) != 4 || num(c["aderente"]) != 1 || num(c["fuori_politica"]) != 1 || num(c["non_in_pipeline"]) != 2 {
+	if c := obj(ad["apps"]); num(c["total"]) != 4 || num(c["adherent"]) != 1 || num(c["out_of_policy"]) != 1 || num(c["not_on_pipeline"]) != 2 {
 		t.Fatalf("conteggi delle applicazioni: %v", c)
 	}
 	// Per controllo: «sast» manca in Ordini, che l'unico servizio col dato è: 1 mancante.
@@ -139,11 +139,11 @@ func TestPipelinePolicy(t *testing.T) {
 	// --- Fatti per le condizioni dei processi.
 	ordKey := apps["Ordini"]["key"].(string)
 	if chk := e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": ordKey,
-		"condition": "pipeline_adherence: fuori_politica missing_controls: 3 missing_controls_list: sast"}, http.StatusOK); chk["result"] != true {
+		"condition": "pipeline_adherence: out_of_policy missing_controls: 3 missing_controls_list: sast"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti dell'applicazione: %v", chk["facts"])
 	}
 	if chk := e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": apps["Catalogo web"]["key"],
-		"condition": "pipeline_adherence: aderente missing_controls: 0"}, http.StatusOK); chk["result"] != true {
+		"condition": "pipeline_adherence: adherent missing_controls: 0"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti del catalogo web: %v", chk["facts"])
 	}
 
@@ -155,7 +155,7 @@ func TestPipelinePolicy(t *testing.T) {
 	if num(im["changed_apps"]) != 1 || num(im["changed_services"]) != 1 || len(list(im["changes"])) != 1 {
 		t.Fatalf("impatto della politica più severa: %v", im)
 	}
-	if tr := obj(list(im["transitions"])[0]); tr["from"] != "aderente" || tr["to"] != "fuori_politica" {
+	if tr := obj(list(im["transitions"])[0]); tr["from"] != "adherent" || tr["to"] != "out_of_policy" {
 		t.Fatalf("transizione: %v", tr)
 	}
 	e.admin.do("PUT", "/api/v1/devsecops/policy", map[string]any{"definition": strict, "note": "lint bloccante"}, http.StatusOK)
@@ -178,7 +178,7 @@ func TestPipelinePolicy(t *testing.T) {
 	for _, it := range list(obj(list(obj(pl["pipeline"])["applications"])[0])["items"]) {
 		items[obj(it)["key"].(string)] = obj(it)
 	}
-	if items["repository"]["state"] != "todo" || items["github"]["state"] != "ok" || items["politica"]["state"] != "ok" {
+	if items["repository"]["state"] != "todo" || items["github"]["state"] != "ok" || items["policy"]["state"] != "ok" {
 		t.Fatalf("elenco guidato: %v", items)
 	}
 

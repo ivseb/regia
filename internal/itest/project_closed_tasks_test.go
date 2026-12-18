@@ -22,17 +22,17 @@ func TestCancelledProjectAsksNoDocuments(t *testing.T) {
 	biz := login(t, e.srv.URL, "biz@"+e.slug+".test", testPassword)
 
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documenti dei progetti"}, http.StatusCreated)
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": "dimensione_progetto", "name": "Dimensione", "data_type": "enum",
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "project_size", "name": "Dimensione", "data_type": "enum",
 		"options": []map[string]any{{"name": "Media"}, {"name": "Grande"}}}, http.StatusCreated)
-	admin.do("PUT", "/api/v1/fields/dimensione_progetto/types/project", map[string]any{}, http.StatusOK)
+	admin.do("PUT", "/api/v1/fields/project_size/types/project", map[string]any{}, http.StatusOK)
 	admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{
 		"settings": map[string]any{"space_key": "DOC", "gate_mode": "block"},
 		"rows": []map[string]any{
-			{"key": "requisiti_business", "name": "Requisiti di business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
+			{"key": "business_requirements", "name": "Requisiti di business", "condition": "project_size: Media", "phase": "Analisi",
 				"author_role": "business_owner", "reviewer_role": "project_manager", "approver_role": "sponsor", "template": "policy"},
-			{"key": "note_business", "name": "Note del business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
+			{"key": "business_notes", "name": "Note del business", "condition": "project_size: Media", "phase": "Analisi",
 				"author_role": "business_owner", "template": "minutes"},
-			{"key": "piano_test", "name": "Piano dei test", "condition": "dimensione_progetto: Media", "phase": "Analisi",
+			{"key": "test_plan", "name": "Piano dei test", "condition": "project_size: Media", "phase": "Analisi",
 				"author_role": "project_manager", "template": "minutes"},
 		},
 	}, http.StatusOK)
@@ -43,7 +43,7 @@ func TestCancelledProjectAsksNoDocuments(t *testing.T) {
 	}
 	el := admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["element"].(map[string]any)
 	fase := el["state"].(string)
-	admin.do("PATCH", "/api/v1/elements/"+pid, map[string]any{"version": el["version"], "fields": map[string]any{"dimensione_progetto": "Media"}}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/elements/"+pid, map[string]any{"version": el["version"], "fields": map[string]any{"project_size": "Media"}}, http.StatusOK)
 
 	docs := func() map[string]string {
 		out := map[string]string{}
@@ -68,7 +68,7 @@ func TestCancelledProjectAsksNoDocuments(t *testing.T) {
 	}
 	var key string
 	for _, it := range admin.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)["items"].([]any) {
-		if m := it.(map[string]any); m["row_key"] == "requisiti_business" {
+		if m := it.(map[string]any); m["row_key"] == "business_requirements" {
 			key = m["page_key"].(string)
 		}
 	}

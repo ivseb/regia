@@ -72,7 +72,7 @@ func TestGuidedApplicationData(t *testing.T) {
 	if rep["created"] != float64(3) || rep["errors"] != float64(2) {
 		t.Fatalf("import: 3 create e 2 errori: %s", jsonString(rep))
 	}
-	for code, want := range map[string]string{"CRM": "personali, particolari", "BLG": "nessuno", "GIU": "giudiziari, finanziari"} {
+	for code, want := range map[string]string{"CRM": "personal, special", "BLG": "none", "GIU": "judicial, financial"} {
 		if a := app(code); a["data_classification"] != want || a["data_guided"] != true {
 			t.Fatalf("%s: atteso %q: %s", code, want, jsonString(a))
 		}
@@ -80,7 +80,7 @@ func TestGuidedApplicationData(t *testing.T) {
 	// --- PATCH: stessa regola.
 	crm := app("CRM")["id"].(string)
 	admin.do("PATCH", base+"/"+crm, map[string]any{"data_classification": "Anagrafica clienti"}, http.StatusUnprocessableEntity)
-	if got := admin.do("PATCH", base+"/"+crm, map[string]any{"data_classification": "credentials, personal"}, http.StatusOK); got["data_classification"] != "personali, credenziali" {
+	if got := admin.do("PATCH", base+"/"+crm, map[string]any{"data_classification": "credentials, personal"}, http.StatusOK); got["data_classification"] != "personal, credentials" {
 		t.Fatalf("PATCH normalizzata: %s", jsonString(got))
 	}
 
@@ -90,7 +90,7 @@ func TestGuidedApplicationData(t *testing.T) {
 		where t.id = a.tenant_id and t.slug = $1 and a.code = 'L1'`, slug); err != nil {
 		t.Fatal(err)
 	}
-	if a := app("L1"); a["data_guided"] != false || jsonString(a["data_kinds"]) != `["personali"]` {
+	if a := app("L1"); a["data_guided"] != false || jsonString(a["data_kinds"]) != `["personal"]` {
 		t.Fatalf("«Anagrafica clienti» si legge come dati personali, da rivedere: %s", jsonString(a))
 	}
 	// Un incidente sull'applicazione con «Anagrafica clienti» è una violazione per il DPO.

@@ -1,11 +1,11 @@
 {
   "format": "regia.process/v1",
-  "key": "project_correttiva",
+  "key": "project_corrective",
   "name": "Progetto correttivo",
   "description": "Variante del ciclo di vita del progetto per le correzioni: si sceglie con la metodologia «Correttiva». Apre solo la valutazione di sicurezza e non il questionario di dimensione.",
   "type": "project",
   "priority": 50,
-  "applies_when": "metodologia: Correttiva",
+  "applies_when": "methodology: Correttiva",
   "notes": "Modello SDLC regolato",
   "definition": {
     "phases": [
@@ -19,10 +19,10 @@
     "initial": "In pianificazione",
     "gates": [
       {"key": "start_budget", "name": "Budget approvato all'avvio", "condition": "approved_budget: >0 oppure budget_status: assente", "message": "il budget non è approvato: confermi l'avvio dell'esecuzione?", "remedy": {"kind": "budget"}, "warn": true},
-      {"key": "valutazioni", "name": "Valutazioni del progetto chiuse", "condition": "-open_mandatory_project_assessments: >0 -unfavorable_assessments: >0", "message": "serve la valutazione di sicurezza chiusa e senza esito non favorevole"}
+      {"key": "assessments", "name": "Valutazioni del progetto chiuse", "condition": "-open_mandatory_project_assessments: >0 -unfavorable_assessments: >0", "message": "serve la valutazione di sicurezza chiusa e senza esito non favorevole"}
     ],
     "transitions": [
-      {"from": ["In pianificazione"], "to": "In esecuzione", "label": "Avvia l'esecuzione", "gates": ["start_budget", "valutazioni"], "confirm": "start"},
+      {"from": ["In pianificazione"], "to": "In esecuzione", "label": "Avvia l'esecuzione", "gates": ["start_budget", "assessments"], "confirm": "start"},
       {"from": ["In esecuzione"], "to": "In chiusura", "label": "Passa alla chiusura"},
       {"from": ["In chiusura"], "to": "Chiuso", "label": "Chiudi il progetto"},
       {"from": ["In chiusura"], "to": "In esecuzione", "label": "Riapri l'esecuzione"},
@@ -31,7 +31,7 @@
       {"from": ["In pianificazione", "In esecuzione", "In chiusura", "Sospeso"], "to": "Annullato", "label": "Annulla il progetto", "comment_required": true}
     ],
     "rules": [
-      {"key": "corr_sicurezza", "name": "Correttivo: solo la valutazione di sicurezza", "on": "create", "actions": [{"kind": "open_review", "ref": "sicurezza_progetto"}]}
+      {"key": "corrective_security", "name": "Correttivo: solo la valutazione di sicurezza", "on": "create", "actions": [{"kind": "open_review", "ref": "project_security"}]}
     ]
   }
 }

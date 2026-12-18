@@ -74,7 +74,7 @@ export function DependenciesPage() {
   const inCatalog = new Set(archRows);
   const workRows = shown.filter((r) => !inCatalog.has(r));
   return (
-    <EaPage active="dipendenze" title={t("ea.dependencies.title")}>
+    <EaPage active="dependencies" title={t("ea.dependencies.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("ea.dependencies.intro")}</p>
       {canWrite && adding && <NewDependency types={depTypes} onDone={() => setAdding(false)} />}
       <ErrorNote error={rels.error ?? types.error} />

@@ -140,7 +140,7 @@ test("decisioni del gate: pagina propria, blocchi aperti in cima, collegamento d
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/releases?elenco=1");
+  await page.goto("/releases?list=1");
   await expect(page.getByRole("region", { name: "Gate di rilascio" })).toHaveCount(0);
   await page.getByTestId("vai-decisioni-gate").click();
   await expect(page).toHaveURL(/\/devsecops\/gate$/);

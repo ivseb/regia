@@ -51,19 +51,19 @@ export type PolicyState = {
   fields: { key: string; name: string }[];
 };
 export type Change = { kind: string; text: string; stricter?: boolean };
-export type Status = "aderente" | "parziale" | "fuori_politica" | "non_in_pipeline";
+export type Status = "adherent" | "partial" | "out_of_policy" | "not_on_pipeline";
 export const STATUS_NAME: Record<Status, string> = {
-  get aderente() {
-    return tr("governance.policyapi.aderente");
+  get adherent() {
+    return tr("governance.policyapi.adherent");
   },
-  get parziale() {
-    return tr("governance.policyapi.parziale");
+  get partial() {
+    return tr("governance.policyapi.partial");
   },
-  get fuori_politica() {
-    return tr("governance.policyapi.fuori_politica");
+  get out_of_policy() {
+    return tr("governance.policyapi.out_of_policy");
   },
-  get non_in_pipeline() {
-    return tr("governance.policyapi.non_in_pipeline");
+  get not_on_pipeline() {
+    return tr("governance.policyapi.not_on_pipeline");
   },
 };
 export type Counts = { total: number } & Record<Status, number>;

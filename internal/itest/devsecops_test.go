@@ -109,7 +109,7 @@ func TestDevsecops(t *testing.T) {
 	move(man, brID, "Triage", http.StatusOK)
 	move(man, brID, "Valutazione", http.StatusOK)
 	mr := man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Nessun segreto nelle immagini", "scope": "application",
-		"impact": impKey, "verification_method": "evidence", "verification_check": "release.secrets", "verifier_team": "sicurezza"}, http.StatusCreated)
+		"impact": impKey, "verification_method": "evidence", "verification_check": "release.secrets", "verifier_team": "security"}, http.StatusCreated)
 	manualKey, manualID := obj(mr["requirement"])["key"].(string), obj(mr["element"])["id"].(string)
 	evidenceRows := map[string]string{} // titolo → chiave
 	for _, r := range list(man.do("GET", "/api/v1/elements/"+impKey+"/requirements", nil, http.StatusOK)["rows"]) {

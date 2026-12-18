@@ -344,7 +344,7 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		status_note = $6 where element_id = $1`, id, u, actor.MemberID, at, signature, strings.TrimSpace(in.Note)); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "validata", map[string]any{"valid_until": u.Format(time.DateOnly), "signature": signature}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "validated", map[string]any{"valid_until": u.Format(time.DateOnly), "signature": signature}, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.evidence.validate", EvidenceType, id, map[string]any{"signature": signature, "valid_until": u}); err != nil {

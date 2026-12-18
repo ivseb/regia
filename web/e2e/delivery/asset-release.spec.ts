@@ -57,7 +57,7 @@ test("più applicazioni di un asset escono con un solo change", async ({ page, p
   await form.getByTestId("conferma-asset").click();
 
   // Nel pannello è un rilascio solo, aperto: uno pronto, uno atteso, uno fuori di proposito.
-  await expect(page).toHaveURL(/\/releases\?rilascio=/);
+  await expect(page).toHaveURL(/\/releases\?release=/);
   const rilascio = page.getByTestId("rilascio").filter({ hasText: change });
   await expect(rilascio).toHaveCount(1);
   await expect(rilascio).toContainText("pronti 1 su 2");

@@ -118,7 +118,7 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     data.evidence = ev.key;
     data.other = other.key;
     data.incident = inc.key;
-    data.notice = view.notifications.find((n) => n.scheme_key === "dora" && n.stage_key === "iniziale")!.id;
+    data.notice = view.notifications.find((n) => n.scheme_key === "dora" && n.stage_key === "initial")!.id;
     await req.dispose();
   });
 

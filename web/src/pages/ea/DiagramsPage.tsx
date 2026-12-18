@@ -129,7 +129,7 @@ export function DiagramsPage() {
     },
   };
   return (
-    <EaPage active="diagrammi" title={t("ea.diagrams.title")}>
+    <EaPage active="diagrams" title={t("ea.diagrams.title")}>
       <p className="m-0 max-w-3xl text-muted">{t("ea.diagramModes.intro")}</p>
       {canWrite && (
         <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
@@ -324,7 +324,7 @@ export function DiagramPage({ id }: { id: string }) {
   // gen riparte l'editor dai dati del server (dopo un conflitto di versione).
   const [gen, setGen] = useState(0);
   return (
-    <EaPage active="diagrammi" title={d.data?.name ?? t("ea.diagrams.single")} wide>
+    <EaPage active="diagrams" title={d.data?.name ?? t("ea.diagrams.single")} wide>
       <ErrorNote error={d.error} />
       {d.data?.c4 && (
         <C4Editor
@@ -381,7 +381,7 @@ export function DiagramEditor({
   const latest = useRef(draft);
   latest.current = draft;
   const [selected, setSelected] = useState<string | null>(null);
-  const [colorMode, setColorMode] = useState<ColorMode>("criticita");
+  const [colorMode, setColorMode] = useState<ColorMode>("criticality");
   const [adding, setAdding] = useState("");
   const [version, setVersion] = useState(diagram.version);
   const [mode, setMode] = useState(

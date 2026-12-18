@@ -184,17 +184,17 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 }
 
 type ScopeCard struct {
-	Change      string       `json:"change,omitempty"`
-	Window      *RelFinestra `json:"window,omitempty"`
-	ID          string       `json:"id"`
-	Version     string       `json:"version"`
-	Name        string       `json:"name"`
-	Team        string       `json:"team"`
-	Environment string       `json:"environment"`
-	Date        *string      `json:"date"`
-	Frozen      bool         `json:"frozen"`
-	Keys        []string     `json:"keys"`
-	Done        int          `json:"done"`
+	Change      string           `json:"change,omitempty"`
+	Window      *ScheduledWindow `json:"window,omitempty"`
+	ID          string           `json:"id"`
+	Version     string           `json:"version"`
+	Name        string           `json:"name"`
+	Team        string           `json:"team"`
+	Environment string           `json:"environment"`
+	Date        *string          `json:"date"`
+	Frozen      bool             `json:"frozen"`
+	Keys        []string         `json:"keys"`
+	Done        int              `json:"done"`
 }
 
 func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (any, error) {
@@ -233,7 +233,7 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 			team = sqlval.Deref(p.Space)
 		}
 		idx[p.ID] = len(cards)
-		card := ScopeCard{ID: p.ID, Version: p.Version, Name: p.DisplayName, Team: team, Environment: p.Environment, Date: p.PlannedFor, Frozen: p.FrozenAt != nil, Keys: []string{}, Window: p.Finestra}
+		card := ScopeCard{ID: p.ID, Version: p.Version, Name: p.DisplayName, Team: team, Environment: p.Environment, Date: p.PlannedFor, Frozen: p.FrozenAt != nil, Keys: []string{}, Window: p.ScheduledWindow}
 		if p.Change != nil {
 			card.Change = p.Change.Number
 		}

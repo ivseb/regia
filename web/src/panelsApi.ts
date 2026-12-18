@@ -57,7 +57,7 @@ export type Decisione = {
   environment_id?: string;
   release?: string;
 };
-export type Panel = "sviluppo" | "rilasci" | "ambienti" | "vulnerabilita";
+export type Panel = "development" | "releases" | "environments" | "vulnerabilities";
 export type Decisioni = { items: Decisione[]; products: number; total: number; soon_days: number };
 
 export type Pipeline = {

@@ -13,6 +13,7 @@ import {
   EVENT_KINDS,
   NOTIFICATION_STATUS,
   TREATMENTS,
+  SUBSTITUTABILITY,
   riskApi,
   type Contract,
   type ContractInput,
@@ -988,7 +989,7 @@ function VoluntaryNotices({
 }
 
 // Modelli che il server sa precompilare (notice_templates.go).
-const TEMPLATED = ["dora", "nis2", "dora_volontaria", "nis2_volontaria"];
+const TEMPLATED = ["dora", "nis2", "dora_voluntary", "nis2_voluntary"];
 
 // Bozza DORA con l'assistente: caricata solo aprendo una notifica DORA; senza AI
 // mostra al più le versioni salvate (che esistono solo se l'assistente è stato usato).
@@ -1118,7 +1119,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
       setContent(p.markdown);
     },
   });
-  const voluntary = n.stage_key === "volontaria";
+  const voluntary = n.stage_key === "voluntary";
   return (
     <article className={`flex flex-col gap-2 border-l-2 pl-3 ${done ? "border-hair" : "border-flag"}`}>
       <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]">
@@ -1603,7 +1604,7 @@ function ProviderForm({ p, refKey, onDone }: { p: ProviderView; refKey: string; 
     country: p.country ?? "",
     provider_type: p.provider_type ?? "",
     is_intragroup: p.is_intragroup,
-    substitutability: p.substitutability_name,
+    substitutability: p.substitutability ?? "",
     owner: p.owner_id ?? "",
   });
   const save = useMutation({
@@ -1672,16 +1673,9 @@ function ProviderForm({ p, refKey, onDone }: { p: ProviderView; refKey: string; 
             onChange={(e) => setF({ ...f, substitutability: e.target.value })}
           >
             <option value="">—</option>
-            {(["facile", "media", "difficile", "impossibile"] as const).map((s) => (
+            {Object.keys(SUBSTITUTABILITY).map((s) => (
               <option key={s} value={s}>
-                {
-                  {
-                    facile: tr("governance.riskdetail.facile"),
-                    media: tr("governance.pipelinepolicy.media"),
-                    difficile: tr("governance.riskdetail.difficile"),
-                    impossibile: tr("governance.riskdetail.impossibile"),
-                  }[s]
-                }
+                {SUBSTITUTABILITY[s]}
               </option>
             ))}
           </Select>

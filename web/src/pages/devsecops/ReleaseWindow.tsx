@@ -3,13 +3,13 @@
 import { tr } from "../../i18n/core";
 import { fmtDate, fmtDateTime, fmtTime } from "../../i18n/format";
 
-export type Finestra = { start: string; end: string | null; source: "change" | "plan" };
+export type ScheduledWindow = { start: string; end: string | null; source: "change" | "plan" };
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** «giovedì 10 dicembre, 20:00–23:00»; su due giorni «dal 10/12 20:00 al 11/12 02:00». */
-export function windowText(f: Finestra): string {
+export function windowText(f: ScheduledWindow): string {
   const s = new Date(f.start);
   const e = f.end ? new Date(f.end) : null;
   const giorno = fmtDate(s, { weekday: "long", day: "numeric", month: "long" });
@@ -25,7 +25,7 @@ export function ReleaseWindow({
   change,
   className = "",
 }: {
-  f: Finestra | null | undefined;
+  f: ScheduledWindow | null | undefined;
   change?: string | null;
   className?: string;
 }) {

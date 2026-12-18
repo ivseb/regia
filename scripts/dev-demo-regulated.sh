@@ -150,7 +150,7 @@ if not cfg["settings"].get("space_key"):
 # 1. Il progetto grande a metà: documenti e un cancello bloccato
 # ---------------------------------------------------------------------------------------------------------
 pm, sponsor, owner = who("pmo"), who("sponsor"), who("dm")
-prj = admin.call("POST", "/api/v1/projects", {"title": TITLE_BIG, "template": "cascata_sdlc", "manager_id": P("Davide Costa"),
+prj = admin.call("POST", "/api/v1/projects", {"title": TITLE_BIG, "template": "waterfall_sdlc", "manager_id": P("Davide Costa"),
                                               "body_text": "Una piattaforma unica per assegnare, pianificare e seguire gli interventi dei tecnici presso i clienti, con l'app per i tecnici e l'integrazione con la fatturazione."})
 BIG = prj["key"]
 for role, name in (("business_owner", "Sara Villa"), ("sponsor", "Marta Ferri"), ("team_lead", "Paolo Riva"), ("technical_analyst", "Anna Moretti")):
@@ -159,8 +159,8 @@ el = admin.call("GET", "/api/v1/elements/" + BIG)["element"]
 # I dati del dossier li dichiara chi porta il progetto; la dimensione e il coinvolgimento della Design Authority
 # escono dai questionari qui sotto, non si scrivono a mano.
 admin.call("PATCH", "/api/v1/elements/" + el["id"], {"version": el["version"], "fields": {
-    "metodologia": "Cascata", "tipo_intervento": "Prodotto nuovo", "esposizione_progetto": "Internet", "dati_personali": True,
-    "usa_cloud": True, "fornitori_esterni": True}})
+    "methodology": "Cascata", "tipo_intervento": "Prodotto nuovo", "project_exposure": "Internet", "personal_data": True,
+    "uses_cloud": True, "external_suppliers": True}})
 
 
 def run_review(rtype, compiler, team_user, outcome, note, no=()):
@@ -177,22 +177,22 @@ def run_review(rtype, compiler, team_user, outcome, note, no=()):
     return key
 
 
-run_review("dimensione_progetto", "pmo", "architetture", "grande", "Sei sistemi coinvolti e più di duecento tecnici come utenti: è un progetto grande.", no=("dipendenze",))
-run_review("coinvolgimento_da", "pmo", "architetture", "coinvolta", "Nuova piattaforma con integrazioni: serve lo statement architetturale.")
+run_review("project_size", "pmo", "architetture", "large", "Sei sistemi coinvolti e più di duecento tecnici come utenti: è un progetto grande.", no=("dependencies",))
+run_review("da_involvement", "pmo", "architetture", "involved", "Nuova piattaforma con integrazioni: serve lo statement architetturale.")
 fields = admin.call("GET", "/api/v1/elements/" + BIG)["element"]["fields"]
-step(f"questionari decisi: dimensione e coinvolgimento della Design Authority escono dal progetto ({fields.get('dimensione_progetto') and 'dimensione ok'})")
+step(f"questionari decisi: dimensione e coinvolgimento della Design Authority escono dal progetto ({fields.get('project_size') and 'dimensione ok'})")
 view = admin.call("GET", f"/api/v1/projects/{BIG}/document-plan")
 step(f"progetto {BIG}: {view['required']} documenti richiesti dal piano")
 phases = {p["name"]: p["id"] for p in admin.call("GET", f"/api/v1/projects/{BIG}/plan")["phases"]}
 docs = {d["row_key"]: d for d in view["items"]}
 
 BODIES = {
-    "requisiti_business": "## Obiettivo\nAssegnare e pianificare gli interventi dei tecnici da un unico punto, riducendo i tempi di risposta ai clienti.\n\n## Requisiti\n- La squadra operativa vede gli interventi della settimana per zona e per competenza.\n- Il cliente riceve la fascia oraria prevista e un promemoria il giorno prima.\n- L'esito dell'intervento passa alla fatturazione senza ribattere i dati.",
-    "analisi_funzionale": "## Processi\nRichiesta, assegnazione, esecuzione, chiusura e fatturazione dell'intervento.\n\n## Casi d'uso\nAssegnazione automatica, riassegnazione per assenza, intervento urgente, intervento non concluso.",
-    "valutazione_impatto_privacy": "## Trattamenti\nIndirizzi e recapiti dei clienti, orari di presenza in casa, note degli interventi.\n\n## Misure\nAccesso per ruolo, conservazione limitata a ventiquattro mesi, registro degli accessi.",
-    "analisi_tecnica": "## Architettura\nServizio di pianificazione con coda degli eventi, app per i tecnici con funzionamento senza rete, interfaccia verso la fatturazione.\n\n## Scelte\nBase dati relazionale, autenticazione centralizzata, rilasci per ambiente.",
-    "statement_architetturale": "## Contesto\nNuovo prodotto con tre integrazioni e utenti esterni.\n\n## Scelte da condividere\nPubblicazione sull'esterno solo tramite il gateway; dati dei clienti nella regione europea.",
-    "strategia_test": "## Livelli\nProve di unità, prove di integrazione con la fatturazione, collaudo con due squadre pilota.\n\n(bozza: manca la parte sulle prove di carico)",
+    "business_requirements": "## Obiettivo\nAssegnare e pianificare gli interventi dei tecnici da un unico punto, riducendo i tempi di risposta ai clienti.\n\n## Requisiti\n- La squadra operativa vede gli interventi della settimana per zona e per competenza.\n- Il cliente riceve la fascia oraria prevista e un promemoria il giorno prima.\n- L'esito dell'intervento passa alla fatturazione senza ribattere i dati.",
+    "functional_analysis": "## Processi\nRichiesta, assegnazione, esecuzione, chiusura e fatturazione dell'intervento.\n\n## Casi d'uso\nAssegnazione automatica, riassegnazione per assenza, intervento urgente, intervento non concluso.",
+    "privacy_impact_assessment": "## Trattamenti\nIndirizzi e recapiti dei clienti, orari di presenza in casa, note degli interventi.\n\n## Misure\nAccesso per ruolo, conservazione limitata a ventiquattro mesi, registro degli accessi.",
+    "technical_analysis": "## Architettura\nServizio di pianificazione con coda degli eventi, app per i tecnici con funzionamento senza rete, interfaccia verso la fatturazione.\n\n## Scelte\nBase dati relazionale, autenticazione centralizzata, rilasci per ambiente.",
+    "architecture_statement": "## Contesto\nNuovo prodotto con tre integrazioni e utenti esterni.\n\n## Scelte da condividere\nPubblicazione sull'esterno solo tramite il gateway; dati dei clienti nella regione europea.",
+    "test_strategy": "## Livelli\nProve di unità, prove di integrazione con la fatturazione, collaudo con due squadre pilota.\n\n(bozza: manca la parte sulle prove di carico)",
 }
 USERS = ["dpo", "compliance", "architetture", "arch", "sicurezza", "devsecops", "sponsor", "dm", "lead", "pmo", "dev", "admin"]
 
@@ -227,16 +227,16 @@ def gate(phase):
     return r
 
 
-finish_doc("requisiti_business", "dm")
+finish_doc("business_requirements", "dm")
 gate("Requisiti")
-finish_doc("analisi_funzionale", "dev")
-finish_doc("valutazione_impatto_privacy", "dm")
+finish_doc("functional_analysis", "dev")
+finish_doc("privacy_impact_assessment", "dm")
 gate("Analisi funzionale")
 # Analisi tecnica: un documento approvato, uno in revisione, uno in bozza, due da scrivere. Il cancello non si apre.
-finish_doc("analisi_tecnica", "dev")
-pid = write_doc("statement_architetturale", "dev")
+finish_doc("technical_analysis", "dev")
+pid = write_doc("architecture_statement", "dev")
 who("dev").call("POST", f"/api/v1/elements/{pid}/transitions", {"to": "In revisione"})
-write_doc("strategia_test", "lead")
+write_doc("test_strategy", "lead")
 blocked = gate("Analisi tecnica")
 view = admin.call("GET", f"/api/v1/projects/{BIG}/document-plan")
 step(f"documenti: {view['required'] - view['missing']} pronti su {view['required']}; cancello «Analisi tecnica» bloccato ({'sì' if '_error' in blocked else 'NO: si è aperto'})")
@@ -298,13 +298,13 @@ pm.call("POST", f"/api/v1/governance/meetings/{meeting['id']}/items/{model['key'
 step(f"modello di change standard {model['key']} approvato dal CAB")
 
 CORR = "Correzione degli arrotondamenti nelle fatture"
-corr = pm.call("POST", "/api/v1/projects", {"title": CORR, "template": "correttiva", "manager_id": P("Davide Costa"),
+corr = pm.call("POST", "/api/v1/projects", {"title": CORR, "template": "corrective", "manager_id": P("Davide Costa"),
                                             "body_text": "Gli importi con più di due decimali nelle fatture dei contratti a canone vengono arrotondati in modo diverso tra fattura e incassi."})
 CK = corr["key"]
 for role, name in (("business_owner", "Sara Villa"), ("sponsor", "Marta Ferri")):
     admin.call("PUT", f"/api/v1/elements/{CK}/stakeholders/{role}", {"member_id": P(name), "replace": True, "reason": "Esempio"}, tol=True)
 cel = admin.call("GET", "/api/v1/elements/" + CK)["element"]
-admin.call("PATCH", "/api/v1/elements/" + cel["id"], {"version": cel["version"], "fields": {"metodologia": "Correttiva", "tipo_intervento": "Correttivo"}})
+admin.call("PATCH", "/api/v1/elements/" + cel["id"], {"version": cel["version"], "fields": {"methodology": "Correttiva", "tipo_intervento": "Correttivo"}})
 cdet = admin.call("GET", "/api/v1/elements/" + CK)
 step(f"correttivo {CK}: processo «{cdet['process']['key']}»")
 
@@ -323,10 +323,10 @@ def fill_review(pk, rtype, answers, compiler, team_user, outcome, note):
 
 
 # Il correttivo apre solo la valutazione di sicurezza (la variante del processo la sceglie la metodologia).
-fill_review(CK, "sicurezza_progetto", {"esposizione": "Interna", "dati_personali": False, "usa_cloud": False, "fornitori": False, "criticita": "media",
-                                       "autenticazione": "sso", "mfa": True, "segreti": "vault", "registri": True, "test_precedenti": True,
+fill_review(CK, "project_security", {"exposure": "internal", "personal_data": False, "uses_cloud": False, "suppliers": False, "criticality": "medium",
+                                       "authentication": "sso", "mfa": True, "secrets": "vault", "logging": True, "previous_tests": True,
                                        "note": "Modifica al solo calcolo degli importi: nessun cambio di accessi o di dati."},
-            "pmo", "sicurezza", "favorevole", "Nessun impatto sulla sicurezza.")
+            "pmo", "sicurezza", "favorable", "Nessun impatto sulla sicurezza.")
 for d in admin.call("GET", f"/api/v1/projects/{CK}/document-plan")["items"]:
     if not d["required"] or d["no_longer_required"]:
         continue  # i documenti del processo standard, nati prima che il progetto diventasse un correttivo

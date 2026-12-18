@@ -115,7 +115,7 @@ func (s *Service) scopesOf(ctx context.Context, tx pgx.Tx, kind string, st *Sett
 			f := engine.Facts{}
 			f.Set("name", sc.Name)
 			f.Set("code", sc.Key)
-			f.Set("type", "entità legale")
+			f.Set("type", "legal_entity", "entità legale")
 			out = append(out, scopedFacts{Scope{Kind: kind, ID: sc.ID, Key: sc.Key, Name: sc.Name}, f})
 			return nil
 		}); err != nil {

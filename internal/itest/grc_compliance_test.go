@@ -216,7 +216,7 @@ func TestGRCCompliance(t *testing.T) {
 	for _, r := range list(rules["items"]) {
 		matches[obj(r)["key"].(string)] = obj(r)["matches"].(float64)
 	}
-	if matches["dora_funzioni_critiche"] != 1 || matches["gdpr_dati_personali"] != 1 || matches["gdpr_dpia"] != 1 || len(matches) != 3 {
+	if matches["dora_critical_functions"] != 1 || matches["gdpr_personal_data"] != 1 || matches["gdpr_dpia"] != 1 || len(matches) != 3 {
 		t.Fatalf("regole dopo il ricalcolo: %v", matches)
 	}
 	fe := co.do("GET", "/api/v1/grc/scopes/application/FE", nil, http.StatusOK)
@@ -437,7 +437,7 @@ func TestGRCCompliance(t *testing.T) {
 	}
 	// A mano: un requisito di applicazione collegato a DORA Art. 11.
 	mr := dm.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Piano di continuità del frontend provato", "scope": "application",
-		"impact": feImp, "verifier_team": "sicurezza"}, http.StatusCreated)
+		"impact": feImp, "verifier_team": "security"}, http.StatusCreated)
 	manKey, manID := obj(mr["requirement"])["key"].(string), obj(mr["requirement"])["id"].(string)
 	owner.do("PUT", "/api/v1/grc/project-requirements/"+manKey+"/links", map[string]any{"refs": []string{"dora:Art. 11"}}, http.StatusForbidden)
 	co.do("PUT", "/api/v1/grc/project-requirements/"+manKey+"/links", map[string]any{"refs": []string{"dora:Art. 77"}}, http.StatusUnprocessableEntity)

@@ -97,12 +97,12 @@ func (s *Service) RunRecompute(ctx context.Context, d *db.DB, interval time.Dura
 	run := func() {
 		rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from grc_applicability_rules where active`)
 		if err != nil {
-			log.Warn("applicabilità della conformità", "errore", err)
+			log.Warn("applicabilità della conformità", "error", err)
 			return
 		}
 		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
-			log.Warn("applicabilità della conformità", "errore", err)
+			log.Warn("applicabilità della conformità", "error", err)
 			return
 		}
 		for _, t := range tenants {
@@ -110,7 +110,7 @@ func (s *Service) RunRecompute(ctx context.Context, d *db.DB, interval time.Dura
 				_, err := s.Recompute(ctx, tx, engine.Actor{})
 				return err
 			}); err != nil {
-				log.Warn("applicabilità della conformità", "tenant", t, "errore", err)
+				log.Warn("applicabilità della conformità", "tenant", t, "error", err)
 			}
 		}
 	}

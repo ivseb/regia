@@ -119,9 +119,9 @@ const observed = {
   catalog: "default",
   can_configure: true,
   truncated: false,
-  draft: { controls: [], classes: [], fallback: { key: "altre", name: "Tutte le altre", modes: {} } },
+  draft: { controls: [], classes: [], fallback: { key: "others", name: "Tutte le altre", modes: {} } },
 };
-const zero = { aderente: 0, parziale: 0, fuori_politica: 0, non_in_pipeline: 0 };
+const zero = { adherent: 0, partial: 0, out_of_policy: 0, not_on_pipeline: 0 };
 
 async function apri(page: Page) {
   await page.route("**/api/v1/devsecops/adherence", (route) =>

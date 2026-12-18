@@ -24,8 +24,8 @@ const (
 	FieldChangeEnd      = "finestra_fine"
 	FieldChangeModel    = "modello_standard"
 	ChangeClassStandard = "standard"
-	ChangeClassNormal   = "normale"
-	ChangeClassEmerg    = "emergenza"
+	ChangeClassNormal   = "normal"
+	ChangeClassEmerg    = "emergency"
 )
 
 // WindowSpec è una finestra ricorrente, come la regola «finestra di rilascio»: giorni (1 = lunedì … 7),
@@ -43,7 +43,7 @@ var ModelWindow func(ctx context.Context, tx pgx.Tx, model string) (*WindowSpec,
 
 // ChangeSchedule sono i dati di pianificazione di un change, letti dal suo elemento.
 type ChangeSchedule struct {
-	Class string     // standard, normale, emergenza; vuoto se non indicata
+	Class string     // standard, normal, emergency; vuoto se non indicata
 	Start *time.Time // inizio della finestra autorizzata
 	End   *time.Time // fine della finestra autorizzata
 	Model string     // chiave del modello standard

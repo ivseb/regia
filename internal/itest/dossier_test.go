@@ -55,17 +55,17 @@ func TestAssessmentsDossier(t *testing.T) {
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
-	admin.do("POST", "/api/v1/fields", map[string]any{"key": "usa_cloud", "name": "Usa il cloud", "data_type": "boolean"}, http.StatusCreated)
-	admin.do("PUT", "/api/v1/fields/usa_cloud/types/business_request", map[string]any{}, http.StatusOK)
+	admin.do("POST", "/api/v1/fields", map[string]any{"key": "uses_cloud", "name": "Usa il cloud", "data_type": "boolean"}, http.StatusCreated)
+	admin.do("PUT", "/api/v1/fields/uses_cloud/types/business_request", map[string]any{}, http.StatusOK)
 	// I dati che le domande possono usare.
 	found := false
 	for _, f := range list(admin.do("GET", "/api/v1/review-config/dossier-fields", nil, http.StatusOK)["fields"]) {
-		if obj(f)["key"] == "usa_cloud" && obj(f)["source"] == "request" {
+		if obj(f)["key"] == "uses_cloud" && obj(f)["source"] == "request" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatal("il campo usa_cloud non è tra i dati del dossier")
+		t.Fatal("il campo uses_cloud non è tra i dati del dossier")
 	}
 	tpl := func(dossier string) map[string]any {
 		return map[string]any{"name": "Dossier", "sections": []any{map[string]any{"key": "g", "title": "Generale", "questions": []any{
@@ -77,7 +77,7 @@ func TestAssessmentsDossier(t *testing.T) {
 	if len(list(probs)) == 0 {
 		t.Fatal("dato inesistente accettato")
 	}
-	admin.do("PUT", "/api/v1/review-config/templates/quest_dos/draft", map[string]any{"definition": tpl("usa_cloud")}, http.StatusOK)
+	admin.do("PUT", "/api/v1/review-config/templates/quest_dos/draft", map[string]any{"definition": tpl("uses_cloud")}, http.StatusOK)
 	admin.do("POST", "/api/v1/review-config/templates/quest_dos/publish", map[string]any{}, http.StatusOK)
 	admin.do("POST", "/api/v1/review-config/types", map[string]any{"key": "dossier_req", "name": "Dossier", "team": "Architetture",
 		"scope": "request", "template_key": "quest_dos", "outcomes": []any{
@@ -88,7 +88,7 @@ func TestAssessmentsDossier(t *testing.T) {
 	setCloud := func(v any) {
 		t.Helper()
 		el := admin.do("GET", "/api/v1/elements/"+brID, nil, http.StatusOK)
-		admin.do("PATCH", "/api/v1/elements/"+brID, map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"usa_cloud": v}}, http.StatusOK)
+		admin.do("PATCH", "/api/v1/elements/"+brID, map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"uses_cloud": v}}, http.StatusOK)
 	}
 	open := func() (string, string) {
 		rv := admin.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dossier_req"}, http.StatusCreated)
@@ -102,7 +102,7 @@ func TestAssessmentsDossier(t *testing.T) {
 	}
 	admin.do("PUT", "/api/v1/reviews/"+k1+"/answers", map[string]any{"answers": map[string]any{"cloud": true}}, http.StatusOK)
 	el := admin.do("GET", "/api/v1/elements/"+brID, nil, http.StatusOK)
-	if obj(obj(el["element"])["fields"])["usa_cloud"] != true {
+	if obj(obj(el["element"])["fields"])["uses_cloud"] != true {
 		t.Fatalf("il dato non è stato scritto dalla risposta: %v", obj(el["element"])["fields"])
 	}
 	// Concludere la valutazione che ha scritto il dato non la segna da rivedere.

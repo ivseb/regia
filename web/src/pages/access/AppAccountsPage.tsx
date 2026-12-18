@@ -15,12 +15,12 @@ import { ReviewsNav } from "./ui";
 export function AppAccountsPage({ app }: { app: string }) {
   const t = useT();
   const [status, setStatus] = useState<"active" | "removed" | "all">("active");
-  const [view, setView] = useState<"conti" | "storico">("conti");
+  const [view, setView] = useState<"accounts" | "history">("accounts");
   const v = useQuery({ queryKey: ["access", "accounts", app, status], queryFn: () => accessApi.accounts(app, status) });
   return (
     <>
       <PageHeader path={t("access.path")} title={v.data ? v.data.application.title : t("access.nav.applications")} />
-      <ReviewsNav active="applicazione" />
+      <ReviewsNav active="application" />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 py-4 md:px-7">
         {v.isPending && <Loading />}
         <ErrorNote error={v.error} />
@@ -35,7 +35,7 @@ export function AppAccountsPage({ app }: { app: string }) {
             </p>
             {v.data.can_import && <ImportBox app={app} />}
             <nav aria-label={t("access.accounts.views")} className="flex gap-5 text-[13px]">
-              {(["conti", "storico"] as const).map((k) => (
+              {(["accounts", "history"] as const).map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -47,7 +47,7 @@ export function AppAccountsPage({ app }: { app: string }) {
                 </button>
               ))}
             </nav>
-            {view === "conti" ? (
+            {view === "accounts" ? (
               <section className="flex flex-col gap-2" aria-label={t("access.accounts.title")}>
                 <SectionTitle
                   aside={
@@ -217,7 +217,7 @@ function History({ app }: { app: string }) {
   if (h.isPending) return <Loading />;
   if (h.error) return <ErrorNote error={h.error} />;
   return (
-    <section className="flex flex-col gap-2" aria-label={t("access.accounts.view.storico")}>
+    <section className="flex flex-col gap-2" aria-label={t("access.accounts.view.history")}>
       <p className="m-0 text-[12.5px] text-muted">{t("access.history.intro")}</p>
       {h.data.items.length === 0 && <p className="m-0 text-muted">{t("access.history.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0 text-[12.5px]">

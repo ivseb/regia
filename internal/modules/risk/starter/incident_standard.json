@@ -18,7 +18,7 @@
     ],
     "initial": "Rilevato",
     "gates": [
-      {"key": "notifiche", "name": "Notifiche normative", "condition": "open_notifications: 0", "message": "ci sono notifiche normative non ancora inviate o dichiarate non dovute"},
+      {"key": "notifications", "name": "Notifiche normative", "condition": "open_notifications: 0", "message": "ci sono notifiche normative non ancora inviate o dichiarate non dovute"},
       {"key": "postmortem", "name": "Postmortem", "condition": "postmortem: presente", "message": "compila il postmortem"}
     ],
     "transitions": [
@@ -27,16 +27,16 @@
       {"from": ["Classificato", "In gestione"], "to": "Risolto", "label": "Segna come risolto", "roles": ["incident_lead", "incident_team"]},
       {"from": ["Risolto"], "to": "In gestione", "label": "Riapri", "roles": ["incident_lead", "incident_team"], "comment_required": true},
       {"from": ["Risolto"], "to": "Postmortem", "label": "Avvia il postmortem", "roles": ["incident_lead", "incident_team"]},
-      {"from": ["Postmortem"], "to": "Chiuso", "label": "Chiudi", "roles": ["incident_lead", "incident_team"], "gates": ["postmortem", "notifiche"]},
-      {"from": ["Risolto"], "to": "Chiuso", "label": "Chiudi senza postmortem", "roles": ["incident_lead", "incident_team"], "when": "major: no", "gates": ["notifiche"], "comment_required": true},
+      {"from": ["Postmortem"], "to": "Chiuso", "label": "Chiudi", "roles": ["incident_lead", "incident_team"], "gates": ["postmortem", "notifications"]},
+      {"from": ["Risolto"], "to": "Chiuso", "label": "Chiudi senza postmortem", "roles": ["incident_lead", "incident_team"], "when": "major: no", "gates": ["notifications"], "comment_required": true},
       {"from": ["Chiuso"], "to": "In gestione", "label": "Riapri l'incidente", "roles": ["incident_lead", "incident_team"], "comment_required": true},
       {"from": ["Rilevato", "Classificato", "In gestione"], "to": "Annullato", "label": "Annulla", "roles": ["incident_lead", "incident_team"], "comment_required": true}
     ],
     "rules": [
-      {"key": "gestione", "name": "La gestione incidenti segue ogni incidente", "on": "create", "actions": [{"kind": "assign_role", "role": "incident_team", "group": "Incident management"}, {"kind": "incident_stage", "ref": "detected"}]},
-      {"key": "classificazione", "name": "Si applicano gli schemi di classificazione", "on": "enter:Classificato", "actions": [{"kind": "incident_stage", "ref": "classified"}]},
-      {"key": "risoluzione", "name": "Ora di risoluzione", "on": "enter:Risolto", "actions": [{"kind": "incident_stage", "ref": "resolved"}]},
-      {"key": "chiusura", "name": "Chiusura nella timeline", "on": "enter:Chiuso", "actions": [{"kind": "incident_stage", "ref": "closed"}]}
+      {"key": "handling", "name": "La gestione incidenti segue ogni incidente", "on": "create", "actions": [{"kind": "assign_role", "role": "incident_team", "group": "Incident management"}, {"kind": "incident_stage", "ref": "detected"}]},
+      {"key": "classification", "name": "Si applicano gli schemi di classificazione", "on": "enter:Classificato", "actions": [{"kind": "incident_stage", "ref": "classified"}]},
+      {"key": "resolution", "name": "Ora di risoluzione", "on": "enter:Risolto", "actions": [{"kind": "incident_stage", "ref": "resolved"}]},
+      {"key": "closure", "name": "Chiusura nella timeline", "on": "enter:Chiuso", "actions": [{"kind": "incident_stage", "ref": "closed"}]}
     ]
   }
 }

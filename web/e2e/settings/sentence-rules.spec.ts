@@ -111,7 +111,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
     // regole con il parere crescano di una (la regola nuova salvata), non che il parere compaia.
     const withOpinion = async () =>
       ((await draftOrCurrent(page, key)).rules ?? []).filter((r: unknown) =>
-        JSON.stringify(r).includes("parere_compliance"),
+        JSON.stringify(r).includes("compliance_opinion"),
       ).length;
     const prima = await withOpinion();
     await page.getByRole("button", { name: "Salva bozza" }).click();
@@ -148,7 +148,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
           (
             (await call<{ current?: { rules?: unknown[] } }>(page.request, "GET", `/api/v1/processes/${key}`)).current
               ?.rules ?? []
-          ).filter((r) => JSON.stringify(r).includes("parere_compliance")),
+          ).filter((r) => JSON.stringify(r).includes("compliance_opinion")),
         )}; voci delle regole nella storia: ${JSON.stringify(
           (
             (
@@ -163,7 +163,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
             .slice(-8),
         )}`,
       })
-      .toContain("parere_compliance");
+      .toContain("compliance_opinion");
     await dm.dispose();
   } finally {
     await call(page.request, "PATCH", `/api/v1/processes/${key}`, { archived: true });

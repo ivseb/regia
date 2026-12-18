@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test("in fondo allo storico ritrovo la versione, il change e il piano", async ({ page }) => {
   test.setTimeout(110000);
-  await page.goto("/releases?elenco=true");
+  await page.goto("/releases?list=true");
   await expect(page.locator("main tbody tr")).toHaveCount(25);
   await page.getByTestId("page-controls").getByRole("button", { name: "Avanti" }).click();
   await expect(page).toHaveURL(/page=2/);

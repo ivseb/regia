@@ -35,7 +35,7 @@ const viste = [
   "/requests/DEM-3/plan",
   "/compliance?tab=controls",
   "/compliance?tab=evidence",
-  "/releases?elenco=true",
+  "/releases?list=true",
   "/documents/spaces/DOC",
   "/documents/DOC-1",
   "/lists/impacts",

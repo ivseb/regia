@@ -387,10 +387,10 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		payload["enabled"] = *in.Enabled
 	}
 	if token != "" {
-		payload["trigger_token"] = "impostata"
+		payload["trigger_token"] = "set"
 	}
 	if in.RemoveTriggerToken {
-		payload["trigger_token"] = "tolta"
+		payload["trigger_token"] = "removed"
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.ops_action", "ops_action", id, payload); err != nil {
 		return nil, err

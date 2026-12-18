@@ -7,13 +7,13 @@ from ctx import eid, ekey, say, section
 # richiesta, tipo di valutazione, applicazione dell'impatto (solo per le valutazioni per impatto), fino a dove si porta
 PLAN = [
     ("claims_portal", "security_review", "portal", "decided"),
-    ("claims_portal", "dpia_preliminare", None, "answers"),
-    ("dora", "parere_compliance", None, "decided"),
+    ("claims_portal", "preliminary_dpia", None, "answers"),
+    ("dora", "compliance_opinion", None, "decided"),
     ("dora", "design_review", "claims", "exam"),
     ("agents_app", "security_review", "agents", "answers"),
 ]
-PREFERRED = {"criticita": "alta", "classificazione_dati": "personali", "autenticazione": "sso", "segreti": "vault"}
-YES = {"mfa", "cifratura_riposo", "esposto_internet", "utenti_esterni", "terze_parti"}
+PREFERRED = {"criticality": "high", "data_classification": "personal", "authentication": "sso", "secrets": "vault"}
+YES = {"mfa", "encryption_at_rest", "internet_exposed", "external_users", "third_parties"}
 
 
 def answer_for(q):
@@ -104,9 +104,9 @@ def run_reviews(ctx):
 
 def decide(ctx, ref, type_key):
     api = ctx.api
-    outcome = "favorevole"
+    outcome = "favorable"
     if type_key == "security_review":
-        outcome = "favorevole_con_prescrizioni"
+        outcome = "favorable_with_directives"
         api.call("POST", f"/reviews/{ref}/prescriptions", {
             "text": "Attivare l'autenticazione a più fattori per gli utenti interni prima del rilascio al pubblico.",
             "category": "Sicurezza"}, soft=True)

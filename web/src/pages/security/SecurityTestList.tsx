@@ -91,7 +91,7 @@ function Due() {
       void nav({ to: "/security/test/$key", params: { key: v.key } });
     },
   });
-  const items = (due.data?.items ?? []).filter((x) => x.status !== "in_regola");
+  const items = (due.data?.items ?? []).filter((x) => x.status !== "ok");
   return (
     <section className="flex flex-col gap-2" aria-label={t("security.due")}>
       <SectionTitle>{t("security.due")}</SectionTitle>
@@ -108,7 +108,7 @@ function Due() {
             <Link to="/e/$key" params={{ key: x.application.key }} className="min-w-0 flex-[1_1_12rem] break-words">
               {x.application.code ?? x.application.key} · {t(`security.kind.${x.kind}`)}
             </Link>
-            <span className={`text-[12.5px] ${x.status === "scaduto" ? "text-danger" : "text-muted"}`}>
+            <span className={`text-[12.5px] ${x.status === "overdue" ? "text-danger" : "text-muted"}`}>
               {t(`security.due.${x.status}`, { date: x.due_on ?? "", days: x.days_left ?? 0 })}
             </span>
             {x.booked ? (

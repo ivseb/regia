@@ -98,7 +98,7 @@ func TestRequirementsFromQuestionnaires(t *testing.T) {
 	admin.do("PUT", "/api/v1/review-config/templates/quest_req/draft", map[string]any{"definition": tpl, "notes": "prima"}, http.StatusOK)
 	admin.do("POST", "/api/v1/review-config/templates/quest_req/publish", map[string]any{"notes": "v1"}, http.StatusOK)
 	for _, x := range list(admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)["types"]) {
-		if k := obj(x)["key"]; k == "design_review" || k == "parere_compliance" {
+		if k := obj(x)["key"]; k == "design_review" || k == "compliance_opinion" {
 			admin.do("PATCH", "/api/v1/review-config/types/"+obj(x)["id"].(string), map[string]any{"template_key": "quest_req"}, http.StatusOK)
 		}
 	}
@@ -169,7 +169,7 @@ func TestRequirementsFromQuestionnaires(t *testing.T) {
 	for _, p := range list(arch.do("GET", "/api/v1/reviews/"+designKey, nil, http.StatusOK)["prescriptions"]) {
 		arch.do("PATCH", "/api/v1/reviews/"+designKey+"/prescriptions/"+obj(p)["id"].(string), map[string]any{"status": "accepted"}, http.StatusOK)
 	}
-	arch.do("POST", "/api/v1/reviews/"+designKey+"/decision", map[string]any{"outcome": "favorevole_con_prescrizioni", "note": "Ok"}, http.StatusOK)
+	arch.do("POST", "/api/v1/reviews/"+designKey+"/decision", map[string]any{"outcome": "favorable_with_directives", "note": "Ok"}, http.StatusOK)
 	got := fromQ(feKey)
 	mfa, cifr := got["MFA obbligatoria/\""+feKey+"\""], got["Cifrare i dati a riposo/\""+feKey+"\""]
 	if len(got) != 2 || mfa == nil || cifr == nil || mfa["scope"] != "application" || mfa["category"] != "Identità" || cifr["category"] != "Requisito" {
@@ -216,11 +216,11 @@ func TestRequirementsFromQuestionnaires(t *testing.T) {
 	openCompliance := func() (string, string) {
 		// Il parere è già aperto dalla regola (funzione critica); dopo l'esito non favorevole se ne apre uno nuovo.
 		for _, it := range list(man.do("GET", "/api/v1/elements/"+brKey+"/reviews", nil, http.StatusOK)["items"]) {
-			if x := obj(it); x["type_key"] == "parere_compliance" && x["stage"] != "concluded" && x["stage"] != "cancelled" {
+			if x := obj(it); x["type_key"] == "compliance_opinion" && x["stage"] != "concluded" && x["stage"] != "cancelled" {
 				return x["key"].(string), obj(man.do("GET", "/api/v1/reviews/"+x["key"].(string), nil, http.StatusOK)["element"])["id"].(string)
 			}
 		}
-		r := man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "parere_compliance"}, http.StatusCreated)
+		r := man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "compliance_opinion"}, http.StatusCreated)
 		return obj(r["element"])["key"].(string), obj(r["element"])["id"].(string)
 	}
 	conclude := func(key, rid, outcome string) {
@@ -233,7 +233,7 @@ func TestRequirementsFromQuestionnaires(t *testing.T) {
 	}
 	key1, rid1 := openCompliance()
 	save(man, key1, map[string]any{"mfa": false, "cifr": false})
-	conclude(key1, rid1, "non_favorevole")
+	conclude(key1, rid1, "unfavorable")
 	if got := fromQ(brKey); len(got) != 0 {
 		t.Fatalf("un esito non favorevole non crea requisiti: %v", got)
 	}
@@ -242,7 +242,7 @@ func TestRequirementsFromQuestionnaires(t *testing.T) {
 	if len(list(v["requirement_proposals"])) != 1 {
 		t.Fatalf("proposte della richiesta: %v", v["requirement_proposals"])
 	}
-	conclude(key2, rid2, "favorevole")
+	conclude(key2, rid2, "favorable")
 	got = fromQ(brKey)
 	proj := got["MFA obbligatoria/null"]
 	if len(got) != 1 || proj == nil || proj["scope"] != "project" {

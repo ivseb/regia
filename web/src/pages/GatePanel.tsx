@@ -164,7 +164,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
           to="/releases"
           search={{
             plan: true,
-            applicazione: d.application.id,
+            application: d.application.id,
             version: d.version,
             environment: environmentName(d.environment),
           }}

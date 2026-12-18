@@ -242,13 +242,13 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 			return
 		case <-t.C:
 			if n, err := s.RunDue(ctx); err != nil {
-				s.o.Log.Warn("connettore GitHub", "errore", err)
+				s.o.Log.Warn("connettore GitHub", "error", err)
 			} else if n > 0 {
-				s.o.Log.Debug("connettore GitHub: sincronizzazioni eseguite", "numero", n)
+				s.o.Log.Debug("connettore GitHub: sincronizzazioni eseguite", "count", n)
 			}
 			// Stato delle pull request di adozione aperte da Regia (adopt.go).
 			if _, err := s.SyncAdoptionsDue(ctx); err != nil {
-				s.o.Log.Warn("connettore GitHub: pull request di adozione", "errore", err)
+				s.o.Log.Warn("connettore GitHub: pull request di adozione", "error", err)
 			}
 		}
 	}
@@ -570,7 +570,7 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		return err
 	})
 	if err != nil {
-		s.o.Log.Warn("connettore GitHub: esito della sincronizzazione non salvato", "integrazione", c.integrationID, "errore", err)
+		s.o.Log.Warn("connettore GitHub: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
 	}
 }
 

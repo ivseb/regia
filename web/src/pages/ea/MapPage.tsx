@@ -32,7 +32,7 @@ import { loc } from "../../i18n/format";
 import { useRegulations } from "../../regulations";
 
 type Direction = "dependents" | "dependencies" | "both";
-type LayoutKind = "forze" | "strati";
+type LayoutKind = "force" | "layers";
 /** Fino a questo numero di nodi visibili i nomi sono sempre scritti. */
 const LABELS_AUTO_MAX = 40;
 const CRIT_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
@@ -41,7 +41,7 @@ export function MapPage({ focus }: { focus?: string }) {
   const t = useT();
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000 });
   return (
-    <EaPage active="mappa" wide>
+    <EaPage active="map" wide>
       <ErrorNote error={graph.error} />
       {graph.isPending && <p className="px-4 py-6 text-muted md:px-7">{t("ea.map.loading")}</p>}
       {graph.data && <GraphExplorer graph={graph.data} focus={focus} />}
@@ -69,8 +69,8 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   const [team, setTeam] = useState("");
   const [minCrit, setMinCrit] = useState(0);
   const [doraOnly, setDoraOnly] = useState(false);
-  const [layoutKind, setLayoutKind] = useState<LayoutKind>("forze");
-  const [colorMode, setColorMode] = useState<ColorMode>("criticita");
+  const [layoutKind, setLayoutKind] = useState<LayoutKind>("force");
+  const [colorMode, setColorMode] = useState<ColorMode>("criticality");
   const [selected, setSelected] = useState<string | null>(null);
   const [direction, setDirection] = useState<Direction>("both");
   const [depth, setDepth] = useState(2);
@@ -113,7 +113,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
   const positions = useMemo(() => {
     const ids = nodes.map((n) => n.id).sort();
     const p =
-      layoutKind === "strati"
+      layoutKind === "layers"
         ? layeredLayout(nodes, edges)
         : forceLayout(
             ids,
@@ -308,8 +308,8 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
               value={layoutKind}
               onChange={(e) => setLayoutKind(e.target.value as LayoutKind)}
             >
-              <option value="forze">{t("ea.map.layoutForce")}</option>
-              <option value="strati">{t("ea.map.layoutLayers")}</option>
+              <option value="force">{t("ea.map.layoutForce")}</option>
+              <option value="layers">{t("ea.map.layoutLayers")}</option>
             </Select>
           </label>
           <label className="flex items-center gap-1.5 text-[12.5px]">

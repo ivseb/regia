@@ -953,10 +953,13 @@ func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles ...stri
 // ---------------------------------------------------------------------------
 // Registro dei rischi
 
+// PhaseOpen nel filtro del registro vale per tutti i rischi non chiusi né annullati.
+const PhaseOpen = "open"
+
 // RiskFilter filtra il registro.
 type RiskFilter struct {
 	Q         string
-	Phase     string // nome della fase oppure "aperti"
+	Phase     string // nome della fase oppure PhaseOpen
 	Band      string // chiave della fascia del residuo (o dell'inerente se il residuo manca)
 	Treatment string
 	Category  string
@@ -981,9 +984,11 @@ type RiskItem struct {
 	Inherent      *Score   `json:"inherent"`
 	Residual      *Score   `json:"residual"`
 	Treatment     string   `json:"treatment"`
+	TreatmentName string   `json:"treatment_name"`
 	TreatmentDue  *string  `json:"treatment_due"`
 	ReviewDue     *string  `json:"review_due"`
 	Acceptance    string   `json:"acceptance"`
+	AcceptanceNm  string   `json:"acceptance_name"`
 	Owner         *string  `json:"owner"`
 	Targets       []string `json:"targets"`
 	Controls      int      `json:"controls"`
@@ -1119,9 +1124,9 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		e := ex[r.ID]
 		it := RiskItem{MatrixID: r.MatrixID, ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, Category: r.Category,
 			Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI), TreatmentDue: dateStr(r.TreatmentDue), ReviewDue: dateStr(r.ReviewDue),
-			Acceptance: acceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
+			Acceptance: r.Acceptance, AcceptanceNm: acceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
 		if r.Treatment != nil {
-			it.Treatment = treatments[*r.Treatment]
+			it.Treatment, it.TreatmentName = *r.Treatment, treatments[*r.Treatment]
 		}
 		open := r.PhaseCat != "done" && r.PhaseCat != "cancelled"
 		it.Overdue = open && ((r.TreatmentDue != nil && r.TreatmentDue.Before(today) && r.PhaseCat == "in_progress" && strings.EqualFold(r.Phase, "In trattamento")) ||
@@ -1129,9 +1134,9 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		// Filtri.
 		current, _ := it.currentScore()
 		switch {
-		case f.Phase == "aperti" && !open:
+		case f.Phase == PhaseOpen && !open:
 			continue
-		case f.Phase != "" && f.Phase != "aperti" && !strings.EqualFold(f.Phase, r.Phase):
+		case f.Phase != "" && f.Phase != PhaseOpen && !strings.EqualFold(f.Phase, r.Phase):
 			continue
 		case f.Band != "" && (current == nil || current.Band != f.Band):
 			continue
@@ -1191,7 +1196,7 @@ func (reg *RiskRegister) WriteCSV(w io.Writer) error {
 			num(it.Inherent, func(s *Score) string { return strconv.Itoa(s.Score) }), num(it.Inherent, func(s *Score) string { return s.BandName }),
 			num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Likelihood) }), num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Impact) }),
 			num(it.Residual, func(s *Score) string { return strconv.Itoa(s.Score) }), num(it.Residual, func(s *Score) string { return s.BandName }),
-			over, it.Treatment, sqlval.Deref(it.TreatmentDue), sqlval.Deref(it.ReviewDue), it.Acceptance, sqlval.Deref(it.Owner), strings.Join(it.Targets, ", "), strconv.Itoa(it.Controls), basis})
+			over, it.TreatmentName, sqlval.Deref(it.TreatmentDue), sqlval.Deref(it.ReviewDue), it.AcceptanceNm, sqlval.Deref(it.Owner), strings.Join(it.Targets, ", "), strconv.Itoa(it.Controls), basis})
 	}
 	cw.Flush()
 	return cw.Error()

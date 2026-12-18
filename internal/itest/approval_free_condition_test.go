@@ -185,7 +185,7 @@ func TestApprovalWithFreeCondition(t *testing.T) {
 func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 	e := newCondEnv(t, "wpf")
 	ctx := context.Background()
-	e.projectField("metodologia", "Metodologia")
+	e.projectField("methodology", "Metodologia")
 	if err := tenant.Apply(ctx, e.d, e.slug, func(tx pgx.Tx, adminID string) error {
 		_, err := api.ApplyModel(ctx, tx, adminID, api.LeanModelKey)
 		return err
@@ -199,7 +199,7 @@ func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 	meta := e.admin.do("GET", "/api/v1/processes/work_package_standard/meta", nil, http.StatusOK)
 	var visto bool
 	for _, f := range list(meta["facts"]) {
-		if obj(f)["key"] == "project.metodologia" {
+		if obj(f)["key"] == "project.methodology" {
 			visto = true
 			if !strings.Contains(obj(f)["name"].(string), "Metodologia") {
 				t.Fatalf("nome del fatto: %v", f)
@@ -207,7 +207,7 @@ func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 		}
 	}
 	if !visto {
-		t.Fatalf("l'editor non propone project.metodologia: %v", meta["facts"])
+		t.Fatalf("l'editor non propone project.methodology: %v", meta["facts"])
 	}
 
 	// Le due regole di apertura valgono solo se il progetto non è correttivo.
@@ -215,10 +215,10 @@ func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 	def := obj(proc["current"])
 	for _, r := range list(def["rules"]) {
 		m := obj(r)
-		if m["key"] != "valutazione_sicurezza_wp" && m["key"] != "valutazione_architettura_wp" {
+		if m["key"] != "security_assessment_wp" && m["key"] != "architecture_assessment_wp" {
 			continue
 		}
-		cond := "-project.metodologia: correttivo"
+		cond := "-project.methodology: correttivo"
 		if w, _ := m["when"].(string); w != "" {
 			cond = w + " " + cond
 		}
@@ -244,7 +244,7 @@ func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 		}
 	}
 	valutazioni := func(met string) []string {
-		pk, _ := e.progetto("Progetto "+met, map[string]any{"metodologia": met})
+		pk, _ := e.progetto("Progetto "+met, map[string]any{"methodology": met})
 		wp := e.admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "CRM " + met, "delivery_mode": "agile",
 			"team_id": team, "application_id": app, "estimate_effort_days": 5}, http.StatusCreated)
 		e.admin.do("POST", "/api/v1/elements/"+wp["id"].(string)+"/transitions", map[string]any{"to": "Proposto"}, http.StatusOK)

@@ -77,11 +77,11 @@ func TestQuestionnaires(t *testing.T) {
 			"sections": []any{
 				map[string]any{"key": "generale", "title": "Generale", "questions": []any{
 					map[string]any{"key": "mfa", "label": "MFA attiva?", "type": "yes_no", "required": true, "yes_score": 10, "no_score": 0},
-					map[string]any{"key": "maturita", "label": "Maturità", "type": "scale", "min": 1, "max": 5, "min_label": "bassa", "max_label": "alta", "weight": 2},
+					map[string]any{"key": "maturity", "label": "Maturità", "type": "scale", "min": 1, "max": 5, "min_label": "bassa", "max_label": "alta", "weight": 2},
 					map[string]any{"key": "senza_mfa", "label": "Perché no?", "type": "text", "visible_when": "mfa: no"},
 				}},
 				map[string]any{"key": "tecnica", "title": "Verifica tecnica", "filled_by": "team", "questions": []any{
-					map[string]any{"key": "controlli", "label": "Controlli", "type": "matrix",
+					map[string]any{"key": "controls", "label": "Controlli", "type": "matrix",
 						"rows":    []any{opt("log", "Log", nil), opt("backup", "Backup", nil)},
 						"options": []any{opt("no", "No", 0), opt("si", "Sì", 5)}},
 				}},
@@ -90,9 +90,9 @@ func TestQuestionnaires(t *testing.T) {
 				map[string]any{"key": "mfa_obbligatoria", "when": "mfa: no", "text": "Attivare la MFA.", "kind": "requirement"},
 			},
 			"scoring": map[string]any{"thresholds": []any{
-				map[string]any{"min": 0, "outcome": "non_favorevole"},
-				map[string]any{"min": 50, "outcome": "favorevole_con_prescrizioni"},
-				map[string]any{"min": 80, "outcome": "favorevole"},
+				map[string]any{"min": 0, "outcome": "unfavorable"},
+				map[string]any{"min": 50, "outcome": "favorable_with_directives"},
+				map[string]any{"min": 80, "outcome": "favorable"},
 			}},
 		}
 		for _, e := range extra {
@@ -184,11 +184,11 @@ func TestQuestionnaires(t *testing.T) {
 	if can := obj(v["can"]); can["answer_all"] != false || !strings.Contains(jsonString(can["sections"]), "generale") || strings.Contains(jsonString(can["sections"]), "tecnica") {
 		t.Fatalf("permessi con una sezione del team: %v", can)
 	}
-	save(lead, map[string]any{"controlli": map[string]any{"log": "si"}}, http.StatusForbidden)
-	v = save(lead, map[string]any{"mfa": false, "maturita": 3.0}, http.StatusOK)
+	save(lead, map[string]any{"controls": map[string]any{"log": "si"}}, http.StatusForbidden)
+	v = save(lead, map[string]any{"mfa": false, "maturity": 3.0}, http.StatusOK)
 	ev := obj(v["evaluation"])
 	// MFA no: 0/10; maturità 3 → 2 punti su 4, peso 2 → 4/8; matrice: 0/10. Totale 4/28.
-	if ev["scored"] != true || ev["score"] != 4.0 || ev["max_score"] != 28.0 || ev["proposed_outcome"] != "non_favorevole" {
+	if ev["scored"] != true || ev["score"] != 4.0 || ev["max_score"] != 28.0 || ev["proposed_outcome"] != "unfavorable" {
 		t.Fatalf("punteggio: %v", ev)
 	}
 	// Una regola «requirement» propone un requisito, non una prescrizione da accettare.
@@ -196,17 +196,17 @@ func TestQuestionnaires(t *testing.T) {
 		!strings.Contains(jsonString(v["requirement_proposals"]), "Attivare la MFA") || !strings.Contains(jsonString(v["requirement_proposals"]), "Requisito") {
 		t.Fatalf("requisito proposto dalla risposta: %v %v", v["prescriptions"], v["requirement_proposals"])
 	}
-	save(lead, map[string]any{"maturita": 2.5}, http.StatusUnprocessableEntity) // la scala è intera
-	save(lead, map[string]any{"maturita": 9.0}, http.StatusUnprocessableEntity) // fuori scala
+	save(lead, map[string]any{"maturity": 2.5}, http.StatusUnprocessableEntity) // la scala è intera
+	save(lead, map[string]any{"maturity": 9.0}, http.StatusUnprocessableEntity) // fuori scala
 	// Il team compila la matrice: risposta incompleta non conta come risposta ma dà punti.
-	v = save(arch, map[string]any{"controlli": map[string]any{"log": "si"}}, http.StatusOK)
+	v = save(arch, map[string]any{"controls": map[string]any{"log": "si"}}, http.StatusOK)
 	if ev = obj(v["evaluation"]); ev["score"] != 9.0 {
 		t.Fatalf("punteggio con la matrice a metà: %v", ev)
 	}
-	save(arch, map[string]any{"controlli": map[string]any{"log": "boh"}}, http.StatusUnprocessableEntity)
-	v = save(arch, map[string]any{"mfa": true, "controlli": map[string]any{"log": "si", "backup": "si"}}, http.StatusOK)
+	save(arch, map[string]any{"controls": map[string]any{"log": "boh"}}, http.StatusUnprocessableEntity)
+	v = save(arch, map[string]any{"mfa": true, "controls": map[string]any{"log": "si", "backup": "si"}}, http.StatusOK)
 	ev = obj(v["evaluation"])
-	if ev["score"] != 24.0 || ev["max_score"] != 28.0 || ev["percent"] != 85.7 || ev["proposed_outcome"] != "favorevole" {
+	if ev["score"] != 24.0 || ev["max_score"] != 28.0 || ev["percent"] != 85.7 || ev["proposed_outcome"] != "favorable" {
 		t.Fatalf("punteggio pieno: %v", ev)
 	}
 	if strings.Contains(jsonString(v["requirement_proposals"]), "Attivare la MFA") {

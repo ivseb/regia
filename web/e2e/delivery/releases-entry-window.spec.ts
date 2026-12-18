@@ -23,7 +23,7 @@ test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato
   await expect(page.getByTestId("pianifica-motivo")).toContainText("lo concede");
   await page.screenshot({ path: "test-results/rilasci-voce-disattivato.png", fullPage: true });
   // Lo stesso nell'elenco di tutti i rilasci.
-  await page.goto("/releases?elenco=true");
+  await page.goto("/releases?list=true");
   await expect(page.getByTestId("apri-pianifica-disattivo")).toBeDisabled();
 });
 
@@ -73,7 +73,7 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
   await expect(page.getByTestId("finestra-quando")).toContainText("23:30");
 
   // L'elenco porta l'orario sotto la data.
-  await page.goto(`/releases?elenco=true&app=${code}`);
+  await page.goto(`/releases?list=true&app=${code}`);
   await expect(page.getByTestId("elenco-rilasci").getByTestId("finestra-orario")).toContainText("21:00");
 
   // Il calendario: il rilascio sta nella griglia del mese, con la finestra nel suggerimento.
@@ -91,7 +91,7 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
   // «+» nel giorno 20: apre «Pianifica un rilascio» con la data già scritta.
   const mese = `${inizio.getFullYear()}-${String(inizio.getMonth() + 1).padStart(2, "0")}`;
   await page.getByTestId("pianifica-nel-giorno").nth(19).click();
-  await expect(page).toHaveURL(new RegExp(`giorno=${mese}-20`));
+  await expect(page).toHaveURL(new RegExp(`day=${mese}-20`));
   const form = page.getByTestId("pianifica-rilascio");
   await expect(form.getByLabel("Data prevista")).toHaveValue(`${mese}-20`);
   await expect(form.getByTestId("piano-finestra-inizio")).toHaveValue(`${mese}-20T00:00`);

@@ -179,7 +179,7 @@ func TestReportDashboardPortal(t *testing.T) {
 	admin.do("POST", "/api/v1/demand/requests/"+dora+"/plan/auto", map[string]any{"from": dayOff(-90)}, http.StatusOK)
 
 	// Valutazione obbligatoria in ritardo sulla richiesta DORA (scadenza dello SLA passata).
-	rv := admin.do("POST", "/api/v1/elements/"+dora+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusCreated)
+	rv := admin.do("POST", "/api/v1/elements/"+dora+"/reviews", map[string]any{"type": "preliminary_dpia"}, http.StatusCreated)
 	if tag, err := d.Owner.Exec(ctx, `update ext_review set stage = 'submitted', mandatory = true, due_on = current_date - 10
 		where tenant_id = $1 and element_id = (select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where e.tenant_id = $1 and e.ref = $2)`, ten.TenantID, obj(rv["element"])["key"]); err != nil || tag.RowsAffected() != 1 {

@@ -545,7 +545,7 @@ func TestGateRelease(t *testing.T) {
 	if r := vuota("block"); r["status"] != "pass" {
 		t.Fatalf("richiesta senza impatti né requisiti: %v", r)
 	}
-	man.do("POST", "/api/v1/elements/"+br2Key+"/requirements", map[string]any{"title": "Manuale operativo", "scope": "project", "verifier_team": "sicurezza"}, http.StatusCreated)
+	man.do("POST", "/api/v1/elements/"+br2Key+"/requirements", map[string]any{"title": "Manuale operativo", "scope": "project", "verifier_team": "security"}, http.StatusCreated)
 	if r := vuota("block"); r["status"] != "fail" || !strings.Contains(r["message"].(string), br2Key+": 1 requisito senza applicazione") {
 		t.Fatalf("requisito senza applicazione, regola che blocca: %v", r)
 	}

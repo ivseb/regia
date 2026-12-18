@@ -90,10 +90,10 @@ function slug(s: string): string {
 export function StatusBadge({ status }: { status: Status | "" }) {
   if (!status) return null;
   const tone: Record<Status, string> = {
-    aderente: "border-ok text-ok",
-    parziale: "border-rule text-fg",
-    fuori_politica: "border-danger text-danger",
-    non_in_pipeline: "border-hair text-muted",
+    adherent: "border-ok text-ok",
+    partial: "border-rule text-fg",
+    out_of_policy: "border-danger text-danger",
+    not_on_pipeline: "border-hair text-muted",
   };
   return (
     <span className={`inline-block border px-1.5 text-[11.5px] font-semibold whitespace-nowrap ${tone[status]}`}>
@@ -104,7 +104,7 @@ export function StatusBadge({ status }: { status: Status | "" }) {
 
 /** I quattro stati con i numeri: la distribuzione di applicazioni o servizi. */
 export function StatusCounts({ c, label }: { c: Counts; label: string }) {
-  const order: Status[] = ["aderente", "parziale", "fuori_politica", "non_in_pipeline"];
+  const order: Status[] = ["adherent", "partial", "out_of_policy", "not_on_pipeline"];
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="label text-muted">{label}</span>

@@ -100,7 +100,7 @@ test.describe("SDLC regolato", () => {
     // La richiesta approvata diventa progetto (qui il progetto nasce da zero: la domanda annuale è un'altra guida).
     progetto = await call<El>(admin, "POST", "/api/v1/projects", {
       title: uniq("Portale clienti"),
-      template: "cascata_sdlc",
+      template: "waterfall_sdlc",
     });
     await call(admin, "PUT", `/api/v1/elements/${progetto.key}/stakeholders/business_owner`, {
       reason: "prova",
@@ -117,9 +117,9 @@ test.describe("SDLC regolato", () => {
 
     // 1. Alla nascita si aprono i due questionari; quello di dimensione concluso dice «Grande».
     const alla = await valutazioni(admin, progetto.key);
-    expect(alla.map((v) => v.type_key).sort()).toEqual(["coinvolgimento_da", "dimensione_progetto"]);
-    const dim = alla.find((v) => v.type_key === "dimensione_progetto")!;
-    await concludeAssessment(admin, dim.key, dimensionAnswers(true), "grande", "Tutte le risposte sono sì.");
+    expect(alla.map((v) => v.type_key).sort()).toEqual(["da_involvement", "project_size"]);
+    const dim = alla.find((v) => v.type_key === "project_size")!;
+    await concludeAssessment(admin, dim.key, dimensionAnswers(true), "large", "Tutte le risposte sono sì.");
     await login(page, "admin", slug);
     await page.goto(`/e/${progetto.key}`);
     await expect(page.getByText("Grande", { exact: true }).first()).toBeVisible();
@@ -127,20 +127,20 @@ test.describe("SDLC regolato", () => {
     // 2. Il tipo di intervento e l'esposizione calcolano la classe di sicurezza: «Critica».
     await writeFields(admin, progetto.key, {
       tipo_intervento: "Prodotto nuovo",
-      esposizione_progetto: "Internet",
-      metodologia: "Cascata",
-      giorni_sviluppo: 100,
-      budget_sviluppo: 200000,
+      project_exposure: "Internet",
+      methodology: "Cascata",
+      development_days: 100,
+      development_budget: 200000,
     });
     const el = await call(admin, "GET", `/api/v1/elements/${progetto.key}`);
-    expect(el.element.fields.classe_sicurezza).toBe("Critica");
-    expect(el.element.fields.giorni_test).toBe(25);
-    expect(el.element.fields.budget_automazione).toBe(20000);
+    expect(el.element.fields.security_class).toBe("Critica");
+    expect(el.element.fields.test_days).toBe(25);
+    expect(el.element.fields.automation_budget).toBe(20000);
 
     // 3. Le valutazioni aperte seguono dimensione e classe: sicurezza e checklist infrastrutturale.
     const dopo = (await valutazioni(admin, progetto.key)).map((v) => v.type_key);
-    expect(dopo).toContain("sicurezza_progetto");
-    expect(dopo).toContain("checklist_infrastruttura");
+    expect(dopo).toContain("project_security");
+    expect(dopo).toContain("infrastructure_checklist");
   });
 
   test("percorso 1: il piano documentale chiede i documenti del grande e il cancello aspetta", async ({
@@ -396,7 +396,7 @@ test.describe("SDLC regolato", () => {
     test.skip(!slug, "serve il test dell'applicazione del modello");
     correttivo = await call<El>(admin, "POST", "/api/v1/projects", {
       title: uniq("Correzione del calcolo"),
-      template: "correttiva",
+      template: "corrective",
     });
     await call(admin, "PUT", `/api/v1/elements/${correttivo.key}/stakeholders/business_owner`, {
       reason: "prova",
@@ -404,13 +404,13 @@ test.describe("SDLC regolato", () => {
     });
     // La metodologia «Correttiva» porta il progetto nella variante del processo.
     await writeFields(admin, correttivo.key, {
-      metodologia: "Correttiva",
+      methodology: "Correttiva",
       tipo_intervento: "Correttivo",
-      esposizione_progetto: "Internet",
+      project_exposure: "Internet",
     });
     const el = await call(admin, "GET", `/api/v1/elements/${correttivo.key}`);
-    expect(el.process.key).toBe("project_correttiva");
-    expect(el.element.fields.classe_sicurezza).toBe("Medio-bassa"); // un correttivo non alza la classe
+    expect(el.process.key).toBe("project_corrective");
+    expect(el.element.fields.security_class).toBe("Medio-bassa"); // un correttivo non alza la classe
 
     // Il piano ha le quattro fasi della correzione e il cancello sul collaudo.
     const piano = await call<{ phases: { name: string }[] }>(admin, "GET", `/api/v1/projects/${correttivo.key}/plan`);
@@ -451,7 +451,7 @@ test.describe("SDLC regolato", () => {
   // il progetto (dimensione, Design Authority): li chiude il team, il cancello del correttivo non li chiede.
   test("percorso 2: il correttivo deciso dopo la nascita apre la valutazione di sicurezza", async () => {
     test.skip(!correttivo, "serve il test precedente");
-    expect((await valutazioni(admin, correttivo.key)).map((v) => v.type_key)).toContain("sicurezza_progetto");
+    expect((await valutazioni(admin, correttivo.key)).map((v) => v.type_key)).toContain("project_security");
   });
 
   // Nella scheda una scelta si salva con un clic; se però cambia il processo e chiude valutazioni, prima si conferma.
@@ -460,7 +460,7 @@ test.describe("SDLC regolato", () => {
   }) => {
     test.skip(!slug, "serve il test dell'applicazione del modello");
     const p = await call<El>(admin, "POST", "/api/v1/projects", { title: uniq("Da correggere con un clic") });
-    await writeFields(admin, p.key, { metodologia: "Cascata" });
+    await writeFields(admin, p.key, { methodology: "Cascata" });
     await login(page, "admin", slug);
     await page.goto(`/e/${p.key}`);
     const apri = page.getByRole("button", { name: /^Modifica Metodologia/ });
@@ -475,14 +475,14 @@ test.describe("SDLC regolato", () => {
     await conferma.getByRole("button", { name: "Annulla", exact: true }).click();
     await expect(conferma).toHaveCount(0);
     await expect(apri).toContainText("Cascata");
-    expect((await call(admin, "GET", `/api/v1/elements/${p.key}`)).process.key).not.toBe("project_correttiva");
+    expect((await call(admin, "GET", `/api/v1/elements/${p.key}`)).process.key).not.toBe("project_corrective");
     // «Cambia lo stesso» lo fa.
     await apri.click();
     await choices.getByRole("button", { name: "Correttiva", exact: true }).click();
     await conferma.getByRole("button", { name: "Cambia lo stesso" }).click();
     await expect(conferma).toHaveCount(0);
     await expect(apri).toContainText("Correttiva");
-    expect((await call(admin, "GET", `/api/v1/elements/${p.key}`)).process.key).toBe("project_correttiva");
+    expect((await call(admin, "GET", `/api/v1/elements/${p.key}`)).process.key).toBe("project_corrective");
   });
 
   test("percorso 2: il CAB approva il modello standard e il change del correttivo passa senza riunione", async ({

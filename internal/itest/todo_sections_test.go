@@ -679,9 +679,9 @@ func TestTodoSecurityTestBIA(t *testing.T) {
 	admin.do("POST", "/api/v1/architecture/capabilities", map[string]any{"name": "Ordini", "code": "CAP-ORD"}, http.StatusCreated)
 	bia := u["bcm"].do("POST", cb+"/bia", map[string]any{"capability": "CAP-ORD"}, http.StatusCreated)
 	grid := map[string]any{}
-	for _, c := range []string{"economico", "normativo", "reputazionale", "clienti"} {
+	for _, c := range []string{"economic", "regulatory", "reputational", "customers"} {
 		row := map[string]any{}
-		for i, h := range []string{"1h", "4h", "1g", "3g", "1s"} {
+		for i, h := range []string{"1h", "4h", "1d", "3d", "1w"} {
 			row[h] = i + 1
 		}
 		grid[c] = row

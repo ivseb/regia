@@ -72,7 +72,7 @@ func FrameworkExists(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
 // RenameProjectComplianceReview toglie DORA dal nome del parere di conformità del progetto.
 func RenameProjectComplianceReview(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, `update review_types set name = 'Parere di conformità del progetto'
-			where key = 'parere_compliance_progetto' and name = 'Parere compliance e DORA del progetto'`)
+			where key = 'project_compliance_opinion' and name = 'Parere compliance e DORA del progetto'`)
 	return err
 }
 

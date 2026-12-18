@@ -193,7 +193,7 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 				return nil, err
 			}
 		}
-		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "responsabile", in.OwnerID, owner); err != nil {
+		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "owner", in.OwnerID, owner); err != nil {
 			return nil, err
 		}
 	}
@@ -230,7 +230,7 @@ func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		where element_id = $1`, id, effectiveness, note, sqlval.Nullable(actor.MemberID), s.Now()); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "efficacia", effectivenessNames[effectiveness], effectivenessNames[old]); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness", effectivenessNames[effectiveness], effectivenessNames[old]); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.assess", ControlType, id, map[string]any{"effectiveness": effectiveness}); err != nil {
@@ -255,7 +255,7 @@ func (s *Service) SetControlRequirements(ctx context.Context, tx pgx.Tx, actor e
 	for _, it := range items {
 		refs = append(refs, normRef(it.Ref))
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "requisiti", refs, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "requirements", refs, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.requirements", ControlType, id, map[string]any{"count": len(items)}); err != nil {
@@ -575,8 +575,11 @@ func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	if owner != "" {
 		f.Set("owner", owner)
 	}
-	f.Set("frequency", frequencies[freq].name)
-	f.Set("effectiveness", effectivenessNames[eff])
+	// Codice e nome italiano: le condizioni salvate con il nome continuano a valere.
+	if freq != "" {
+		f.Set("frequency", freq, frequencies[freq].name)
+	}
+	f.Set("effectiveness", eff, effectivenessNames[eff])
 	f.Set("requirements", reqs)
 	vals := make([]any, len(fws))
 	for i, k := range fws {

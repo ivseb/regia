@@ -16,8 +16,8 @@ export default {
   "notifications.voluntary.title": "Voluntary notifications",
   "notifications.voluntary.intro":
     "No deadline: prepare them when a threat or an incident can help the authority or the CSIRT, even if the obligation does not apply.",
-  "notifications.voluntary.dora_volontaria": "DORA · significant cyber threat (Art. 19(2))",
-  "notifications.voluntary.nis2_volontaria": "NIS2 · voluntary notification (Art. 30)",
+  "notifications.voluntary.dora_voluntary": "DORA · significant cyber threat (Art. 19(2))",
+  "notifications.voluntary.nis2_voluntary": "NIS2 · voluntary notification (Art. 30)",
   "notifications.voluntary.create": "Prepare the voluntary notification",
   "notifications.voluntary.mandatory": "The incident must already be notified under this regime.",
   "notifications.voluntary.regime_inactive":

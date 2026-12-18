@@ -55,7 +55,7 @@ test.describe("Questionari precompilati dall'AI", () => {
     const { req } = await apiAs(playwright, baseURL!, "admin", slug);
     await call(req, "PUT", "/api/v1/tenant/modules", { modules: { architecture: true } });
     await call(req, "POST", "/api/v1/architecture/applications/import", {
-      csv: "codice;nome;criticita;funzione_critica;classificazione_dati;hosting\nFE;Frontend area clienti;alta;no;personali;cloud_ue\n",
+      csv: "codice;nome;criticita;funzione_critica;classificazione_dati;hosting\nFE;Frontend area clienti;alta;no;personali;eu_cloud\n",
     });
     const apps = await call<{ items: { id: string; code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
     const fe = apps.items.find((a) => a.code === "FE")!;
@@ -98,7 +98,7 @@ test.describe("Questionari precompilati dall'AI", () => {
     const hosting = page.locator("#domanda-hosting");
     const box = hosting.getByTestId("proposta-ai");
     await expect(box.getByText("confidenza media")).toBeVisible();
-    await expect(box.getByRole("link", { name: /Hosting: cloud_ue/ })).toBeVisible();
+    await expect(box.getByRole("link", { name: /Hosting: eu_cloud/ })).toBeVisible();
     await expect(box.getByText("Guardala con attenzione prima di accettarla.")).toBeVisible();
     // La descrizione non ha fonte: da compilare a mano.
     await expect(page.locator("#domanda-descrizione").getByText("Nessuna fonte: da compilare a mano.")).toBeVisible();

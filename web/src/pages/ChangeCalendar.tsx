@@ -22,8 +22,8 @@ import { NewChangeButton, NewChangeDialog, useCanCreateChange } from "./change/N
 
 const CLASS_TONE: Record<string, CalendarTone> = {
   standard: "ok",
-  normale: "accent",
-  emergenza: "danger",
+  normal: "accent",
+  emergency: "danger",
   "": "muted",
 };
 
@@ -65,7 +65,7 @@ export function ChangeCalendarPage() {
   );
   const conflicted = useMemo(() => new Set((data?.conflicts ?? []).flatMap((c) => c.changes)), [data]);
   const classLabel = (c: string) =>
-    c ? t(`calendar.class.${c as "standard" | "normale" | "emergenza"}`) : t("calendar.class.none");
+    c ? t(`calendar.class.${c as "standard" | "normal" | "emergency"}`) : t("calendar.class.none");
 
   const events: CalendarEvent[] = useMemo(() => {
     if (!data) return [];
@@ -93,14 +93,14 @@ export function ChangeCalendarPage() {
     }
     for (const r of data.releases ?? []) {
       // Senza finestra, il giorno previsto; con la finestra, il giorno in cui comincia (in ora locale).
-      const day = r.finestra ? localDay(r.finestra.start) : r.day;
+      const day = r.scheduled_window ? localDay(r.scheduled_window.start) : r.day;
       if (!day) continue;
-      const quando = r.finestra ? windowText(r.finestra) : t("releases.calendario.no_window");
+      const quando = r.scheduled_window ? windowText(r.scheduled_window) : t("releases.calendario.no_window");
       out.push({
         id: `r-${r.id}`,
         start: day,
-        end: r.finestra?.end ? localDay(r.finestra.end) : undefined,
-        label: `${r.finestra ? fmtTime(r.finestra.start) + " " : ""}${t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}`,
+        end: r.scheduled_window?.end ? localDay(r.scheduled_window.end) : undefined,
+        label: `${r.scheduled_window ? fmtTime(r.scheduled_window.start) + " " : ""}${t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}`,
         title: t("releases.calendario.release_title", {
           nome: r.name,
           versione: r.version,
@@ -217,7 +217,7 @@ export function ChangeCalendarPage() {
                         ? (day) => (
                             <Link
                               to="/releases"
-                              search={{ plan: true, giorno: day }}
+                              search={{ plan: true, day }}
                               className="touch-44 px-1 font-mono text-[12px] leading-none text-accent no-underline hover:underline"
                               aria-label={t("releases.calendario.new_day", {
                                 giorno: fmtDate(day, { weekday: "long", day: "numeric", month: "long" }),
@@ -261,8 +261,8 @@ function Legend() {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1" aria-label={t("calendar.legend")}>
       {item("bg-ok", t("calendar.class.standard"))}
-      {item("bg-accent", t("calendar.class.normale"))}
-      {item("bg-danger", t("calendar.class.emergenza"))}
+      {item("bg-accent", t("calendar.class.normal"))}
+      {item("bg-danger", t("calendar.class.emergency"))}
       {item("bg-muted", t("calendar.legendMeeting"))}
       <span className="flex items-center gap-1.5 text-[12px]">
         <span aria-hidden="true" className="inline-block h-3 w-4 bg-flag/30" />
@@ -319,7 +319,7 @@ function AgendaList({
       ),
     })),
     ...(data.releases ?? []).flatMap((r) => {
-      const at = r.finestra?.start ?? (r.day ? `${r.day}T00:00` : "");
+      const at = r.scheduled_window?.start ?? (r.day ? `${r.day}T00:00` : "");
       return at
         ? [
             {
@@ -335,7 +335,7 @@ function AgendaList({
                     {t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}
                   </button>{" "}
                   <span className="text-muted">
-                    · {r.finestra ? windowText(r.finestra) : t("releases.calendario.no_window")}
+                    · {r.scheduled_window ? windowText(r.scheduled_window) : t("releases.calendario.no_window")}
                     {r.change ? ` · ${r.change}` : ""}
                   </span>
                 </span>

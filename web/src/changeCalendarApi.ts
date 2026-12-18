@@ -2,7 +2,7 @@
 // Server: internal/api/change_calendar.go, internal/modules/devsecops/{change_calendar,change_finestra}.go.
 import { call } from "./api";
 
-export type ChangeClass = "standard" | "normale" | "emergenza" | "";
+export type ChangeClass = "standard" | "normal" | "emergency" | "";
 
 export type CalBlackout = {
   id?: string;
@@ -53,7 +53,7 @@ export type CalRelease = {
   environment: string;
   production: boolean;
   day: string | null;
-  finestra: { start: string; end: string | null; source: "change" | "plan" } | null;
+  scheduled_window: { start: string; end: string | null; source: "change" | "plan" } | null;
   change: string;
 };
 

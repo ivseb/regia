@@ -252,7 +252,7 @@ func TestAIGRC(t *testing.T) {
 	im.do("POST", "/api/v1/elements/"+eid(incKey)+"/transitions", map[string]any{"to": "Classificato"}, http.StatusOK)
 	var initial string
 	for _, n := range list(im.do("GET", "/api/v1/incidents/"+incKey, nil, http.StatusOK)["notifications"]) {
-		if obj(n)["scheme_key"] == "dora" && obj(n)["stage_key"] == "iniziale" {
+		if obj(n)["scheme_key"] == "dora" && obj(n)["stage_key"] == "initial" {
 			initial = obj(n)["id"].(string)
 		}
 	}

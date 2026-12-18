@@ -155,7 +155,7 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	if col == "" {
 		return nil, nil
 	}
-	negative := strings.Contains(g.Condition, "non_favorevoli")
+	negative := blocksOnUnfavorable(g.Condition)
 	rows, err := tx.Query(ctx, `select element_id::text from ext_review
 		where `+col+` = $1 and stage <> 'cancelled' and superseded_by is null
 		  and ((mandatory and (stage <> 'concluded' or (dispute_at is not null and dispute_decided_at is null)))
@@ -230,4 +230,10 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		out[0].Head = gateHead(nOpen, nNeg)
 	}
 	return out, nil
+}
+
+// blocksOnUnfavorable dice se il cancello si ferma anche sugli esiti non favorevoli (fatti
+// unfavorable_assessments, unfavorable_project_assessments…), oltre che sulle valutazioni obbligatorie aperte.
+func blocksOnUnfavorable(condition string) bool {
+	return strings.Contains(condition, "unfavorable_")
 }

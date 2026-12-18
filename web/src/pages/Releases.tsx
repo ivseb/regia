@@ -40,17 +40,17 @@ export type ReleasesSearch = {
   status?: ReleaseStatus;
   /** Apre «Pianifica un rilascio», con i valori che seguono già scritti (dal gate di rilascio). */
   plan?: boolean;
-  applicazione?: string;
+  application?: string;
   version?: string;
   /** Con plan: l'asset da rilasciare, o il rilascio di un asset da modificare (devsecops/AssetRelease.tsx). */
   asset?: string;
-  modifica?: string;
+  edit?: string;
   /** L'elenco di tutti i rilasci; senza, /releases è il pannello (devsecops/ReleasesPanel.tsx). */
-  elenco?: boolean;
+  list?: boolean;
   /** Filtro dell'elenco per applicazione (chiave). */
   app?: string;
   /** Con plan: il giorno (AAAA-MM-GG) scelto nel calendario. */
-  giorno?: string;
+  day?: string;
 };
 
 export const RELEASE_STATUSES: ReleaseStatus[] = ["planned", "published", "released", "production", "cancelled"];
@@ -353,7 +353,9 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
               </td>
               <td className="px-3 py-2 tabular">
                 {r.at ? date(r.at) : r.planned_for ? t("releases.manage.previsto", { data: date(r.planned_for) }) : "—"}
-                {r.finestra && <ReleaseWindow f={r.finestra} className="block text-[12px] text-muted" />}
+                {r.scheduled_window && (
+                  <ReleaseWindow f={r.scheduled_window} className="block text-[12px] text-muted" />
+                )}
               </td>
               <td className="px-3 py-2">
                 {r.change_number && r.change_number !== r.request_key && (
@@ -385,17 +387,15 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
 /** Una sola applicazione, oppure più applicazioni di un asset con un solo change. */
 function Plan({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; onClose: () => void }) {
   const t = useT();
-  const [che, setChe] = useState<"una" | "asset">(search.asset || search.modifica ? "asset" : "una");
+  const [che, setChe] = useState<"una" | "asset">(search.asset || search.edit ? "asset" : "una");
   return (
     <section
       className="flex max-w-4xl flex-col gap-3 border border-hair p-4"
       aria-label={t("releases.manage.plan")}
       data-testid="pianifica-rilascio"
     >
-      <h2 className="m-0 text-[16px] font-bold">
-        {t(search.modifica ? "panels.rel.modifica" : "releases.manage.plan")}
-      </h2>
-      {!search.modifica && (
+      <h2 className="m-0 text-[16px] font-bold">{t(search.edit ? "panels.rel.modifica" : "releases.manage.plan")}</h2>
+      {!search.edit && (
         <div>
           <Scelta
             label={t("panels.rel.asset.what")}
@@ -410,7 +410,7 @@ function Plan({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; 
         </div>
       )}
       {che === "asset" ? (
-        <FormAsset environments={d.environments} asset={search.asset} id={search.modifica} onClose={onClose} />
+        <FormAsset environments={d.environments} asset={search.asset} id={search.edit} onClose={onClose} />
       ) : (
         <PlanForm d={d} search={search} onClose={onClose} />
       )}
@@ -423,13 +423,13 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [version, setVersion] = useState(search.version ?? "");
-  const [app, setApp] = useState(search.applicazione ?? "");
+  const [app, setApp] = useState(search.application ?? "");
   const [space, setSpace] = useState("");
   const [env, setEnv] = useState(search.environment ?? "");
   const [change, setChange] = useState("");
   const [request, setRequest] = useState("");
-  const [day, setDay] = useState(search.giorno ?? "");
-  const [winStart, setWinStart] = useState(search.giorno ? `${search.giorno}T00:00` : "");
+  const [day, setDay] = useState(search.day ?? "");
+  const [winStart, setWinStart] = useState(search.day ? `${search.day}T00:00` : "");
   const [winEnd, setWinEnd] = useState("");
   const plan = useMutation({
     mutationFn: () =>

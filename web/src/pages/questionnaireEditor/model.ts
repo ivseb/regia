@@ -108,27 +108,27 @@ export const skeleton = (): QDefinition => ({
   description: "",
   sections: [
     {
-      key: "generale",
+      key: "general",
       title: tr("settings.qEditor.model.skeleton.general"),
       questions: [
         {
-          key: "descrizione",
+          key: "description",
           label: tr("settings.qEditor.model.skeleton.describe"),
           type: "text",
           multiline: true,
           required: true,
         },
         {
-          key: "dati_personali",
+          key: "personal_data",
           label: tr("settings.qEditor.model.skeleton.personal"),
           type: "yes_no",
           required: true,
         },
         {
-          key: "quali_dati",
+          key: "which_data",
           label: tr("settings.qEditor.model.skeleton.which"),
           type: "text",
-          visible_when: "dati_personali: sì",
+          visible_when: "personal_data: sì",
           required: true,
         }, // i18n-ok: sintassi delle condizioni
       ],
@@ -136,8 +136,8 @@ export const skeleton = (): QDefinition => ({
   ],
   derivations: [
     {
-      key: "registro",
-      when: "dati_personali: sì", // i18n-ok: sintassi delle condizioni
+      key: "register",
+      when: "personal_data: sì", // i18n-ok: sintassi delle condizioni
       text: tr("settings.qEditor.model.skeleton.register"),
       category: tr("settings.qEditor.model.skeleton.privacy"),
     },

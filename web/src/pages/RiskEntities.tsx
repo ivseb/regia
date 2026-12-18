@@ -54,16 +54,16 @@ export default function EntitiesTab() {
             download
             href={riskApi.registerCSV(
               [
-                "registro.lei",
-                "entita.lei",
-                "entita.nome",
-                "entita.paese",
-                "entita.tipo",
-                "entita.autorita",
-                "entita.inclusione",
-                "entita.esclusione",
-                "entita.madre_lei",
-                "entita.madre_nome",
+                "register.lei",
+                "entity.lei",
+                "entity.name",
+                "entity.country",
+                "entity.type",
+                "entity.authority",
+                "entity.included_on",
+                "entity.excluded_on",
+                "entity.parent_lei",
+                "entity.parent_name",
               ],
               "entity",
             )}
@@ -75,13 +75,13 @@ export default function EntitiesTab() {
             download
             href={riskApi.registerCSV(
               [
-                "entita.lei",
-                "entita.nome",
-                "contratto.riferimento",
-                "contratto.tipo_servizio",
-                "fornitore.nome",
-                "fornitore.lei",
-                "funzioni.critica",
+                "entity.lei",
+                "entity.name",
+                "contract.reference",
+                "contract.service_type",
+                "provider.name",
+                "provider.lei",
+                "functions.critical",
               ],
               "entity_contract",
             )}

@@ -62,9 +62,9 @@ const def = (): QDefinition => ({
   ],
   scoring: {
     thresholds: [
-      { min: 0, outcome: "non_favorevole" },
-      { min: 50, outcome: "favorevole_con_prescrizioni" },
-      { min: 80, outcome: "favorevole" },
+      { min: 0, outcome: "unfavorable" },
+      { min: 50, outcome: "favorable_with_directives" },
+      { min: 80, outcome: "favorable" },
     ],
   },
 });
@@ -75,11 +75,11 @@ test("punteggio: stessi numeri del server", () => {
   assert.equal(ev.scored, true);
   assert.equal(ev.max_score, 42);
   assert.equal(ev.score, 0);
-  assert.equal(ev.proposed_outcome, "non_favorevole");
+  assert.equal(ev.proposed_outcome, "unfavorable");
 
   ev = evaluate(d, {}, { mfa: true, cifratura: "totale", maturita: 1, controlli: { log: "si", backup: "si" } });
   assert.equal(ev.percent, 100);
-  assert.equal(ev.proposed_outcome, "favorevole");
+  assert.equal(ev.proposed_outcome, "favorable");
 
   // Con "mfa: no" la domanda extra compare e fa salire il massimo.
   ev = evaluate(d, {}, { mfa: false, cifratura: "riposo", maturita: 5, controlli: { log: "si" } });
@@ -93,9 +93,9 @@ test("punteggio: stessi numeri del server", () => {
 
 test("soglie: vale la più alta raggiunta", () => {
   const th = def().scoring!.thresholds;
-  assert.equal(proposedOutcome(49.9, th), "non_favorevole");
-  assert.equal(proposedOutcome(50, th), "favorevole_con_prescrizioni");
-  assert.equal(proposedOutcome(100, th), "favorevole");
+  assert.equal(proposedOutcome(49.9, th), "unfavorable");
+  assert.equal(proposedOutcome(50, th), "favorable_with_directives");
+  assert.equal(proposedOutcome(100, th), "favorable");
   assert.equal(proposedOutcome(10, [{ min: 20, outcome: "x" }]), "");
 });
 

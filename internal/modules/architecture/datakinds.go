@@ -10,24 +10,25 @@ import (
 
 // Tipi di dati di un'applicazione (campo «Dati» del catalogo): una scelta
 // multipla guidata, non più testo libero. Il valore salvato in ext_application.data_classification
-// è l'elenco delle chiavi italiane nell'ordine di DataKinds, separate da ", " (es. «personali,
-// finanziari»): resta leggibile nelle condizioni dei processi («data_classification: personali»),
-// nei questionari e nelle policy DevSecOps. «nessuno» esclude gli altri.
+// è l'elenco delle chiavi nell'ordine di DataKinds, separate da ", " (es. «personal, financial»):
+// resta leggibile nelle condizioni dei processi («data_classification: personal»), nei questionari
+// e nelle policy DevSecOps. «none» esclude gli altri. Le chiavi italiane di prima («personali»…)
+// si accettano ancora in ingresso e il fatto le porta accanto al codice, per le condizioni già scritte.
 //
 // I valori scritti prima della scelta guidata (testo libero) li normalizza la migrazione 0175;
 // quelli che non si riconoscono restano com'erano e si leggono per parole chiave (ParseDataKinds),
 // finché qualcuno non li sceglie dal modulo.
 const (
-	DataPersonal    = "personali"
-	DataSpecial     = "particolari" // art. 9 GDPR: salute, biometrici, genetici…
-	DataJudicial    = "giudiziari"  // art. 10 GDPR
-	DataFinancial   = "finanziari"
-	DataCredentials = "credenziali"
+	DataPersonal    = "personal"
+	DataSpecial     = "special"  // art. 9 GDPR: salute, biometrici, genetici…
+	DataJudicial    = "judicial" // art. 10 GDPR
+	DataFinancial   = "financial"
+	DataCredentials = "credentials"
 	// DataCompanyOnly: i dati finanziari o le credenziali sono solo aziendali, non di persone
 	// (conti dell'azienda, chiavi di servizio). Senza questa indicazione contano come personali
 	// (un'applicazione con soli dati di pagamento non sfugge più alla privacy).
-	DataCompanyOnly = "aziendali"
-	DataNone        = "nessuno"
+	DataCompanyOnly = "company_only"
+	DataNone        = "none"
 )
 
 // DataKinds sono le chiavi ammesse, nell'ordine in cui si salvano e si mostrano.
@@ -40,10 +41,16 @@ var dataSynonyms = map[string]string{
 	"giudiziari": DataJudicial, "giudiziario": DataJudicial, "judicial": DataJudicial, "criminal": DataJudicial,
 	"finanziari": DataFinancial, "finanziario": DataFinancial, "financial": DataFinancial,
 	"credenziali": DataCredentials, "credentials": DataCredentials,
-	"aziendali": DataCompanyOnly, "aziendale": DataCompanyOnly, "solo aziendali": DataCompanyOnly, "company": DataCompanyOnly, "company only": DataCompanyOnly, "business only": DataCompanyOnly,
+	"company_only": DataCompanyOnly, "aziendali": DataCompanyOnly, "aziendale": DataCompanyOnly, "solo aziendali": DataCompanyOnly, "company": DataCompanyOnly, "company only": DataCompanyOnly, "business only": DataCompanyOnly,
 	"nessuno": DataNone, "nessuna": DataNone, "none": DataNone,
 	// Dati che non riguardano persone: pubblici, aggregati o anonimi.
 	"pubblici": DataNone, "public": DataNone, "aggregati": DataNone, "aggregated": DataNone, "anonimi": DataNone, "anonymous": DataNone,
+}
+
+// dataKindNames: la chiave italiana di prima di ogni tipo, che il fatto porta come secondo valore.
+var dataKindNames = map[string]string{
+	DataPersonal: "personali", DataSpecial: "particolari", DataJudicial: "giudiziari", DataFinancial: "finanziari",
+	DataCredentials: "credenziali", DataCompanyOnly: "aziendali", DataNone: "nessuno",
 }
 
 var dataSep = regexp.MustCompile(`[,|;/+]`)
@@ -63,15 +70,15 @@ func NormDataKinds(s string) (string, error) {
 		k, ok := dataSynonyms[p]
 		if !ok {
 			return "", engine.InvalidParams("validation.architecture.data_kind", "data_classification", map[string]any{"value": strings.TrimSpace(part)},
-				"%q non è un tipo di dati ammesso (personali, particolari, giudiziari, finanziari, credenziali, nessuno)", strings.TrimSpace(part))
+				"%q non è un tipo di dati ammesso (personal, special, judicial, financial, credentials, none)", strings.TrimSpace(part))
 		}
 		seen[k] = true
 	}
 	if seen[DataNone] && len(seen) > 1 {
-		return "", engine.InvalidCode("validation.architecture.data_none_alone", "data_classification", "«nessuno» non va insieme ad altri tipi di dati")
+		return "", engine.InvalidCode("validation.architecture.data_none_alone", "data_classification", "«none» non va insieme ad altri tipi di dati")
 	}
 	if seen[DataCompanyOnly] && !seen[DataFinancial] && !seen[DataCredentials] {
-		return "", engine.InvalidCode("validation.architecture.data_company_only", "data_classification", "«aziendali» precisa i dati finanziari o le credenziali: scegline almeno uno")
+		return "", engine.InvalidCode("validation.architecture.data_company_only", "data_classification", "«company_only» precisa i dati finanziari o le credenziali: scegline almeno uno")
 	}
 	return joinKinds(seen), nil
 }
@@ -126,7 +133,7 @@ func ParseDataKinds(s string) (kinds []string, guided bool) {
 
 // HasPersonalData: tra i tipi ci sono dati personali (comuni, particolari o giudiziari). I dati
 // finanziari e le credenziali riguardano di solito persone (carte e conti dei clienti, password
-// degli utenti): contano come personali, salvo l'indicazione «aziendali» (solo dati
+// degli utenti): contano come personali, salvo l'indicazione «company_only» (solo dati
 // dell'azienda, non di persone).
 func HasPersonalData(kinds []string) bool {
 	company := false
@@ -142,9 +149,10 @@ func HasPersonalData(kinds []string) bool {
 	return slices.Contains(kinds, DataFinancial) || slices.Contains(kinds, DataCredentials)
 }
 
-// dataFacts: i valori del fatto «data_classification» per una o più classificazioni salvate, uno per
-// tipo di dati (la condizione «data_classification: personali» vale anche per «personali,
-// finanziari»). Un testo libero di prima resta anche com'è, per le condizioni scritte su quello.
+// dataFacts: i valori del fatto «data_classification» per una o più classificazioni salvate, per
+// ogni tipo di dati il codice e la chiave italiana di prima (la condizione «data_classification:
+// personal» vale anche per «personal, financial»). Un testo libero di prima resta anche com'è, per
+// le condizioni scritte su quello.
 func dataFacts(classes ...string) []any {
 	out := []any{}
 	seen := map[string]bool{}
@@ -158,6 +166,7 @@ func dataFacts(classes ...string) []any {
 		kinds, guided := ParseDataKinds(c)
 		for _, k := range kinds {
 			add(k)
+			add(dataKindNames[k])
 		}
 		if !guided {
 			add(strings.TrimSpace(c))

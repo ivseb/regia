@@ -86,12 +86,12 @@ func DefaultPolicy() PolicyDef {
 			{Key: "image", Name: "Immagine del container", Help: "Scansione dell'immagine prima della pubblicazione.", Aliases: []string{"container", "trivy"}},
 		},
 		Classes: []Class{
-			{Key: "funzione_critica", Name: "Funzione critica DORA", CriticalFunction: "yes",
+			{Key: "critical_function", Name: "Funzione critica DORA", CriticalFunction: "yes",
 				Modes: map[string]string{"test": "block", "lint": "warn", "secrets": "block", "dependencies": "block", "sast": "block", "image": "block"}},
-			{Key: "criticita_alta", Name: "Criticità alta", Criticality: []string{"high", "critical"},
+			{Key: "high_criticality", Name: "Criticità alta", Criticality: []string{"high", "critical"},
 				Modes: map[string]string{"test": "block", "lint": "warn", "secrets": "block", "dependencies": "block", "sast": "warn", "image": "warn"}},
 		},
-		Fallback: Class{Key: "altre", Name: "Tutte le altre",
+		Fallback: Class{Key: "others", Name: "Tutte le altre",
 			Modes: map[string]string{"test": "warn", "lint": "warn", "secrets": "block", "dependencies": "warn", "sast": "off", "image": "off"}},
 	}
 }
@@ -223,7 +223,7 @@ func (d *PolicyDef) Normalize() []PolicyProblem {
 		seen[d.Classes[i].Key] = true
 	}
 	if d.Fallback.Key == "" {
-		d.Fallback.Key = "altre"
+		d.Fallback.Key = "others"
 	}
 	if d.Fallback.Name == "" {
 		d.Fallback.Name = "Tutte le altre"
@@ -267,13 +267,20 @@ type AppAttrs struct {
 func has(list []string, v string) bool { return slices.Contains(list, strings.ToLower(v)) }
 
 // hasData: la classificazione dei dati dell'applicazione è nell'elenco, intera o per uno dei suoi
-// tipi (con la scelta guidata un'applicazione ha «personali, finanziari»).
+// tipi (con la scelta guidata un'applicazione ha «personal, financial»). Anche le voci dell'elenco si
+// leggono come tipi: una politica scritta con le parole italiane («personali») vale sui codici salvati.
 func hasData(list []string, v string) bool {
 	if has(list, v) {
 		return true
 	}
 	kinds, _ := architecture.ParseDataKinds(v)
-	return slices.ContainsFunc(kinds, func(k string) bool { return has(list, k) })
+	for _, l := range list {
+		want, _ := architecture.ParseDataKinds(l)
+		if slices.ContainsFunc(kinds, func(k string) bool { return slices.Contains(want, k) || strings.EqualFold(k, l) }) {
+			return true
+		}
+	}
+	return false
 }
 
 // ClassOf restituisce la classe di un'applicazione: la prima che corrisponde, altrimenti la

@@ -333,7 +333,7 @@ func TestUsability5FinancialPersonalData(t *testing.T) {
 		}
 	}
 	admin.do("PATCH", "/api/v1/architecture/applications/"+blog, map[string]any{"data_classification": "aziendali"}, http.StatusUnprocessableEntity)
-	if got := admin.do("PATCH", "/api/v1/architecture/applications/"+blog, map[string]any{"data_classification": "credentials, company only"}, http.StatusOK); got["data_classification"] != "credenziali, aziendali" {
+	if got := admin.do("PATCH", "/api/v1/architecture/applications/"+blog, map[string]any{"data_classification": "credentials, company only"}, http.StatusOK); got["data_classification"] != "credentials, company_only" {
 		t.Fatalf("forma salvata: %v", got["data_classification"])
 	}
 }

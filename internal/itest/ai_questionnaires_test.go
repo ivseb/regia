@@ -79,8 +79,8 @@ func TestAIQuestionnaires(t *testing.T) {
 
 	// --- Applicazioni: FE e FE2 sono simili (dati personali, criticità alta), REP no.
 	csv := "codice;nome;criticita;funzione_critica;classificazione_dati;hosting;team;asset\n" +
-		"FE;Frontend area clienti;alta;no;personali;cloud_ue;Web;Area clienti\n" +
-		"FE2;Frontend partner;alta;no;personali;cloud_ue;Web;Area partner\n" +
+		"FE;Frontend area clienti;alta;no;personali;eu_cloud;Web;Area clienti\n" +
+		"FE2;Frontend partner;alta;no;personali;eu_cloud;Web;Area partner\n" +
 		"REP;Reportistica;bassa;no;aggregati;on_premise;Dati;Area clienti\n"
 	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": csv}, http.StatusOK)
 	apps := map[string]string{}
@@ -113,15 +113,15 @@ func TestAIQuestionnaires(t *testing.T) {
 
 	// --- Una design review di FE già conclusa: le sue risposte sono confermate.
 	first := designOf("Area clienti, prima fase", "FE")["FE"]
-	v := save(man, first, map[string]any{"tipo_intervento": "modifica", "descrizione": "Nuovo portale clienti", "hosting": "cloud_ue",
-		"nuove_tecnologie": false, "nuove_api": true, "standard_api": true, "volumi": 5000}, http.StatusOK)
+	v := save(man, first, map[string]any{"change_kind": "change", "description": "Nuovo portale clienti", "hosting": "eu_cloud",
+		"new_technologies": false, "new_apis": true, "standard_api": true, "volumes": 5000}, http.StatusOK)
 	if m := list(obj(v["evaluation"])["missing"]); len(m) != 0 {
 		t.Fatalf("domande mancanti nella prima valutazione: %v", m)
 	}
 	fid := obj(v["element"])["id"].(string)
 	move(man, fid, "Inviata al team", http.StatusOK)
 	move(arch, fid, "In esame", http.StatusOK)
-	arch.do("POST", "/api/v1/reviews/"+first+"/decision", map[string]any{"outcome": "favorevole"}, http.StatusOK)
+	arch.do("POST", "/api/v1/reviews/"+first+"/decision", map[string]any{"outcome": "favorable"}, http.StatusOK)
 
 	second := designOf("Area clienti, seconda fase", "FE", "FE2")
 	feKey, fe2Key := second["FE"], second["FE2"]
@@ -132,13 +132,13 @@ func TestAIQuestionnaires(t *testing.T) {
 	// --- AI spenta: niente funzione, nessuna proposta, ma le domande da guardare si vedono.
 	v = man.do("GET", "/api/v1/reviews/"+feKey, nil, http.StatusOK)
 	hl := obj(v["highlights"])
-	if !slices.Contains(toStrings(hl["hosting"]), "rules") || !slices.Contains(toStrings(hl["nuove_api"]), "rules") || hl["descrizione"] != nil {
+	if !slices.Contains(toStrings(hl["hosting"]), "rules") || !slices.Contains(toStrings(hl["new_apis"]), "rules") || hl["description"] != nil {
 		t.Fatalf("domande evidenziate: %v", hl)
 	}
 	if len(list(v["ai_proposals"])) != 0 {
 		t.Fatalf("proposte con l'AI spenta: %v", v["ai_proposals"])
 	}
-	man.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusConflict)
+	man.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "solution"}, http.StatusConflict)
 	fake := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	setModel := func(model string) {
 		admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "mask_personal_data": true,
@@ -153,26 +153,26 @@ func TestAIQuestionnaires(t *testing.T) {
 	}
 
 	// --- Permessi e richieste non valide.
-	curioso.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusForbidden)
+	curioso.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "solution"}, http.StatusForbidden)
 	arch.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "inesistente"}, http.StatusUnprocessableEntity)
 
 	// --- Stessa applicazione: le risposte confermate della prima valutazione, confidenza alta.
 	before := len(fakeai.Requests(fakeai.ModelDeep))
-	out := man.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusOK)
+	out := man.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "solution"}, http.StatusOK)
 	res, view := obj(out["result"]), obj(out["view"])
 	props := map[string]map[string]any{}
 	for _, p := range list(view["ai_proposals"]) {
 		props[obj(p)["question"].(string)] = obj(p)
 	}
 	h := props["hosting"]
-	if h == nil || h["value"] != "cloud_ue" || h["confidence"] != "high" {
+	if h == nil || h["value"] != "eu_cloud" || h["confidence"] != "high" {
 		t.Fatalf("proposta per hosting: %s", jsonString(view["ai_proposals"]))
 	}
 	src := obj(list(h["sources"])[0])
 	if src["kind"] != "answer" || src["key"] != first || src["question"] != "hosting" {
 		t.Fatalf("fonte della proposta: %v", src)
 	}
-	if props["descrizione"]["value"] != "Nuovo portale clienti" || props["nuove_tecnologie"]["value"] != false || res["proposed"].(float64) < 3 {
+	if props["description"]["value"] != "Nuovo portale clienti" || props["new_technologies"]["value"] != false || res["proposed"].(float64) < 3 {
 		t.Fatalf("proposte della sezione: %s | %v", jsonString(view["ai_proposals"]), res)
 	}
 	reqs := fakeai.Requests(fakeai.ModelDeep)
@@ -184,11 +184,11 @@ func TestAIQuestionnaires(t *testing.T) {
 		t.Fatalf("chiamate nel registro: %d", n)
 	}
 	// Seconda sezione: le API, dalla stessa valutazione conclusa (non le domande ancora nascoste né gli allegati).
-	out = man.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "integrazioni"}, http.StatusOK)
+	out = man.do("POST", "/api/v1/reviews/"+feKey+"/ai-proposals", map[string]any{"section": "integrations"}, http.StatusOK)
 	for _, p := range list(obj(out["view"])["ai_proposals"]) {
 		props[obj(p)["question"].(string)] = obj(p)
 	}
-	if props["nuove_api"]["value"] != true || props["standard_api"] != nil || props["diagramma"] != nil {
+	if props["new_apis"]["value"] != true || props["standard_api"] != nil || props["diagram"] != nil {
 		t.Fatalf("proposte delle integrazioni (niente allegati): %s", jsonString(obj(out["view"])["ai_proposals"]))
 	}
 	// Nulla si salva da sé, e le proposte le vede solo chi le ha chieste.
@@ -198,7 +198,7 @@ func TestAIQuestionnaires(t *testing.T) {
 	}
 
 	// --- Applicazione simile: fonte «similar», confidenza al massimo media.
-	out = man.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusOK)
+	out = man.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "solution"}, http.StatusOK)
 	for _, p := range list(obj(out["view"])["ai_proposals"]) {
 		x := obj(p)
 		if x["value"] == nil {
@@ -214,9 +214,9 @@ func TestAIQuestionnaires(t *testing.T) {
 
 	// --- Un valore non valido e una fonte inventata: «nessuna fonte, da compilare a mano».
 	fakeai.Program("questionnaires", fakeai.Step{Text: `{"answers":[{"question":"hosting","value":"marte","sources":["f1"],"confidence":"high","reason":"x"},` +
-		`{"question":"descrizione","value":"Inventato","sources":["f999"],"confidence":"high","reason":"y"}]}`})
+		`{"question":"description","value":"Inventato","sources":["f999"],"confidence":"high","reason":"y"}]}`})
 	setModel("scenario:questionnaires")
-	out = arch.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusOK)
+	out = arch.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "solution"}, http.StatusOK)
 	for _, p := range list(obj(out["view"])["ai_proposals"]) {
 		if x := obj(p); x["value"] != nil || x["confidence"] != "none" || len(list(x["sources"])) != 0 {
 			t.Fatalf("proposta senza fonte valida: %v", x)
@@ -234,28 +234,28 @@ func TestAIQuestionnaires(t *testing.T) {
 	decide(arch, feKey, []map[string]any{{"id": props["hosting"]["id"], "accept": true}}, http.StatusUnprocessableEntity) // non sua
 	out = decide(man, feKey, []map[string]any{
 		{"id": props["hosting"]["id"], "accept": true},
-		{"id": props["descrizione"]["id"], "accept": true, "value": "Portale clienti, seconda fase"},
-		{"id": props["nuove_tecnologie"]["id"], "accept": false},
+		{"id": props["description"]["id"], "accept": true, "value": "Portale clienti, seconda fase"},
+		{"id": props["new_technologies"]["id"], "accept": false},
 	}, http.StatusOK)
 	ans := obj(obj(out["view"])["answers"])
-	if a := obj(ans["hosting"]); a["source"] != "ai" || a["value"] != "cloud_ue" || obj(a["ai"])["edited"] == true || a["by"] != "dm" {
+	if a := obj(ans["hosting"]); a["source"] != "ai" || a["value"] != "eu_cloud" || obj(a["ai"])["edited"] == true || a["by"] != "dm" {
 		t.Fatalf("risposta accettata: %v", a)
 	}
-	if a := obj(ans["descrizione"]); a["source"] != "ai" || a["value"] != "Portale clienti, seconda fase" || obj(a["ai"])["edited"] != true {
+	if a := obj(ans["description"]); a["source"] != "ai" || a["value"] != "Portale clienti, seconda fase" || obj(a["ai"])["edited"] != true {
 		t.Fatalf("risposta cambiata e accettata: %v", a)
 	}
-	if ans["nuove_tecnologie"] != nil {
-		t.Fatalf("risposta scartata salvata: %v", ans["nuove_tecnologie"])
+	if ans["new_technologies"] != nil {
+		t.Fatalf("risposta scartata salvata: %v", ans["new_technologies"])
 	}
 	left := map[string]bool{}
 	for _, p := range list(obj(out["view"])["ai_proposals"]) {
 		left[obj(p)["question"].(string)] = true
 	}
-	if left["hosting"] || left["descrizione"] || left["nuove_tecnologie"] || !left["nuove_api"] {
+	if left["hosting"] || left["description"] || left["new_technologies"] || !left["new_apis"] {
 		t.Fatalf("proposte rimaste: %v", left)
 	}
 	decide(man, feKey, []map[string]any{{"id": props["hosting"]["id"], "accept": true}}, http.StatusUnprocessableEntity) // già decisa
-	hist := list(man.do("GET", "/api/v1/reviews/"+feKey+"/history?question=descrizione", nil, http.StatusOK)["items"])
+	hist := list(man.do("GET", "/api/v1/reviews/"+feKey+"/history?question=description", nil, http.StatusOK)["items"])
 	if len(hist) != 1 || obj(hist[0])["source"] != "ai" || obj(hist[0])["ai_edited"] != true || obj(hist[0])["by"] != "dm" {
 		t.Fatalf("storia della risposta accettata: %v", hist)
 	}
@@ -266,14 +266,14 @@ func TestAIQuestionnaires(t *testing.T) {
 		t.Fatalf("scarti nel registro: %d", n)
 	}
 	// Una risposta a mano fa decadere la proposta della stessa domanda.
-	v = save(man, feKey, map[string]any{"nuove_api": false}, http.StatusOK)
+	v = save(man, feKey, map[string]any{"new_apis": false}, http.StatusOK)
 	for _, p := range list(v["ai_proposals"]) {
-		if obj(p)["question"] == "nuove_api" {
+		if obj(p)["question"] == "new_apis" {
 			t.Fatalf("proposta rimasta dopo la risposta a mano: %v", p)
 		}
 	}
-	decide(man, feKey, []map[string]any{{"id": props["nuove_api"]["id"], "accept": true}}, http.StatusUnprocessableEntity)
-	if n := count(`select count(*) from questionnaire_ai_proposals where status = 'superseded' and question_key = 'nuove_api'`); n < 1 {
+	decide(man, feKey, []map[string]any{{"id": props["new_apis"]["id"], "accept": true}}, http.StatusUnprocessableEntity)
+	if n := count(`select count(*) from questionnaire_ai_proposals where status = 'superseded' and question_key = 'new_apis'`); n < 1 {
 		t.Fatalf("proposta decaduta: %d", n)
 	}
 
@@ -282,5 +282,5 @@ func TestAIQuestionnaires(t *testing.T) {
 	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["questionnaires"] == true {
 		t.Fatalf("funzione con l'AI spenta: %v", st["features"])
 	}
-	man.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusConflict)
+	man.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "solution"}, http.StatusConflict)
 }

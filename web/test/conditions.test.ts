@@ -21,7 +21,7 @@ test("ogni condizione a righe semplici torna uguale dopo testo → gruppi → te
     "estimate_max: >=10000 estimate_max: <250000",
     "regulatory_deadline: <2027-01-01",
     // «e» dentro «oppure»: prima non si esprimeva con le righe, ora sono due gruppi.
-    "critical_function: sì criticality: alta, critica oppure esposto_internet: sì",
+    "critical_function: sì criticality: high, critical oppure internet_exposed: sì",
     "a: 1 b: 2 oppure c: 3 d: 4 oppure e: assente",
   ]) {
     const g = toGroups(src);
