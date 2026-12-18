@@ -612,10 +612,10 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 func (s *Service) registerPolicyFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.policyFacts)
 	eng.DescribeFacts(architecture.AppType,
-		engine.FactInfo{Key: "aderenza_pipeline", Name: "Aderenza della pipeline alla politica", Kind: "text",
+		engine.FactInfo{Key: "pipeline_adherence", Name: "Aderenza della pipeline alla politica", Kind: "text",
 			Values: []string{StAdherent, StPartial, StOff, StNone}, Example: StAdherent},
-		engine.FactInfo{Key: "controlli_mancanti", Name: "Controlli della politica non rispettati", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "controlli_mancanti_elenco", Name: "Controlli della politica non rispettati (chiavi)", Kind: "text", Example: "secrets"},
+		engine.FactInfo{Key: "missing_controls", Name: "Controlli della politica non rispettati", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "missing_controls_list", Name: "Controlli della politica non rispettati (chiavi)", Kind: "text", Example: "secrets"},
 	)
 }
 
@@ -630,10 +630,10 @@ func (s *Service) policyFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 		return err
 	}
 	ev := evalApp(def, apps[0])
-	f.Set("aderenza_pipeline", ev.Status)
-	f.Set("controlli_mancanti", len(ev.Missing))
+	f.Set("pipeline_adherence", ev.Status)
+	f.Set("missing_controls", len(ev.Missing))
 	if len(ev.Missing) > 0 {
-		f.Set("controlli_mancanti_elenco", toAny(ev.Missing)...)
+		f.Set("missing_controls_list", toAny(ev.Missing)...)
 	}
 	return nil
 }

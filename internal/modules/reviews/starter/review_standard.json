@@ -21,7 +21,7 @@
       {
         "key": "questionario_completo",
         "name": "Questionario completo",
-        "condition": "domande_mancanti: 0",
+        "condition": "missing_questions: 0",
         "message": "mancano risposte obbligatorie nel questionario"
       }
     ],

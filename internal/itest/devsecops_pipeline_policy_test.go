@@ -139,11 +139,11 @@ func TestPipelinePolicy(t *testing.T) {
 	// --- Fatti per le condizioni dei processi.
 	ordKey := apps["Ordini"]["key"].(string)
 	if chk := e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": ordKey,
-		"condition": "aderenza_pipeline: fuori_politica controlli_mancanti: 3 controlli_mancanti_elenco: sast"}, http.StatusOK); chk["result"] != true {
+		"condition": "pipeline_adherence: fuori_politica missing_controls: 3 missing_controls_list: sast"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti dell'applicazione: %v", chk["facts"])
 	}
 	if chk := e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": apps["Catalogo web"]["key"],
-		"condition": "aderenza_pipeline: aderente controlli_mancanti: 0"}, http.StatusOK); chk["result"] != true {
+		"condition": "pipeline_adherence: aderente missing_controls: 0"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti del catalogo web: %v", chk["facts"])
 	}
 

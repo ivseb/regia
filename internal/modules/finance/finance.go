@@ -77,10 +77,10 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 		el.ID).Scan(&budget, &actual); err != nil {
 		return err
 	}
-	f.Set("budget_approvato", float64(budget)/100)
-	f.Set("consuntivo", float64(actual)/100)
+	f.Set("approved_budget", float64(budget)/100)
+	f.Set("actual", float64(actual)/100)
 	if budget > 0 {
-		f.Set("consumo_budget", float64(actual)*100/float64(budget))
+		f.Set("budget_consumption", float64(actual)*100/float64(budget))
 	}
 	return nil
 }

@@ -102,9 +102,9 @@ func starterNuova() ([]byte, error) {
 	}
 	gates, _ := def["gates"].([]any)
 	def["gates"] = append(gates,
-		map[string]any{"key": "descrizione", "name": "Descrizione del bisogno", "condition": "descrizione: presente",
+		map[string]any{"key": "descrizione", "name": "Descrizione del bisogno", "condition": "description: presente",
 			"message": "serve la descrizione del bisogno prima dell'invio"},
-		map[string]any{"key": "unita_richiedente", "name": "Unità richiedente", "condition": "unita: presente",
+		map[string]any{"key": "unita_richiedente", "name": "Unità richiedente", "condition": "unit: presente",
 			"message": "serve l'unità richiedente prima dell'invio"})
 	trs, _ := def["transitions"].([]any)
 	for _, x := range trs {

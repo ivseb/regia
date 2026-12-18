@@ -95,19 +95,19 @@
       {
         "key": "modello",
         "name": "Modello standard valido",
-        "condition": "modello_standard_valido: sì",
+        "condition": "standard_model_valid: sì",
         "message": "il change non segue un modello standard valido"
       },
       {
         "key": "consegna_verifiche",
         "name": "Verifiche complete",
-        "condition": "verifiche_aperte: 0 verifiche_ko: 0",
+        "condition": "open_verifications: 0 failed_verifications: 0",
         "message": "le verifiche dopo il rilascio non sono tutte chiuse o ce n'è una con esito negativo"
       },
       {
         "key": "consegna_esercizio",
         "name": "Responsabile in esercizio",
-        "condition": "ruolo.operations_owner: presente",
+        "condition": "role.operations_owner: presente",
         "message": "indica il responsabile in esercizio che prende in carico il change"
       },
       {

@@ -188,8 +188,8 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 		return admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": cond, "element": ref}, http.StatusOK)["result"] == true
 	}
 	ordKey := apps["ORD"]["key"].(string)
-	if !check("vuln_scadute: 2 vuln_in_scadenza: 1 vuln_eccezioni: 0", ordKey) {
-		t.Fatalf("fatti di ORD: %v", admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "vuln_scadute: 2", "element": ordKey}, http.StatusOK)["facts"])
+	if !check("vuln_overdue: 2 vuln_due_soon: 1 vuln_exceptions: 0", ordKey) {
+		t.Fatalf("fatti di ORD: %v", admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "vuln_overdue: 2", "element": ordKey}, http.StatusOK)["facts"])
 	}
 
 	// --- Cruscotto di un tenant senza vulnerabilità (pilota Home lab): elenchi vuoti, mai null,
@@ -398,7 +398,7 @@ func TestDevsecopsVulnerabilita(t *testing.T) {
 	if w := byCVE(admin, "CVE-2026-31010"); w["stage"] != "exception" || w["exception_status"] != "approved" || w["exception_until"] != until {
 		t.Fatalf("eccezione approvata: %s", jsonString(w))
 	}
-	if !check("vuln_eccezioni: 1 vuln_scadute: 0", apps["WEB"]["key"].(string)) {
+	if !check("vuln_exceptions: 1 vuln_overdue: 0", apps["WEB"]["key"].(string)) {
 		t.Fatalf("fatti dopo l'eccezione")
 	}
 	if n := len(list(admin.do("GET", V+"/exceptions?status=approved", nil, http.StatusOK)["items"])); n != 1 {

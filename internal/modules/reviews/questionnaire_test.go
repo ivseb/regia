@@ -37,7 +37,7 @@ func TestEvaluate(t *testing.T) {
 			{Key: "esposto", Label: "Esposto?", Type: QYesNo, Required: true},
 			{Key: "auth", Label: "Autenticazione", Type: QSingle, Required: true, VisibleWhen: "esposto: sì",
 				Options: []Option{{Value: "sso", Label: "SSO"}, {Value: "locale", Label: "Locale"}}},
-			{Key: "crit", Label: "Criticità", Type: QSingle, Prefill: "criticita",
+			{Key: "crit", Label: "Criticità", Type: QSingle, Prefill: "criticality",
 				Options: []Option{{Value: "bassa", Label: "Bassa"}, {Value: "alta", Label: "Alta"}}},
 		}},
 		{Key: "b", Title: "B", VisibleWhen: "auth: locale", Questions: []Question{
@@ -46,14 +46,14 @@ func TestEvaluate(t *testing.T) {
 	}, Derivations: []Derivation{
 		{Key: "waf", When: "esposto: sì", Text: "WAF"},
 		{Key: "mfa", When: "mfa: no", Text: "MFA"},
-		{Key: "critica", When: "criticita: alta esposto: sì", Text: "Pentest"},
+		{Key: "critica", When: "criticality: alta esposto: sì", Text: "Pentest"},
 	}}
 	if ps := d.Validate(); len(ps) != 0 {
 		t.Fatalf("problemi: %v", ps)
 	}
 	facts := engine.Facts{}
-	facts.Set("criticita", "high", "alta")
-	if v := d.Sections[0].Questions[2].prefill(facts["criticita"]); v != "alta" {
+	facts.Set("criticality", "high", "alta")
+	if v := d.Sections[0].Questions[2].prefill(facts["criticality"]); v != "alta" {
 		t.Fatalf("precompilazione: %v", v)
 	}
 	ev := Evaluate(d, facts, map[string]any{})

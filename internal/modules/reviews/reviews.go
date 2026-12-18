@@ -89,7 +89,7 @@ func Register(eng *engine.Service) *Service {
 			{Key: "ref", Name: "Tipo di valutazione (chiave)", Kind: "text", Required: true,
 				Help: "La chiave del tipo, da Configurazione → Valutazioni → Tipi (es. security_review)."},
 			{Key: "when", Name: "Solo per gli impatti o i work package con", Kind: "text",
-				Help: "Condizione sui fatti di ciascun impatto o work package, per i tipi con ambito impatto o work package (es. criticita: alta, critica)."},
+				Help: "Condizione sui fatti di ciascun impatto o work package, per i tipi con ambito impatto o work package (es. criticality: alta, critica)."},
 		}})
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionSync, Name: "Allinea le valutazioni del nuovo impatto",
 		Description: "Su un impatto creato dopo l'apertura delle valutazioni, applica le regole «apri una valutazione» della fase della richiesta.",
@@ -391,17 +391,17 @@ func (s *Service) counts(ctx context.Context, tx pgx.Tx, col, id string, f engin
 	if err := tx.QueryRow(ctx, q, id, s.today()).Scan(&total, &open, &mandatoryOpen, &negative, &late, &prescriptions, &teams); err != nil {
 		return err
 	}
-	f.Set("valutazioni", total)
-	f.Set("valutazioni_aperte", open)
-	f.Set("valutazioni_obbligatorie_aperte", mandatoryOpen)
-	f.Set("valutazioni_non_favorevoli", negative)
-	f.Set("valutazioni_in_ritardo", late)
-	f.Set("prescrizioni", prescriptions)
+	f.Set("assessments", total)
+	f.Set("open_assessments", open)
+	f.Set("open_mandatory_assessments", mandatoryOpen)
+	f.Set("unfavorable_assessments", negative)
+	f.Set("late_assessments", late)
+	f.Set("directives", prescriptions)
 	vals := make([]any, len(teams))
 	for i, t := range teams {
 		vals[i] = t
 	}
-	f.Set("team_valutatori", vals...)
+	f.Set("reviewer_teams", vals...)
 	return nil
 }
 
@@ -436,10 +436,10 @@ func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		Scan(&projOpen, &projNeg, &wpOpen, &wpNeg); err != nil {
 		return err
 	}
-	f.Set("valutazioni_progetto_obbligatorie_aperte", projOpen)
-	f.Set("valutazioni_progetto_non_favorevoli", projNeg)
-	f.Set("valutazioni_work_package_obbligatorie_aperte", wpOpen)
-	f.Set("valutazioni_work_package_non_favorevoli", wpNeg)
+	f.Set("open_mandatory_project_assessments", projOpen)
+	f.Set("unfavorable_project_assessments", projNeg)
+	f.Set("open_mandatory_work_package_assessments", wpOpen)
+	f.Set("unfavorable_work_package_assessments", wpNeg)
 	return s.revisitFacts(ctx, tx, "project_id", el.ID, f)
 }
 
@@ -465,14 +465,14 @@ func (s *Service) workPackageFacts(ctx context.Context, tx pgx.Tx, el *engine.El
 	if err != nil {
 		return err
 	}
-	f.Set("applicazione", app)
+	f.Set("application", app)
 	if crit != nil {
-		f.Set("criticita", *crit, critNames[*crit])
+		f.Set("criticality", *crit, critNames[*crit])
 	}
 	if critical != nil {
-		f.Set("funzione_critica", *critical)
+		f.Set("critical_function", *critical)
 	}
-	f.Set("classificazione_dati", class)
+	f.Set("data_classification", class)
 	return nil
 }
 
@@ -495,29 +495,29 @@ func (s *Service) reviewFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err != nil {
 		return err
 	}
-	f.Set("stadio", r.Stage)
-	f.Set("ambito", r.Scope)
-	f.Set("obbligatoria", r.Mandatory)
+	f.Set("stage", r.Stage)
+	f.Set("scope", r.Scope)
+	f.Set("mandatory", r.Mandatory)
 	f.Set("team", r.Team)
-	f.Set("tipo_valutazione", r.TypeKey, r.TypeName)
+	f.Set("assessment_type", r.TypeKey, r.TypeName)
 	if r.Outcome != nil {
-		f.Set("esito", *r.Outcome, deref(r.OutcomeLabel))
+		f.Set("outcome", *r.Outcome, deref(r.OutcomeLabel))
 	}
 	if r.DueOn != nil {
-		f.Set("scadenza", *r.DueOn)
-		f.Set("giorni_ritardo", orgCal(ctx, tx).Late(*r.DueOn, s.today()))
+		f.Set("due_date", *r.DueOn)
+		f.Set("days_late", orgCal(ctx, tx).Late(*r.DueOn, s.today()))
 	}
 	ev, _, err := s.evaluate(ctx, tx, r)
 	if err != nil {
 		return err
 	}
-	f.Set("domande_mancanti", len(ev.Missing))
-	f.Set("domande_obbligatorie", ev.Required)
+	f.Set("missing_questions", len(ev.Missing))
+	f.Set("mandatory_questions", ev.Required)
 	var accepted int
 	if err := tx.QueryRow(ctx, "select count(*)::int from review_prescriptions where review_id = $1 and status = 'accepted'", el.ID).Scan(&accepted); err != nil {
 		return err
 	}
-	f.Set("prescrizioni", accepted)
+	f.Set("directives", accepted)
 	return nil
 }
 

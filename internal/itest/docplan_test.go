@@ -113,7 +113,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if links := page["links"].([]any); len(links) != 1 || links[0].(map[string]any)["key"] != pk {
 		t.Fatalf("la pagina documenta il progetto: %v", page["links"])
 	}
-	if !cond("documenti_richiesti_non_approvati: 1") || !cond("documenti_richiesti: 1") {
+	if !cond("unapproved_required_documents: 1") || !cond("required_documents: 1") {
 		t.Fatal("il fatto «documenti non approvati» vale 1")
 	}
 
@@ -178,7 +178,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if s := items()["analisi"]["status"]; s != "accepted" {
 		t.Fatalf("approvata la pagina il deliverable è accettato: %v (decisi %d, pagina %v)", s, decided, admin.do("GET", "/api/v1/kb/pages/"+pageKey, nil, http.StatusOK)["page"])
 	}
-	if !cond("documenti_richiesti_non_approvati: 0") {
+	if !cond("unapproved_required_documents: 0") {
 		t.Fatal("approvato il documento il fatto scende a 0")
 	}
 	admin.do("POST", "/api/v1/plan-phases/"+analisiPhase+"/gate", nil, http.StatusUnprocessableEntity) // già in approvazione dal giro «avviso»
@@ -190,7 +190,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if c == nil || c["has_approver"] != false || c["status"] != "pending" || len(it) != 2 {
 		t.Fatalf("un progetto grande riceve anche la chiusura formale, senza approvatore: %v", it)
 	}
-	if !cond("documenti_richiesti_non_approvati: 1") {
+	if !cond("unapproved_required_documents: 1") {
 		t.Fatal("il documento senza approvatore conta come mancante finché non è completato")
 	}
 	delID := c["id"].(string)
@@ -216,7 +216,7 @@ func TestPianoDocumentale(t *testing.T) {
 	}
 	req.do("PUT", "/api/v1/kb/pages/"+c["page_key"].(string), map[string]any{"body": "Chiusura: tutto consegnato e accettato.", "note": "Testo", "base_version": cpage["version"]}, http.StatusOK)
 	req.do("POST", "/api/v1/deliverables/"+delID+"/complete", nil, http.StatusOK)
-	if items()["chiusura"]["status"] != "accepted" || !cond("documenti_richiesti_non_approvati: 0") {
+	if items()["chiusura"]["status"] != "accepted" || !cond("unapproved_required_documents: 0") {
 		t.Fatal("completato dall'autore il documento è a posto")
 	}
 

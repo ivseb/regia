@@ -15,8 +15,8 @@
     ],
     "initial": "Bozza",
     "gates": [
-      {"key": "revisori", "name": "Revisori indicati", "condition": "ruolo.doc_reviewer: presente", "message": "indica almeno un revisore del documento"},
-      {"key": "approvatori", "name": "Approvatori indicati", "condition": "ruolo.doc_approver: presente", "message": "indica almeno un approvatore del documento"}
+      {"key": "revisori", "name": "Revisori indicati", "condition": "role.doc_reviewer: presente", "message": "indica almeno un revisore del documento"},
+      {"key": "approvatori", "name": "Approvatori indicati", "condition": "role.doc_approver: presente", "message": "indica almeno un approvatore del documento"}
     ],
     "transitions": [
       {"from": ["Bozza"], "to": "In revisione", "label": "Invia in revisione", "gates": ["revisori", "approvatori"], "approval": "kb_document"},

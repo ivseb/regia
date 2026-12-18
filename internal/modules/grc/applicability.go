@@ -18,7 +18,7 @@ import (
 //     tenant; un controllo vale ovunque;
 //   - le regole (grc_applicability_rules) applicano un insieme di requisiti o di controlli
 //     ai perimetri i cui fatti soddisfano la condizione, nel linguaggio delle condizioni dei
-//     processi (es. "funzione_critica: sì"); un requisito citato da una regola attiva vale
+//     processi (es. "critical_function: sì"); un requisito citato da una regola attiva vale
 //     solo dove la regola lo porta;
 //   - le decisioni a mano (rule_key null) prevalgono sulle regole: "applicabile",
 //     "non applicabile" con motivazione, "da valutare".
@@ -112,9 +112,9 @@ func (s *Service) scopesOf(ctx context.Context, tx pgx.Tx, kind string, st *Sett
 		var sc Scope
 		if _, err := pgx.ForEachRow(rows, []any{&sc.ID, &sc.Key, &sc.Name}, func() error {
 			f := engine.Facts{}
-			f.Set("nome", sc.Name)
-			f.Set("codice", sc.Key)
-			f.Set("tipo", "entità legale")
+			f.Set("name", sc.Name)
+			f.Set("code", sc.Key)
+			f.Set("type", "entità legale")
 			out = append(out, scopedFacts{Scope{Kind: kind, ID: sc.ID, Key: sc.Key, Name: sc.Name}, f})
 			return nil
 		}); err != nil {

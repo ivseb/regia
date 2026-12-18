@@ -15,8 +15,8 @@
     ],
     "initial": "Pianificato",
     "gates": [
-      {"key": "date", "name": "Date dello sprint", "condition": "inizio: presente fine: presente", "message": "servono la data di inizio e la data di fine"},
-      {"key": "uno_attivo", "name": "Un solo sprint attivo", "condition": "-sprint_attivi: >0", "message": "nello spazio c'è già uno sprint attivo: chiudilo prima"}
+      {"key": "date", "name": "Date dello sprint", "condition": "start: presente end: presente", "message": "servono la data di inizio e la data di fine"},
+      {"key": "uno_attivo", "name": "Un solo sprint attivo", "condition": "-active_sprints: >0", "message": "nello spazio c'è già uno sprint attivo: chiudilo prima"}
     ],
     "transitions": [
       {"from": ["Pianificato"], "to": "Attivo", "label": "Avvia lo sprint", "gates": ["date", "uno_attivo"]},

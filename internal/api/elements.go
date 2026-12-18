@@ -281,7 +281,7 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 				}
 				// La stima che il processo chiede per una fase già raggiunta si cambia, non si svuota: la scheda lo dice prima.
 				if out.Impact != nil && out.Impact.EffortDays != nil {
-					n, err := s.eng.ClearNeedOf(ctx, tx, el, "giornate", "Stima in giornate", "giornate")
+					n, err := s.eng.ClearNeedOf(ctx, tx, el, "person_days", "Stima in giornate", "person_days")
 					if err != nil {
 						return err
 					}

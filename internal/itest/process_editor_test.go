@@ -124,17 +124,17 @@ func TestProcessEditorMeta(t *testing.T) {
 		t.Fatalf("politica dell'approvazione: %v", m["policies"])
 	}
 	f := facts(m)
-	for key, src := range map[string]string{"stato": "base", "tipo": "base", "stima_max": "modulo", "impatti_da_stimare": "modulo",
-		"ruolo.sponsor": "ruolo"} {
+	for key, src := range map[string]string{"state": "base", "type": "base", "estimate_max": "modulo", "impacts_to_estimate": "modulo",
+		"role.sponsor": "ruolo"} {
 		if f[key] == nil || f[key]["source"] != src {
 			t.Fatalf("fatto %s (%s): %v", key, src, f[key])
 		}
 	}
-	if f["stima_max"]["kind"] != "number" || f["ruolo.sponsor"]["kind"] != "presence" || f["obbligatoria"]["kind"] != "bool" {
-		t.Fatalf("tipi dei fatti: %v %v %v", f["stima_max"], f["ruolo.sponsor"], f["obbligatoria"])
+	if f["estimate_max"]["kind"] != "number" || f["role.sponsor"]["kind"] != "presence" || f["mandatory"]["kind"] != "bool" {
+		t.Fatalf("tipi dei fatti: %v %v %v", f["estimate_max"], f["role.sponsor"], f["mandatory"])
 	}
-	if !strings.Contains(strings.Join(values(f["stato"]), ","), "Approvazione") {
-		t.Fatalf("fasi suggerite: %v", f["stato"])
+	if !strings.Contains(strings.Join(values(f["state"]), ","), "Approvazione") {
+		t.Fatalf("fasi suggerite: %v", f["state"])
 	}
 	if !strings.Contains(strings.Join(values(f["driver"]), ","), "normativo") {
 		t.Fatalf("driver suggeriti: %v", f["driver"])
@@ -162,7 +162,7 @@ func TestProcessEditorMeta(t *testing.T) {
 	// I ruoli che nessun elemento del tipo usa sono «avanzati» (fuori dal menu base); quelli in uso no.
 	var inUse, outOfContext int
 	for k, fact := range f {
-		if strings.HasPrefix(k, "ruolo.") {
+		if strings.HasPrefix(k, "role.") {
 			if adv, _ := fact["advanced"].(bool); adv {
 				outOfContext++
 			} else {
@@ -173,11 +173,11 @@ func TestProcessEditorMeta(t *testing.T) {
 	if inUse == 0 || outOfContext == 0 {
 		t.Fatalf("ruoli in uso %d, fuori contesto %d: attesi entrambi", inUse, outOfContext)
 	}
-	if f["stima_max"]["example"] != "120000" || !strings.Contains(f["driver"]["example"].(string), "normativo") {
-		t.Fatalf("esempi: %v %v", f["stima_max"], f["driver"])
+	if f["estimate_max"]["example"] != "120000" || !strings.Contains(f["driver"]["example"].(string), "normativo") {
+		t.Fatalf("esempi: %v %v", f["estimate_max"], f["driver"])
 	}
-	if f["ruolo.demand_manager"]["source"] != "ruolo" {
-		t.Fatalf("ruolo assegnato dalla regola: %v", f["ruolo.demand_manager"])
+	if f["role.demand_manager"]["source"] != "ruolo" {
+		t.Fatalf("ruolo assegnato dalla regola: %v", f["role.demand_manager"])
 	}
 
 	// Catalogo: tipi con il numero di processi e pacchetti di partenza dei moduli.
@@ -243,7 +243,7 @@ func TestProcessEditorMeta(t *testing.T) {
 	if catchAll["priority"].(float64) <= 100 || catchAll["warnings"] != nil {
 		t.Fatalf("senza condizione il processo nuovo va dopo lo standard: %v %v", catchAll["priority"], catchAll["warnings"])
 	}
-	special := conf.do("POST", "/api/v1/processes", map[string]any{"key": "urgente", "name": "Urgente", "type": "business_request", "applies_when": "stima_max: >1000"}, http.StatusCreated)
+	special := conf.do("POST", "/api/v1/processes", map[string]any{"key": "urgente", "name": "Urgente", "type": "business_request", "applies_when": "estimate_max: >1000"}, http.StatusCreated)
 	if special["priority"].(float64) >= 100 {
 		t.Fatalf("con una condizione il processo nuovo passa davanti allo standard: %v", special["priority"])
 	}

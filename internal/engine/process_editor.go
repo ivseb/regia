@@ -366,10 +366,10 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	if err != nil {
 		return nil, "", err
 	}
-	add(FactInfo{Key: "tipo", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Name}, Source: "base"})
-	add(FactInfo{Key: "stato", Name: "Fase attuale", Kind: "text", Values: phases, Source: "base"})
-	add(FactInfo{Key: "categoria", Name: "Categoria della fase", Kind: "text", Values: cats, Source: "base"})
-	add(FactInfo{Key: "spazio", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})
+	add(FactInfo{Key: "type", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Name}, Source: "base"})
+	add(FactInfo{Key: "state", Name: "Fase attuale", Kind: "text", Values: phases, Source: "base"})
+	add(FactInfo{Key: "category", Name: "Categoria della fase", Kind: "text", Values: cats, Source: "base"})
+	add(FactInfo{Key: "space", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})
 
 	s.editor.mu.RLock()
 	described := slices.Clone(s.editor.facts[t.Key])
@@ -427,7 +427,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		if byName[strings.ToLower(r.Name)] > 1 {
 			name += " (" + r.Key + ")"
 		}
-		add(FactInfo{Key: "ruolo." + r.Key, Name: name, Kind: "presence", Source: "ruolo", Advanced: len(used) > 0 && !used[r.Key]})
+		add(FactInfo{Key: "role." + r.Key, Name: name, Kind: "presence", Source: "ruolo", Advanced: len(used) > 0 && !used[r.Key]})
 	}
 
 	// Esempi da un elemento del tipo: il più recente che chi configura può leggere.
@@ -461,7 +461,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		if len(vals) == 0 {
 			continue
 		}
-		if strings.HasPrefix(k, "ruolo.") {
+		if strings.HasPrefix(k, "role.") {
 			continue // i ruoli sono già elencati sopra, con il loro nome
 		}
 		f := FactInfo{Key: k, Name: factLabel(k), Kind: valueKind(vals[0]), Example: exampleOf(vals), Source: "elemento"}
@@ -474,7 +474,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 }
 
 // factLabel dà un nome leggibile a un fatto che nessun modulo ha descritto: la chiave senza
-// trattini bassi, con la prima lettera maiuscola («figli_aperti» diventa «Figli aperti»).
+// trattini bassi, con la prima lettera maiuscola («open_children» diventa «Figli aperti»).
 func factLabel(key string) string {
 	t := strings.ReplaceAll(key, "_", " ")
 	if t == "" {

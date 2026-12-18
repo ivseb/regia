@@ -304,8 +304,8 @@ func TestWorkManagement(t *testing.T) {
 		actual[len(actual)-1].(map[string]any)["value"].(float64) != 7 || len(bd["ideal"].([]any)) != 2 {
 		t.Fatalf("burndown: %v", bd)
 	}
-	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "avanzamento: >=33", "element": reqKey}, http.StatusOK)
-	if chk["result"] != true || chk["facts"].(map[string]any)["avanzamento"].([]any)[0].(float64) != 33.3 {
+	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "progress: >=33", "element": reqKey}, http.StatusOK)
+	if chk["result"] != true || chk["facts"].(map[string]any)["progress"].([]any)[0].(float64) != 33.3 {
 		t.Fatalf("avanzamento della richiesta: %v", chk)
 	}
 	if p := admin.do("GET", "/api/v1/work/elements/"+impKey+"/delivery", nil, http.StatusOK)["progress"].(map[string]any); p["done"].(float64) != 1 || p["total"].(float64) != 3 {

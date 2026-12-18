@@ -15,7 +15,7 @@ import (
 // Ratifica in seduta delle decisioni prese fuori seduta. Un organo con ratify_offsession vede tornare alla
 // seduta successiva i passi di approvazione che ha deciso fuori seduta (da un suo membro, per esempio la presidente
 // con l'urgenza): la seduta li ratifica o no. La non ratifica non annulla nulla da sola: lascia un'attività, una
-// notifica al richiedente e il fatto «ratifica_negata» sull'elemento, e propone di rivedere la deroga.
+// notifica al richiedente e il fatto «ratification_denied» sull'elemento, e propone di rivedere la deroga.
 //
 // Qui sta il modello (cosa c'è da ratificare, come si registra la ratifica); il punto in agenda e l'esito della
 // seduta li collega il composer dell'agenda (agenda.go) con OffSessionToRatify e RecordRatification.
@@ -103,7 +103,7 @@ func OffSessionToRatify(ctx context.Context, tx pgx.Tx, bodyID string) ([]Ratify
 
 // RecordRatification registra l'esito della ratifica di un elemento in una seduta: segna i passi decisi fuori
 // seduta dall'organo della seduta, scrive un'attività sull'elemento, avvisa chi aveva chiesto e scrive l'audit.
-// «Non ratificata» non annulla nulla: lascia il fatto ratifica_negata (che le regole possono leggere) e una
+// «Non ratificata» non annulla nulla: lascia il fatto ratification_denied (che le regole possono leggere) e una
 // notifica che propone di rivedere la deroga. È idempotente: se non c'è più nulla da ratificare non fa nulla.
 func RecordRatification(ctx context.Context, tx pgx.Tx, actor engine.Actor, meetingID, elementID, outcome, note string) error {
 	if outcome != Ratified && outcome != NotRatified {

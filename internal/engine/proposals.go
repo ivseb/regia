@@ -83,7 +83,7 @@ var processPatches = []processPatch{
 	{key: ProposalResumeBack, process: "project_standard", phases: []string{"Sospeso"}, from: "Sospeso", label: "Riprendi il lavoro", kind: "back"},
 	{key: ProposalConfirmStart, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione", kind: "confirm"},
 	{key: ProposalStartNoBudget, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione",
-		kind: "gate", gate: "budget_avvio", oldCond: "budget_approvato: >0"},
+		kind: "gate", gate: "budget_avvio", oldCond: "approved_budget: >0"},
 	{key: ProposalReopenInc, process: "incident_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri l'incidente", kind: "add"},
 	{key: ProposalCancelInc, process: "incident_standard", phases: []string{"In gestione"}, adminOnly: true, from: "In gestione", label: "Annulla", kind: "extend"},
 	{key: ProposalReopenSprint, process: "sprint_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri lo sprint", kind: "add"},

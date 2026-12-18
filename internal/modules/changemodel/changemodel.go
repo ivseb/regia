@@ -54,11 +54,11 @@ func Register(eng *engine.Service, ap *approval.Service, gov *governance.Service
 	s := &Service{eng: eng, ap: ap, gov: gov, Now: time.Now}
 	eng.Facts(TypeKey, s.modelFacts)
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "condizione", Name: "Condizione del modello", Kind: "presence"},
-		engine.FactInfo{Key: "scadenza", Name: "Scadenza del modello", Kind: "date", Example: "2027-12-31"},
-		engine.FactInfo{Key: "scaduto", Name: "Modello scaduto", Kind: "bool", Values: []string{"sì", "no"}},
-		engine.FactInfo{Key: "campione", Name: "Percentuale a campione", Kind: "number", Example: "10"},
-		engine.FactInfo{Key: "revoca_proposta", Name: "Revoca proposta", Kind: "bool", Values: []string{"sì", "no"}},
+		engine.FactInfo{Key: "condition", Name: "Condizione del modello", Kind: "presence"},
+		engine.FactInfo{Key: "due_date", Name: "Scadenza del modello", Kind: "date", Example: "2027-12-31"},
+		engine.FactInfo{Key: "overdue", Name: "Modello scaduto", Kind: "bool", Values: []string{"sì", "no"}},
+		engine.FactInfo{Key: "sample", Name: "Percentuale a campione", Kind: "number", Example: "10"},
+		engine.FactInfo{Key: "revocation_proposed", Name: "Revoca proposta", Kind: "bool", Values: []string{"sì", "no"}},
 	)
 	if ap != nil {
 		ap.SeparateRequester(ApprovalSubject)
@@ -97,14 +97,14 @@ func (s *Service) modelFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 		return err
 	}
 	if strings.TrimSpace(d.Condition) != "" {
-		f.Set("condizione", d.Condition)
+		f.Set("condition", d.Condition)
 	}
 	if d.ValidUntil != nil {
-		f.Set("scadenza", *d.ValidUntil)
-		f.Set("scaduto", *d.ValidUntil < s.now().Format(time.DateOnly))
+		f.Set("due_date", *d.ValidUntil)
+		f.Set("overdue", *d.ValidUntil < s.now().Format(time.DateOnly))
 	}
-	f.Set("campione", float64(d.SampleRate))
-	f.Set("revoca_proposta", d.RevokeProposedAt != nil)
+	f.Set("sample", float64(d.SampleRate))
+	f.Set("revocation_proposed", d.RevokeProposedAt != nil)
 	return nil
 }
 

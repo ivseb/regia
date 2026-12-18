@@ -316,32 +316,32 @@ func TestArchitetturaEnterprise(t *testing.T) {
 	}
 	keyOf := func(code string) string { return e.apps[code]["key"].(string) }
 	// D: ne dipendono C, B, A e F (applicazioni), direttamente C e F.
-	if !check(`dipendenti: 4 dipendenti_diretti: 2`, keyOf("D")) {
-		t.Fatalf("fatti di D: %v", e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "dipendenti: 4", "element": keyOf("D")}, http.StatusOK)["facts"])
+	if !check(`dependents: 4 direct_dependents: 2`, keyOf("D")) {
+		t.Fatalf("fatti di D: %v", e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "dependents: 4", "element": keyOf("D")}, http.StatusOK)["facts"])
 	}
 	for cond, want := range map[string]bool{
 		`capability: Bonifici`:           true,
 		`capability: CAP-PAY`:            true, // la capability che contiene quella supportata
 		`capability: "Gestione clienti"`: false,
-		`dipende_da: B`:                  true,
-		`dipende_da: "Motore antifrode"`: true,
+		`depends_on: B`:                  true,
+		`depends_on: "Motore antifrode"`: true,
 		`time: investire`:                true,
 		`time: tolerate`:                 false,
-		`fine_supporto_giorni: <60`:      true,
-		`dipendenti: 0`:                  true, // da A dipendono solo capability e asset
+		`end_of_support_days: <60`:       true,
+		`dependents: 0`:                  true, // da A dipendono solo capability e asset
 	} {
 		if got := check(cond, keyOf("A")); got != want {
 			t.Fatalf("condizione %q su A: %v, attesa %v (fatti %v)", cond, got, want,
 				e.admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": cond, "element": keyOf("A")}, http.StatusOK)["facts"])
 		}
 	}
-	if !check(`dipende_da: "Core conti" time: migrare -fine_supporto_giorni: presente`, keyOf("B")) {
+	if !check(`depends_on: "Core conti" time: migrare -end_of_support_days: presente`, keyOf("B")) {
 		t.Fatal("fatti di B")
 	}
 	// Un impatto su D (molti dipendenti) e la richiesta che lo contiene.
 	br := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo canale di onboarding"}, http.StatusCreated)
 	imp := e.dm.do("POST", "/api/v1/demand/requests/"+br["key"].(string)+"/impacts", map[string]any{"application_id": e.id("D"), "change_kind": "change"}, http.StatusCreated)
-	if !check(`dipendenti: >=4 capability: "Gestione clienti"`, imp["key"].(string)) || !check(`dipendenti_max: 4`, br["key"].(string)) {
+	if !check(`dependents: >=4 capability: "Gestione clienti"`, imp["key"].(string)) || !check(`max_dependents: 4`, br["key"].(string)) {
 		t.Fatal("fatti dell'impatto e della richiesta")
 	}
 

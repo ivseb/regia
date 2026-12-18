@@ -35,7 +35,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(RequestType, s.requestFacts)
 	eng.Facts(ImpactType, s.impactFacts)
 	eng.Facts(AppType, s.appFacts)
-	eng.PreviewLoader(AppType, []string{"codice", "criticita", "funzione_critica", "classificazione_dati", "hosting", "team", "asset"}, s.appPreview)
+	eng.PreviewLoader(AppType, []string{"code", "criticality", "critical_function", "data_classification", "hosting", "team", "asset"}, s.appPreview)
 	eng.Action(ActionCreateImpact, s.actionCreateImpact, s.checkCreateImpact)
 	eng.OnTransition(s.impactWithdrawn) // un'area toccata non si annulla a mano quando la richiesta è ferma (impacts.go)
 	registerImpactAction(eng)
@@ -496,7 +496,7 @@ func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine
 			return nil, err
 		}
 		var changed []string
-		for _, k := range []string{"criticita", "classificazione_dati", "hosting", "funzione_critica"} {
+		for _, k := range []string{"criticality", "data_classification", "hosting", "critical_function"} {
 			if fmt.Sprint(beforeFacts[k]) != fmt.Sprint(afterFacts[k]) {
 				changed = append(changed, k)
 			}
@@ -740,30 +740,30 @@ func describeFacts(eng *engine.Service) {
 	crit := []string{"bassa", "media", "alta", "critica"}
 	eng.DescribeFacts(RequestType,
 		engine.FactInfo{Key: "asset", Name: "Asset citati", Kind: "text"},
-		engine.FactInfo{Key: "applicazioni", Name: "Applicazioni impattate", Kind: "text"},
+		engine.FactInfo{Key: "applications", Name: "Applicazioni impattate", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team coinvolti", Kind: "text"},
-		engine.FactInfo{Key: "classificazione_dati", Name: "Classificazione dei dati", Kind: "text"},
-		engine.FactInfo{Key: "criticita_max", Name: "Criticità massima delle applicazioni", Kind: "text", Values: crit},
-		engine.FactInfo{Key: "funzione_critica", Name: "Tocca una funzione critica (DORA)", Kind: "bool"},
-		engine.FactInfo{Key: "impatti", Name: "Impatti sulle applicazioni", Kind: "number", Example: "3"},
-		engine.FactInfo{Key: "impatti_da_stimare", Name: "Impatti ancora da stimare", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text"},
+		engine.FactInfo{Key: "max_criticality", Name: "Criticità massima delle applicazioni", Kind: "text", Values: crit},
+		engine.FactInfo{Key: "critical_function", Name: "Tocca una funzione critica (DORA)", Kind: "bool"},
+		engine.FactInfo{Key: "impacts", Name: "Impatti sulle applicazioni", Kind: "number", Example: "3"},
+		engine.FactInfo{Key: "impacts_to_estimate", Name: "Impatti ancora da stimare", Kind: "number", Example: "0"},
 	)
 	eng.DescribeFacts(ImpactType,
-		engine.FactInfo{Key: "applicazione", Name: "Applicazione", Kind: "text"},
+		engine.FactInfo{Key: "application", Name: "Applicazione", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},
 		engine.FactInfo{Key: "tipo_intervento", Name: "Tipo di intervento", Kind: "text",
 			Values: []string{"nuova componente", "modifica", "configurazione", "dismissione", "nessun intervento"}},
-		engine.FactInfo{Key: "giornate", Name: "Giornate stimate", Kind: "number"},
-		engine.FactInfo{Key: "costo", Name: "Costo (euro)", Kind: "number"},
-		engine.FactInfo{Key: "criticita", Name: "Criticità dell'applicazione", Kind: "text", Values: crit},
-		engine.FactInfo{Key: "funzione_critica", Name: "Funzione critica (DORA)", Kind: "bool"},
-		engine.FactInfo{Key: "richiesta", Name: "Richiesta", Kind: "text"},
+		engine.FactInfo{Key: "person_days", Name: "Giornate stimate", Kind: "number"},
+		engine.FactInfo{Key: "cost", Name: "Costo (euro)", Kind: "number"},
+		engine.FactInfo{Key: "criticality", Name: "Criticità dell'applicazione", Kind: "text", Values: crit},
+		engine.FactInfo{Key: "critical_function", Name: "Funzione critica (DORA)", Kind: "bool"},
+		engine.FactInfo{Key: "request", Name: "Richiesta", Kind: "text"},
 	)
 	eng.DescribeFacts(AppType,
-		engine.FactInfo{Key: "codice", Name: "Codice", Kind: "text"},
-		engine.FactInfo{Key: "criticita", Name: "Criticità", Kind: "text", Values: crit},
-		engine.FactInfo{Key: "funzione_critica", Name: "Funzione critica (DORA)", Kind: "bool"},
-		engine.FactInfo{Key: "classificazione_dati", Name: "Classificazione dei dati", Kind: "text"},
+		engine.FactInfo{Key: "code", Name: "Codice", Kind: "text"},
+		engine.FactInfo{Key: "criticality", Name: "Criticità", Kind: "text", Values: crit},
+		engine.FactInfo{Key: "critical_function", Name: "Funzione critica (DORA)", Kind: "bool"},
+		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text"},
 		engine.FactInfo{Key: "hosting", Name: "Hosting", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},
 		engine.FactInfo{Key: "asset", Name: "Asset", Kind: "text"},

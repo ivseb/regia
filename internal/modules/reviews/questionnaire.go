@@ -71,7 +71,7 @@ type Question struct {
 	Help     string `json:"help,omitempty"`
 	// VisibleWhen: condizione sulle risposte precedenti e sui fatti dell'elemento.
 	VisibleWhen string `json:"visible_when,omitempty"`
-	// Prefill: fatto dell'elemento da cui si precompila la risposta (es. classificazione_dati).
+	// Prefill: fatto dell'elemento da cui si precompila la risposta (es. data_classification).
 	Prefill string `json:"prefill,omitempty"`
 	// Dossier: dato del dossier a cui la domanda è legata (dossier.go): un campo del progetto o del
 	// work package (la chiave del campo), oppure un dato dell'applicazione in sola lettura
@@ -96,7 +96,7 @@ type Question struct {
 	NoScore  *float64 `json:"no_score,omitempty"`
 }
 
-// Option è una scelta. Value è ciò che usano le condizioni (es. "classificazione_dati: personali").
+// Option è una scelta. Value è ciò che usano le condizioni (es. "data_classification: personali").
 type Option struct {
 	Value string   `json:"value"`
 	Label string   `json:"label"`

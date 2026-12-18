@@ -12,7 +12,7 @@ import (
 // svuotare (clear) e, prima di farlo, chiedono qui se ha senso.
 //
 // Non ha senso quando il processo dell'elemento chiede quel dato per una fase che l'elemento ha già
-// raggiunto: un gate che blocca, la cui condizione cita il fatto («stima_max: presente»), sta su un
+// raggiunto: un gate che blocca, la cui condizione cita il fatto («estimate_max: presente»), sta su un
 // passaggio verso una fase del percorso principale in cui l'elemento è già o che ha già superato. In quel
 // caso la modifica è rifiutata con il motivo e il rimedio (validation.needed_by_phase): il dato si può
 // cambiare, non togliere; per toglierlo si riporta l'elemento prima di quella fase con «Correggi la fase».

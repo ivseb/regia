@@ -206,7 +206,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 		t.Helper()
 		return admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": src, "element": pk}, http.StatusOK)["result"] == true
 	}
-	if !cond("accettazione_firmata: sì") || cond("accettazione_firmata: no") {
+	if !cond("acceptance_signed: sì") || cond("acceptance_signed: no") {
 		t.Fatal("il fatto accettazione_firmata deve essere vero dopo la firma")
 	}
 
@@ -253,7 +253,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	// --- La firma decade se cambia un esito: un caso nuovo nel ciclo --------------------------------
 	qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"cases": []string{c3}}, http.StatusOK)
 	cv = qa.do("GET", base+"/cycles/"+cid, nil, http.StatusOK)
-	if obj(cv["acceptance"])["status"] != "none" || cond("accettazione_firmata: sì") {
+	if obj(cv["acceptance"])["status"] != "none" || cond("acceptance_signed: sì") {
 		t.Fatalf("la firma doveva decadere: %s", jsonString(cv["acceptance"]))
 	}
 	if g := gate("1.0.0"); g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "non firmato") {

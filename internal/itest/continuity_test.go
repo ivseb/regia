@@ -194,10 +194,10 @@ func TestContinuita(t *testing.T) {
 		t.Fatalf("blocco dell'applicazione: %s", jsonString(app))
 	}
 	// Fatti per le condizioni.
-	if f := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "rto_incoerente: sì rto_richiesto_minuti: 60 funzione_critica_bia: sì piano_continuita: no", "element": key("HB")}, http.StatusOK); f["result"] != true {
+	if f := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "rto_inconsistent: sì required_rto_minutes: 60 bia_critical_function: sì continuity_plan: no", "element": key("HB")}, http.StatusOK); f["result"] != true {
 		t.Fatalf("fatti dell'applicazione: %s", jsonString(f))
 	}
-	if f := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "bia_critica: sì mtpd_minuti: 240", "element": "CAP-BON"}, http.StatusOK); f["result"] != true {
+	if f := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "bia_critical: sì mtpd_minutes: 240", "element": "CAP-BON"}, http.StatusOK); f["result"] != true {
 		t.Fatalf("fatti della capability: %s", jsonString(f))
 	}
 	g := view.do("GET", base+"/graph", nil, http.StatusOK)
@@ -300,8 +300,8 @@ func TestContinuita(t *testing.T) {
 	if row == nil || row["planned_in_year"] != true || cObj(row["last_done"])["outcome"] != "failed" {
 		t.Fatalf("piano annuale: %s", jsonString(plan2026))
 	}
-	if f := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "ultimo_test_giorni: <=1", "element": key("HB")}, http.StatusOK); f["result"] != true {
-		t.Fatalf("fatto ultimo_test_giorni: %s", jsonString(f))
+	if f := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "last_test_days: <=1", "element": key("HB")}, http.StatusOK); f["result"] != true {
+		t.Fatalf("fatto last_test_days: %s", jsonString(f))
 	}
 
 	// --- Configurazione versionata ---------------------------------------------------

@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-// Confronto tra due fatti: «stima_max: <= {budget_approvato}».
+// Confronto tra due fatti: «estimate_max: <= {approved_budget}».
 func TestConditionRiferimentoAFatto(t *testing.T) {
 	f := Facts{}
-	f.Set("stima_max", 80000.0)
-	f.Set("budget_approvato", 100000.0)
-	f.Set("costo", 120000.0)
-	f.Set("inizio", "2026-03-01")
-	f.Set("fine", "2026-09-30")
+	f.Set("estimate_max", 80000.0)
+	f.Set("approved_budget", 100000.0)
+	f.Set("cost", 120000.0)
+	f.Set("start", "2026-03-01")
+	f.Set("end", "2026-09-30")
 	f.Set("a", "Alfa")
 	f.Set("b", "alfa")
 
@@ -20,29 +20,29 @@ func TestConditionRiferimentoAFatto(t *testing.T) {
 		src  string
 		want bool
 	}{
-		{"stima_max: <= {budget_approvato}", true},
-		{"stima_max: <={budget_approvato}", true},
-		{"stima_max: < {budget_approvato}", true},
-		{"stima_max: > {budget_approvato}", false},
-		{"costo: > {budget_approvato}", true},
-		{"costo: >= {budget_approvato}", true},
-		{"costo: <= {budget_approvato}", false},
-		{"-costo: > {budget_approvato}", false},
-		{"-stima_max: > {budget_approvato}", true},
-		{"stima_max: {budget_approvato}", false},
-		{"fine: > {inizio}", true},
-		{"fine: < {inizio}", false},
+		{"estimate_max: <= {approved_budget}", true},
+		{"estimate_max: <={approved_budget}", true},
+		{"estimate_max: < {approved_budget}", true},
+		{"estimate_max: > {approved_budget}", false},
+		{"cost: > {approved_budget}", true},
+		{"cost: >= {approved_budget}", true},
+		{"cost: <= {approved_budget}", false},
+		{"-cost: > {approved_budget}", false},
+		{"-estimate_max: > {approved_budget}", true},
+		{"estimate_max: {approved_budget}", false},
+		{"end: > {start}", true},
+		{"end: < {start}", false},
 		{"a: {b}", true},
 		{"a: {B}", true},
 		// Fatto mancante da uno dei due lati: falso, e vero con la negazione.
-		{"stima_max: <= {non_c_e}", false},
-		{"-stima_max: <= {non_c_e}", true},
-		{"manca: <= {budget_approvato}", false},
-		{"-manca: <= {budget_approvato}", true},
+		{"estimate_max: <= {non_c_e}", false},
+		{"-estimate_max: <= {non_c_e}", true},
+		{"manca: <= {approved_budget}", false},
+		{"-manca: <= {approved_budget}", true},
 		// Più valori: basta uno.
-		{"stima_max: > {budget_approvato}, <= {costo}", true},
-		{"stima_max: <= {budget_approvato} costo: <= {budget_approvato}", false},
-		{"costo: <= {budget_approvato} oppure stima_max: <= {budget_approvato}", true},
+		{"estimate_max: > {approved_budget}, <= {cost}", true},
+		{"estimate_max: <= {approved_budget} cost: <= {approved_budget}", false},
+		{"cost: <= {approved_budget} oppure estimate_max: <= {approved_budget}", true},
 	}
 	for _, c := range cases {
 		cond, err := ParseCondition(c.src)
@@ -65,14 +65,14 @@ func TestConditionRiferimentoErrori(t *testing.T) {
 }
 
 func TestConditionRiferimentoChiavi(t *testing.T) {
-	c := MustCondition("stima_max: <= {budget_approvato} costo: > {budget_approvato}, {altro}")
-	if got := c.Keys(); !slices.Equal(got, []string{"stima_max", "budget_approvato", "costo", "altro"}) {
+	c := MustCondition("estimate_max: <= {approved_budget} cost: > {approved_budget}, {altro}")
+	if got := c.Keys(); !slices.Equal(got, []string{"estimate_max", "approved_budget", "cost", "altro"}) {
 		t.Errorf("Keys = %v", got)
 	}
-	if got := c.Refs(); !slices.Equal(got, []string{"budget_approvato", "altro"}) {
+	if got := c.Refs(); !slices.Equal(got, []string{"approved_budget", "altro"}) {
 		t.Errorf("Refs = %v", got)
 	}
-	if got := MustCondition("stima_max: <= {budget_approvato}").Phrase(map[string]string{"stima_max": "Stima massima", "budget_approvato": "Budget approvato (euro)"}); got != "Stima massima è al massimo Budget approvato" {
+	if got := MustCondition("estimate_max: <= {approved_budget}").Phrase(map[string]string{"estimate_max": "Stima massima", "approved_budget": "Budget approvato (euro)"}); got != "Stima massima è al massimo Budget approvato" {
 		t.Errorf("Phrase = %q", got)
 	}
 }

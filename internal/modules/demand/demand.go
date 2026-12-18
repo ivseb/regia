@@ -45,30 +45,30 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		return nil
 	})
 	eng.Facts(TypeKey, s.facts)
-	eng.PreviewLoader(TypeKey, []string{"descrizione", "stima_min", "stima_max", "importo", "giornate", "driver", "unita", "obbligatoria", "scadenza_normativa", "data_desiderata", FactPeriodStart, FactPeriodEnd, "valuta", "punteggio"}, loadDemandFacts)
+	eng.PreviewLoader(TypeKey, []string{"description", "estimate_min", "estimate_max", "amount", "person_days", "driver", "unit", "mandatory", "regulatory_deadline", "desired_date", FactPeriodStart, FactPeriodEnd, "currency", "score"}, loadDemandFacts)
 	// In portafoglio si cambia solo il budget, se l'organizzazione ha scelto così (frozen.go).
 	eng.ContentLock(TypeKey, s.contentLock)
-	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_facts.go)
+	registerBudgetFacts(eng) // approved_budget, budget_status (budget_facts.go)
 	registerQueryFields(eng) // scadenza:, desiderata: (query.go)
-	// La data desiderata di go-live per le automazioni a tempo (at:data_desiderata:-30), al posto del
+	// La data desiderata di go-live per le automazioni a tempo (at:desired_date:-30), al posto del
 	// campo personalizzato che la ripeteva.
-	eng.DescribeDate(TypeKey, "data_desiderata", "Data desiderata di go-live",
+	eng.DescribeDate(TypeKey, "desired_date", "Data desiderata di go-live",
 		`select element_id, desired_date::timestamptz as at from ext_demand where desired_date is not null`)
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "stima_min", Name: "Stima minima (euro)", Kind: "number", Example: "40000"},
-		engine.FactInfo{Key: "stima_max", Name: "Stima massima (euro)", Kind: "number", Example: "120000"},
-		engine.FactInfo{Key: "importo", Name: "Importo per le soglie (stima massima)", Kind: "number", Example: "120000"},
-		engine.FactInfo{Key: "giornate", Name: "Giornate stimate", Kind: "number", Example: "60"},
+		engine.FactInfo{Key: "estimate_min", Name: "Stima minima (euro)", Kind: "number", Example: "40000"},
+		engine.FactInfo{Key: "estimate_max", Name: "Stima massima (euro)", Kind: "number", Example: "120000"},
+		engine.FactInfo{Key: "amount", Name: "Importo per le soglie (stima massima)", Kind: "number", Example: "120000"},
+		engine.FactInfo{Key: "person_days", Name: "Giornate stimate", Kind: "number", Example: "60"},
 		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Values: driverValues()},
-		engine.FactInfo{Key: "unita", Name: "Unità richiedente", Kind: "text"},
-		engine.FactInfo{Key: "descrizione", Name: "Descrizione del bisogno", Kind: "text"},
-		engine.FactInfo{Key: "obbligatoria", Name: "Obbligo normativo", Kind: "bool"},
-		engine.FactInfo{Key: "scadenza_normativa", Name: "Scadenza normativa", Kind: "date", Example: "2027-01-01"},
-		engine.FactInfo{Key: "data_desiderata", Name: "Data desiderata di go-live", Kind: "date"},
+		engine.FactInfo{Key: "unit", Name: "Unità richiedente", Kind: "text"},
+		engine.FactInfo{Key: "description", Name: "Descrizione del bisogno", Kind: "text"},
+		engine.FactInfo{Key: "mandatory", Name: "Obbligo normativo", Kind: "bool"},
+		engine.FactInfo{Key: "regulatory_deadline", Name: "Scadenza normativa", Kind: "date", Example: "2027-01-01"},
+		engine.FactInfo{Key: "desired_date", Name: "Data desiderata di go-live", Kind: "date"},
 		engine.FactInfo{Key: FactPeriodStart, Name: "Inizio previsto (stima di massima)", Kind: "date", Example: "2027-01-01"},
 		engine.FactInfo{Key: FactPeriodEnd, Name: "Fine prevista (stima di massima)", Kind: "date", Example: "2027-09-30"},
-		engine.FactInfo{Key: "valuta", Name: "Valuta", Kind: "text", Values: []string{"EUR"}},
-		engine.FactInfo{Key: "punteggio", Name: "Punteggio della scorecard", Kind: "number"},
+		engine.FactInfo{Key: "currency", Name: "Valuta", Kind: "text", Values: []string{"EUR"}},
+		engine.FactInfo{Key: "score", Name: "Punteggio della scorecard", Kind: "number"},
 	)
 	eng.Starter(starterProcess)
 	// Blocchi per fase dei dati della domanda (engine/fields_blocks.go). Nel processo di partenza: dopo
@@ -76,16 +76,16 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	// dall'Approvazione in poi stima, obbligo, scadenza normativa, driver e unità sono bloccati.
 	eng.Lockable(TypeKey,
 		engine.LockableData{Key: engine.RequesterLockKey, Name: "Modifiche del richiedente", Default: "Bozza", DefaultMeaning: engine.MeaningBozza, Requester: true},
-		engine.LockableData{Key: "stima_min", Name: "Stima minima", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
-		engine.LockableData{Key: "stima_max", Name: "Stima massima", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
-		engine.LockableData{Key: "obbligatoria", Name: "Obbligo normativo", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
-		engine.LockableData{Key: "scadenza_normativa", Name: "Scadenza normativa", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
+		engine.LockableData{Key: "estimate_min", Name: "Stima minima", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
+		engine.LockableData{Key: "estimate_max", Name: "Stima massima", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
+		engine.LockableData{Key: "mandatory", Name: "Obbligo normativo", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
+		engine.LockableData{Key: "regulatory_deadline", Name: "Scadenza normativa", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
 		engine.LockableData{Key: "driver", Name: "Motivazione principale", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
-		engine.LockableData{Key: "unita", Name: "Unità richiedente", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
-		engine.LockableData{Key: "giornate", Name: "Giornate stimate"},
-		engine.LockableData{Key: "data_desiderata", Name: "Data desiderata di go-live"},
+		engine.LockableData{Key: "unit", Name: "Unità richiedente", Default: LockUntil, DefaultMeaning: engine.MeaningPriorita},
+		engine.LockableData{Key: "person_days", Name: "Giornate stimate"},
+		engine.LockableData{Key: "desired_date", Name: "Data desiderata di go-live"},
 		engine.LockableData{Key: lockPeriod, Name: "Periodo previsto"},
-		engine.LockableData{Key: "valuta", Name: "Valuta"},
+		engine.LockableData{Key: "currency", Name: "Valuta"},
 	)
 	ap.Facts(TypeKey, func(ctx context.Context, tx pgx.Tx, el *engine.Element) (approval.Facts, error) {
 		var f approval.Facts
@@ -118,9 +118,9 @@ func DriverName(key string) string { return driverNames[key] }
 // facts espone i dati della domanda alle condizioni di processo (gate, regole,
 // applicabilità). Gli importi sono in unità della valuta, non in centesimi.
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	// La descrizione del bisogno: «descrizione: presente» chiede che sia scritta (processo delle organizzazioni nuove).
+	// La descrizione del bisogno: «description: presente» chiede che sia scritta (processo delle organizzazioni nuove).
 	if d := strings.TrimSpace(el.BodyText); d != "" {
-		f.Set("descrizione", d)
+		f.Set("description", d)
 	}
 	return loadDemandFacts(ctx, tx, []string{el.ID}, map[string]engine.Facts{el.ID: f})
 }
@@ -145,7 +145,7 @@ func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[stri
 		}
 		f := byID[id]
 		if d := strings.TrimSpace(body); d != "" {
-			f.Set("descrizione", d)
+			f.Set("description", d)
 		}
 		if mandatory == nil {
 			continue
@@ -156,21 +156,21 @@ func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[stri
 			}
 			return float64(*c) / 100
 		}
-		f.Set("stima_min", euros(low))
-		f.Set("stima_max", euros(high))
-		f.Set("importo", euros(high))
-		f.Set("giornate", days)
+		f.Set("estimate_min", euros(low))
+		f.Set("estimate_max", euros(high))
+		f.Set("amount", euros(high))
+		f.Set("person_days", days)
 		if driver != nil {
 			f.Set("driver", *driver, driverNames[*driver])
 		}
-		f.Set("unita", unit)
-		f.Set("obbligatoria", *mandatory)
-		f.Set("scadenza_normativa", deadline)
-		f.Set("data_desiderata", desired)
+		f.Set("unit", unit)
+		f.Set("mandatory", *mandatory)
+		f.Set("regulatory_deadline", deadline)
+		f.Set("desired_date", desired)
 		f.Set(FactPeriodStart, start)
 		f.Set(FactPeriodEnd, end)
-		f.Set("valuta", currency)
-		f.Set("punteggio", score)
+		f.Set("currency", currency)
+		f.Set("score", score)
 
 	}
 	return rows.Err()
@@ -207,9 +207,9 @@ var clearable = map[string]struct {
 	lock, name string
 	facts      []string
 }{
-	"estimate_low_cents":   {"stima_min", "Stima minima", []string{"stima_min"}},
-	"estimate_high_cents":  {"stima_max", "Stima massima", []string{"stima_max", "importo"}},
-	"estimate_effort_days": {"giornate", "Giornate stimate", []string{"giornate"}},
+	"estimate_low_cents":   {"estimate_min", "Stima minima", []string{"estimate_min"}},
+	"estimate_high_cents":  {"estimate_max", "Stima massima", []string{"estimate_max", "amount"}},
+	"estimate_effort_days": {"person_days", "Giornate stimate", []string{"person_days"}},
 }
 
 func (d Data) clears(name string) bool { return slices.Contains(d.Clear, name) }
@@ -409,11 +409,11 @@ type View struct {
 	PeriodFrom     *string `json:"period_from"`
 	PeriodTo       *string `json:"period_to"`
 	PeriodFromPlan bool    `json:"period_from_plan,omitempty"`
-	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (stima_max, driver…), con il
+	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (estimate_max, driver…), con il
 	// motivo e la fase in cui riportarla (engine/fields_blocks.go).
 	Locks map[string]engine.FieldLock `json:"locks"`
 	// Needed: le stime che non si possono svuotare perché il processo le chiede per una fase già raggiunta,
-	// per chiave del dato (stima_min, stima_max, giornate): si cambiano, non si tolgono (engine/clear.go).
+	// per chiave del dato (estimate_min, estimate_max, person_days): si cambiano, non si tolgono (engine/clear.go).
 	Needed map[string]engine.ClearNeed `json:"needed"`
 }
 

@@ -276,11 +276,11 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 func applyWaiverClasses(ctx context.Context, tx pgx.Tx, actor engine.Actor, res *Result) error {
 	one := 14
 	for _, c := range []deadlines.ClassInput{
-		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.TipoRequisito}, Condition: "tipo: requirement",
+		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.TipoRequisito}, Condition: "type: requirement",
 			MaxDays: 90, MaxRenewals: 1, NoticeDays: &one, Source: "Scelta del modello"},
-		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.TipoVulnerabilita}, Condition: "tipo: vulnerability",
+		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.TipoVulnerabilita}, Condition: "type: vulnerability",
 			MaxDays: 180, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", Source: "Scelta del modello"},
-		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.TipoPianoRimedio}, Condition: "tipo: remediation_plan",
+		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.TipoPianoRimedio}, Condition: "type: remediation_plan",
 			MaxDays: 365, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", RatifyInMeeting: true, Source: "Scelta del modello"},
 	} {
 		has, err := exists(ctx, tx, `select exists (select 1 from waiver_classes where key = $1)`, c.Key)
@@ -315,7 +315,7 @@ func applyChangeModels(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 	win := &changemodel.ModelWindow{Days: []int{2, 4}, From: "18:00", To: "23:00", Timezone: "Europe/Rome"}
 	for _, m := range []changemodel.CreateInput{
 		{Title: "Rinnovo di un certificato", Description: "Sostituzione di un certificato in scadenza con uno equivalente, senza altre modifiche, su un'applicazione non critica. Esempio da adattare.",
-			DefinitionInput: changemodel.DefinitionInput{Condition: strp(`tipo_intervento: "Aggiornamento di sicurezza" -applicazione.criticita: critical`), Window: win}},
+			DefinitionInput: changemodel.DefinitionInput{Condition: strp(`tipo_intervento: "Aggiornamento di sicurezza" -application.criticality: critical`), Window: win}},
 		{Title: "Modifica di un parametro di configurazione", Description: "Cambio di un valore di configurazione già previsto dal manuale operativo. Esempio da adattare.",
 			DefinitionInput: changemodel.DefinitionInput{Condition: strp(`tipo_intervento: Configurazione`), Window: win}},
 	} {

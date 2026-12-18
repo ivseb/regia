@@ -315,7 +315,7 @@ func TestTestSicurezza(t *testing.T) {
 	if g := gate("REP", map[string]any{}, http.StatusOK); g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "Nessun pentest concluso per") {
 		t.Fatalf("gate senza test: %v", g)
 	}
-	if g := gate("REP", map[string]any{"when": "tipo: Applicazione criticita: critica"}, http.StatusOK); g["result"] != "pass" {
+	if g := gate("REP", map[string]any{"when": "type: Applicazione criticality: critica"}, http.StatusOK); g["result"] != "pass" {
 		t.Fatalf("gate con condizione non vera: %v", g)
 	}
 

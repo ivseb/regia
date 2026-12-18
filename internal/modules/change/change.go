@@ -69,7 +69,7 @@ const (
 
 // ModelCheck dice se il change segue un modello standard valido: ok, e il perché in parole (utile quando
 // non lo è). Lo imposta il modulo dei modelli standard; il predefinito non ne conosce
-// nessuno. Lo usano il fatto modello_standard_valido e, di conseguenza, il passaggio «Autorizza con il
+// nessuno. Lo usano il fatto standard_model_valid e, di conseguenza, il passaggio «Autorizza con il
 // modello standard». Va impostato una volta, all'avvio, prima di servire le richieste.
 var ModelCheck = func(ctx context.Context, tx pgx.Tx, el *engine.Element) (ok bool, why string, err error) {
 	return false, "nessun catalogo dei modelli standard", nil
@@ -112,16 +112,16 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 func describe(eng *engine.Service) {
 	yn := []string{"sì", "no"}
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "autorizzato", Name: "Il change è autorizzato", Kind: "bool", Values: yn},
-		engine.FactInfo{Key: "via_autorizzazione", Name: "Via dell'autorizzazione", Kind: "text",
+		engine.FactInfo{Key: "authorized", Name: "Il change è autorizzato", Kind: "bool", Values: yn},
+		engine.FactInfo{Key: "via_authorization", Name: "Via dell'autorizzazione", Kind: "text",
 			Values: []string{devsecops.ChangeViaStandard, devsecops.ChangeViaResponsabile, devsecops.ChangeViaCAB, devsecops.ChangeViaCABRistretto, devsecops.ChangeViaEsterno}},
-		engine.FactInfo{Key: "modello_standard_valido", Name: "Segue un modello standard valido", Kind: "bool", Values: yn},
-		engine.FactInfo{Key: "modello_standard_perche", Name: "Perché il modello standard non vale", Kind: "text"},
-		engine.FactInfo{Key: "verifiche_aperte", Name: "Verifiche dopo il rilascio ancora da fare", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "verifiche_ko", Name: "Verifiche dopo il rilascio con esito negativo", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "in_produzione", Name: "È stato rilasciato in produzione", Kind: "bool", Values: yn},
-		engine.FactInfo{Key: "osservazione_fine", Name: "Fine del periodo di osservazione", Kind: "date", Example: "2027-01-15"},
-		engine.FactInfo{Key: "osservazione_finita", Name: "Il periodo di osservazione è finito", Kind: "bool", Values: yn},
+		engine.FactInfo{Key: "standard_model_valid", Name: "Segue un modello standard valido", Kind: "bool", Values: yn},
+		engine.FactInfo{Key: "standard_model_reason", Name: "Perché il modello standard non vale", Kind: "text"},
+		engine.FactInfo{Key: "open_verifications", Name: "Verifiche dopo il rilascio ancora da fare", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "failed_verifications", Name: "Verifiche dopo il rilascio con esito negativo", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "in_production", Name: "È stato rilasciato in produzione", Kind: "bool", Values: yn},
+		engine.FactInfo{Key: "observation_end", Name: "Fine del periodo di osservazione", Kind: "date", Example: "2027-01-15"},
+		engine.FactInfo{Key: "observation_ended", Name: "Il periodo di osservazione è finito", Kind: "bool", Values: yn},
 	)
 }
 
@@ -131,18 +131,18 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	if err != nil {
 		return err
 	}
-	f.Set("autorizzato", ca.Authorized())
+	f.Set("authorized", ca.Authorized())
 	if ca.Authorized() {
-		f.Set("via_autorizzazione", ca.Via)
+		f.Set("via_authorization", ca.Via)
 	}
 	if skip, _ := ctx.Value(skipModelKey{}).(bool); !skip {
 		ok, why, err := ModelCheck(ctx, tx, el)
 		if err != nil {
 			return err
 		}
-		f.Set("modello_standard_valido", ok)
+		f.Set("standard_model_valid", ok)
 		if !ok && why != "" {
-			f.Set("modello_standard_perche", why)
+			f.Set("standard_model_reason", why)
 		}
 	}
 	var open, ko int
@@ -152,17 +152,17 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 			return err
 		}
 	}
-	f.Set("verifiche_aperte", open)
-	f.Set("verifiche_ko", ko)
+	f.Set("open_verifications", open)
+	f.Set("failed_verifications", ko)
 	at, err := s.productionAt(ctx, tx, ca)
 	if err != nil {
 		return err
 	}
-	f.Set("in_produzione", at != nil)
+	f.Set("in_production", at != nil)
 	if at != nil {
 		end := at.Add(time.Duration(observeDays(el)) * 24 * time.Hour)
-		f.Set("osservazione_fine", end)
-		f.Set("osservazione_finita", !s.Now().Before(end))
+		f.Set("observation_end", end)
+		f.Set("observation_ended", !s.Now().Before(end))
 	}
 	return nil
 }

@@ -18,10 +18,10 @@
     ],
     "initial": "Identificato",
     "gates": [
-      {"key": "valutazione_inerente", "name": "Valutazione inerente", "condition": "punteggio_inerente: presente", "message": "valuta probabilità e impatto inerenti"},
-      {"key": "piano", "name": "Piano di trattamento", "condition": "trattamento: mitigare, trasferire, evitare piano_trattamento: presente scadenza_trattamento: presente", "message": "scegli un trattamento diverso dall'accettazione, con piano e scadenza"},
-      {"key": "residuo", "name": "Rischio residuo", "condition": "punteggio_residuo: presente", "message": "valuta probabilità e impatto residui"},
-      {"key": "accettazione", "name": "Accettazione", "condition": "trattamento: accettare punteggio_residuo: presente", "message": "per chiedere l'accettazione il trattamento è «accettare» e il residuo è valutato"}
+      {"key": "valutazione_inerente", "name": "Valutazione inerente", "condition": "inherent_score: presente", "message": "valuta probabilità e impatto inerenti"},
+      {"key": "piano", "name": "Piano di trattamento", "condition": "treatment: mitigare, trasferire, evitare treatment_plan: presente treatment_due: presente", "message": "scegli un trattamento diverso dall'accettazione, con piano e scadenza"},
+      {"key": "residuo", "name": "Rischio residuo", "condition": "residual_score: presente", "message": "valuta probabilità e impatto residui"},
+      {"key": "accettazione", "name": "Accettazione", "condition": "treatment: accettare residual_score: presente", "message": "per chiedere l'accettazione il trattamento è «accettare» e il residuo è valutato"}
     ],
     "transitions": [
       {"from": ["Identificato"], "to": "Valutato", "label": "Valuta", "roles": ["risk_owner", "risk_committee"], "gates": ["valutazione_inerente"]},

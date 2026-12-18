@@ -154,7 +154,7 @@ func TestGateRilascio(t *testing.T) {
 		rule("vulnerabilities", "block", map[string]any{"severity": "high", "only_fixable": true, "max": 0, "require_report": true}),
 		rule("change_approved", "block", map[string]any{"phases": []string{"Valutazione"}, "require_change": true}),
 		rule("checks", "block", map[string]any{"names": []string{"secrets", "test"}}),
-		rule("condition", "warn", map[string]any{"when": "cve_critiche_produzione: 0", "on": "application"}),
+		rule("condition", "warn", map[string]any{"when": "production_critical_cves: 0", "on": "application"}),
 	}
 	pol := func(mode string, rules []any) map[string]any {
 		return map[string]any{"mode": mode, "rules": rules, "override_enabled": true, "override_hours": 24}

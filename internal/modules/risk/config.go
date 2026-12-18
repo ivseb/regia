@@ -565,7 +565,7 @@ func (sc *Scheme) Validate() error {
 	}
 	sc.When = strings.TrimSpace(sc.When)
 	if sc.When == "" {
-		return engine.Required("when", "serve la regola dell'esito (es. criteri_soddisfatti: >=1)")
+		return engine.Required("when", "serve la regola dell'esito (es. criteria_met: >=1)")
 	}
 	if _, err := engine.ParseCondition(sc.When); err != nil {
 		return engine.InvalidParams("validation.risk.outcome_rule_error", "when", map[string]any{"detail": err.Error()}, "regola dell'esito: %v", err)

@@ -107,31 +107,31 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		ap.SeparateRequester(SubjectException)
 	}
 	coverage := []engine.FactInfo{
-		{Key: "requisiti", Name: "Requisiti applicabili", Kind: "number", Example: "8"},
-		{Key: "requisiti_aperti", Name: "Requisiti da accettare o realizzare", Kind: "number", Example: "3"},
-		{Key: "requisiti_da_verificare", Name: "Requisiti in attesa di verifica", Kind: "number", Example: "2"},
-		{Key: "requisiti_verificati", Name: "Requisiti verificati", Kind: "number", Example: "4"},
-		{Key: "requisiti_in_deroga", Name: "Requisiti coperti da una deroga valida", Kind: "number", Example: "1"},
-		{Key: "deroghe_scadute", Name: "Deroghe scadute non ancora sostituite", Kind: "number", Example: "0"},
-		{Key: "pronto_al_rilascio", Name: "Tutti i requisiti verificati o in deroga valida", Kind: "bool", Values: []string{"sì", "no"}},
+		{Key: "requirements", Name: "Requisiti applicabili", Kind: "number", Example: "8"},
+		{Key: "open_requirements", Name: "Requisiti da accettare o realizzare", Kind: "number", Example: "3"},
+		{Key: "requirements_to_verify", Name: "Requisiti in attesa di verifica", Kind: "number", Example: "2"},
+		{Key: "verified_requirements", Name: "Requisiti verificati", Kind: "number", Example: "4"},
+		{Key: "waived_requirements", Name: "Requisiti coperti da una deroga valida", Kind: "number", Example: "1"},
+		{Key: "expired_waivers", Name: "Deroghe scadute non ancora sostituite", Kind: "number", Example: "0"},
+		{Key: "release_ready", Name: "Tutti i requisiti verificati o in deroga valida", Kind: "bool", Values: []string{"sì", "no"}},
 	}
 	eng.DescribeFacts(RequestType, coverage...)
 	eng.DescribeFacts(ImpactType, coverage...)
 	eng.DescribeFacts(ProjectType, coverage...)
 	eng.DescribeFacts(WorkPackageType, coverage...)
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "stadio", Name: "Stadio del requisito", Kind: "text", Values: stages},
-		engine.FactInfo{Key: "ambito", Name: "Ambito", Kind: "text", Values: []string{"progetto", "applicazione"}},
-		engine.FactInfo{Key: "origine", Name: "Origine", Kind: "text", Values: []string{"prescrizione", "catalogo", "manuale", "questionario"}},
-		engine.FactInfo{Key: "categoria", Name: "Categoria", Kind: "text", Example: "Identità e accessi"},
-		engine.FactInfo{Key: "verifica", Name: "Criterio di verifica", Kind: "text", Values: []string{"manuale", "evidenza", "pentest", "audit"}},
+		engine.FactInfo{Key: "stage", Name: "Stadio del requisito", Kind: "text", Values: stages},
+		engine.FactInfo{Key: "scope", Name: "Ambito", Kind: "text", Values: []string{"progetto", "applicazione"}},
+		engine.FactInfo{Key: "origin", Name: "Origine", Kind: "text", Values: []string{"prescrizione", "catalogo", "manuale", "questionario"}},
+		engine.FactInfo{Key: "category", Name: "Categoria", Kind: "text", Example: "Identità e accessi"},
+		engine.FactInfo{Key: "verification", Name: "Criterio di verifica", Kind: "text", Values: []string{"manuale", "evidenza", "pentest", "audit"}},
 	)
 	eng.DescribeFacts(ExceptionType,
-		engine.FactInfo{Key: "rischio", Name: "Rischio residuo", Kind: "text", Example: "medio"},
-		engine.FactInfo{Key: "punteggio_rischio", Name: "Punteggio del rischio residuo", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "scadenza", Name: "Scadenza della deroga", Kind: "date", Example: "2027-06-30"},
-		engine.FactInfo{Key: "giorni_alla_scadenza", Name: "Giorni alla scadenza", Kind: "number", Example: "30"},
-		engine.FactInfo{Key: "ratifica_negata", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
+		engine.FactInfo{Key: "risk", Name: "Rischio residuo", Kind: "text", Example: "medio"},
+		engine.FactInfo{Key: "risk_score", Name: "Punteggio del rischio residuo", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "due_date", Name: "Scadenza della deroga", Kind: "date", Example: "2027-06-30"},
+		engine.FactInfo{Key: "days_to_due", Name: "Giorni alla scadenza", Kind: "number", Example: "30"},
+		engine.FactInfo{Key: "ratification_denied", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
 	)
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionBaseline, Name: "Applica le baseline di un catalogo",
 		Description: "Crea i requisiti delle baseline la cui condizione è vera: quelle di applicazione per ogni impatto (sui suoi fatti), quelle di progetto sulla richiesta.",

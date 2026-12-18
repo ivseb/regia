@@ -62,10 +62,10 @@ func (s *Service) FactNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) 
 			return nil, err
 		}
 		facts := []FactInfo{
-			{Key: "tipo", Name: "Tipo di elemento", Source: "base"},
-			{Key: "stato", Name: "Fase attuale", Source: "base"},
-			{Key: "categoria", Name: "Categoria della fase", Source: "base"},
-			{Key: "spazio", Name: "Spazio", Source: "base"},
+			{Key: "type", Name: "Tipo di elemento", Source: "base"},
+			{Key: "state", Name: "Fase attuale", Source: "base"},
+			{Key: "category", Name: "Categoria della fase", Source: "base"},
+			{Key: "space", Name: "Spazio", Source: "base"},
 		}
 		s.editor.mu.RLock()
 		described := slices.Clone(s.editor.facts[t.Key])
@@ -82,7 +82,7 @@ func (s *Service) FactNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) 
 			facts = append(facts, FactInfo{Key: strings.ToLower(d.Key), Name: d.Name, Source: "campo"})
 		}
 		for _, r := range roles {
-			facts = append(facts, FactInfo{Key: "ruolo." + r.Key, Name: "Ruolo " + r.Name, Source: "ruolo"})
+			facts = append(facts, FactInfo{Key: "role." + r.Key, Name: "Ruolo " + r.Name, Source: "ruolo"})
 		}
 		for _, f := range localizeFacts(ctx, facts) {
 			if _, ok := out[f.Key]; !ok && f.Name != "" {

@@ -23,7 +23,7 @@ import (
 // Nessun nome di ruolo o di fase è scritto qui: contano la capacità del ruolo e la categoria della fase.
 
 // FactPartsToAccept: quante parti del progetto non sono ancora state accettate dalla loro area.
-const FactPartsToAccept = "parti_da_accettare"
+const FactPartsToAccept = "parts_to_accept"
 
 // canPlanPart dice chi pianifica dentro un work package.
 func canPlanPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, wpID string) (bool, error) {

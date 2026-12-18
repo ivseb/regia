@@ -18,7 +18,7 @@
     ],
     "initial": "Rilevato",
     "gates": [
-      {"key": "notifiche", "name": "Notifiche normative", "condition": "notifiche_aperte: 0", "message": "ci sono notifiche normative non ancora inviate o dichiarate non dovute"},
+      {"key": "notifiche", "name": "Notifiche normative", "condition": "open_notifications: 0", "message": "ci sono notifiche normative non ancora inviate o dichiarate non dovute"},
       {"key": "postmortem", "name": "Postmortem", "condition": "postmortem: presente", "message": "compila il postmortem"}
     ],
     "transitions": [
@@ -28,7 +28,7 @@
       {"from": ["Risolto"], "to": "In gestione", "label": "Riapri", "roles": ["incident_lead", "incident_team"], "comment_required": true},
       {"from": ["Risolto"], "to": "Postmortem", "label": "Avvia il postmortem", "roles": ["incident_lead", "incident_team"]},
       {"from": ["Postmortem"], "to": "Chiuso", "label": "Chiudi", "roles": ["incident_lead", "incident_team"], "gates": ["postmortem", "notifiche"]},
-      {"from": ["Risolto"], "to": "Chiuso", "label": "Chiudi senza postmortem", "roles": ["incident_lead", "incident_team"], "when": "grave: no", "gates": ["notifiche"], "comment_required": true},
+      {"from": ["Risolto"], "to": "Chiuso", "label": "Chiudi senza postmortem", "roles": ["incident_lead", "incident_team"], "when": "major: no", "gates": ["notifiche"], "comment_required": true},
       {"from": ["Chiuso"], "to": "In gestione", "label": "Riapri l'incidente", "roles": ["incident_lead", "incident_team"], "comment_required": true},
       {"from": ["Rilevato", "Classificato", "In gestione"], "to": "Annullato", "label": "Annulla", "roles": ["incident_lead", "incident_team"], "comment_required": true}
     ],

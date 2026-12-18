@@ -181,7 +181,7 @@ func (s *Service) ValidateCondition(ctx context.Context, tx pgx.Tx, actor engine
 		known[strings.ToLower(f.Key)] = true
 	}
 	for _, k := range c.Keys() {
-		if !known[strings.ToLower(k)] && !strings.HasPrefix(strings.ToLower(k), "ruolo.") {
+		if !known[strings.ToLower(k)] && !strings.HasPrefix(strings.ToLower(k), "role.") {
 			return c, engine.InvalidParams("validation.cab.condition_unknown_fact", "condition", map[string]any{"fact": k},
 				"la condizione cita «%s», che non è un dato dei change", k)
 		}

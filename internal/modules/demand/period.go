@@ -17,10 +17,10 @@ import (
 // trimestre d'inizio all'ultimo del trimestre di fine. Quando gli impatti hanno le loro date la finestra la
 // calcola il piano (planning.save), e da qui si legge soltanto.
 
-// Fatti per le condizioni del processo («inizio_previsto: presente»).
+// Fatti per le condizioni del processo («planned_start: presente»).
 const (
-	FactPeriodStart = "inizio_previsto"
-	FactPeriodEnd   = "fine_prevista"
+	FactPeriodStart = "planned_start"
+	FactPeriodEnd   = "planned_end"
 	lockPeriod      = "periodo"
 )
 

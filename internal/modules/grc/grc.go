@@ -79,16 +79,16 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(ControlType, s.controlFacts)
 	eng.Facts(AppType, s.appFacts)
 	eng.DescribeFacts(ControlType,
-		engine.FactInfo{Key: "responsabile", Name: "Responsabile del controllo", Kind: "text"},
-		engine.FactInfo{Key: "frequenza", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continua", "mensile", "trimestrale", "semestrale", "annuale", "biennale"}},
-		engine.FactInfo{Key: "efficacia", Name: "Efficacia", Kind: "text", Values: []string{"non valutata", "efficace", "parziale", "inefficace"}},
-		engine.FactInfo{Key: "requisiti", Name: "Requisiti normativi coperti", Kind: "number", Example: "4"},
-		engine.FactInfo{Key: "normative", Name: "Normative coperte", Kind: "text", Example: "dora, iso27001"},
-		engine.FactInfo{Key: "evidenze_valide", Name: "Evidenze valide", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "evidenze_in_scadenza", Name: "Evidenze in scadenza", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "owner", Name: "Responsabile del controllo", Kind: "text"},
+		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continua", "mensile", "trimestrale", "semestrale", "annuale", "biennale"}},
+		engine.FactInfo{Key: "effectiveness", Name: "Efficacia", Kind: "text", Values: []string{"non valutata", "efficace", "parziale", "inefficace"}},
+		engine.FactInfo{Key: "requirements", Name: "Requisiti normativi coperti", Kind: "number", Example: "4"},
+		engine.FactInfo{Key: "regulations", Name: "Normative coperte", Kind: "text", Example: "dora, iso27001"},
+		engine.FactInfo{Key: "valid_evidence", Name: "Evidenze valide", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "expiring_evidence", Name: "Evidenze in scadenza", Kind: "number", Example: "0"},
 	)
 	eng.DescribeFacts(AppType,
-		engine.FactInfo{Key: "normative", Name: "Normative a cui è soggetta (conformità)", Kind: "text", Example: "dora, gdpr"},
+		engine.FactInfo{Key: "regulations", Name: "Normative a cui è soggetta (conformità)", Kind: "text", Example: "dora, gdpr"},
 	)
 	raw, err := starters.ReadFile("starter/control_standard.json")
 	if err != nil {

@@ -65,10 +65,10 @@ func TestRenderTemplate(t *testing.T) {
 	el := &Element{Key: "DEM-7", Title: "Nuovo portale", State: "Triage", TypeName: "Richiesta", SpaceKey: "DEM"}
 	f := Facts{}
 	f.Set("priorita", "alta")
-	f.Set("prima.priorita", "bassa")
-	f.Set("ruolo.sponsor", "Anna", "Bruno")
+	f.Set("before.priorita", "bassa")
+	f.Set("role.sponsor", "Anna", "Bruno")
 	run := &RuleRun{Rule: Rule{Name: "Avviso"}, Today: "2026-11-28"}
-	got := Render("{{chiave}} «{{ titolo }}» in {{fase}}: {{prima.priorita}} → {{campo.priorita}}, {{ruolo.sponsor}}, {{data}}, {{regola}}, {{link}}, {{ignoto}}.", el, f, run)
+	got := Render("{{chiave}} «{{ titolo }}» in {{fase}}: {{before.priorita}} → {{campo.priorita}}, {{role.sponsor}}, {{data}}, {{regola}}, {{link}}, {{ignoto}}.", el, f, run)
 	want := "DEM-7 «Nuovo portale» in Triage: bassa → alta, Anna, Bruno, 2026-11-28, Avviso, /e/DEM-7, ."
 	if got != want {
 		t.Fatalf("\n%s\n%s", got, want)
@@ -83,15 +83,16 @@ func TestChangedFieldsAndPrevious(t *testing.T) {
 		t.Fatalf("cambiati: %v", got)
 	}
 	prev := Facts{}
-	prev.Set("importo", 10.0)
-	prev.Set("importo.valuta", "EUR")
+	prev.Set("amount", 10.0)
+	prev.Set("amount.currency", "EUR")
 	cur := Facts{}
-	cur.Set("importo", 20.0)
-	f := withPrevious(cur, prev, []string{"importo", "nuovo"})
-	if f["prima.importo"][0] != 10.0 || f["prima.importo.valuta"][0] != "EUR" || f["importo"][0] != 20.0 {
+	cur.Set("amount", 20.0)
+	prev.Set("title", "Vecchio")
+	f := withPrevious(cur, prev, []string{"amount", "nuovo", "titolo"})
+	if f["before.amount"][0] != 10.0 || f["before.amount.currency"][0] != "EUR" || f["amount"][0] != 20.0 {
 		t.Fatalf("fatti: %v", f)
 	}
-	c, _ := ParseCondition("prima.importo: <15 importo: >15 prima.nuovo: assente")
+	c, _ := ParseCondition(`before.amount: <15 amount: >15 before.nuovo: assente before.title: "Vecchio"`)
 	if !c.Eval(f) {
 		t.Fatal("la condizione sui valori precedenti è vera")
 	}

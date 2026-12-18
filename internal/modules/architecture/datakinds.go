@@ -11,7 +11,7 @@ import (
 // Tipi di dati di un'applicazione (campo «Dati» del catalogo): una scelta
 // multipla guidata, non più testo libero. Il valore salvato in ext_application.data_classification
 // è l'elenco delle chiavi italiane nell'ordine di DataKinds, separate da ", " (es. «personali,
-// finanziari»): resta leggibile nelle condizioni dei processi («classificazione_dati: personali»),
+// finanziari»): resta leggibile nelle condizioni dei processi («data_classification: personali»),
 // nei questionari e nelle policy DevSecOps. «nessuno» esclude gli altri.
 //
 // I valori scritti prima della scelta guidata (testo libero) li normalizza la migrazione 0175;
@@ -142,8 +142,8 @@ func HasPersonalData(kinds []string) bool {
 	return slices.Contains(kinds, DataFinancial) || slices.Contains(kinds, DataCredentials)
 }
 
-// dataFacts: i valori del fatto «classificazione_dati» per una o più classificazioni salvate, uno per
-// tipo di dati (la condizione «classificazione_dati: personali» vale anche per «personali,
+// dataFacts: i valori del fatto «data_classification» per una o più classificazioni salvate, uno per
+// tipo di dati (la condizione «data_classification: personali» vale anche per «personali,
 // finanziari»). Un testo libero di prima resta anche com'è, per le condizioni scritte su quello.
 func dataFacts(classes ...string) []any {
 	out := []any{}

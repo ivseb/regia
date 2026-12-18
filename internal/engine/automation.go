@@ -225,7 +225,7 @@ func versionRef(ctx context.Context, tx pgx.Tx, versionID string) (processID str
 var placeholderRe = regexp.MustCompile(`\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}`)
 
 // TemplateNames sono i segnaposto fissi dei modelli di testo (l'editor li offre in un menu);
-// oltre a questi valgono campo.<chiave>, prima.<chiave> e qualunque fatto dell'elemento.
+// oltre a questi valgono campo.<chiave>, before.<chiave> e qualunque fatto dell'elemento.
 var TemplateNames = []string{"titolo", "chiave", "fase", "tipo", "spazio", "data", "regola", "link"}
 
 // Render sostituisce i segnaposto {{…}} del modello con i dati dell'elemento. Un segnaposto
@@ -292,21 +292,31 @@ func sameValue(a, b any) bool {
 	return reflect.DeepEqual(a, b)
 }
 
+// FactOfChangeField è il fatto che porta il valore di un campo degli eventi «change:»: il campo
+// «titolo» è il fatto «title»; gli altri campi hanno già il nome del fatto.
+func FactOfChangeField(field string) string {
+	if field == "titolo" {
+		return "title"
+	}
+	return field
+}
+
 // withPrevious aggiunge ai fatti dell'elemento i valori precedenti dei campi cambiati, come
-// prima.<chiave> (e prima.<chiave>.<sotto>, per esempio la valuta degli importi).
+// before.<chiave> (e before.<chiave>.<sotto>, per esempio la valuta degli importi).
 func withPrevious(f, before Facts, fields []string) Facts {
 	out := Facts{}
 	for k, v := range f {
 		out[k] = v
 	}
 	for _, field := range fields {
+		field = FactOfChangeField(field)
 		for k, v := range before {
 			if k == field || strings.HasPrefix(k, field+".") {
-				out["prima."+k] = v
+				out["before."+k] = v
 			}
 		}
 		if _, ok := before[field]; !ok {
-			out["prima."+field] = nil
+			out["before."+field] = nil
 		}
 	}
 	return out
@@ -341,12 +351,12 @@ func (s *Service) runChangeRules(ctx context.Context, tx pgx.Tx, actor Actor, be
 	if err != nil {
 		return err
 	}
-	prev.Set("titolo", before.Title)
+	prev.Set("title", before.Title)
 	cur, err := s.ElementFacts(ctx, tx, after)
 	if err != nil {
 		return err
 	}
-	cur.Set("titolo", after.Title)
+	cur.Set("title", after.Title)
 	facts := withPrevious(cur, prev, fields)
 	done := map[string]bool{}
 	for _, ev := range events {

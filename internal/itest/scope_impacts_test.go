@@ -55,7 +55,7 @@ func TestPerimetroImpattiEProposte(t *testing.T) {
 		patch("WEB", map[string]any{"change_kind": "none", "technical_note": "Ancora necessario per APP"}, 422)
 		patch("APP", map[string]any{"change_kind": "verify", "technical_note": "  "}, 422)
 		patch("VER", map[string]any{"change_kind": "pending"}, 200)
-		result := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "impatti_da_stimare: 0", "element": key}, 200)
+		result := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "impacts_to_estimate: 0", "element": key}, 200)
 		if result["result"] != false {
 			t.Fatal("un’area da valutare non può risultare stimata", result)
 		}
@@ -65,7 +65,7 @@ func TestPerimetroImpattiEProposte(t *testing.T) {
 			t.Fatalf("valori operativi inattesi: %v", changed)
 		}
 		patch("APP", map[string]any{"change_kind": "change", "estimate_effort_days": 5}, 200)
-		chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "impatti_da_stimare: 0", "element": key}, 200)
+		chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "impacts_to_estimate: 0", "element": key}, 200)
 		if chk["result"] != true {
 			t.Fatal(chk)
 		}

@@ -295,7 +295,7 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 	if err != nil {
 		return nil, err
 	}
-	v.DescRequired = need["descrizione"]
+	v.DescRequired = need["description"]
 	views, err := s.eng.TypeFields(ctx, tx, e.Type)
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
@@ -309,7 +309,7 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 				continue
 			}
 			sf := StepField(ff)
-			if ff.Std && ff.Key == "requesting_unit_id" && need["unita"] {
+			if ff.Std && ff.Key == "requesting_unit_id" && need["unit"] {
 				sf.Required = true // il processo in vigore chiede l'unità richiedente per inviare
 			}
 			if !ff.Std {
@@ -363,13 +363,13 @@ func portalChannel(f engine.FieldView) *engine.OptionView {
 // draftFacts: i fatti per le condizioni dei campi, come li costruisce il modulo (nomi delle opzioni, tipo, motivazione).
 func draftFacts(views []engine.FieldView, d Draft) engine.Facts {
 	f := engine.Facts{}
-	f.Set("tipo", d.Type)
+	f.Set("type", d.Type)
 	if v, ok := d.Data["driver"].(string); ok && v != "" {
 		// Come la richiesta (demand.facts): la chiave e la parola italiana che il costruttore suggerisce.
 		f.Set("driver", v, demand.DriverName(v))
 	}
 	b, _ := d.Data["is_mandatory"].(bool)
-	f.Set("obbligatoria", b)
+	f.Set("mandatory", b)
 	raw, _ := d.Data["fields"].(map[string]any)
 	for _, fv := range views {
 		val, ok := raw[fv.Key]

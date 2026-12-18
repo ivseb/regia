@@ -60,23 +60,23 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 	eng.Facts(architecture.AppType, s.appFacts)
 	eng.Facts(architecture.RequestType, s.requestFacts)
 	eng.DescribeFacts(architecture.AppType,
-		engine.FactInfo{Key: "cve_critiche_produzione", Name: "CVE critiche in produzione (da correggere, non in eccezione, sulla versione in produzione)", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "cve_alte_produzione", Name: "CVE alte in produzione (stessa definizione delle critiche)", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "ultimo_rilascio_giorni", Name: "Giorni dall'ultimo rilascio in produzione", Kind: "number", Example: "12"},
-		engine.FactInfo{Key: "servizi", Name: "Servizi (repository) dell'applicazione", Kind: "number", Example: "3"},
-		engine.FactInfo{Key: "servizi_fuori_pipeline", Name: "Servizi non ancora sulla pipeline", Kind: "number", Example: "1"},
-		engine.FactInfo{Key: "tappe_in_ritardo", Name: "Tappe dei piani di rimedio in ritardo", Kind: "number", Example: "1"},
-		engine.FactInfo{Key: "ratifica_negata", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
-		engine.FactInfo{Key: "runtime_fuori_supporto", Name: "Runtime fuori supporto in produzione", Kind: "bool", Values: []string{"sì", "no"}},
+		engine.FactInfo{Key: "production_critical_cves", Name: "CVE critiche in produzione (da correggere, non in eccezione, sulla versione in produzione)", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "production_high_cves", Name: "CVE alte in produzione (stessa definizione delle critiche)", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "last_release_days", Name: "Giorni dall'ultimo rilascio in produzione", Kind: "number", Example: "12"},
+		engine.FactInfo{Key: "services", Name: "Servizi (repository) dell'applicazione", Kind: "number", Example: "3"},
+		engine.FactInfo{Key: "services_outside_pipeline", Name: "Servizi non ancora sulla pipeline", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "late_steps", Name: "Tappe dei piani di rimedio in ritardo", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "ratification_denied", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
+		engine.FactInfo{Key: "runtime_out_of_support", Name: "Runtime fuori supporto in produzione", Kind: "bool", Values: []string{"sì", "no"}},
 	)
 	s.registerDoraFacts(eng, architecture.AppType)
 	eng.DescribeFacts(architecture.RequestType,
-		engine.FactInfo{Key: "rilasci", Name: "Rilasci collegati (numero di change)", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "rilasci_produzione", Name: "Rilasci collegati in produzione", Kind: "number", Example: "1"},
-		engine.FactInfo{Key: "rilasciata", Name: "Almeno un rilascio in produzione", Kind: "bool", Values: []string{"sì", "no"}},
-		engine.FactInfo{Key: "ultimo_rilascio", Name: "Data dell'ultimo rilascio collegato", Kind: "date", Example: "2026-11-20"},
+		engine.FactInfo{Key: "releases", Name: "Rilasci collegati (numero di change)", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "production_releases", Name: "Rilasci collegati in produzione", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "released", Name: "Almeno un rilascio in produzione", Kind: "bool", Values: []string{"sì", "no"}},
+		engine.FactInfo{Key: "last_release", Name: "Data dell'ultimo rilascio collegato", Kind: "date", Example: "2026-11-20"},
 		engine.FactInfo{Key: "change", Name: "Numeri di change", Kind: "text", Example: "CHG0012345"},
-		engine.FactInfo{Key: "servizi_rilasciati", Name: "Servizi rilasciati", Kind: "text", Example: "orders-api"},
+		engine.FactInfo{Key: "released_services", Name: "Servizi rilasciati", Kind: "text", Example: "orders-api"},
 	)
 	eng.On(architecture.EventAppSLAChange, s.recomputeDueForApp) // scadenze subito (vulnpolicy.go)
 	s.registerVuln(eng)                                          // vulnerabilità governate (vulnfacts.go)

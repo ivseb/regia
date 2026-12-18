@@ -99,7 +99,7 @@ func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
 	// Il blocco, con il motivo e il rimedio.
 	got := patch(e.dm, map[string]any{"estimate_high_cents": 9_000_000, "reason": "più integrazioni"}, http.StatusUnprocessableEntity)
 	p := params(got)
-	if got["code"] != "validation.field_locked" || got["field"] != "stima_max" || p["remedy"] != "correct_phase" ||
+	if got["code"] != "validation.field_locked" || got["field"] != "estimate_max" || p["remedy"] != "correct_phase" ||
 		p["until"] != "Prioritizzazione" || p["phase"] != "Pianificazione" || p["key"] != key || p["field"] != "Stima massima" {
 		t.Fatalf("stima dopo l'approvazione: %v", got)
 	}
@@ -127,7 +127,7 @@ func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
 
 	// La scheda mostra i dati bloccati.
 	locks := e.dm.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["demand"].(map[string]any)["locks"].(map[string]any)
-	if _, ok := locks["stima_max"]; !ok || locks["data_desiderata"] != nil || len(locks) != 6 {
+	if _, ok := locks["estimate_max"]; !ok || locks["desired_date"] != nil || len(locks) != 6 {
 		t.Fatalf("blocchi nella scheda: %v", locks)
 	}
 
@@ -273,7 +273,7 @@ func TestBlocchiFaseOrganizzazioneEsistente(t *testing.T) {
 		t.Fatalf("driver dopo l'accettazione: %v", got)
 	}
 	// A mano: la data desiderata si blocca da Valutazione, l'unità torna libera.
-	e.admin.do("PUT", "/api/v1/types/business_request/locks/data_desiderata", map[string]any{"until": "Valutazione"}, http.StatusOK)
+	e.admin.do("PUT", "/api/v1/types/business_request/locks/desired_date", map[string]any{"until": "Valutazione"}, http.StatusOK)
 	e.admin.do("PUT", "/api/v1/types/business_request/locks/driver", map[string]any{"until": ""}, http.StatusOK)
 	e.admin.do("PUT", "/api/v1/types/business_request/locks/inesistente", map[string]any{"until": "Valutazione"}, http.StatusUnprocessableEntity)
 	e.dm.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"desired_date": "2027-09-01"}, http.StatusUnprocessableEntity)

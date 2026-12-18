@@ -204,11 +204,11 @@ func TestGRCConformita(t *testing.T) {
 		apps[obj(a)["code"].(string)] = obj(a)
 	}
 	feApp := apps["FE"]["key"].(string)
-	prev := list(co.do("POST", "/api/v1/grc/rules/preview", map[string]any{"scope": "application", "condition": "funzione_critica: sì"}, http.StatusOK)["items"])
+	prev := list(co.do("POST", "/api/v1/grc/rules/preview", map[string]any{"scope": "application", "condition": "critical_function: sì"}, http.StatusOK)["items"])
 	if len(prev) != 2 || obj(prev[0])["key"] != feApp || obj(prev[0])["matched"] != true || obj(prev[1])["matched"] != false {
 		t.Fatalf("anteprima della condizione: %v", prev)
 	}
-	co.do("POST", "/api/v1/grc/rules/preview", map[string]any{"scope": "application", "condition": "funzione_critica:"}, http.StatusUnprocessableEntity)
+	co.do("POST", "/api/v1/grc/rules/preview", map[string]any{"scope": "application", "condition": "critical_function:"}, http.StatusUnprocessableEntity)
 	aud.do("POST", "/api/v1/grc/recompute", nil, http.StatusForbidden)
 	co.do("POST", "/api/v1/grc/recompute", nil, http.StatusOK)
 	rules := co.do("GET", "/api/v1/grc/rules", nil, http.StatusOK)
@@ -231,7 +231,7 @@ func TestGRCConformita(t *testing.T) {
 		t.Fatalf("REP non è soggetta a requisiti per applicazione: %v", rep["frameworks"])
 	}
 	// I fatti dell'applicazione portano le normative.
-	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "normative: dora", "element": feApp}, http.StatusOK); chk["result"] != true {
+	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "regulations: dora", "element": feApp}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatto normative dell'applicazione: %v", chk["facts"])
 	}
 	// Regole a mano: una regola non valida non passa; la sostituzione ricalcola.
@@ -239,7 +239,7 @@ func TestGRCConformita(t *testing.T) {
 		"scope": "application", "condition": ""}}}, http.StatusUnprocessableEntity)
 	ruleItems := list(rules["items"])
 	ruleItems = append(ruleItems, map[string]any{"key": "interno_critiche", "name": "Riesame dei rischi per le applicazioni critiche",
-		"framework": "interno", "refs": []string{"POL-2"}, "scope": "application", "condition": "criticita: alta, critica"})
+		"framework": "interno", "refs": []string{"POL-2"}, "scope": "application", "condition": "criticality: alta, critica"})
 	rs := co.do("PUT", "/api/v1/grc/rules", map[string]any{"items": stripRuleViews(ruleItems)}, http.StatusOK)
 	if len(list(rs["items"])) != 4 {
 		t.Fatalf("regole salvate: %v", rs)

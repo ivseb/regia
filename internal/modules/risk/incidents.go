@@ -647,28 +647,28 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		return err
 	}
 	if r.ClientsAffected != nil {
-		f.Set("clienti_coinvolti", *r.ClientsAffected)
+		f.Set("affected_customers", *r.ClientsAffected)
 	}
-	f.Set("clienti_coinvolti_pct", r.ClientsPct)
-	f.Set("durata_ore", r.durationHours(s.now()))
+	f.Set("affected_customers_pct", r.ClientsPct)
+	f.Set("duration_hours", r.durationHours(s.now()))
 	if r.DowntimeMinutes != nil {
-		f.Set("fermo_minuti", *r.DowntimeMinutes)
+		f.Set("downtime_minutes", *r.DowntimeMinutes)
 	}
 	var loss []any
 	for _, d := range r.DataLoss {
 		loss = append(loss, dataLoss[d], d)
 	}
-	f.Set("perdita_dati", loss...)
+	f.Set("data_loss", loss...)
 	if r.EconomicCents != nil {
-		f.Set("impatto_economico", float64(*r.EconomicCents)/100)
+		f.Set("financial_impact", float64(*r.EconomicCents)/100)
 	}
 	if r.MemberStates != nil {
-		f.Set("stati_membri", *r.MemberStates)
+		f.Set("member_states", *r.MemberStates)
 	}
-	f.Set("impatto_reputazionale", r.Reputational)
-	f.Set("ricorrente", r.Recurring)
+	f.Set("reputational_impact", r.Reputational)
+	f.Set("recurring", r.Recurring)
 	if r.Cause != nil {
-		f.Set("causa", causes[*r.Cause], *r.Cause)
+		f.Set("cause", causes[*r.Cause], *r.Cause)
 	}
 	impacted, err := allTargetsOf(ctx, tx, RelImpacts, el.ID, true)
 	if err != nil {
@@ -690,8 +690,8 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		where r.source_id = $1)`, el.ID, RelImpacts).Scan(&assetCritical); err != nil {
 		return err
 	}
-	f.Set("funzione_critica", critical || assetCritical)
-	f.Set("applicazioni", apps...)
+	f.Set("critical_function", critical || assetCritical)
+	f.Set("applications", apps...)
 	var maxCrit *string
 	if err := tx.QueryRow(ctx, `select a.criticality from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
@@ -701,7 +701,7 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		return err
 	}
 	if maxCrit != nil {
-		f.Set("criticita_max", critNames[*maxCrit], *maxCrit)
+		f.Set("max_criticality", critNames[*maxCrit], *maxCrit)
 	}
 	var positive []any
 	for k, res := range r.Classification {
@@ -709,8 +709,8 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 			positive = append(positive, k, res.Name)
 		}
 	}
-	f.Set("grave", r.Major)
-	f.Set("classificazione", positive...)
+	f.Set("major", r.Major)
+	f.Set("classification", positive...)
 	var open, actions, actionsOpen int
 	if err := tx.QueryRow(ctx, `select
 		(select count(*) from regulatory_notifications where incident_element_id = $1 and status in ('pending', 'draft')),
@@ -722,9 +722,9 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		   where r.target_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'))`, el.ID, RelCorrective).Scan(&open, &actions, &actionsOpen); err != nil {
 		return err
 	}
-	f.Set("notifiche_aperte", open)
-	f.Set("azioni_correttive", actions)
-	f.Set("azioni_aperte", actionsOpen)
+	f.Set("open_notifications", open)
+	f.Set("corrective_actions", actions)
+	f.Set("open_actions", actionsOpen)
 	if r.Postmortem != nil && strings.TrimSpace(r.Postmortem.Summary) != "" {
 		f.Set("postmortem", true)
 	}
@@ -763,7 +763,7 @@ func evalScheme(sc Scheme, base engine.Facts) SchemeResult {
 	for _, c := range sc.Criteria {
 		cond, err := engine.ParseCondition(c.Condition)
 		ok := err == nil && cond.Eval(base)
-		f.Set("criterio."+c.Key, ok)
+		f.Set("criterion."+c.Key, ok)
 		res.Criteria = append(res.Criteria, CriterionResult{Key: c.Key, Name: c.Name, Met: ok, Primary: c.Primary})
 		if ok {
 			met++
@@ -774,9 +774,9 @@ func evalScheme(sc Scheme, base engine.Facts) SchemeResult {
 			}
 		}
 	}
-	f.Set("criteri_soddisfatti", met)
-	f.Set("criteri_primari", prim)
-	f.Set("criteri_secondari", sec)
+	f.Set("criteria_met", met)
+	f.Set("primary_criteria", prim)
+	f.Set("secondary_criteria", sec)
 	when, err := engine.ParseCondition(sc.When)
 	res.Positive = err == nil && when.Eval(f)
 	res.Outcome = "non " + sc.OutcomeName

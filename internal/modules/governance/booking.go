@@ -39,8 +39,8 @@ var BookableTypes = []string{"project", "business_request", "work_package"}
 
 // Fatti dell'elemento, per regole e cancelli.
 const (
-	FactOutcomeDue  = "organo.esito_atteso"
-	FactOutcomeLate = "organo.esito_in_ritardo"
+	FactOutcomeDue  = "board.outcome_due"
+	FactOutcomeLate = "board.outcome_late"
 )
 
 // MilestoneFunc crea (existingID vuoto) o sposta la milestone «Esito <organo>» nel piano del progetto e

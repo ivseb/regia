@@ -199,7 +199,7 @@ func TestRegolaWorkPackageConFattiDelProgetto(t *testing.T) {
 	meta := e.admin.do("GET", "/api/v1/processes/work_package_standard/meta", nil, http.StatusOK)
 	var visto bool
 	for _, f := range list(meta["facts"]) {
-		if obj(f)["key"] == "progetto.metodologia" {
+		if obj(f)["key"] == "project.metodologia" {
 			visto = true
 			if !strings.Contains(obj(f)["name"].(string), "Metodologia") {
 				t.Fatalf("nome del fatto: %v", f)
@@ -207,7 +207,7 @@ func TestRegolaWorkPackageConFattiDelProgetto(t *testing.T) {
 		}
 	}
 	if !visto {
-		t.Fatalf("l'editor non propone progetto.metodologia: %v", meta["facts"])
+		t.Fatalf("l'editor non propone project.metodologia: %v", meta["facts"])
 	}
 
 	// Le due regole di apertura valgono solo se il progetto non è correttivo.
@@ -218,7 +218,7 @@ func TestRegolaWorkPackageConFattiDelProgetto(t *testing.T) {
 		if m["key"] != "valutazione_sicurezza_wp" && m["key"] != "valutazione_architettura_wp" {
 			continue
 		}
-		cond := "-progetto.metodologia: correttivo"
+		cond := "-project.metodologia: correttivo"
 		if w, _ := m["when"].(string); w != "" {
 			cond = w + " " + cond
 		}

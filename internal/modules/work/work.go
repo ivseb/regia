@@ -116,26 +116,26 @@ func Register(eng *engine.Service) *Service {
 
 func describe(eng *engine.Service) {
 	item := []engine.FactInfo{
-		{Key: "assegnatario", Name: "Assegnatario", Kind: "presence"},
-		{Key: "figli_aperti", Name: "Elementi figli ancora aperti", Kind: "number", Example: "0"},
-		{Key: "figli", Name: "Elementi figli", Kind: "number"},
+		{Key: "assignee", Name: "Assegnatario", Kind: "presence"},
+		{Key: "open_children", Name: "Elementi figli ancora aperti", Kind: "number", Example: "0"},
+		{Key: "children", Name: "Elementi figli", Kind: "number"},
 		{Key: "sprint", Name: "Sprint", Kind: "text"},
-		{Key: "ore_registrate", Name: "Ore registrate", Kind: "number"},
+		{Key: "logged_hours", Name: "Ore registrate", Kind: "number"},
 	}
 	eng.DescribeFactsModule("work", item...)
-	eng.DescribeFacts(TypeEpic, append(item, engine.FactInfo{Key: "avanzamento", Name: "Avanzamento (% di story chiuse)", Kind: "number", Example: "100"})...)
+	eng.DescribeFacts(TypeEpic, append(item, engine.FactInfo{Key: "progress", Name: "Avanzamento (% di story chiuse)", Kind: "number", Example: "100"})...)
 	eng.DescribeFacts(TypeSprint,
-		engine.FactInfo{Key: "inizio", Name: "Data di inizio", Kind: "date"},
-		engine.FactInfo{Key: "fine", Name: "Data di fine", Kind: "date"},
-		engine.FactInfo{Key: "sprint_attivi", Name: "Altri sprint attivi nello spazio", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "elementi", Name: "Elementi pianificati", Kind: "number"},
-		engine.FactInfo{Key: "elementi_aperti", Name: "Elementi pianificati ancora aperti", Kind: "number"},
+		engine.FactInfo{Key: "start", Name: "Data di inizio", Kind: "date"},
+		engine.FactInfo{Key: "end", Name: "Data di fine", Kind: "date"},
+		engine.FactInfo{Key: "active_sprints", Name: "Altri sprint attivi nello spazio", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "items", Name: "Elementi pianificati", Kind: "number"},
+		engine.FactInfo{Key: "open_items", Name: "Elementi pianificati ancora aperti", Kind: "number"},
 	)
 	for _, t := range []string{ImpactType, RequestType, WorkPackageType} {
 		eng.DescribeFacts(t,
-			engine.FactInfo{Key: "avanzamento", Name: "Avanzamento degli epic dei team (%)", Kind: "number", Example: "100"},
+			engine.FactInfo{Key: "progress", Name: "Avanzamento degli epic dei team (%)", Kind: "number", Example: "100"},
 			engine.FactInfo{Key: "epic", Name: "Epic dei team", Kind: "text"},
-			engine.FactInfo{Key: "epic_aperti", Name: "Epic dei team ancora aperti", Kind: "number", Example: "0"},
+			engine.FactInfo{Key: "open_epics", Name: "Epic dei team ancora aperti", Kind: "number", Example: "0"},
 		)
 	}
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionCreateEpic, Name: "Crea l'epic nello spazio del team",

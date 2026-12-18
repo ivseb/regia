@@ -143,8 +143,8 @@ func (s *Service) deliveryFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		vals[i] = k
 	}
 	f.Set("epic", vals...)
-	f.Set("avanzamento", p.Percent)
-	f.Set("epic_aperti", p.Open)
+	f.Set("progress", p.Percent)
+	f.Set("open_epics", p.Open)
 	return nil
 }
 

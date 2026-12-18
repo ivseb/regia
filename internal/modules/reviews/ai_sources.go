@@ -240,10 +240,10 @@ func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ou
 				return nil
 			}
 			switch fi.Key {
-			case "tipo", "stato", "fase", "categoria", "spazio":
+			case "type", "state", "phase", "category", "space":
 				continue
 			}
-			if strings.HasPrefix(fi.Key, "ruolo.") || fi.Source == "ruolo" {
+			if strings.HasPrefix(fi.Key, "role.") || fi.Source == "ruolo" {
 				continue
 			}
 			vals := f[prefix+fi.Key]

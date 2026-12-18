@@ -390,8 +390,8 @@ func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Ac
 
 // Condizioni con cui si aprono le valutazioni dei work package, per tipo (fatti del work package); le altre sempre.
 var wpReviewWhen = map[string]string{
-	"security_review_wp": "criticita: alta, critica",
-	"dpia_applicazione":  "classificazione_dati: personali, particolari",
+	"security_review_wp": "criticality: alta, critica",
+	"dpia_applicazione":  "data_classification: personali, particolari",
 }
 
 // phaseStyle: il percorso principale della richiesta nel nuovo modello.
@@ -721,7 +721,7 @@ func businessStep(w *engine.Workflow, planning, running string) bool {
 		Labels:      map[string]string{"en": "Waiting for the business"}})
 	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateBusiness }) {
 		w.Gates = append(w.Gates, engine.Gate{Key: gateBusiness, Name: "Il referente di business è nominato",
-			Condition: "ruolo." + roleBusiness + ": presente", Message: businessMsg})
+			Condition: "role." + roleBusiness + ": presente", Message: businessMsg})
 	}
 	ask := engine.Transition{From: []string{planning}, To: phaseBusiness, Label: "Chiedi al business di recepire stime e piano",
 		Gates: append(slices.Clone(start.Gates), gateBusiness)}
@@ -822,7 +822,7 @@ func followProjectGate(w *engine.Workflow) bool {
 func stripTechnicalReviews(w *engine.Workflow) {
 	var gone []string
 	w.Gates = slices.DeleteFunc(w.Gates, func(g engine.Gate) bool {
-		if g.Key == "analisi_tecnica" || strings.Contains(g.Condition, "valutazioni_") || strings.Contains(g.Condition, "impatti_da_stimare") {
+		if g.Key == "analisi_tecnica" || strings.Contains(g.Condition, "_assessments") || strings.Contains(g.Condition, "assessments_") || strings.Contains(g.Condition, "impacts_to_estimate") {
 			gone = append(gone, g.Key)
 			return true
 		}
@@ -936,10 +936,10 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 	w.Initial = phaseDesign
 	w.Gates = append(w.Gates,
 		engine.Gate{Key: "coordinatore", Name: "Chi coordina è nominato",
-			Condition: "ruolo." + roleProjectPMO + ": presente oppure ruolo.project_manager: presente",
+			Condition: "role." + roleProjectPMO + ": presente oppure role.project_manager: presente",
 			Message:   "serve nominare chi coordina il progetto (il PMO di progetto o il project manager) prima di passare alla pianificazione"},
 		engine.Gate{Key: "costo_nel_budget", Name: "Il costo pianificato sta nel budget approvato",
-			Condition: "costo_pianificato: <= {budget_approvato} oppure budget_stato: assente",
+			Condition: "planned_cost: <= {approved_budget} oppure budget_status: assente",
 			Message:   costGateMsg})
 	for i := range w.Transitions {
 		t := &w.Transitions[i]
@@ -990,9 +990,9 @@ func brTemplate(lang string) (name, body string) {
 {{richiesta.perimetro_vincoli}}
 
 ## Estimate and requested budget
-Highest estimate (euro): {{richiesta.stima_max}}
+Highest estimate (euro): {{richiesta.estimate_max}}
 
-Approved budget (euro): {{richiesta.budget_approvato}}
+Approved budget (euro): {{richiesta.approved_budget}}
 
 ## Personal data and artificial intelligence
 To be completed: does the project process personal data? Does it use artificial intelligence? Say which and why.
@@ -1022,9 +1022,9 @@ To be completed: how the business will recognise that the requirements are met.
 {{richiesta.perimetro_vincoli}}
 
 ## Stima e budget richiesto
-Stima massima (euro): {{richiesta.stima_max}}
+Stima massima (euro): {{richiesta.estimate_max}}
 
-Budget approvato (euro): {{richiesta.budget_approvato}}
+Budget approvato (euro): {{richiesta.approved_budget}}
 
 ## Dati personali e intelligenza artificiale
 Da compilare: il progetto tratta dati personali? Usa l'intelligenza artificiale? Dire quali e perché.

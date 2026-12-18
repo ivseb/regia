@@ -76,12 +76,12 @@ func TestGRCControlliVivi(t *testing.T) {
 	// Una regola vuota, con un dato sconosciuto o con sorgenti strane si rifiuta; l'auditor non scrive.
 	co.do("PUT", base+"/rule", map[string]any{}, http.StatusUnprocessableEntity)
 	co.do("PUT", base+"/rule", map[string]any{"effective_when": "dato_inventato: 0"}, http.StatusUnprocessableEntity)
-	co.do("PUT", base+"/rule", map[string]any{"effective_when": "vuln_critiche_scadute: 0", "sources": []any{"altro"}}, http.StatusUnprocessableEntity)
-	aud.do("PUT", base+"/rule", map[string]any{"effective_when": "vuln_critiche_scadute: 0"}, http.StatusForbidden)
+	co.do("PUT", base+"/rule", map[string]any{"effective_when": "vuln_critical_overdue: 0", "sources": []any{"altro"}}, http.StatusUnprocessableEntity)
+	aud.do("PUT", base+"/rule", map[string]any{"effective_when": "vuln_critical_overdue: 0"}, http.StatusForbidden)
 
 	// Regola GRC-2: efficace se nessuna critica oltre lo SLA; a rischio se ce ne sono.
-	p := co.do("PUT", base+"/rule", map[string]any{"name": "Nessuna critica oltre lo SLA", "effective_when": "vuln_critiche_scadute: 0",
-		"at_risk_when": "vuln_critiche_scadute: >0", "sources": []any{"rule"}}, http.StatusOK)
+	p := co.do("PUT", base+"/rule", map[string]any{"name": "Nessuna critica oltre lo SLA", "effective_when": "vuln_critical_overdue: 0",
+		"at_risk_when": "vuln_critical_overdue: >0", "sources": []any{"rule"}}, http.StatusOK)
 	if p["state"] != "effective" || p["proposed"] != "effective" || p["pending"] != true || p["official"] != "not_assessed" || len(list(p["facts"])) != 1 {
 		t.Fatalf("proposta: %v", p)
 	}
@@ -119,7 +119,7 @@ func TestGRCControlliVivi(t *testing.T) {
 	}
 
 	// Cambiata la regola (ora a rischio sempre) la proposta cambia e si può confermare: stato ufficiale «parziale».
-	co.do("PUT", base+"/rule", map[string]any{"effective_when": "vuln_critiche_scadute: >5", "at_risk_when": "vuln_critiche_scadute: >=0"}, http.StatusOK)
+	co.do("PUT", base+"/rule", map[string]any{"effective_when": "vuln_critical_overdue: >5", "at_risk_when": "vuln_critical_overdue: >=0"}, http.StatusOK)
 	p = co.do("GET", base, nil, http.StatusOK)
 	if p["state"] != "at_risk" || p["proposed"] != "partial" || p["pending"] != true {
 		t.Fatalf("a rischio: %v", p)

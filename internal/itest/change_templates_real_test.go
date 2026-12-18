@@ -42,7 +42,7 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 	cab, ristretto := mkBody("CAB", "cab"), mkBody("CAB ristretto", "cab_emergency")
 
 	// Il modello: approvato dal CAB in seduta.
-	m := e.admin.do("POST", "/api/v1/change-models", map[string]any{"title": "Correttivi", "condition": "tipo_intervento: Correttivo -applicazione.criticita: critical -cve_bloccanti_aperte: >0"}, http.StatusCreated)
+	m := e.admin.do("POST", "/api/v1/change-models", map[string]any{"title": "Correttivi", "condition": "tipo_intervento: Correttivo -application.criticality: critical -open_blocking_cves: >0"}, http.StatusCreated)
 	mkey := m["key"].(string)
 	e.admin.do("POST", "/api/v1/elements/"+m["id"].(string)+"/transitions", map[string]any{"to": "In approvazione"}, http.StatusOK)
 	m1 := meeting(cab, -3)

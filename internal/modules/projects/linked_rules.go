@@ -23,7 +23,7 @@ import (
 //   - azione register_in_portfolio, sul progetto nato senza richiesta: crea a ritroso la
 //     richiesta d'origine, la collega e la lascia nella fase iniziale;
 //   - set_linked_phase (azione del motore) porta gli elementi collegati in una fase;
-//   - il fatto costo_pianificato del progetto, per confrontarlo con budget_approvato.
+//   - il fatto planned_cost del progetto, per confrontarlo con approved_budget.
 //
 // Senza regole che li usino non cambia nulla: il comportamento di prima (projectMoved,
 // requestMoved) resta com'è.
@@ -34,13 +34,13 @@ const (
 	// ActionRegisterInPortfolio: dal progetto senza richiesta nasce la richiesta d'origine.
 	ActionRegisterInPortfolio = "register_in_portfolio"
 	// FactPlannedCost: il costo pianificato del progetto, in euro.
-	FactPlannedCost = "costo_pianificato"
+	FactPlannedCost = "planned_cost"
 	// FactStartedProjects: quanti progetti nati dalla richiesta sono partiti (in esecuzione, in chiusura o chiusi).
-	FactStartedProjects = "progetti_avviati"
+	FactStartedProjects = "started_projects"
 	// FactOpenProjects: quanti progetti nati dalla richiesta non sono né chiusi né annullati.
-	FactOpenProjects = "progetti_aperti"
+	FactOpenProjects = "open_projects"
 	// FactCancelledProjects: quanti progetti nati dalla richiesta sono stati annullati.
-	FactCancelledProjects = "progetti_annullati"
+	FactCancelledProjects = "canceled_projects"
 )
 
 // RetroRequest è la richiesta d'origine che nasce a ritroso da un progetto.
@@ -107,7 +107,7 @@ func linkedIDs(ctx context.Context, tx pgx.Tx, q, id string) ([]string, error) {
 }
 
 // plannedCostFact: la somma delle stime di costo degli impatti (non annullati) delle richieste
-// d'origine, in euro. Senza stime il fatto manca: «costo_pianificato: assente».
+// d'origine, in euro. Senza stime il fatto manca: «planned_cost: assente».
 func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	var cents *int64
 	// Ogni parte conta con la stima scritta da chi la segue; se manca, con quella dell'area toccata da cui nasce.

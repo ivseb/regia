@@ -17,7 +17,7 @@
     ],
     "initial": "Da pianificare",
     "gates": [
-      {"key": "responsabile", "name": "Responsabile del work package", "condition": "responsabile: sì", "message": "indica il team, la persona o il fornitore responsabile prima di coinvolgerlo"}
+      {"key": "responsabile", "name": "Responsabile del work package", "condition": "owner: sì", "message": "indica il team, la persona o il fornitore responsabile prima di coinvolgerlo"}
     ],
     "transitions": [
       {"from": ["Da pianificare"], "to": "Proposto", "label": "Coinvolgi il team", "gates": ["responsabile"]},
@@ -31,7 +31,7 @@
     ],
     "rules": [
       {"key": "epic_del_team", "name": "All'accettazione di un work package agile nasce l'epic sulla board del team", "on": "enter:Accettato",
-       "when": "modo_consegna: agile", "actions": [{"kind": "create_epic"}]}
+       "when": "delivery_mode: agile", "actions": [{"kind": "create_epic"}]}
     ]
   }
 }

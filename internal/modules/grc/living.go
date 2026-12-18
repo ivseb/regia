@@ -23,8 +23,8 @@ import (
 
 // LivingFacts sono i fatti che una regola può usare, nell'ordine in cui si offrono.
 var LivingFacts = []string{
-	"vuln_critiche_scadute", "vuln_scadute", "gate_superati_90g", "gate_falliti_90g",
-	"rilasci_approvati_90g", "rilasci_senza_sbom", "giorni_riesame_accessi", "evidenze_valide", "evidenze_scadute",
+	"vuln_critical_overdue", "vuln_overdue", "gates_passed_90d", "gates_failed_90d",
+	"releases_approved_90d", "releases_without_sbom", "access_review_days", "valid_evidence", "expired_evidence",
 }
 
 // LivingSources sono i dati del grafo che diventano evidenze automatiche del controllo.
@@ -263,14 +263,14 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 		ids, now).Scan(&crit, &over); err != nil {
 		return nil, err
 	}
-	out["vuln_critiche_scadute"], out["vuln_scadute"] = float64(crit), float64(over)
+	out["vuln_critical_overdue"], out["vuln_overdue"] = float64(crit), float64(over)
 	since := now.AddDate(0, 0, -livingWindowDays)
 	var pass, fail int
 	if err := tx.QueryRow(ctx, `select count(*) filter (where outcome = 'pass'), count(*) filter (where outcome = 'fail')
 		from gate_decisions where application_element_id = any($1::uuid[]) and created_at >= $2`, ids, since).Scan(&pass, &fail); err != nil {
 		return nil, err
 	}
-	out["gate_superati_90g"], out["gate_falliti_90g"] = float64(pass), float64(fail)
+	out["gates_passed_90d"], out["gates_failed_90d"] = float64(pass), float64(fail)
 	var appr, noSbom int
 	if err := tx.QueryRow(ctx, `select count(*) filter (where exists (select 1 from release_approvals ap
 		    left join environments ae on ae.tenant_id = ap.tenant_id and ae.id = ap.environment_id
@@ -282,13 +282,13 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 		  where ra.release_id = r.id and ra.arrived_at >= $2)`, ids, since).Scan(&appr, &noSbom); err != nil {
 		return nil, err
 	}
-	out["rilasci_approvati_90g"], out["rilasci_senza_sbom"] = float64(appr), float64(noSbom)
+	out["releases_approved_90d"], out["releases_without_sbom"] = float64(appr), float64(noSbom)
 	var last *time.Time
 	if err := tx.QueryRow(ctx, `select max(valid_from) from ext_evidence where collector = $1 and status = 'valid'`, collectorAccess).Scan(&last); err != nil {
 		return nil, err
 	}
 	if last != nil {
-		out["giorni_riesame_accessi"] = float64(int(now.Sub(*last).Hours() / 24))
+		out["access_review_days"] = float64(int(now.Sub(*last).Hours() / 24))
 	}
 	var valid, expired int
 	for _, ev := range c.evidence {
@@ -299,7 +299,7 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 			expired++
 		}
 	}
-	out["evidenze_valide"], out["evidenze_scadute"] = float64(valid), float64(expired)
+	out["valid_evidence"], out["expired_evidence"] = float64(valid), float64(expired)
 	return out, nil
 }
 

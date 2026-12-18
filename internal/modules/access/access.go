@@ -35,7 +35,7 @@ import (
 
 const (
 	// Collector è il collettore delle evidenze automatiche: alimenta anche il fatto
-	// giorni_riesame_accessi dei controlli vivi (grc/living.go).
+	// access_review_days dei controlli vivi (grc/living.go).
 	Collector = "iam.access_review"
 
 	KindRegia = "regia"

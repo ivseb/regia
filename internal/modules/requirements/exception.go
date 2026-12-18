@@ -753,15 +753,15 @@ func (s *Service) exceptionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 	if err != nil {
 		return err
 	}
-	f.Set("rischio", x.RiskLevel, riskName(st, x.RiskLevel))
-	f.Set("punteggio_rischio", x.RiskScore)
-	f.Set("scadenza", x.ExpiresOn)
-	f.Set("giorni_alla_scadenza", int(x.ExpiresOn.Sub(s.today()).Hours()/24))
+	f.Set("risk", x.RiskLevel, riskName(st, x.RiskLevel))
+	f.Set("risk_score", x.RiskScore)
+	f.Set("due_date", x.ExpiresOn)
+	f.Set("days_to_due", int(x.ExpiresOn.Sub(s.today()).Hours()/24))
 	denied, err := deadlines.RatificaNegata(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
-	f.Set("ratifica_negata", denied)
+	f.Set("ratification_denied", denied)
 	return nil
 }
 

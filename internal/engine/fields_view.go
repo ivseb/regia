@@ -342,7 +342,7 @@ func fieldFacts(ctx context.Context, tx pgx.Tx, defs []FieldDef, fields map[stri
 				}
 			}
 			f.Set(d.Key, amounts...)
-			f.Set(d.Key+".valuta", currencies...)
+			f.Set(d.Key+".currency", currencies...)
 		default:
 			f.Set(d.Key, vals...)
 		}

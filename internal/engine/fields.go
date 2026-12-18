@@ -701,9 +701,9 @@ func factsInPhase(f Facts, phase State) Facts {
 	for k, v := range f {
 		out[k] = v
 	}
-	out.Set("stato", phase.Name)
-	out.Set("fase", phase.Name)
-	out.Set("categoria", phase.Category)
+	out.Set("state", phase.Name)
+	out.Set("phase", phase.Name)
+	out.Set("category", phase.Category)
 	return out
 }
 

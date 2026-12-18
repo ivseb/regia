@@ -130,12 +130,12 @@ func TestRequirements(t *testing.T) {
 		apps[obj(a)["code"].(string)] = obj(a)["id"].(string)
 	}
 	// Anteprima della condizione di una baseline sulle applicazioni.
-	prev := list(admin.do("POST", "/api/v1/requirement-config/preview", map[string]any{"condition": "criticita: alta, critica", "scope": "application"}, http.StatusOK)["items"])
+	prev := list(admin.do("POST", "/api/v1/requirement-config/preview", map[string]any{"condition": "criticality: alta, critica", "scope": "application"}, http.StatusOK)["items"])
 	if len(prev) != 2 || obj(prev[0])["code"] != "FE" || obj(prev[0])["matched"] != true || obj(prev[1])["matched"] != false ||
-		obj(obj(prev[0])["facts"])["criticita"] == "" {
+		obj(obj(prev[0])["facts"])["criticality"] == "" {
 		t.Fatalf("anteprima della condizione: %v", prev)
 	}
-	admin.do("POST", "/api/v1/requirement-config/preview", map[string]any{"condition": "criticita:", "scope": "application"}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/requirement-config/preview", map[string]any{"condition": "criticality:", "scope": "application"}, http.StatusUnprocessableEntity)
 
 	br := req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Area clienti con pagamenti", "sponsor_id": sponsor.member}, http.StatusCreated)
 	brKey, brID := br["key"].(string), br["id"].(string)
@@ -209,7 +209,7 @@ func TestRequirements(t *testing.T) {
 		t.Fatalf("baseline ripetuta: %v", c["created"])
 	}
 	req.do("POST", "/api/v1/elements/"+brKey+"/requirements/baseline", map[string]any{"catalog": "sicurezza_applicativa"}, http.StatusForbidden)
-	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "requisiti: 10 requisiti_aperti: 10 pronto_al_rilascio: no", "element": feKey}, http.StatusOK)
+	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "requirements: 10 open_requirements: 10 release_ready: no", "element": feKey}, http.StatusOK)
 	if chk["result"] != true {
 		t.Fatalf("fatti dell'impatto FE (8 di applicazione e 2 celle di progetto): %v", chk["facts"])
 	}
@@ -384,7 +384,7 @@ func TestRequirements(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if len(want["requisiti"]) == 0 || !reflect.DeepEqual(got, want) {
+			if len(want["requirements"]) == 0 || !reflect.DeepEqual(got, want) {
 				return fmt.Errorf("fatti di anteprima incoerenti per %s: %v anziché %v", id, got, want)
 			}
 		}
@@ -517,7 +517,7 @@ func TestRequirements(t *testing.T) {
 	if !notified["exception_expiring"] || !notified["exception_expired"] || !notified["exception_approved"] {
 		t.Fatalf("notifiche delle deroghe: %v", notified)
 	}
-	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "deroghe_scadute: 1 requisiti_in_deroga: 0", "element": feKey}, http.StatusOK); chk["result"] != true {
+	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "expired_waivers: 1 waived_requirements: 0", "element": feKey}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti dopo la scadenza: %v", chk["facts"])
 	}
 
@@ -568,7 +568,7 @@ func TestRequirements(t *testing.T) {
 	// verificherebbe d'ufficio solo con la motivazione (engine/by_admin.go).
 	sec1.do("POST", cellPath(comp, repKey)+"/verify", map[string]any{"outcome": "verified", "note": "x"}, http.StatusForbidden)
 	admin.do("POST", cellPath(comp, repKey)+"/verify", map[string]any{"outcome": "verified"}, http.StatusUnprocessableEntity)
-	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "requisiti_da_verificare: 2 pronto_al_rilascio: no", "element": repKey}, http.StatusOK); chk["result"] != true {
+	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "requirements_to_verify: 2 release_ready: no", "element": repKey}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti di REP prima della verifica di progetto: %v", chk["facts"])
 	}
 	// Una deroga sulle due celle di progetto mancanti, approvata dalla Compliance: si aggiunge
@@ -579,11 +579,11 @@ func TestRequirements(t *testing.T) {
 		r := rowsOf(matrix(man, brKey, ""))[title+"/"]
 		compUser.do("POST", cellPath(r, repKey)+"/verify", map[string]any{"outcome": "verified", "note": "Registro aggiornato"}, http.StatusOK)
 	}
-	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "pronto_al_rilascio: sì requisiti_aperti: 0 requisiti_da_verificare: 0 requisiti: 6", "element": repKey}, http.StatusOK); chk["result"] != true {
+	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "release_ready: sì open_requirements: 0 requirements_to_verify: 0 requirements: 6", "element": repKey}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti di REP pronta al rilascio: %v", chk["facts"])
 	}
 	move(lead2, rep["id"].(string), "Rilasciato", http.StatusOK)
-	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "pronto_al_rilascio: no requisiti: 16 requisiti_verificati: 4 deroghe_scadute: 1", "element": brKey}, http.StatusOK); chk["result"] != true {
+	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "release_ready: no requirements: 16 verified_requirements: 4 expired_waivers: 1", "element": brKey}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti della richiesta: %v", chk["facts"])
 	}
 
@@ -746,7 +746,7 @@ func TestRequirements(t *testing.T) {
 	// --- Classe di deroga e rinnovo con numero massimo: la deroga scaduta da poco si rinnova una volta sola (in coda al test: cambia le deroghe scadute).
 	setDay("2027-01-20")
 	cls := map[string]any{"key": "medio_unico", "name": "Rischio medio, un solo rinnovo", "applies_to": []string{"requirement"},
-		"condition": "livello_rischio: medio", "max_days": 120, "max_renewals": 1, "notice_days": 14, "source": "Politica interna sulle deroghe"}
+		"condition": "risk_level: medio", "max_days": 120, "max_renewals": 1, "notice_days": 14, "source": "Politica interna sulle deroghe"}
 	lead.do("POST", "/api/v1/waiver-classes", cls, http.StatusForbidden)
 	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "Medio", "name": "x", "applies_to": []string{"requirement"}, "max_days": 10}, http.StatusUnprocessableEntity)
 	admin.do("POST", "/api/v1/waiver-classes", cls, http.StatusCreated)

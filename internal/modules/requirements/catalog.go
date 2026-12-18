@@ -895,7 +895,7 @@ func (s *Service) PreviewCondition(ctx context.Context, tx pgx.Tx, actor engine.
 			}
 			it.Facts[k] = strings.Join(parts, ", ")
 		}
-		if c, ok := f["codice"]; ok && len(c) > 0 && c[0] != nil {
+		if c, ok := f["code"]; ok && len(c) > 0 && c[0] != nil {
 			it.Code = fmt.Sprint(c[0])
 		}
 		out = append(out, it)

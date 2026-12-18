@@ -58,7 +58,7 @@
         {
           "key": "valutazioni",
           "name": "Valutazioni del work package chiuse",
-          "condition": "-valutazioni_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0",
+          "condition": "-open_mandatory_assessments: >0 -unfavorable_assessments: >0",
           "message": "servono le valutazioni obbligatorie del work package chiuse e nessun esito non favorevole"
         }
       ],
@@ -73,7 +73,7 @@
           "key": "valutazione_sicurezza_wp",
           "name": "Applicazione a criticità alta o critica: security review del work package",
           "on": "enter:Proposto",
-          "when": "criticita: alta, critica",
+          "when": "criticality: alta, critica",
           "actions": [
             {
               "kind": "open_review",
@@ -96,7 +96,7 @@
           "key": "valutazione_privacy_wp",
           "name": "Dati personali: DPIA dell'applicazione",
           "on": "enter:Proposto",
-          "when": "classificazione_dati: personali, particolari",
+          "when": "data_classification: personali, particolari",
           "actions": [
             {
               "kind": "open_review",
@@ -108,7 +108,7 @@
           "key": "valutazione_compliance_progetto",
           "name": "Funzione critica: parere della Compliance sul progetto",
           "on": "enter:Proposto",
-          "when": "funzione_critica: sì",
+          "when": "critical_function: sì",
           "actions": [
             {
               "kind": "open_review",
@@ -125,7 +125,7 @@
         {
           "key": "valutazioni",
           "name": "Valutazioni del progetto e dei work package chiuse",
-          "condition": "-valutazioni_progetto_obbligatorie_aperte: >0 -valutazioni_work_package_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0",
+          "condition": "-open_mandatory_project_assessments: >0 -open_mandatory_work_package_assessments: >0 -unfavorable_assessments: >0",
           "message": "servono le valutazioni obbligatorie del progetto e di tutti i work package chiuse, e nessun esito non favorevole"
         }
       ],

@@ -22,9 +22,9 @@ func (s *Service) testFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	if err != nil {
 		return err
 	}
-	f.Set("tipo_test", kind)
-	f.Set("esito", outcome)
-	f.Set("stadio", stage)
+	f.Set("test_type", kind)
+	f.Set("outcome", outcome)
+	f.Set("stage", stage)
 	c, err := s.counts(ctx, tx, el.ID)
 	if err != nil {
 		return err
@@ -43,9 +43,9 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	}
 	d := items[0]
 	if d.DueOn != nil {
-		f.Set("prossimo_pentest", *d.DueOn)
+		f.Set("next_pentest", *d.DueOn)
 	}
-	f.Set("pentest_scaduto", d.Status == DueOverdue || d.Status == DueNever)
+	f.Set("pentest_overdue", d.Status == DueOverdue || d.Status == DueNever)
 	return nil
 }
 
@@ -55,28 +55,28 @@ func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	if err := tx.QueryRow(ctx, `select count(*) from ext_security_test where project_element_id = $1 and stage <> 'cancelled' and kind = 'pentest'`, el.ID).Scan(&n); err != nil {
 		return err
 	}
-	f.Set("pentest_prenotato", n > 0)
+	f.Set("pentest_booked", n > 0)
 	return nil
 }
 
 func describeFacts(eng *engine.Service) {
 	yesNo := []string{"sì", "no"}
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "tipo_test", Name: "Tipo di test", Kind: "text", Values: Kinds},
-		engine.FactInfo{Key: "esito", Name: "Esito del test", Kind: "text", Values: outcomes},
-		engine.FactInfo{Key: "stadio", Name: "Stadio del test", Kind: "text", Values: stages},
-		engine.FactInfo{Key: "checklist_aperte", Name: "Voci della lista di controllo da chiudere", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "checklist_in_ritardo", Name: "Voci della lista di controllo in ritardo", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "rilievi_aperti", Name: "Rilievi aperti", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "rilievi_critici_aperti", Name: "Rilievi critici aperti", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "rilievi_alti_aperti", Name: "Rilievi alti aperti", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "test_type", Name: "Tipo di test", Kind: "text", Values: Kinds},
+		engine.FactInfo{Key: "outcome", Name: "Esito del test", Kind: "text", Values: outcomes},
+		engine.FactInfo{Key: "stage", Name: "Stadio del test", Kind: "text", Values: stages},
+		engine.FactInfo{Key: "open_checklists", Name: "Voci della lista di controllo da chiudere", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "late_checklists", Name: "Voci della lista di controllo in ritardo", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "open_findings", Name: "Rilievi aperti", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "open_critical_findings", Name: "Rilievi critici aperti", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "open_high_findings", Name: "Rilievi alti aperti", Kind: "number", Example: "1"},
 	)
 	eng.DescribeFacts(AppType,
-		engine.FactInfo{Key: "prossimo_pentest", Name: "Data del prossimo pentest", Kind: "date", Example: "2027-06-30"},
-		engine.FactInfo{Key: "pentest_scaduto", Name: "Pentest scaduto o mai fatto", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "next_pentest", Name: "Data del prossimo pentest", Kind: "date", Example: "2027-06-30"},
+		engine.FactInfo{Key: "pentest_overdue", Name: "Pentest scaduto o mai fatto", Kind: "bool", Values: yesNo},
 	)
 	eng.DescribeFacts(ProjType,
-		engine.FactInfo{Key: "pentest_prenotato", Name: "Pentest prenotato per il progetto", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "pentest_booked", Name: "Pentest prenotato per il progetto", Kind: "bool", Values: yesNo},
 	)
 }
 

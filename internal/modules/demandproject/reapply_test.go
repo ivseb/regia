@@ -14,7 +14,7 @@ func TestRiapplicaProgetto(t *testing.T) {
 		Initial: phaseDesign,
 		Phases: []engine.Phase{{Name: phaseDesign, Category: "todo"}, {Name: "In pianificazione", Category: "todo"},
 			{Name: "In esecuzione", Category: "in_progress"}},
-		Gates: []engine.Gate{{Key: "costo_nel_budget", Condition: "costo_pianificato: <= {budget_approvato}",
+		Gates: []engine.Gate{{Key: "costo_nel_budget", Condition: "planned_cost: <= {approved_budget}",
 			Message: "Il costo pianificato supera il budget approvato della richiesta: riduci il perimetro oppure chiedi una nuova versione del budget sulla richiesta"}},
 		Transitions: []engine.Transition{
 			{From: []string{"In pianificazione", phaseDesign}, To: "In esecuzione", Gates: []string{"costo_nel_budget"}},
@@ -175,7 +175,7 @@ func TestBusinessRecepisceStimeEPiano(t *testing.T) {
 	}
 	// Se il referente manca il passaggio lo dice, e il rimedio porta a Persone e ruoli.
 	g := w.Gates[slices.IndexFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateBusiness })]
-	if r := engine.GateRemedy(g); g.Condition != "ruolo.business_owner: presente" || r == nil || r.Kind != "roles" {
+	if r := engine.GateRemedy(g); g.Condition != "role.business_owner: presente" || r == nil || r.Kind != "roles" {
 		t.Fatalf("senza referente di business il rimedio porta ai ruoli: %+v %+v", g, r)
 	}
 	if businessStep(w, "In pianificazione", "In esecuzione") {

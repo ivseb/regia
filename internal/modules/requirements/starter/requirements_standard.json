@@ -59,9 +59,9 @@
           {"key": "base", "name": "Baseline di base", "description": "Per ogni applicazione toccata.", "scope": "application",
            "items": ["SEC-02", "SEC-05", "ARC-01"]},
           {"key": "sicurezza_alta", "name": "Baseline sicurezza alta", "description": "Per le applicazioni a criticità alta o critica.", "scope": "application",
-           "when": "criticita: alta, critica", "items": ["SEC-01", "SEC-03", "SEC-04", "SEC-06", "RES-01"]},
+           "when": "criticality: alta, critica", "items": ["SEC-01", "SEC-03", "SEC-04", "SEC-06", "RES-01"]},
           {"key": "funzione_critica", "name": "Baseline di progetto per funzioni critiche", "description": "Per le richieste che toccano una funzione critica o importante.", "scope": "project",
-           "when": "funzione_critica: sì", "items": ["TPR-01", "RES-02"]}
+           "when": "critical_function: sì", "items": ["TPR-01", "RES-02"]}
         ]
       }
     }

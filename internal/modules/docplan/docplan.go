@@ -7,7 +7,7 @@
 // Il modulo non decide nulla da sé: è configurazione, non codice. Gli agganci sono:
 //   - il progetto nasce (projects.Service.AfterCreate) e un campo del progetto cambia (engine.OnFieldsChanged);
 //   - la pagina del documento cambia fase (engine.OnTransition): lo stato del deliverable la segue;
-//   - il fatto del progetto «documenti_richiesti_non_approvati» e le voci che bloccano un cancello (engine.GateItems);
+//   - il fatto del progetto «unapproved_required_documents» e le voci che bloccano un cancello (engine.GateItems);
 //   - il cancello di fase del piano (projects.Service.DocsGate).
 package docplan
 
@@ -25,9 +25,9 @@ import (
 
 const (
 	// FactMissing: documenti richiesti dal piano e non ancora approvati (o completati, se non hanno approvatore).
-	FactMissing = "documenti_richiesti_non_approvati"
+	FactMissing = "unapproved_required_documents"
 	// FactRequired: documenti richiesti dal piano.
-	FactRequired = "documenti_richiesti"
+	FactRequired = "required_documents"
 
 	GateBlock = "block"
 	GateWarn  = "warn"
