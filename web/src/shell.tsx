@@ -97,7 +97,7 @@ export function Root() {
     const needsLogin =
       me.error instanceof ApiError &&
       me.error.status === 401 &&
-      new URLSearchParams(window.location.search).has("richiesta");
+      new URLSearchParams(window.location.search).has("request");
     return needsLogin ? (
       <Suspense fallback={null}>
         <Login />

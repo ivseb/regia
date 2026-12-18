@@ -167,7 +167,6 @@ export function pathOn(me: Me | undefined | null, path: string): boolean {
       "/settings/vulnerabilities",
       "/profile",
       "/notifications",
-      "/aiuto",
       "/e",
     ].some((prefix) => under(base, prefix));
   }

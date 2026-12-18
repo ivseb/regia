@@ -41,7 +41,7 @@ async function start() {
   // Inviti, password e la pagina di errore OAuth restano navigabili anche senza sessione.
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
-  if (/^\/(invito|password)\//.test(pathname) || (pathname === "/authorize" && !params.has("richiesta"))) {
+  if (/^\/(invite|password)\//.test(pathname) || (pathname === "/authorize" && !params.has("request"))) {
     return application();
   }
 
