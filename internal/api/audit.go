@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/audit"
 )
 
 // Nomi degli oggetti del registro di audit: la voce
@@ -17,10 +18,7 @@ import (
 // elemento riservato che chi legge non vede resta con il suo identificativo.
 
 // auditEntity è un oggetto citato dal registro: chiave (vuota se non ne ha) e nome.
-type auditEntity struct {
-	Key  string `json:"key,omitempty"`
-	Name string `json:"name"`
-}
+type auditEntity = audit.EntityLabel
 
 // auditIDs raccoglie gli identificativi delle voci: l'oggetto e i valori dei dettagli che sono
 // identificativi (anche negli elenchi).
@@ -53,44 +51,9 @@ func auditIDs(items []auditEntry) []string {
 
 // auditEntities restituisce chiave e nome degli oggetti citati, per identificativo.
 func auditEntities(ctx context.Context, tx pgx.Tx, items []auditEntry) (map[string]auditEntity, error) {
-	out := map[string]auditEntity{}
 	ids := auditIDs(items)
 	if len(ids) == 0 {
-		return out, nil
+		return map[string]auditEntity{}, nil
 	}
-	const elementOf = `join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id`
-	rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title from elements e
-		  join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		  where e.id = any($1::uuid[]) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		union all select st.id::text, e.ref, e.title from approval_steps st
-		  join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id `+elementOf+`
-		  where st.id = any($1::uuid[])
-		union all select x.id::text, e.ref, e.title from approval_requests x `+elementOf+` where x.id = any($1::uuid[])
-		union all select x.id::text, '', x.title from approval_requests x where x.id = any($1::uuid[]) and x.element_id is null and x.title <> ''
-		union all select st.id::text, '', x.title from approval_steps st join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id
-		  where st.id = any($1::uuid[]) and x.element_id is null and x.title <> ''
-		union all select id::text, '', display_name from members where id = any($1::uuid[])
-		union all select id::text, '', name from groups where id = any($1::uuid[])
-		union all select id::text, coalesce(key, ''), name from roles where id = any($1::uuid[])
-		union all select id::text, '', name from teams where id = any($1::uuid[])
-		union all select id::text, key, name from process_definitions where id = any($1::uuid[])
-		union all select id::text, key, name from spaces where id = any($1::uuid[])
-		union all select id::text, coalesce(code, ''), name from org_units where id = any($1::uuid[])
-		union all select id::text, '', title from config_proposals where id = any($1::uuid[])
-		union all select id::text, key, name from kb_templates where id = any($1::uuid[])`, ids)
-	if err != nil {
-		return nil, err
-	}
-	var id, key, name string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &key, &name}, func() error {
-		if _, ok := out[id]; !ok {
-			out[id] = auditEntity{Key: key, Name: name}
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return audit.EntityLabels(ctx, tx, ids)
 }

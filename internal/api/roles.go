@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/governance"
+	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -42,11 +44,7 @@ const (
 )
 
 // bodyRole è il posto della persona in un organo: chair (presidente), secretary o member.
-type bodyRole struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
-}
+type bodyRole = governance.BodyRole
 
 type myProfile struct {
 	Profiles    []string   `json:"profiles"`
@@ -63,20 +61,8 @@ func (s *Server) myProfile(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if out.Bodies, err = bodiesOf(r.Context(), tx, p.MemberID); err != nil {
 			return err
 		}
-		return tx.QueryRow(r.Context(), `
-			select
-			  coalesce((select array_agg(distinct ro.key order by ro.key)
-			            from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-			            where ro.key is not null and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))), '{}'),
-			  coalesce((select array_agg(distinct sr.key order by sr.key)
-			            from stakeholders sh
-			            join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id
-			            join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			            where sh.member_id = $1 or sh.group_id in (select member_groups($1))), '{}'),
-			  coalesce((select array_agg(distinct t.name order by t.name)
-			            from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-			            where tm.member_id = $1), '{}')`, p.MemberID).
-			Scan(&out.Roles, &out.ObjectRoles, &out.Teams)
+		out.Roles, out.ObjectRoles, out.Teams, err = admin.MemberRoleKeys(r.Context(), tx, p.MemberID)
+		return err
 	})
 	if err != nil {
 		s.engineError(w, r, err)
@@ -92,21 +78,7 @@ func bodiesOf(ctx context.Context, tx pgx.Tx, memberID string) ([]bodyRole, erro
 	if memberID == "" {
 		return []bodyRole{}, nil
 	}
-	rows, err := tx.Query(ctx, `select b.id::text, b.name,
-		       case when b.chair_id = $1 then 'chair' when b.secretary_id = $1 then 'secretary' else 'member' end
-		from governance_bodies b
-		where not b.archived and (b.chair_id = $1 or b.secretary_id = $1
-		   or exists (select 1 from governance_body_members bm where bm.tenant_id = b.tenant_id and bm.body_id = b.id and bm.member_id = $1)
-		   or exists (select 1 from governance_body_groups bg where bg.tenant_id = b.tenant_id and bg.body_id = b.id and bg.group_id in (select member_groups($1))))
-		order by case when b.chair_id = $1 then 0 when b.secretary_id = $1 then 1 else 2 end, b.name`, memberID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[bodyRole])
-	if out == nil {
-		out = []bodyRole{}
-	}
-	return out, err
+	return governance.BodiesOfMember(ctx, tx, memberID)
 }
 
 // profilesOf traduce i ruoli in profili. Un ruolo che non dice niente sul lavoro (editor, viewer)

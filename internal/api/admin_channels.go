@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/collab"
+	"regia/internal/modules/report"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/risk"
 )
@@ -36,7 +38,8 @@ func (s *Server) channelScope(ctx context.Context, tx pgx.Tx, el *engine.Element
 		scope.reasons["download"] = "disabled"
 		scope.reasons["upload"] = "disabled"
 	} else {
-		if err := tx.QueryRow(ctx, `select coalesce((select id::text from attachments where element_id=$1 and removed_at is null order by created_at desc,id limit 1),'')`, el.ID).Scan(&scope.attachmentID); err != nil {
+		var err error
+		if scope.attachmentID, err = collab.LatestAttachmentID(ctx, tx, el.ID); err != nil {
 			return scope, err
 		}
 		if scope.attachmentID == "" {
@@ -51,7 +54,8 @@ func (s *Server) channelScope(ctx context.Context, tx pgx.Tx, el *engine.Element
 		if disabled(path+"id/export.md") || s.report == nil {
 			scope.reasons["report"] = "disabled"
 		} else {
-			if err := tx.QueryRow(ctx, `select coalesce((select id::text from status_reports where element_id=$1 order by period_end desc,id limit 1),'')`, el.ID).Scan(&scope.reportID); err != nil {
+			var err error
+			if scope.reportID, err = report.LatestStatusReportID(ctx, tx, el.ID); err != nil {
 				return scope, err
 			}
 			scope.reasons["report"] = "hidden"

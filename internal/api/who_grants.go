@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 )
 
@@ -21,20 +22,7 @@ func (s *Server) grantorRoutes(mux *http.ServeMux) {
 func (s *Server) grantors(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	me := actorOf(r, p).MemberID
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
-		rows, err := tx.Query(r.Context(), `
-			select m.display_name from members m
-			where m.status = 'active' and m.member_type = 'standard' and m.id is distinct from nullif($1, '')::uuid and exists (
-			  select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-			  where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
-			    and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
-			order by m.display_name limit 3`, me)
-		if err != nil {
-			return nil, err
-		}
-		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if names == nil {
-			names = []string{}
-		}
+		names, err := admin.GrantorNames(r.Context(), tx, me)
 		return map[string]any{"names": names}, err
 	})
 }

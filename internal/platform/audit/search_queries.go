@@ -128,3 +128,51 @@ func ElementLabels(ctx context.Context, tx pgx.Tx, ids []string) (map[string][2]
 	})
 	return out, err
 }
+
+// EntityLabel è la chiave leggibile e il nome di un oggetto citato nel registro.
+type EntityLabel struct {
+	Key  string `json:"key,omitempty"`
+	Name string `json:"name"`
+}
+
+// EntityLabels dà chiave e nome degli oggetti citati dagli id, di qualunque tipo (elementi, approvazioni,
+// persone, gruppi, ruoli, team, processi, spazi, unità, proposte, modelli di documento). Gli elementi
+// riservati che chi guarda non può vedere restano fuori; per un id presente in più tipi vale il primo.
+func EntityLabels(ctx context.Context, tx pgx.Tx, ids []string) (map[string]EntityLabel, error) {
+	out := map[string]EntityLabel{}
+	const elementOf = `join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id`
+	rows, err := tx.Query(ctx, `
+		select e.id::text, e.ref, e.title from elements e
+		  join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		  where e.id = any($1::uuid[]) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		union all select st.id::text, e.ref, e.title from approval_steps st
+		  join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id `+elementOf+`
+		  where st.id = any($1::uuid[])
+		union all select x.id::text, e.ref, e.title from approval_requests x `+elementOf+` where x.id = any($1::uuid[])
+		union all select x.id::text, '', x.title from approval_requests x where x.id = any($1::uuid[]) and x.element_id is null and x.title <> ''
+		union all select st.id::text, '', x.title from approval_steps st join approval_requests x on x.tenant_id = st.tenant_id and x.id = st.request_id
+		  where st.id = any($1::uuid[]) and x.element_id is null and x.title <> ''
+		union all select id::text, '', display_name from members where id = any($1::uuid[])
+		union all select id::text, '', name from groups where id = any($1::uuid[])
+		union all select id::text, coalesce(key, ''), name from roles where id = any($1::uuid[])
+		union all select id::text, '', name from teams where id = any($1::uuid[])
+		union all select id::text, key, name from process_definitions where id = any($1::uuid[])
+		union all select id::text, key, name from spaces where id = any($1::uuid[])
+		union all select id::text, coalesce(code, ''), name from org_units where id = any($1::uuid[])
+		union all select id::text, '', title from config_proposals where id = any($1::uuid[])
+		union all select id::text, key, name from kb_templates where id = any($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	var id, key, name string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &key, &name}, func() error {
+		if _, ok := out[id]; !ok {
+			out[id] = EntityLabel{Key: key, Name: name}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

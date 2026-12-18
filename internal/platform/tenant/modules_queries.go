@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // StoredModules legge lo stato dei moduli registrato per il tenant (modulo → acceso).
@@ -125,4 +126,18 @@ func SaveNavigation(ctx context.Context, tx pgx.Tx, groupID string, modules []st
  on conflict (tenant_id,group_id) do update set modules=excluded.modules,revision=excluded.revision
  returning revision::text`, groupID, modules).Scan(&rev)
 	return rev, err
+}
+
+// AdminRoleID legge l'id del ruolo di amministratore del tenant corrente.
+func AdminRoleID(ctx context.Context, tx pgx.Tx) (string, error) {
+	var roleID string
+	err := tx.QueryRow(ctx, "select id from roles where key = 'tenant_admin'").Scan(&roleID)
+	return roleID, err
+}
+
+// IsInstanceEmpty dice se l'istanza non ha ancora né organizzazioni né account (query fuori dalle regole di riga).
+func IsInstanceEmpty(ctx context.Context, owner *pgxpool.Pool) (bool, error) {
+	var empty bool
+	err := owner.QueryRow(ctx, "select not exists(select from tenants) and not exists(select from accounts)").Scan(&empty)
+	return empty, err
 }
