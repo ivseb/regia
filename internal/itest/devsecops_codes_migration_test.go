@@ -29,7 +29,7 @@ func TestDevsecopsCodesMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := migrations.FS.ReadFile("0460_english_codes_devsecops.sql")
+	body, err := migrations.FS.ReadFile("0520_english_codes_devsecops.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

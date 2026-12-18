@@ -85,7 +85,7 @@ func TestEnglishCodesModulesMigration(t *testing.T) {
 	exec(`update continuity_settings_versions set config = ` + italianCfg + ` where tenant_id = $1`)
 
 	for range 2 {
-		for _, f := range []string{"0465_english_codes_risk.sql", "0466_english_codes_architecture.sql", "0467_english_codes_grc.sql", "0468_english_codes_continuity.sql"} {
+		for _, f := range []string{"0521_english_codes_risk.sql", "0522_english_codes_architecture.sql", "0523_english_codes_grc.sql", "0524_english_codes_continuity.sql"} {
 			body, err := migrations.FS.ReadFile(f)
 			if err != nil {
 				t.Fatal(err)

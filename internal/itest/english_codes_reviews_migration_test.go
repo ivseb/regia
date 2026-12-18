@@ -161,7 +161,7 @@ func TestEnglishCodesReviewsMigration(t *testing.T) {
 		}
 	}
 	for range 2 {
-		for _, f := range []string{"0470_english_codes_reviews.sql", "0471_english_codes_processes.sql", "0472_english_codes_regulated.sql"} {
+		for _, f := range []string{"0525_english_codes_reviews.sql", "0526_english_codes_processes.sql", "0527_english_codes_regulated.sql"} {
 			body, err := migrations.FS.ReadFile(f)
 			if err != nil {
 				t.Fatal(err)
