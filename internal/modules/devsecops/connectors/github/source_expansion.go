@@ -55,17 +55,19 @@ func expansionTerms(files []Evidence, terms []string) []string {
 }
 
 func expandEvidence(ctx context.Context, src *discoverySource, repo string, files []Evidence, terms []string, partial, deep bool) ([]Evidence, bool, error) {
+	terms = sourceTerms(repo, terms)
+	files, minimum := focusMatches(files, terms)
 	limit := 3
 	if deep {
 		limit = 6
 	}
-	if !deep && len(files) >= limit {
+	if !deep && (len(files) >= limit || (len(files) > 0 && len(src.hints) == 0)) {
 		return files, partial, nil
 	}
 	if !deep && len(files) > 0 && slices.Contains(terms, strings.ToLower(path.Base(files[0].Path))) {
 		return files, partial, nil
 	}
-	keys := expansionTerms(files, terms)
+	keys := sourceTerms(repo, expansionTerms(files, terms))
 	type match struct {
 		e     Evidence
 		score int
@@ -88,7 +90,7 @@ func expandEvidence(ctx context.Context, src *discoverySource, repo string, file
 			continue
 		}
 		text, line, score := passage(string(b), keys, excerptRunes)
-		if score > 0 {
+		if score > 0 && (len(files) == 0 || x.via != "" || relatedPassage(text, terms, keys, minimum)) {
 			hits = append(hits, match{Evidence{Repo: repo, Path: x.file, Commit: src.sha, Line: line, Text: text, Via: x.via}, score})
 		}
 	}
@@ -109,4 +111,41 @@ func expandEvidence(ctx context.Context, src *discoverySource, repo string, file
 		}
 	}
 	return files, partial, nil
+}
+
+// Una sigla condivisa da due domini non basta a giustificare un altro estratto.
+// La soglia cresce con la pertinenza dell'estratto migliore. Un riferimento
+// diretto o un simbolo trovato nei primi risultati rimangono sufficienti.
+func relatedPassage(text string, terms, keys []string, minimum int) bool {
+	if len(terms) <= 1 || coverage(text, terms) >= minimum {
+		return true
+	}
+	low := strings.ToLower(text)
+	for _, key := range keys {
+		if !slices.Contains(terms, key) && strings.Contains(low, key) {
+			return true
+		}
+	}
+	return false
+}
+
+// Quando un file risponde già a gran parte della domanda, i risultati
+// indipendenti devono coprire almeno metà dei suoi indizi. Conserviamo
+// sempre i passaggi dello stesso file e le fonti richieste per nome.
+func focusMatches(files []Evidence, terms []string) ([]Evidence, int) {
+	best := 0
+	anchor := ""
+	for _, f := range files {
+		if n := coverage(f.Text, terms); n > best {
+			best = n
+			anchor = f.Path
+		}
+	}
+	minimum := max(2, (best+1)/2)
+	if best < 5 {
+		return files, minimum
+	}
+	return slices.DeleteFunc(slices.Clone(files), func(f Evidence) bool {
+		return f.Path != anchor && f.Via == "" && !slices.Contains(terms, strings.ToLower(path.Base(f.Path))) && coverage(f.Text, terms) < minimum
+	}), minimum
 }

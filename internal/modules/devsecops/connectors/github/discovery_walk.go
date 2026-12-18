@@ -116,10 +116,7 @@ type candidatePath struct {
 }
 
 func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, partial bool, read func(string) ([]byte, error)) ([]Evidence, bool, error) {
-	// The name of the repository often occurs in every source file.
-	if _, name := path.Split(repo); len(terms) > 1 {
-		terms = slices.DeleteFunc(slices.Clone(terms), func(t string) bool { return strings.EqualFold(name, t) })
-	}
+	terms = sourceTerms(repo, terms)
 	roots := rankPaths(tree, terms)
 	// A named source file takes precedence over guesses from unrelated paths.
 	exact := len(roots) > 0 && slices.Contains(terms, strings.ToLower(path.Base(roots[0])))

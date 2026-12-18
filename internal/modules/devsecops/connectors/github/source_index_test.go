@@ -66,3 +66,63 @@ func TestAnalysisBranchNames(t *testing.T) {
 		}
 	}
 }
+
+func TestSourceExpansionExcludesDemoAndRepositoryNoise(t *testing.T) {
+	const repo = "org/atlas"
+	const demo = "internal/devtools/fakeorders/demo_atlas.go"
+	tree := []string{demo, "atlas.go", "billing/invoice.go", "billing/invoice_test.go", "mocks/invoice.ts"}
+	build := func(terms []string) *discoverySource {
+		src := &discoverySource{sha: "one", paths: tree, read: func(file string) ([]byte, error) {
+			if file == "atlas.go" {
+				return []byte("package atlas"), nil
+			}
+			return []byte("func Invoice() {}"), nil
+		}}
+		New(Options{}).prepareIndex(src, "a", SourceTarget{Name: repo}, terms)
+		return src
+	}
+	terms := []string{"invoice", "atlas"}
+	src := build(terms)
+	found, _, err := expandEvidence(context.Background(), src, repo, nil, terms, false, true)
+	if err != nil || len(found) != 1 || found[0].Path != "billing/invoice.go" || len(src.visited) != 1 {
+		t.Fatalf("unexpected evidence %v, %v", found, err)
+	}
+	if !slices.Contains(build([]string{"demo_atlas.go"}).paths, demo) || !slices.Contains(tree, demo) {
+		t.Fatal("explicit file unavailable or cached tree changed")
+	}
+}
+
+func TestSourceImplementationOutranksAcronym(t *testing.T) {
+	terms := []string{"defaultshippingpolicy", "daycount", "sla"}
+	paths := []string{"metrics/sla.go", "billing/shipping_policy.go", "metrics/sla_daily.go"}
+	ranked := rankPaths(paths, terms)
+	if len(ranked) == 0 || ranked[0] != "billing/shipping_policy.go" {
+		t.Fatalf("implementation missing: %v", ranked)
+	}
+}
+
+func TestSourceExpansionRejectsIsolatedAcronym(t *testing.T) {
+	const repo = "org/billing"
+	src := &discoverySource{sha: "one", paths: []string{"metrics/sla.go"}, read: func(string) ([]byte, error) { return []byte("package sla\nfunc Record() {}"), nil }}
+	terms := []string{"shipping", "sla", "sla"}
+	New(Options{}).prepareIndex(src, "a", SourceTarget{Name: repo}, terms)
+	found := []Evidence{{Path: "billing/shipping.go", Text: "func Shipping() { applySLA() }"}}
+	hits, _, err := expandEvidence(context.Background(), src, repo, found, terms, false, true)
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("unrelated result: %v %v", hits, err)
+	}
+}
+
+func TestSourceExpansionKeepsStrongMatchesAndReferences(t *testing.T) {
+	terms := []string{"shipping", "rates", "order", "invoice", "deadline", "delivery", "sla", "calculate"}
+	original := []Evidence{
+		{Path: "order.go", Text: "calculate order shipping rates and invoice delivery deadline"},
+		{Path: "order.go", Text: "payment"},
+		{Path: "metrics.go", Text: "calculate SLA"},
+		{Path: "rates.go", Text: "shipping rates", Via: "order.go"},
+	}
+	found, minimum := focusMatches(original, terms)
+	if minimum != 4 || len(found) != 3 || found[1].Path != "order.go" || found[2].Path != "rates.go" {
+		t.Fatal(found, minimum)
+	}
+}

@@ -55,7 +55,13 @@ func pathScore(file string, terms []string) int {
 	base := path.Base(low)
 	stem := strings.TrimSuffix(base, path.Ext(base))
 	score := 0
+	// Il nome di una funzione può contenere quello del file, ad esempio
+	// DefaultShippingPolicy in shipping_policy.go.
+	compact := strings.ReplaceAll(strings.ReplaceAll(stem, "_", ""), "-", "")
 	for _, term := range terms {
+		if len(compact) >= 7 && len(term) > len(compact) && strings.HasSuffix(term, compact) {
+			score += 8
+		}
 		if len(term) < 3 || !strings.Contains(low, term) {
 			continue
 		}
@@ -77,4 +83,32 @@ func pathScore(file string, terms []string) int {
 		score = max(1, score-4)
 	}
 	return score
+}
+
+// Il nome del prodotto ricorre anche nei file estranei alla domanda.
+// Applichiamo lo stesso criterio alla ricerca iniziale, all'indice e agli approfondimenti.
+func sourceTerms(repo string, terms []string) []string {
+	if len(terms) < 2 {
+		return terms
+	}
+	name := path.Base(repo)
+	out := make([]string, 0, len(terms))
+	for _, t := range terms {
+		if !strings.EqualFold(name, t) && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+var examplePath = regexp.MustCompile(`(^|/)(devtools|bench|mocks?|__mocks__|fakes?|demos?|examples?|samples?|tests?|__tests__|e2e|itest)/|(^|/)(demo|mock|fake|test)[_-]|(_test|[.]test|[.]spec|_mock|_fake)[.][a-z]+$`)
+
+// Le simulazioni non descrivono il comportamento dell'applicazione in esercizio.
+// Restano consultabili per nome esplicito o con la ricerca manuale.
+// L'albero del commit è condiviso fra le ricerche e deve restare intatto.
+func sourcePaths(paths, terms []string) []string {
+	return slices.DeleteFunc(slices.Clone(paths), func(file string) bool {
+		low := strings.ToLower(file)
+		return examplePath.MatchString(low) && !slices.Contains(terms, path.Base(low))
+	})
 }

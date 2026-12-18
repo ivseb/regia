@@ -145,7 +145,8 @@ func (ix *sourceIndex) rank(src *discoverySource, scope string, terms []string) 
 
 func (s *Service) prepareIndex(src *discoverySource, tenant string, target SourceTarget, terms []string) {
 	scope := strings.Join([]string{tenant, target.Repository, target.Name, target.Revision}, "\x00")
-	src.hints = s.index.rank(src, scope, terms)
+	src.paths = sourcePaths(src.paths, terms)
+	src.hints = s.index.rank(src, scope, sourceTerms(target.Name, terms))
 	src.visited = map[string][]byte{}
 	read := src.read
 	src.read = func(file string) ([]byte, error) {
