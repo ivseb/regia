@@ -42,7 +42,7 @@ test("scheda di una richiesta: cambiare scheda non riporta in cima, anche se la 
   await networkStalled(page);
   await lento(page);
   const tablist = page.getByRole("tablist", { name: "Schede" });
-  await barVisibleAfterClick(page, tablist, tablist.getByRole("tab", { name: /^Attività/ }), /scheda=attivita/);
+  await barVisibleAfterClick(page, tablist, tablist.getByRole("tab", { name: /^Attività/ }), /tab=activity/);
 });
 
 test("finanza: cambiare scheda non riporta in cima", async ({ page }) => {

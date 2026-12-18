@@ -233,12 +233,12 @@ test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) =
   await page.goto("/settings/import");
   await expect(page.getByTestId("import-cosa").getByRole("link")).toHaveCount(4);
   for (const [cosa, file, colonne] of [
-    ["applicazioni", "modello-applicazioni.csv", "codice;nome;descrizione;criticita"],
-    ["costi", "modello-costi.csv", "elemento;data;importo"],
-    ["organizzazione", "modello-organizzazione.csv", "nome;codice;padre"],
-    ["lavoro", "modello-lavoro.csv", "chiave;titolo;tipo"],
+    ["applications", "modello-applicazioni.csv", "codice;nome;descrizione;criticita"],
+    ["costs", "modello-costi.csv", "elemento;data;importo"],
+    ["organization", "modello-organizzazione.csv", "nome;codice;padre"],
+    ["work", "modello-lavoro.csv", "chiave;titolo;tipo"],
   ] as const) {
-    await page.goto(cosa === "lavoro" ? "/settings/import" : `/settings/import?what=${cosa}`);
+    await page.goto(cosa === "work" ? "/settings/import" : `/settings/import?what=${cosa}`);
     const modello = page.getByTestId("modello-csv");
     await expect(modello).toContainText(colonne);
     const [download] = await Promise.all([
@@ -253,15 +253,15 @@ test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) =
     expect(testo.replace(/^﻿/, "").split("\r\n")[0]).toContain(colonne);
   }
   // Le procedure esistenti restano nella stessa pagina.
-  await page.goto("/settings/import?what=applicazioni");
+  await page.goto("/settings/import?what=applications");
   await expect(page.getByRole("heading", { name: "Applicazioni da CSV" })).toBeVisible();
-  await page.goto("/settings/import?what=organizzazione");
+  await page.goto("/settings/import?what=organization");
   await expect(page.getByRole("heading", { name: /Import/ }).first()).toBeVisible();
 });
 
 test("applicazioni da CSV: prova senza scrivere, poi conferma", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/settings/import?what=applicazioni");
+  await page.goto("/settings/import?what=applications");
   const nome = uniq("App da modello");
   const csv = `codice;nome;criticita;team\n;${nome};alta;\n`;
   await page
@@ -302,7 +302,7 @@ test.describe("in inglese", () => {
     await expect(bozza.getByRole("button", { name: "Discard changes" })).toBeVisible();
     await bozza.getByRole("button", { name: "Discard changes" }).click();
 
-    await page.goto("/settings/import?what=applicazioni");
+    await page.goto("/settings/import?what=applications");
     await expect(page.getByText("What are you importing?")).toBeVisible();
     await expect(page.getByRole("button", { name: "Download modello-applicazioni.csv" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "CSV template" })).toBeVisible();

@@ -23,7 +23,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { release_plan: "https://intranet.example.com/releases/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
 

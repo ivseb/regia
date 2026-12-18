@@ -29,7 +29,7 @@ test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione�
   const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { release_plan: "https://intranet.example.com/releases/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   }); // «Data go-live richiesta» è confluita nella data desiderata
   await advance(dm.req, id, "Approvazione");
 

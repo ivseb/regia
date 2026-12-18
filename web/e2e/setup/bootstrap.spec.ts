@@ -60,7 +60,7 @@ test("accesso da /login mantiene la destinazione interna e la query", async ({ p
   page.on("request", (req) => {
     if (new URL(req.url()).pathname === "/api/v1/me/preferences") preferences.push(req.url());
   });
-  await page.goto("/login?next=%2Frequests%3Fvista%3Dtabella");
+  await page.goto("/login?next=%2Frequests%3Fview%3Dtable");
   await page.getByLabel("Email").fill("dm@demo.test");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();

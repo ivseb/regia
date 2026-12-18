@@ -112,7 +112,7 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
     await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
       version: el.element.version,
-      fields: { release_plan: "https://intranet.example.com/releases/piano" },
+      fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
     });
     await advance(dm.req, id, "Approvazione");
     const deciders: APIRequestContext[] = [];

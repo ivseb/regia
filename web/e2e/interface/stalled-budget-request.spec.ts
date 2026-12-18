@@ -59,7 +59,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   const el = await call<Detail>(dm, "GET", `/api/v1/elements/${id}`);
   await call(dm, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { release_plan: "https://intranet.example.com/releases/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm, id, "Approvazione");
   // Approvano tutti i passi, ognuno da una persona diversa (separazione dei passi).

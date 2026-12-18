@@ -28,7 +28,7 @@ test("importa le ore da un CSV: prova con l'errore di una riga, conferma, ore vi
     `${r.key};nessuno@demo.test;04/03/2024;2;${rif}-2\n`; // la persona non è un membro
 
   await login(page, "finanza");
-  await page.goto("/settings/import?what=costi");
+  await page.goto("/settings/import?what=costs");
   await page.getByTestId("import-target").getByRole("button", { name: "Ore" }).click();
   await expect(page.getByTestId("import-target").getByRole("button", { name: "Ore" })).toHaveAttribute(
     "aria-pressed",

@@ -129,13 +129,13 @@ test.describe("SDLC regolato", () => {
       tipo_intervento: "Prodotto nuovo",
       esposizione_progetto: "Internet",
       metodologia: "Cascata",
-      development_days: 100,
-      budget_development: 200000,
+      giorni_sviluppo: 100,
+      budget_sviluppo: 200000,
     });
     const el = await call(admin, "GET", `/api/v1/elements/${progetto.key}`);
     expect(el.element.fields.classe_sicurezza).toBe("Critica");
-    expect(el.element.fields.test_days).toBe(25);
-    expect(el.element.fields.budget_automation).toBe(20000);
+    expect(el.element.fields.giorni_test).toBe(25);
+    expect(el.element.fields.budget_automazione).toBe(20000);
 
     // 3. Le valutazioni aperte seguono dimensione e classe: sicurezza e checklist infrastrutturale.
     const dopo = (await valutazioni(admin, progetto.key)).map((v) => v.type_key);

@@ -85,7 +85,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { release_plan: "https://intranet.example.com/releases/piano" },
+    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
   await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
     estimate_low_cents: 1_000_000,
