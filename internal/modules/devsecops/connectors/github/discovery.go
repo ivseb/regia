@@ -100,7 +100,7 @@ func (s *Service) DiscoverEvidence(ctx context.Context, tenant string, target So
 	}
 	s.prepareIndex(src, tenant, target, terms)
 	files, partial, err := walkEvidence(ctx, target.Name, src.sha, src.paths, terms, src.partial, src.read)
-	if err == nil && (deep || len(files) == 0 || len(src.hints) > 0) {
+	if err == nil {
 		files, partial, err = expandEvidence(ctx, src, target.Name, files, terms, partial, deep)
 	}
 	for i := range files {
