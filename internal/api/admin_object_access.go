@@ -85,21 +85,12 @@ func (s *Server) adminObjectAccess(w http.ResponseWriter, r *http.Request, p *au
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select id, display_name, member_type, coalesce(account_id::text,''),
-			status='active' and account_id is not null and (access_until is null or access_until > now())
-			from members where ($1 = '' or id = nullif($1,'')::uuid)
-			  and ($2 = '' or strpos(lower(display_name),lower($2)) > 0 or strpos(lower(email),lower($2)) > 0)
-			order by lower(display_name),id offset $3 limit $4`, member, filter, offset, objectAccessPage+1)
+		people, err := admin.ObjectAccessMembers(ctx, tx, member, filter, offset, objectAccessPage+1)
 		if err != nil {
 			return err
 		}
-		out.Items, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (objectPerson, error) {
-			var m objectPerson
-			err := row.Scan(&m.ID, &m.Name, &m.MemberType, &m.Account, &m.Active)
-			return m, err
-		})
-		if err != nil {
-			return err
+		for _, m := range people {
+			out.Items = append(out.Items, objectPerson{ID: m.ID, Name: m.Name, MemberType: m.MemberType, Account: m.Account, Active: m.Active})
 		}
 		if member != "" && len(out.Items) == 0 {
 			return engine.ErrNotFound
@@ -110,7 +101,7 @@ func (s *Server) adminObjectAccess(w http.ResponseWriter, r *http.Request, p *au
 		}
 		for i := range out.Items {
 			m := &out.Items[i]
-			if _, err := tx.Exec(ctx, `select set_config('app.viewer',$1,true),set_config('app.member_id',$1,true)`, m.ID); err != nil {
+			if err := admin.ActAsMember(ctx, tx, m.ID); err != nil {
 				return err
 			}
 			if err := s.objectDecisions(db.WithViewer(ctx, m.ID), tx, p.TenantID, el, m, scope); err != nil {
@@ -255,27 +246,6 @@ func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, 
 		return err
 	}
 	// Solo le fonti pertinenti all’oggetto, al suo spazio e ai permessi di lettura e modifica.
-	rows, err := tx.Query(ctx, `
-		with mg as (select member_groups($1) as id), sources as (
-		  select r.name as role, g.name as grp
-		    from role_assignments ra join roles r on r.id = ra.role_id
-		    left join groups g on g.id = ra.group_id
-		    where (ra.space_id=$2 or ra.space_id is null and not $5)
-		    and (ra.member_id=$1 or ra.group_id in (select id from mg))
-		    and r.permissions && array['*','element.read','element.write',$4]
-		  union
-		  select sr.name,g.name from stakeholders sh join stakeholder_roles sr on sr.id = sh.role_id
-		    left join groups g on g.id=sh.group_id
-		    where sh.element_id=$3 and (sh.member_id=$1 or sh.group_id in (select id from mg))
-		  union
-		  select g.name,null from element_visibility v join groups g on g.id=v.group_id
-		    join elements e on e.confidential_root_id=v.element_id
-		    where e.id=$3 and v.group_id in (select id from mg)
-		)
-		select distinct concat_ws(' → ',grp,role) from sources order by 1`, m.ID, el.SpaceID, el.ID, engine.ReadPermissionOf(el.TypeKey), rights.Restricted && !a.Has("*"))
-	if err != nil {
-		return err
-	}
-	m.Sources, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	m.Sources, err = admin.ObjectAccessSources(ctx, tx, m.ID, el.SpaceID, el.ID, engine.ReadPermissionOf(el.TypeKey), rights.Restricted && !a.Has("*"))
 	return err
 }
