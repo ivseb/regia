@@ -1,5 +1,5 @@
 // Archiviare un team: i doppioni dell'import e i team sciolti escono
-// da elenchi, board e capacità; ore e assegnazioni restano. internal/api/team_archivio.go.
+// da elenchi, board e capacità; ore e assegnazioni restano. internal/api/team_archive.go.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../api";

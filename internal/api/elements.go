@@ -43,7 +43,7 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 	var tr *engine.TypeReadError
 	switch {
 	case errors.As(err, &tr):
-		// Lettura per tipo (engine/lettura_tipo.go): l'elemento c'è, manca il permesso di leggerne il tipo.
+		// Lettura per tipo (engine/type_reads.go): l'elemento c'è, manca il permesso di leggerne il tipo.
 		params := map[string]any{"perm": tr.Perm, "type": tr.TypeKey}
 		switch tr.TypeKey {
 		case "risk":
@@ -200,16 +200,16 @@ type elementDetail struct {
 	Process             *engine.ProcessRef        `json:"process"`
 	// CustomFields: campi personalizzati del tipo con valore, visibilità e obbligatorietà.
 	CustomFields []engine.FieldView `json:"custom_fields"`
-	// Confidential: riservatezza della richiesta e chi la vede (riservatezza.go).
+	// Confidential: riservatezza della richiesta e chi la vede (confidentiality.go).
 	Confidential *engine.Confidentiality `json:"confidential"`
 	// ProjectLed: il processo della richiesta fa nascere il progetto da solo (regola create_project). Valutazioni,
 	// requisiti, piano e gate di rilascio stanno allora sul progetto: la richiesta non ne mostra le schede.
 	ProjectLed bool `json:"project_led,omitempty"`
 	// Frozen: la richiesta è in portafoglio e l'organizzazione ha scelto che da lì si cambi solo il budget
-	// (demand/congelata.go): la pagina toglie i comandi di modifica del contenuto e lo dice. Falso per chi amministra,
+	// (demand/frozen.go): la pagina toglie i comandi di modifica del contenuto e lo dice. Falso per chi amministra,
 	// che modifica d'ufficio.
 	Frozen bool `json:"frozen,omitempty"`
-	// PreviousKeys: chiavi che l'elemento aveva prima (rinumerazione per tipo, engine/chiavi.go).
+	// PreviousKeys: chiavi che l'elemento aveva prima (rinumerazione per tipo, engine/keys.go).
 	PreviousKeys []string `json:"previous_keys,omitempty"`
 }
 
@@ -444,7 +444,7 @@ func (s *Server) updateRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	ctx := r.Context()
 	if in.OnlyBudget() {
-		// In portafoglio il contenuto è fermo, ma il budget si cambia ancora (demand/congelata.go).
+		// In portafoglio il contenuto è fermo, ma il budget si cambia ancora (demand/frozen.go).
 		ctx = demand.BudgetOnly(ctx)
 	}
 	err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {

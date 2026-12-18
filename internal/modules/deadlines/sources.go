@@ -13,7 +13,7 @@ import (
 )
 
 // seesVulns: le scadenze di eccezioni e piani di rimedio nominano CVE e applicazione, quindi le vede tutte chi
-// legge le vulnerabilità (rbac/letture.go). I lavori interni, che non sono una persona, le vedono tutte.
+// legge le vulnerabilità (rbac/reads.go). I lavori interni, che non sono una persona, le vedono tutte.
 func seesVulns(a engine.Actor) bool {
 	return !a.Person || a.Has(rbac.VulnRead) || a.Has(rbac.TenantAdmin)
 }

@@ -3,7 +3,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Budget da preparare (internal/api/dafare_budget.go)
+  // Budget da preparare (internal/api/todo_budget.go)
   "dafare.s.kind.budget": "Budget da preparare",
   "dafare.s.askedBy": "Chiesto da {name}",
   "dafare.s.budgetState.nessuno": "Nessun budget",

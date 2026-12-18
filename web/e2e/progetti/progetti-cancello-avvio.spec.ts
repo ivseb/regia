@@ -25,7 +25,7 @@ test("«Avvia» dietro un cancello da chiedere è bloccato e porta al piano", as
   await login(page, "admin");
   await page.goto(`/e/${wp.key}`);
   // L'amministratore non è respinto: «Avvia» resta attivo d'ufficio, con l'avviso e la motivazione da scrivere
-  // (engine/ufficio.go). Chi non amministra lo trova disabilitato.
+  // (engine/by_admin.go). Chi non amministra lo trova disabilitato.
   const avvia = page.getByRole("button", { name: "Avvia", exact: true });
   await expect(avvia).toBeEnabled();
   await expect(page.getByTestId("passaggio-scavalca").first()).toContainText("d'ufficio");

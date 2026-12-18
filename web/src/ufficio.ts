@@ -1,4 +1,4 @@
-// Azioni d'ufficio dell'amministratore (internal/engine/ufficio.go): quando il server risponde
+// Azioni d'ufficio dell'amministratore (internal/engine/by_admin.go): quando il server risponde
 // validation.by_admin_reason, chi amministra sta agendo al posto di qualcuno e serve una motivazione.
 // La chiede un dialogo unico (UfficioDialog, montato nel guscio); la chiamata si ripete con
 // l'intestazione X-Regia-Reason. Così ogni pagina la ottiene senza un campo proprio.

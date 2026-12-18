@@ -9,7 +9,7 @@ import (
 
 // I modelli del pacchetto di partenza sono validi e senza errori.
 func TestStarterPackage(t *testing.T) {
-	raw, err := starters.ReadFile("starter/valutazioni_standard.json")
+	raw, err := starters.ReadFile("starter/assessments_standard.json")
 	if err != nil {
 		t.Fatal(err)
 	}

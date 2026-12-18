@@ -171,7 +171,7 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 				return fmt.Errorf("configurazione iniziale: %w", err)
 			}
 		}
-		// I tipi secondari standard ricevono il prefisso fisso della chiave (engine/chiavi.go).
+		// I tipi secondari standard ricevono il prefisso fisso della chiave (engine/keys.go).
 		if err := engine.EnsureRefPrefixes(ctx, tx, ""); err != nil {
 			return err
 		}

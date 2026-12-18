@@ -1,4 +1,4 @@
-// Chiavi con prefisso per tipo (migrazione 0230, engine/chiavi.go): le chiavi di prima nella pagina
+// Chiavi con prefisso per tipo (migrazione 0230, engine/keys.go): le chiavi di prima nella pagina
 // dell'elemento (ElementPage.tsx).
 import type { Translation } from "../types";
 import type it from "../it/chiavi-per-tipo";

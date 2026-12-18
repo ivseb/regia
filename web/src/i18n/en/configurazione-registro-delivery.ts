@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-delivery";
 
 export default {
-  // Audit labels for field locks by stage (internal/engine/fields_blocchi_config.go).
+  // Audit labels for field locks by stage (internal/engine/fields_blocks_settings.go).
   "configurazione.audit.action.field.lock": "A field's “editable up to” changed",
   "configurazione.audit.action.field.lock_proposal": "Stage lock proposal decided",
 

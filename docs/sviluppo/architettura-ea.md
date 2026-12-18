@@ -23,6 +23,6 @@ Disegno e scelte in [replica/architettura-ea.md](../../replica/architettura-ea.m
   I riferimenti `{rif}` accettano id, chiave (`ARC-12`), codice o nome esatto.
 - **Interfaccia:** Governo → Architettura, schede Mappa (`/architettura/mappa?nodo=ARC-12`), Capability, Dipendenze, Razionalizzazione, Diagrammi; sezione "Architettura" nel dettaglio di applicazioni, asset e capability.
 - **Fatti:** `capability`, `dipendenti`, `dipendenti_diretti`, `dipende_da`, `time`, `fine_supporto_giorni` sull'applicazione; `dipendenti`, `capability`, `time`, `fine_supporto_giorni` sull'impatto; `dipendenti_max` sulla richiesta.
-- **Test:** `internal/itest/architettura_ea_test.go`; modello del grafo e layout in `web/test/eaGraph.test.ts` (`cd web && pnpm test`).
+- **Test:** `internal/itest/enterprise_architecture_test.go`; modello del grafo e layout in `web/test/eaGraph.test.ts` (`cd web && pnpm test`).
 - **Dati di esempio:** `scripts/dev-demo-ea.sh [url]` (lo richiama `dev-demo-data.sh`): capability di una banca, dipendenze tra le 8 applicazioni demo, tecnologie, valutazioni TIME e il diagramma "Canali digitali e pagamenti".
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` aggiunge tipo capability, tipi di relazione e impostazioni ai tenant esistenti.

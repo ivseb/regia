@@ -2,11 +2,11 @@
 
 Parte della configurazione delegata (seconda ondata). Chi si assenta nomina un sostituto per un periodo: nel periodo il sostituto decide i passi di approvazione al suo posto. Il codice nuovo sta qui:
 - **Migrazione:** `0164_sostituti.sql`.
-- **Regole:** `internal/engine/approval/sostituti.go` (elenco, nomina, revoca, nome di chi si sostituisce).
-- **Notifica:** `internal/engine/notify/sostituti.go` (tipo `delegation`, senza elemento).
+- **Regole:** `internal/engine/approval/substitutes.go` (elenco, nomina, revoca, nome di chi si sostituisce).
+- **Notifica:** `internal/engine/notify/substitutes.go` (tipo `delegation`, senza elemento).
 - **HTTP:** `internal/api/delegations.go`.
 - **Interfaccia:** `web/src/pages/Sostituti.tsx` (sezione «Quando sei assente»), `web/src/sostitutiApi.ts`; aree i18n `sostituti`, `errors-sostituti`, `configurazione-sostituti` (etichette dell'audit).
-- **Test:** `internal/itest/sostituti_test.go`, `web/e2e/accessi/sostituti.spec.ts`.
+- **Test:** `internal/itest/substitutes_test.go`, `web/e2e/accessi/sostituti.spec.ts`.
 
 ## Dati
 

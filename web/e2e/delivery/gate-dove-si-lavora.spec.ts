@@ -1,6 +1,6 @@
 // Il gate di rilascio dove si lavora: il pannello sul change, una
 // frase sola per l'esito, la prova per versione e istante con «Chiedi override», i link dei motivi verso schede che
-// esistono e la pagina delle decisioni con i blocchi aperti in cima. Le regole le prova internal/itest/devsecops_gate_lavoro_test.go.
+// esistono e la pagina delle decisioni con i blocchi aperti in cima. Le regole le prova internal/itest/devsecops_gate_in_context_test.go.
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { call, createTenant, expectNoHorizontalScroll, login, uniq } from "../fixtures";

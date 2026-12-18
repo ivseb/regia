@@ -1,5 +1,5 @@
 // Delegated suppliers: management in Settings, the «Assigned to…» line on the application page
-// and the supplier portal (pages/fornitori/, internal/api/fornitori.go).
+// and the supplier portal (pages/fornitori/, internal/api/suppliers.go).
 import type { Translation } from "../types";
 import type it from "../it/fornitori";
 

@@ -163,10 +163,10 @@ jobs:
 
 ### 3.8 Qualunque altro sistema con Docker
 
-Lo script [`ci/altri/regia.sh`](../ci/altri/regia.sh) lancia l'immagine passando tutte le variabili `REGIA_*`. Se il sistema non è riconosciuto, imposta a mano `REGIA_SERVICE` e `REGIA_VERSION` e controlla con `regia-ci info`:
+Lo script [`ci/others/regia.sh`](../ci/others/regia.sh) lancia l'immagine passando tutte le variabili `REGIA_*`. Se il sistema non è riconosciuto, imposta a mano `REGIA_SERVICE` e `REGIA_VERSION` e controlla con `regia-ci info`:
 
 ```bash
-ci/altri/regia.sh scan --dir .
+ci/others/regia.sh scan --dir .
 ```
 
 ### 3.9 Repository infrastrutturali (molti servizi, nessun artefatto)

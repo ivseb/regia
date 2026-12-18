@@ -110,7 +110,7 @@ func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, acto
 	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", FieldCriteria).Scan(&has); err != nil || has {
 		return err
 	}
-	raw, err := starters.ReadFile("starter/work_fields_criteri.json")
+	raw, err := starters.ReadFile("starter/work_fields_criteria.json")
 	if err != nil {
 		return err
 	}

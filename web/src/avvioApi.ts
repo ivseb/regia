@@ -1,5 +1,5 @@
 // Primo avvio guidato: passi calcolati dal sistema, modelli per tipo
-// di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/avvio.go.
+// di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/setup.go.
 import type { Key } from "./i18n/core";
 import { call, type Definition } from "./api";
 
@@ -137,7 +137,7 @@ export type RestorePreview = {
   original: Definition;
 };
 
-// Incoerenze per area (internal/api/avvio_percorso.go), mostrate da «Inizia da qui» sotto il passo che le riguarda.
+// Incoerenze per area (internal/api/setup_path.go), mostrate da «Inizia da qui» sotto il passo che le riguarda.
 export type TappaKey = "persone" | "team" | "processi" | "valutazioni" | "spazi" | "moduli";
 export type IssueCode =
   | "team_senza_membri"

@@ -1,4 +1,4 @@
-// Configurazione → Fornitori e affidamenti (internal/api/fornitori.go): chi amministra
+// Configurazione → Fornitori e affidamenti (internal/api/suppliers.go): chi amministra
 // l'organizzazione o DevSecOps aggiunge i fornitori, ne invita le persone e affida loro le
 // applicazioni del catalogo, sempre con una data di fine (al massimo un anno). Le persone del
 // fornitore entrano con il secondo fattore e vedono solo le vulnerabilità delle applicazioni

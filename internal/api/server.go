@@ -36,12 +36,12 @@ import (
 	snconn "regia/internal/modules/devsecops/connectors/servicenow"
 	sonarconn "regia/internal/modules/devsecops/connectors/sonar"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/docplan"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/importer"
 	"regia/internal/modules/knowledge"
-	"regia/internal/modules/pianodoc"
 	"regia/internal/modules/planning"
 	"regia/internal/modules/portfolio"
 	"regia/internal/modules/privacy"
@@ -51,8 +51,8 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
-	"regia/internal/modules/ritorno"
 	"regia/internal/modules/sectest"
+	"regia/internal/modules/sendback"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
@@ -71,7 +71,7 @@ type Server struct {
 	auth      *auth.Service
 	eng       *engine.Service
 	approvals *approval.Service
-	// «Quattro occhi» sulle modifiche sensibili (quattro_occhi.go).
+	// «Quattro occhi» sulle modifiche sensibili (four_eyes.go).
 	fe     *engine.FourEyes
 	demand *demand.Service
 	arch   *architecture.Service
@@ -101,10 +101,10 @@ type Server struct {
 	work *work.Service
 	// Progetti: piano del PM, modi di consegna, Panoramica (projects.go).
 	proj *projects.Service
-	// Ritorno alla richiesta e chiusura con restituzione del budget (ritorno.go).
-	rit *ritorno.Service
-	// pdoc: piano documentale dei progetti (modulo pianodoc, api/pianodoc.go).
-	pdoc *pianodoc.Service
+	// Ritorno alla richiesta e chiusura con restituzione del budget (sendback.go).
+	rit *sendback.Service
+	// pdoc: piano documentale dei progetti (modulo pianodoc, api/docplan.go).
+	pdoc *docplan.Service
 	// Avanzamento: status report, cruscotto e portale (report.go).
 	report *report.Service
 	swr    swrCache
@@ -306,7 +306,7 @@ func New(o Options) *Server {
 	if s.kb == nil && o.Engine != nil {
 		s.kb = knowledge.Register(o.Engine, o.Approvals)
 	}
-	// Piano documentale dei progetti: serve Knowledge e i progetti (pianodoc.go).
+	// Piano documentale dei progetti: serve Knowledge e i progetti (docplan.go).
 	s.pianodocInit()
 	// DevSecOps: connettore GitHub e profili di pipeline (devsecops_github.go).
 	s.githubInit(o)
@@ -400,12 +400,12 @@ func (s *Server) Handler() http.Handler {
 	s.schedaRoutes(mux)
 	s.percorsoRichiestaRoutes(mux)
 	s.ritornoRoutes(mux)
-	s.estimatesAwaitedRoutes(mux) // stime attese dai team, con il sollecito (stime_attese.go)
+	s.estimatesAwaitedRoutes(mux) // stime attese dai team, con il sollecito (expected_estimates.go)
 	s.guideRoutes(mux)
 	s.projectRoutes(mux)
 	s.pianodocRoutes(mux)
 	s.configProgettoRoutes(mux)
-	s.portalDocumentsRoutes(mux) // documenti da scrivere dal portale (portale_documenti.go)
+	s.portalDocumentsRoutes(mux) // documenti da scrivere dal portale (portal_documents.go)
 	s.aiRoutes(mux)
 	s.guidedRoutes(mux)
 	s.discoveryRoutes(mux)
@@ -430,11 +430,11 @@ func (s *Server) Handler() http.Handler {
 	s.avvisiOrgRoutes(mux)
 	// Editor dei ruoli nella scheda: persone e gruppi per ruolo.
 	s.stakeholderRoutes(mux)
-	// Comitati: correzioni delle decisioni e condizioni (comitati.go).
+	// Comitati: correzioni delle decisioni e condizioni (committees.go).
 	s.comitatiRoutes(mux)
 	s.proposteRoutes(mux)         // «Proponi al comitato»
 	s.condizioniAperteRoutes(mux) // condizioni dell'approvazione aperte (Sintesi, Panoramica)
-	// Consegne alla sospensione, eliminazione e archiviazione (usabilita_4b.go).
+	// Consegne alla sospensione, eliminazione e archiviazione (housekeeping.go).
 	s.usabilita4bRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/types/{key}", inTenant(s.getType))
@@ -574,7 +574,7 @@ func (s *Server) Handler() http.Handler {
 	// Modelli di change standard e CAB: dopo la governance, di cui usa l'ordine del giorno.
 	s.cabInit(mux)
 	s.campagnaInit(mux) // campagna di demand per esercizio
-	// Indicatori e monitoraggio per eccezione: indicatori.go.
+	// Indicatori e monitoraggio per eccezione: indicators.go.
 	s.indicatoriInit(mux)
 	s.agendaInit(mux) // agenda prenotabile degli organi
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
@@ -606,7 +606,7 @@ func (s *Server) Handler() http.Handler {
 	s.reportRoutes(mux)
 	// Requisiti, matrice, verifica, deroghe e gate di rilascio (requirements.go).
 	s.requirementsRoutes(mux)
-	// Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda delle scadenze (deroghe.go).
+	// Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda delle scadenze (waivers.go).
 	s.derogheRoutes(mux)
 	// Linguaggio di query: autocompletamento e campi (query.go).
 	mux.HandleFunc("GET /api/v1/query/suggest", inTenant(s.querySuggest))
@@ -618,7 +618,7 @@ func (s *Server) Handler() http.Handler {
 	s.tempoRoutes(mux)
 	// Architettura enterprise: capability, dipendenze, grafo, diagrammi (architecture_ea.go).
 	s.eaRoutes(mux)
-	// «Da fare»: decisioni, valutazioni, verifiche, impatti, tempo e menzioni in una sola pagina (dafare.go).
+	// «Da fare»: decisioni, valutazioni, verifiche, impatti, tempo e menzioni in una sola pagina (todo.go).
 	s.todoRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/org-units", inTenant(s.listOrgUnits))
@@ -626,7 +626,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/members", inTenant(s.listMembers))
 	// Persone e accessi, verifica dell'audit, MFA, link monouso e webhook (admin.go).
 	s.adminRoutes(mux)
-	s.simulaRoutes(mux) // simulare un utente (simula.go)
+	s.simulaRoutes(mux) // simulare un utente (impersonate.go)
 	// Organizzazioni dall'interfaccia, solo per il superamministratore (platform.go).
 	s.platformRoutes(mux)
 	// Viste salvate delle liste, preferiti e vista predefinita (views.go).
@@ -647,11 +647,11 @@ func (s *Server) Handler() http.Handler {
 	// DevSecOps: push delle pipeline, pannello, panoramica e configurazione (devsecops.go).
 	s.devsecopsRoutes(mux)
 	s.gateRoutes(mux)
-	// DevSecOps: calendario dei change e blocchi dei rilasci condivisi (change_calendario.go).
+	// DevSecOps: calendario dei change e blocchi dei rilasci condivisi (change_calendar.go).
 	s.changeCalendarRoutes(mux)
 	// DevSecOps: metriche DORA delle quattro chiavi (devsecops_dora.go).
 	s.doraRoutes(mux)
-	// DevSecOps: rilasci con elementi, «in produzione dal…», certificazione del rilascio (rilasci.go).
+	// DevSecOps: rilasci con elementi, «in produzione dal…», certificazione del rilascio (releases.go).
 	s.releaseRoutes(mux)
 	// DevSecOps, vulnerabilità governate: SLA, ciclo di vita, eccezioni, cruscotto (devsecops_vuln.go).
 	s.vulnRoutes(mux)
@@ -662,7 +662,7 @@ func (s *Server) Handler() http.Handler {
 	// DevSecOps, operazioni idempotenti fuori produzione: catalogo, SHA approvati, richieste (devsecops_ops.go).
 	s.devsecopsOpsRoutes(mux)
 	s.devsecopsCampaignRoutes(mux)
-	// DevSecOps: fornitori delegati, affidamenti e portale del fornitore (fornitori.go).
+	// DevSecOps: fornitori delegati, affidamenti e portale del fornitore (suppliers.go).
 	s.supplierRoutes(mux)
 	// DevSecOps fase 3: politica centrale della pipeline, aderenza e adozione guidata (devsecops_policy.go).
 	s.policyRoutes(mux)
@@ -778,7 +778,7 @@ type me struct {
 	Appearance *effectiveAppearance `json:"appearance,omitempty"`
 	// Language è la lingua effettiva dell'interfaccia (membro, tenant, Accept-Language).
 	Language *languageView `json:"language,omitempty"`
-	// ImpersonatedBy: chi amministra sta simulando questa persona (simula.go); assente altrimenti.
+	// ImpersonatedBy: chi amministra sta simulando questa persona (impersonate.go); assente altrimenti.
 	ImpersonatedBy *impersonatorView `json:"impersonated_by,omitempty"`
 }
 

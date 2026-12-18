@@ -1,4 +1,4 @@
-// Il rimedio di un controllo bloccante (internal/engine/rimedio.go): accanto a
+// Il rimedio di un controllo bloccante (internal/engine/remedy.go): accanto a
 // «serve uno sponsor…», «prima compila…», «impatti ancora da stimare» un pulsante porta dove si rimedia.
 //
 // Per i rimedi sulla stessa pagina (stima, campi, ruoli) il pulsante manda l'evento «regia:rimedio» con
@@ -8,7 +8,7 @@
 // apre l'editor (ElementPage, useFieldRemedy).
 //
 // Il budget si prepara nella finanza: chi la apre (finance.read) ci va; chi non la apre chiede il budget
-// a chi lo prepara («Chiedi il budget alla finanza», internal/api/dafare_budget.go).
+// a chi lo prepara («Chiedi il budget alla finanza», internal/api/todo_budget.go).
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -188,7 +188,7 @@ type AwaitedEstimate = {
 
 /**
  * «Stima di Modulo pagamenti attesa dal team Payments (Davide Costa)» con «Sollecita», per ogni impatto
- * ancora da stimare (internal/api/stime_attese.go): il referente riceve un avviso, una volta al giorno.
+ * ancora da stimare (internal/api/expected_estimates.go): il referente riceve un avviso, una volta al giorno.
  */
 export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
   const t = useT();

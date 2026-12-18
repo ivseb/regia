@@ -77,7 +77,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(WorkPackageType, s.workPackageFacts)
 	eng.OnFieldsChanged(s.onFieldsChanged)           // «da rivedere»: un dato del dossier cambia dopo la conclusione (dossier.go)
 	eng.OnApplicationChanged(s.onApplicationChanged) // lo stesso per i dati dell'applicazione
-	eng.OnVariantChanged(s.onVariantChanged)         // valutazioni che la nuova variante non chiede: non più necessarie (variante.go)
+	eng.OnVariantChanged(s.onVariantChanged)         // valutazioni che la nuova variante non chiede: non più necessarie (variant.go)
 	eng.GateItems(s.gateItems)                       // chi sblocca il cancello delle valutazioni (ufficio.go)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)
@@ -370,7 +370,7 @@ func (s *Service) today() time.Time {
 
 // countsSQL conta le valutazioni attive (non annullate, non sostituite da una nuova) di
 // una richiesta (comprese quelle dei suoi impatti) o di un impatto. Una valutazione conclusa con un
-// disaccordo sull'esito ancora da decidere conta come aperta (disaccordo.go).
+// disaccordo sull'esito ancora da decidere conta come aperta (disagreement.go).
 const countsSQL = `
 	select count(*)::int,
 	       count(*) filter (where r.stage not in ('concluded','cancelled') or (r.dispute_at is not null and r.dispute_decided_at is null))::int,

@@ -53,7 +53,7 @@ type Budget struct {
 	LastOutcome *string `json:"last_outcome"`
 	// PresentedCents: il totale presentato, se l'approvazione lo ha ridotto; il totale del budget è quello approvato.
 	PresentedCents *int64 `json:"presented_cents"`
-	// ApprovedTargetCents: l'importo che chi chiude la catena ha indicato prima di decidere (importo.go); vale solo con la richiesta in attesa.
+	// ApprovedTargetCents: l'importo che chi chiude la catena ha indicato prima di decidere (approved_amount.go); vale solo con la richiesta in attesa.
 	ApprovedTargetCents *int64 `json:"approved_target_cents"`
 }
 
@@ -618,7 +618,7 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err := s.approve(ctx, tx, actor, id); err != nil {
 			return err
 		}
-		return s.closeTogether(ctx, tx, actor, id) // una catena sola (catena.go)
+		return s.closeTogether(ctx, tx, actor, id) // una catena sola (chain.go)
 	}
 	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1", id, nullable(comment)); err != nil {
 		return err
@@ -638,7 +638,7 @@ type BudgetReview struct {
 	Previous *Budget `json:"previous"`
 	// Changes: per categoria, il totale prima e dopo (solo le categorie che cambiano).
 	Changes []BudgetChange `json:"changes"`
-	// CanSetAmount: chi guarda decide l'ultimo passo e può indicare un importo approvato più basso (importo.go).
+	// CanSetAmount: chi guarda decide l'ultimo passo e può indicare un importo approvato più basso (approved_amount.go).
 	CanSetAmount bool `json:"can_set_amount"`
 }
 

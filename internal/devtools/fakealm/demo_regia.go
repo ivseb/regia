@@ -9,7 +9,7 @@ import (
 // applicazioni del catalogo demo (pagamenti, app mobile), test set con il numero di change dei
 // rilasci demo nel campo user-01 e l'applicazione in user-02, esecuzioni e difetti. Così la
 // certificazione del rilascio di CHG0041044 e CHG0041051 mostra i test di ALM.
-// Lo usa `regia dev fake-alm --regia-demo` (scripts/dev-demo-novita.sh).
+// Lo usa `regia dev fake-alm --regia-demo` (scripts/dev-demo-news.sh).
 func DemoRegia(s *Server, now time.Time) {
 	const dom = "QUALITA"
 	at := func(d time.Duration) string { return s.Time(now.Add(-d)) }

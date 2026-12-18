@@ -36,7 +36,7 @@ type Phase struct {
 	Description string `json:"description,omitempty"`
 	// OffPath: fuori dal percorso principale (sospensioni, esiti negativi); non è un segmento dello stage-gate.
 	OffPath bool `json:"off_path,omitempty"`
-	// Meaning: significato della fase (vocabolario in significato.go). Vuoto = non dichiarato: si ricava dal nome.
+	// Meaning: significato della fase (vocabolario in meaning.go). Vuoto = non dichiarato: si ricava dal nome.
 	Meaning string `json:"meaning,omitempty"`
 	// Labels: nome della fase per lingua (lingua → nome). Solo etichetta di visualizzazione: il codice, le
 	// condizioni e i processi citano sempre Name.
@@ -62,7 +62,7 @@ type Transition struct {
 	Approval        string `json:"approval,omitempty"`
 	CommentRequired bool   `json:"comment_required,omitempty"`
 	// Confirm: il passaggio è importante e l'interfaccia chiede conferma con una frase su cosa succede
-	// (indietro.go): start (avvia il lavoro o la spesa), close, cancel, reject; none = mai. Vuoto = lo
+	// (go_back.go): start (avvia il lavoro o la spesa), close, cancel, reject; none = mai. Vuoto = lo
 	// ricava il motore dalla fase di arrivo (annullamento, o chiusura senza uscita).
 	Confirm string `json:"confirm,omitempty"`
 	// Back: si torna alla fase da cui l'elemento era entrato in quella attuale (es. «Riprendi» da
@@ -78,9 +78,9 @@ type Gate struct {
 	Condition string `json:"condition,omitempty"`
 	Check     string `json:"check,omitempty"`
 	Message   string `json:"message,omitempty"`
-	// Remedy: dove si rimedia se il controllo non passa (rimedio.go); vuoto = lo ricava il motore.
+	// Remedy: dove si rimedia se il controllo non passa (remedy.go); vuoto = lo ricava il motore.
 	Remedy *Remedy `json:"remedy,omitempty"`
-	// Warn: il controllo non blocca, chiede conferma (rimedio.go): il passaggio resta possibile.
+	// Warn: il controllo non blocca, chiede conferma (remedy.go): il passaggio resta possibile.
 	Warn bool `json:"warn,omitempty"`
 }
 
@@ -195,7 +195,7 @@ type TypeInfo struct {
 	States   []State     `json:"states"`
 	Process  *ProcessRef `json:"process,omitempty"`
 	Workflow *Workflow   `json:"-"`
-	// RefPrefix: prefisso fisso della chiave (WP, IMP...; chiavi.go); vuoto = chiave dello spazio.
+	// RefPrefix: prefisso fisso della chiave (WP, IMP...; keys.go); vuoto = chiave dello spazio.
 	RefPrefix string `json:"ref_prefix,omitempty"`
 
 	options []State // tutte le opzioni dell'insieme di stati

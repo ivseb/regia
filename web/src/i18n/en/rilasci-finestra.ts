@@ -1,4 +1,4 @@
-// A release's window (pages/devsecops/FinestraRilascio.tsx, CampiFinestra.tsx; server: devsecops/rilasci_finestra.go).
+// A release's window (pages/devsecops/FinestraRilascio.tsx, CampiFinestra.tsx; server: devsecops/release_window.go).
 import type { Source } from "../types";
 
 export default {

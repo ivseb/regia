@@ -113,7 +113,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if !ok {
 		return nil, NotFound("to", "", "stato %q inesistente", tr.To)
 	}
-	// Avvisi dei moduli (avvisi_passaggio.go): solo per le persone; con la motivazione, se la chiedono.
+	// Avvisi dei moduli (transition_notices.go): solo per le persone; con la motivazione, se la chiedono.
 	var warnings []TransitionWarning
 	if !o.System && !o.Rule {
 		step := TransitionStep{From: from, To: target, Label: tr.Label, Confirm: confirmOf(fl.w, fl.states, tr)}
@@ -214,7 +214,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}
-	// Cancelli scavalcati d'ufficio: chi doveva sbloccarli (le voci dei cancelli, cancelli_chi.go) lo sa.
+	// Cancelli scavalcati d'ufficio: chi doveva sbloccarli (le voci dei cancelli, gate_approvers.go) lo sa.
 	if len(overridden) > 0 {
 		if err := notifyGateOverride(ctx, tx, actor, el.ID, gates, comment); err != nil {
 			return nil, err
@@ -236,7 +236,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if err := s.runRules(ctx, tx, actor, el, fl.w, "enter:"+target.Name); err != nil {
 		return nil, err
 	}
-	// Le regole degli elementi collegati che aspettano questo ingresso (collegati.go).
+	// Le regole degli elementi collegati che aspettano questo ingresso (linked.go).
 	if err := s.runLinkedRules(ctx, tx, actor, el, target); err != nil {
 		return nil, err
 	}
@@ -299,11 +299,11 @@ type TransitionView struct {
 	// non è fuori percorso). È quello che l'interfaccia mette in primo piano, non «Rimanda» o «Respingi».
 	Forward bool `json:"forward"`
 	// Confirm: il passaggio è importante e l'interfaccia chiede conferma (start, close, cancel, reject;
-	// vuoto = no). Vedi indietro.go.
+	// vuoto = no). Vedi go_back.go.
 	Confirm string `json:"confirm,omitempty"`
 	// Back: torna alla fase da cui l'elemento era arrivato (To è già quella fase).
 	Back bool `json:"back,omitempty"`
-	// Override e Roles: passaggio riservato a un ruolo che l'attore non ha (Reserved, riservati.go).
+	// Override e Roles: passaggio riservato a un ruolo che l'attore non ha (Reserved, reserved.go).
 	// Override: chi amministra lo forza, con motivazione. Roles: a chi spetta, da leggere.
 	Override bool   `json:"override,omitempty"`
 	Roles    string `json:"roles,omitempty"`
@@ -318,7 +318,7 @@ func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	return out, err
 }
 
-// Reserved elenca i passaggi riservati a un ruolo che l'attore non ha sull'elemento (riservati.go):
+// Reserved elenca i passaggi riservati a un ruolo che l'attore non ha sull'elemento (reserved.go):
 // quelli che chi amministra può forzare (Override) e quelli che spettano ad altri.
 func (s *Service) Reserved(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]TransitionView, error) {
 	_, held, err := s.available(ctx, tx, actor, el, true)

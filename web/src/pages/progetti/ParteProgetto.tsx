@@ -1,4 +1,4 @@
-// La parte del progetto: il work package come strumento di chi lo segue (internal/modules/projects/parte.go).
+// La parte del progetto: il work package come strumento di chi lo segue (internal/modules/projects/part.go).
 // Nella pagina del work package: chi segue la parte (con la nomina, per chi può nominare), i conti (stima di costo,
 // quota di budget, consumato) e le milestone della parte. Nella scheda del progetto: il quadro delle parti con le somme.
 // Chi può cosa lo dice il server: can_plan (pianifica la parte), can_assign (assegna le quote), can_see_money.

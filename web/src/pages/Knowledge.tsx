@@ -3009,7 +3009,7 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
   const t = useT();
   const qc = useQueryClient();
   const [reject, setReject] = useState<string | null>(null);
-  // Decisione d'ufficio dell'amministratore (engine/approval/ufficio.go): anche per approvare serve la motivazione.
+  // Decisione d'ufficio dell'amministratore (engine/approval/by_admin.go): anche per approvare serve la motivazione.
   const [office, setOffice] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const decide = useMutation({

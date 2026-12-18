@@ -293,7 +293,7 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			return nil, engine.Required("validated_by", "chi ha caricato l'evidenza non la può validare: serve un'altra persona")
 		}
 		// Chi amministra l'organizzazione valida d'ufficio anche la sua evidenza, con la motivazione
-		// (engine/ufficio.go): la separazione dei compiti cede, la storia lo dice.
+		// (engine/by_admin.go): la separazione dei compiti cede, la storia lo dice.
 		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "evidence.validate_own", ElementID: id,
 			InPlaceOf: "un'altra persona (chi carica non valida)", NeedReason: true}); err != nil {
 			return nil, err

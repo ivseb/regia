@@ -1,4 +1,4 @@
-// Proposte di aggiornamento del processo di partenza (engine/proposte.go). I pacchetti di partenza hanno
+// Proposte di aggiornamento del processo di partenza (engine/proposals.go). I pacchetti di partenza hanno
 // imparato a tornare indietro: le organizzazioni che esistono già lo ricevono come proposta, mai imposta.
 // Chi può configurare il processo la vede sull'elemento che ne ha bisogno e la applica con un clic;
 // gli altri sanno a chi chiederla. Come «Riprendi» nel percorso della richiesta (PercorsoVersioni.tsx).

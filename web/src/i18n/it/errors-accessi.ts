@@ -98,7 +98,7 @@ export default {
   "errors.validation.chi_approva.outcome_phase": "La fase «{phase}» non esiste nel processo.",
   "errors.validation.chi_approva.stage_not_creatable": "Questo iter di approvazione non si crea da qui ({stage}).",
 
-  // Messaggi di «Chi può farlo» (internal/api/chi_fa_cosa.go).
+  // Messaggi di «Chi può farlo» (internal/api/who_does_what.go).
   "errors.validation.chi_puo.perm": "Permesso sconosciuto: non si può dire chi lo ha.",
 
   // Errori dei comandi per cambiare ciò che si vede (conformità gestibile).
@@ -167,7 +167,7 @@ export default {
   "errors.validation.pianodoc.author_inactive": "Questa persona non è attiva: scegline un'altra.",
   "errors.validation.pianodoc.author_group": "Il gruppo indicato non esiste.",
 
-  // Errori dei «quattro occhi» (internal/engine/quattro_occhi.go, internal/api/quattro_occhi.go).
+  // Errori dei «quattro occhi» (internal/engine/four_eyes.go, internal/api/four_eyes.go).
   "errors.quattro_occhi.closed": "La modifica è già stata decisa o ritirata.",
   "errors.quattro_occhi.stale":
     "L'oggetto è cambiato dopo che la modifica era stata preparata, quindi non vale più. Va preparata di nuovo.",
@@ -180,7 +180,7 @@ export default {
   "errors.validation.responsabili.key": "Scegli un oggetto, oppure lascia tutta l'area.",
   "errors.validation.responsabili.owner": "Scegli un gruppo oppure una persona, non tutti e due.",
 
-  // Messaggi di validazione della riservatezza (internal/engine/riservatezza.go).
+  // Messaggi di validazione della riservatezza (internal/engine/confidentiality.go).
   "errors.validation.confidential_inherited": "La riservatezza viene dalla richiesta madre: si cambia da lì.",
   "errors.validation.group_not_found": "Il gruppo indicato non esiste.",
 
@@ -193,7 +193,7 @@ export default {
   "errors.validation.stakeholder_confidential":
     "La richiesta ha l'accesso ristretto e chi hai scelto non la vede: aggiungilo prima in «Chi la vede».",
 
-  // Messaggi di validazione dei sostituti per assenza (internal/engine/approval/sostituti.go).
+  // Messaggi di validazione dei sostituti per assenza (internal/engine/approval/substitutes.go).
   "errors.validation.delegation.self": "Non puoi essere il sostituto di te stesso: scegli un'altra persona.",
   "errors.validation.delegation.member_inactive": "{name} non è attivo in Regia: scegli un'altra persona.",
   "errors.validation.delegation.not_eligible":

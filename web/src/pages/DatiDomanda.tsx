@@ -175,7 +175,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   });
   if (!d) return null;
   // Dati bloccati nella fase della richiesta (blocchi per fase): in sola lettura, con il motivo e il rimedio.
-  // Chi amministra li modifica lo stesso, d'ufficio (engine/ufficio.go): non sono bloccati per lui, una nota lo dice.
+  // Chi amministra li modifica lo stesso, d'ufficio (engine/by_admin.go): non sono bloccati per lui, una nota lo dice.
   const allLocks: Record<string, FieldLock> = (d as typeof d & { locks?: Record<string, FieldLock> }).locks ?? {};
   const locks = Object.fromEntries(Object.entries(allLocks).filter(([, l]) => !l.by_admin)) as Record<
     string,
@@ -183,7 +183,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   >;
   const adminLocks = Object.values(allLocks).filter((l) => l.by_admin);
   const lk = (...keys: string[]) => keys.map((k) => locks[k]).find(Boolean);
-  // Le stime che il processo chiede per una fase già raggiunta: si cambiano, non si svuotano (engine/svuota.go).
+  // Le stime che il processo chiede per una fase già raggiunta: si cambiano, non si svuotano (engine/clear.go).
   const needed: Record<string, ClearNeed> = (d as typeof d & { needed?: Record<string, ClearNeed> }).needed ?? {};
   const notes = [...new Map(Object.values(locks).map((l) => [l.until, l])).values()];
   const refKey = detail.element.key || detail.element.id;

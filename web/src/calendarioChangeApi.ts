@@ -1,5 +1,5 @@
 // Calendario dei change e blocchi dei rilasci condivisi.
-// Server: internal/api/change_calendario.go, internal/modules/devsecops/{change_calendar,change_finestra}.go.
+// Server: internal/api/change_calendar.go, internal/modules/devsecops/{change_calendar,change_finestra}.go.
 import { call } from "./api";
 
 export type ChangeClass = "standard" | "normale" | "emergenza" | "";

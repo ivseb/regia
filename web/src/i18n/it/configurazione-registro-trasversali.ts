@@ -3,7 +3,7 @@ import type { Source } from "../types";
 export default {
   // Registro di audit: etichette delle azioni, Architetture, conoscenza, progetti, test, organizzazione e contenuti. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.approval.signature": "Firma di un passo che aspetta anche gli altri",
   "configurazione.audit.action.application.import": "Applicazioni importate",
   "configurazione.audit.action.application.update": "Applicazione modificata",
@@ -194,7 +194,7 @@ export default {
   "configurazione.audit.action.exception.revoked": "Deroga revocata",
   "configurazione.audit.action.admin.by_admin": "Azione d'ufficio dell'amministratore",
 
-  // Etichette del registro per le proposte di aggiornamento dei processi di partenza (tornare indietro, engine/proposte.go).
+  // Etichette del registro per le proposte di aggiornamento dei processi di partenza (tornare indietro, engine/proposals.go).
   "configurazione.audit.action.process.proposal.apply": "Aggiornamento del processo di partenza applicato",
 
   // Etichetta del registro per la richiesta approvata solo in parte insieme al budget.
@@ -202,7 +202,7 @@ export default {
 
   // Registro di audit: etichette delle azioni dei rilasci pianificati e degli elementi collegati a mano
   // (tema «Rilasci», devsecops/plans.go). Stanno in un configurazione-*.ts perché
-  // il test internal/platform/audit/etichette_test.go le cerca lì.
+  // il test internal/platform/audit/labels_test.go le cerca lì.
   "configurazione.audit.action.responsibilities.rules": "Regole delle responsabilità aggiornate",
   "configurazione.audit.action.responsibilities.review": "Intervento amministrativo riesaminato",
   "configurazione.audit.action.responsibilities.tom": "Incarichi per programma e stream predisposti",
@@ -249,11 +249,11 @@ export default {
   "configurazione.audit.action.governance.ratification.non_ratificata": "Decisione fuori seduta non ratificata",
 
   // Registro di audit: etichette delle azioni dei ripristini («Torna a questa versione»).
-  // Una frase breve al participio, per chi non è tecnico. Il test internal/platform/audit/etichette_test.go
+  // Una frase breve al participio, per chi non è tecnico. Il test internal/platform/audit/labels_test.go
   // fallisce se manca l'etichetta it o en di un'azione.
   "configurazione.audit.action.process.version_restore": "Versione del processo riportata in bozza",
 
-  // Registro di audit: disaccordo sull'esito di una valutazione (internal/modules/reviews/disaccordo.go) e tranche
+  // Registro di audit: disaccordo sull'esito di una valutazione (internal/modules/reviews/disagreement.go) e tranche
   // del budget di un progetto (internal/modules/projects/tranche.go).
   "configurazione.audit.action.review.dispute": "Disaccordo aperto sull'esito di una valutazione",
   "configurazione.audit.action.review.dispute_decide": "Disaccordo sull'esito deciso dal livello sopra",

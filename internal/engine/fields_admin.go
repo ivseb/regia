@@ -58,7 +58,7 @@ type FieldAssoc struct {
 	TypeName     string `json:"type_name,omitempty"`
 	Required     bool   `json:"required"`
 	RequiredFrom string `json:"required_from,omitempty"`
-	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocchi.go).
+	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocks.go).
 	EditableUntil string `json:"editable_until,omitempty"`
 	VisibleWhen   string `json:"visible_when,omitempty"`
 	Section       string `json:"section,omitempty"`

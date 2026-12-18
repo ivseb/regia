@@ -327,7 +327,7 @@ type ReviewType struct {
 	Outcomes    []Outcome `json:"outcomes"`
 	Deciders    string    `json:"deciders"` // team | lead
 	OwnerRoles  []string  `json:"owner_roles"`
-	// OutputFields: cosa scrive la valutazione sull'elemento quando si conclude (uscite.go).
+	// OutputFields: cosa scrive la valutazione sull'elemento quando si conclude (exits.go).
 	OutputFields []OutputField `json:"output_fields"`
 	Archived     bool          `json:"archived"`
 	GroupID      string        `json:"-"`
@@ -411,7 +411,7 @@ type TypeInput struct {
 	Deciders    *string   `json:"deciders"`
 	OwnerRoles  []string  `json:"owner_roles"`
 	Archived    *bool     `json:"archived"`
-	// OutputFields: i campi che la valutazione scrive alla conclusione (uscite.go); nil = invariati.
+	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); nil = invariati.
 	OutputFields []OutputField `json:"output_fields"`
 }
 

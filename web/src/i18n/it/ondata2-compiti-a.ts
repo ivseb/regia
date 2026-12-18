@@ -3,7 +3,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Il rimedio di un controllo del ciclo del rischio (internal/engine/rimedio.go, risk_assessment).
+  // Il rimedio di un controllo del ciclo del rischio (internal/engine/remedy.go, risk_assessment).
   "ondata2.a.rimedio.riskAssessment": "Apri «Valuta e tratta»",
 
   // Pannello «Campi» vuoto: i dati veri stanno in una scheda.

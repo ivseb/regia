@@ -5,7 +5,7 @@ export default {
   "errors.alm.unit_not_found": "Unità di ALM inesistente.",
   "errors.alm.error": "ALM ha risposto con un errore.",
 
-  // Messaggi dei campi bloccati per fase (internal/engine/fields_blocchi.go).
+  // Messaggi dei campi bloccati per fase (internal/engine/fields_blocks.go).
   "errors.validation.field_locked":
     "«{field}» è bloccato: {key} è in «{phase}» e il dato si modifica fino a «{until}». Per cambiarlo riporta {key} in «{until}» con «Correggi la fase».",
   "errors.validation.field_locked_requester":
@@ -55,12 +55,12 @@ export default {
   "errors.validation.devsecops.fix_same_person": "Hai già firmato: serve la firma di un'altra persona.",
   "errors.validation.devsecops.fix_not_withdrawable": "La correzione è già chiusa: non si può ritirare.",
 
-  // Errori dei blocchi dei rilasci condivisi (internal/modules/devsecops/change_finestra.go).
+  // Errori dei blocchi dei rilasci condivisi (internal/modules/devsecops/change_window.go).
   "errors.validation.devsecops.blackout_dates":
     "Un blocco ha date non valide: servono AAAA-MM-GG e la data di inizio non dopo quella di fine.",
   "errors.validation.devsecops.blackout_envs": "Al massimo 20 ambienti per blocco.",
 
-  // Errori del piano documentale e dei modelli di piano (internal/modules/pianodoc, internal/modules/projects/modelli_piano.go).
+  // Errori del piano documentale e dei modelli di piano (internal/modules/docplan, internal/modules/projects/plan_models.go).
   "errors.validation.pianodoc.format": "Il file non è un piano documentale di Regia.",
   "errors.validation.pianodoc.too_many": "Troppi documenti nel piano.",
   "errors.validation.pianodoc.space": "Lo spazio dei documenti non esiste.",

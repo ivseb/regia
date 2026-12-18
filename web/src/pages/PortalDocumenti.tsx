@@ -1,4 +1,4 @@
-// Portale: i documenti da scrivere (internal/api/portale_documenti.go). Chi il piano
+// Portale: i documenti da scrivere (internal/api/portal_documents.go). Chi il piano
 // documentale indica come autore, per esempio la referente di business per i requisiti di business, scrive qui la
 // sola pagina del suo documento: la legge, la scrive con l'editor a blocchi, salva le versioni e la manda in
 // revisione. Non vede lo spazio dei documenti né le altre pagine. Il blocco dell'editor è lo stesso della Knowledge:

@@ -20,7 +20,7 @@ import (
 )
 
 // Indicatori configurabili (piano §4.13). Il catalogo delle misure sta in measures.go; il pacchetto di
-// partenza in starter/indicatori.json; il calcolo a tempo (ogni ora) in indicator_compute.go.
+// partenza in starter/indicators.json; il calcolo a tempo (ogni ora) in indicator_compute.go.
 
 var (
 	indicatorKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
@@ -29,7 +29,7 @@ var (
 	indicatorDirs  = []string{"higher_better", "lower_better"}
 )
 
-//go:embed starter/indicatori.json
+//go:embed starter/indicators.json
 var starterIndicators []byte
 
 // MeasureRef è una misura con i suoi parametri.

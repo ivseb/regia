@@ -79,7 +79,7 @@ type Calendar struct {
 	Meetings  []CalendarMeeting  `json:"meetings"`
 	Changes   []CalendarChange   `json:"changes"`
 	Conflicts []CalendarConflict `json:"conflicts"`
-	// Releases: i rilasci pianificati con il giorno o la finestra nell'intervallo (rilasci_finestra.go).
+	// Releases: i rilasci pianificati con il giorno o la finestra nell'intervallo (release_window.go).
 	Releases []CalendarRelease `json:"releases"`
 	// CanPlan: chi guarda può pianificare un rilascio (release manager, chi configura il DevSecOps).
 	CanPlan bool `json:"can_plan"`

@@ -54,7 +54,7 @@ var starterFiles = []string{"test_case_standard.json"}
 type Service struct {
 	eng *engine.Service
 	imp *importer         // migrazione da ALM (almimport.go)
-	ap  *approval.Service // accettazione firmata (accettazione.go); nil senza approvazioni
+	ap  *approval.Service // accettazione firmata (acceptance.go); nil senza approvazioni
 	Now func() time.Time
 }
 

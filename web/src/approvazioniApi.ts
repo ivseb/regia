@@ -15,7 +15,7 @@ export type ApprovalRequestMore = ApprovalRequest & {
   reminded_at?: string | null;
 };
 
-/** Una richiesta aperta vista da chi amministra l'iter (approval.OpenItem, engine/approval/ferme.go). */
+/** Una richiesta aperta vista da chi amministra l'iter (approval.OpenItem, engine/approval/stalled.go). */
 export type OpenApproval = {
   request_id: string;
   element_id: string;

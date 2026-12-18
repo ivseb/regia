@@ -1,4 +1,4 @@
-// Fornitori delegati e perimetro per applicazione (internal/api/fornitori.go, migrazione 0231).
+// Fornitori delegati e perimetro per applicazione (internal/api/suppliers.go, migrazione 0231).
 // Gestione (Configurazione → Fornitori e affidamenti), riga «Affidata a…» della scheda
 // dell'applicazione e portale del fornitore (/fornitore). Il portale chiama solo le API che il
 // server lascia passare alle persone dei fornitori: /supplier-portal, notifiche e profilo.

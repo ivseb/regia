@@ -173,7 +173,7 @@ func provisionFields(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor 
 	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = 'tipo_intervento')").Scan(&has); err != nil || has {
 		return err
 	}
-	raw, err := starters.ReadFile("starter/campi_progetto.json")
+	raw, err := starters.ReadFile("starter/project_fields.json")
 	if err != nil {
 		return err
 	}

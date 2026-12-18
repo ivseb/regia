@@ -1,4 +1,4 @@
-// Il dialogo unico della motivazione d'ufficio (web/src/ufficio.ts, internal/engine/ufficio.go): quando chi
+// Il dialogo unico della motivazione d'ufficio (web/src/ufficio.ts, internal/engine/by_admin.go): quando chi
 // amministra agisce al posto di qualcuno e il server chiede perché, lo dice in chiaro («stai agendo d'ufficio
 // al posto di …») e raccoglie la motivazione, che resta nella storia e arriva a chi avrebbe dovuto agire.
 import { useEffect, useRef, useState } from "react";

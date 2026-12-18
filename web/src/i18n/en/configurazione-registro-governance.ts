@@ -10,7 +10,7 @@ export default {
   "configurazione.audit.action.governance.meeting.decision_correct": "Meeting decision corrected",
   "configurazione.audit.action.governance.minutes.rectify": "Decision rectified after the minutes",
 
-  // Audit log: delegated suppliers and application assignments (internal/api/fornitori.go).
+  // Audit log: delegated suppliers and application assignments (internal/api/suppliers.go).
   "configurazione.audit.action.supplier.create": "Supplier added",
   "configurazione.audit.action.supplier.update": "Supplier changed",
   "configurazione.audit.action.supplier.assign": "Application assigned to a supplier",

@@ -14,7 +14,7 @@ export type SummaryAction = {
   who?: string;
   tab?: string;
   mine?: boolean;
-  /** Il passaggio che il blocco ferma e dove si rimedia (internal/engine/rimedio.go). */
+  /** Il passaggio che il blocco ferma e dove si rimedia (internal/engine/remedy.go). */
   step?: string;
   remedy?: { kind: string; target?: string; label?: string } | null;
 };
@@ -35,7 +35,7 @@ export type SumDecision = {
   budget_state?: string;
 };
 
-/** Stato del budget della richiesta (internal/api/scheda_budget.go). */
+/** Stato del budget della richiesta (internal/api/summary_budget.go). */
 export type SumBudget = {
   approved: boolean;
   /** Il totale approvato (anche delle richieste d'origine di un progetto). */
@@ -49,7 +49,7 @@ export type SumBudget = {
   pending?: { total_cents: number; year: string; state: "bozza" | "inviato" } | null;
 };
 
-/** Il controllo «serve il budget approvato» nel processo, per chi lo amministra (engine/controllo_budget.go). */
+/** Il controllo «serve il budget approvato» nel processo, per chi lo amministra (engine/budget_check.go). */
 export type BudgetCheck = {
   process_key: string;
   process_name: string;

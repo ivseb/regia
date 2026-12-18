@@ -106,7 +106,7 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   await expect(check).toContainText("controlla il budget prima di «Chiedi l'approvazione»");
   await expect(check.getByRole("radio", { name: "Serve il budget approvato" })).toBeChecked();
   // L'amministratore non è respinto: «Chiedi l'approvazione» resta attivo d'ufficio, con l'avviso
-  // (engine/ufficio.go); senza cliccarlo, il tenant è condiviso. Chi non amministra lo trova disabilitato.
+  // (engine/by_admin.go); senza cliccarlo, il tenant è condiviso. Chi non amministra lo trova disabilitato.
   await expect(page.getByRole("button", { name: "Chiedi l'approvazione" })).toBeEnabled();
   await expect(page.getByTestId("passaggio-scavalca").first()).toContainText("d'ufficio");
   await expectNoHorizontalScroll(page);

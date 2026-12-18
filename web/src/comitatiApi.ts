@@ -1,6 +1,6 @@
 // Comitati: seduta modificabile e annullata con la motivazione
 //, correzione e rettifica delle decisioni, condizioni delle approvazioni come voci.
-// Server: internal/api/comitati.go, internal/modules/governance/correzioni.go, internal/engine/approval/condizioni.go.
+// Server: internal/api/committees.go, internal/modules/governance/corrections.go, internal/engine/approval/conditions.go.
 import { call, type AgendaItem, type MeetingDetail } from "./api";
 
 const q = encodeURIComponent;
@@ -19,9 +19,9 @@ export type Correction = {
   at: string;
 };
 
-/** L'approvazione in corso sulla richiesta quando l'organo non ha un passo attivo (governance/passi_aperti.go). */
+/** L'approvazione in corso sulla richiesta quando l'organo non ha un passo attivo (governance/open_steps.go). */
 export type OpenApproval = { stage: string; approvers: string[] };
-/** Una decisione già presa su un passo precedente della stessa approvazione (governance/contesto.go). */
+/** Una decisione già presa su un passo precedente della stessa approvazione (governance/context.go). */
 export type PriorDecision = {
   stage: string;
   approver: string;

@@ -1,5 +1,5 @@
 // «Chi fa cosa» e «Chi può farlo» (web/src/chiFaCosa.ts, pages/ChiFaCosa.tsx, pages/ChiPuoFarlo.tsx;
-// internal/api/chi_fa_cosa.go, internal/platform/rbac/compiti.go). Chiavi «chifacosa.».
+// internal/api/who_does_what.go, internal/platform/rbac/tasks.go). Chiavi «chifacosa.».
 import type { Source } from "../types";
 
 export default {

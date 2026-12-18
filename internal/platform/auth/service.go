@@ -99,7 +99,7 @@ type Principal struct {
 	// MFA: la sessione è passata dal secondo fattore TOTP.
 	MFA bool
 	// Impersonator: chi c'è davvero dietro la sessione, quando un amministratore sta simulando
-	// questa persona (simula.go). Nil per una sessione normale e per i token.
+	// questa persona (impersonate.go). Nil per una sessione normale e per i token.
 	Impersonator *Impersonator
 	// Preview rimane vero per la richiesta corrente anche se il profilo non è più attivo.
 	// Una scrittura partita in anteprima non deve riuscire come amministratore.
@@ -254,7 +254,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 		return s.impersonated(ctx, p, "")
 	}
 	if simulated != nil {
-		// Un amministratore sta simulando un'altra persona (simula.go): la richiesta è la sua.
+		// Un amministratore sta simulando un'altra persona (impersonate.go): la richiesta è la sua.
 		return s.impersonated(ctx, p, *simulated)
 	}
 	return p, nil
@@ -292,7 +292,7 @@ func (s *Service) fallbackTenant(ctx context.Context, p *Principal) error {
 func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) error {
 	if m.MemberType == "supplier" {
 		// Un fornitore non ha permessi dell'organizzazione: vede solo il suo perimetro (portale
-		// del fornitore, internal/api/fornitori.go), anche se qualcuno gli avesse dato un ruolo.
+		// del fornitore, internal/api/suppliers.go), anche se qualcuno gli avesse dato un ruolo.
 		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, nil
 		return nil
 	}

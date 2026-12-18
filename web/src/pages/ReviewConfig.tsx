@@ -58,7 +58,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
             <Link to="/configurazione/coinvolgi" className="btn no-underline">
               {t("configurazione.coinvolgi.button")}
             </Link>
-            <a className="btn no-underline" href={reviewsApi.exportUrl()} download="valutazioni.json">
+            <a className="btn no-underline" href={reviewsApi.exportUrl()} download="assessments.json">
               {t("configurazione.common.esportaJson")}
             </a>
           </>

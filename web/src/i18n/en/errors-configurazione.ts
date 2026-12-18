@@ -43,7 +43,7 @@ export default {
   "errors.validation.fields.formula_rate": "Give the percentage or the field that holds it, not both.",
   "errors.validation.fields.formula_cycle": "The formula creates a loop: a field would end up depending on itself.",
 
-  // Errori delle chiavi con prefisso per tipo (engine/chiavi.go): i prefissi non sono chiavi di spazio.
+  // Errori delle chiavi con prefisso per tipo (engine/keys.go): i prefissi non sono chiavi di spazio.
   "errors.validation.space_key_reserved":
     "The key {key} is reserved: it is the key prefix of an item type (e.g. WP-3, TC-12). Choose another one.",
 

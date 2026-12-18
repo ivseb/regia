@@ -3,7 +3,7 @@
 // normative, richieste dell'auditor, controlli da rivedere e approvare, prese visione. Dalla verifica
 // per compiti anche sedute, rischi da valutare o da trattare e richieste dell'auditor del perimetro (in
 // sola lettura); la richiesta con il progetto appena nato propone «Imposta il progetto». I dati arrivano
-// da /todo (internal/api/dafare_sezioni.go e dafare_compiti.go), letti dalle stesse funzioni delle
+// da /todo (internal/api/todo_sections.go e todo_tasks.go), letti dalle stesse funzioni delle
 // pagine; ogni sezione compare solo se ha voci.
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";

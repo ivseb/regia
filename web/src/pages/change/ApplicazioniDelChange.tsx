@@ -1,5 +1,5 @@
 // Applicazioni toccate dal change e richiesta collegata, con «Aggiungi» e «Togli» per chi può modificare il
-// change (server: PUT /changes/{ref}/applications, change/gestione.go; la richiesta passa da
+// change (server: PUT /changes/{ref}/applications, change/management.go; la richiesta passa da
 // PATCH /devsecops/changes/{numero}). Togliere chiede conferma in pagina. Una sezione senza contenuto e senza
 // comandi non si mostra.
 import { useState } from "react";

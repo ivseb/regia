@@ -80,7 +80,7 @@ export default {
     "Tappa {step}: la scadenza non può superare la data obiettivo del piano ({until}).",
   "errors.validation.waivers.plan_not_active": "Le tappe si segnano quando il piano è in vigore.",
 
-  // Errori dei fornitori delegati e del loro perimetro (internal/api/fornitori.go, migrazione 0231).
+  // Errori dei fornitori delegati e del loro perimetro (internal/api/suppliers.go, migrazione 0231).
   "errors.perimeter.outside": "Questa pagina non è disponibile per le persone dei fornitori.",
   "errors.perimeter.not_supplier": "Il portale è per le persone dei fornitori.",
   "errors.validation.supplier_exists": "Esiste già un fornitore con questo nome.",

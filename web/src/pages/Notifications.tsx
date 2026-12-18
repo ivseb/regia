@@ -49,13 +49,13 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   access: { label: "accessi.notif.label", hint: "accessi.notif.hint" },
   // Sostituti per assenza (docs/sviluppo/sostituti.md).
   delegation: { label: "sostituti.notif.label", hint: "sostituti.notif.hint" },
-  // Sedute degli organi spostate o annullate (notify/sedute.go).
+  // Sedute degli organi spostate o annullate (notify/meetings.go).
   meeting: { label: "rifiniture.seduta.notif.label", hint: "rifiniture.seduta.notif.hint" },
   // Modifiche alla configurazione da approvare (docs/sviluppo/quattro-occhi.md).
   config_change: { label: "configurazione.quattroOcchi.notif.label", hint: "configurazione.quattroOcchi.notif.hint" },
   // Avvisi dell'organizzazione (docs/avvisi-organizzazione.md): in app sono obbligatori.
   org: { label: "configurazione.avvisi.notif.label", hint: "configurazione.avvisi.notif.hint" },
-  // Azioni d'ufficio di chi amministra (engine/ufficio.go).
+  // Azioni d'ufficio di chi amministra (engine/by_admin.go).
   by_admin: { label: "ufficio.notif.label", hint: "ufficio.notif.hint" },
 };
 
@@ -491,7 +491,7 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "wiki_failed") return <>{t("ai.notif.wiki_failed")}</>;
       return <>{t("ai.notif.plain")}</>;
     case "budget":
-      // «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
+      // «Chiedi il budget alla finanza» (internal/api/todo_budget.go).
       if (ev === "budget_requested") return <Rich k="budget.notif.requested" slots={{ actor, key }} />;
       if (ev === "budget_reduced")
         return (

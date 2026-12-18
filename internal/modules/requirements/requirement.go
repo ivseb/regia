@@ -840,7 +840,7 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	// Chi amministra l'organizzazione verifica d'ufficio, anche senza il ruolo o avendo realizzato, con
-	// la motivazione nella nota (engine/ufficio.go); chi verifica lo sa.
+	// la motivazione nella nota (engine/by_admin.go); chi verifica lo sa.
 	byAdmin := (!verifier || impl) && engine.ActsAsAdmin(actor)
 	if !verifier && !byAdmin {
 		return nil, engine.ErrForbidden

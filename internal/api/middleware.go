@@ -170,7 +170,7 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 					}
 				}
 				if p.Impersonator != nil {
-					// Simulazione di un utente (simula.go): l'audit dice chi c'era davvero.
+					// Simulazione di un utente (impersonate.go): l'audit dice chi c'era davvero.
 					ctx = audit.WithImpersonator(ctx, p.Impersonator.MemberID)
 				}
 				r = r.WithContext(db.WithViewer(ctx, p.MemberID))
@@ -280,7 +280,7 @@ func can(perm string, h func(http.ResponseWriter, *http.Request, *auth.Principal
 	})
 }
 
-// reads è can per le letture per modulo (rbac/letture.go): passa chi ha il permesso e chi amministra
+// reads è can per le letture per modulo (rbac/reads.go): passa chi ha il permesso e chi amministra
 // l'organizzazione, che può sempre tutto.
 func reads(perm string, h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
 	return authed(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

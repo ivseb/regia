@@ -53,7 +53,7 @@ type FieldSettings struct {
 	HoursPerDay float64 `json:"hours_per_day,omitempty"`
 	// Markdown: per "text", il valore si mostra come Markdown (titoli, elenchi, grassetto, link).
 	Markdown bool `json:"markdown,omitempty"`
-	// Formula: per "computed", come si ricava il valore dagli altri campi (fields_calcolati.go).
+	// Formula: per "computed", come si ricava il valore dagli altri campi (fields_computed.go).
 	Formula *Formula `json:"formula,omitempty"`
 }
 
@@ -74,7 +74,7 @@ type FieldDef struct {
 	VisibleWhen string
 	// RequiredFrom: fase da cui il campo è obbligatorio (gate implicito sui passaggi).
 	RequiredFrom string
-	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocchi.go).
+	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocks.go).
 	EditableUntil string
 	Ordinal       int
 }

@@ -2,7 +2,7 @@
 
 ## Rischi, fornitori ICT e incidenti (piano, passo 20)
 
-Disegno in [replica/grc.md](../../replica/grc.md), sezione «Rischi, terze parti e incidenti»; migrazione `0029_grc_rischi.sql`; test in `internal/itest/grc_rischi_test.go`.
+Disegno in [replica/grc.md](../../replica/grc.md), sezione «Rischi, terze parti e incidenti»; migrazione `0029_grc_rischi.sql`; test in `internal/itest/grc_risks_test.go`.
 
 - **Rischi:**
   - registro: `GET /api/v1/risks?q=&fase=aperti|<fase>&livello=<fascia>&trattamento=&categoria=&oltre_soglia=true&titolare=<membro>&collegato=<chiave>` e lo stesso in CSV su `/api/v1/risks.csv`;
@@ -55,7 +55,7 @@ Disegno in [replica/grc.md](../../replica/grc.md), sezione «Rischi, terze parti
 - **Prova:** `go test ./internal/itest -run GRCConformita`.
 
 ## Ondata 2: vista di crisi e dal problema all'azione (migrazione 0056)
-Specifica: `replica/usabilita.md`, proposte 3 e 5. Test: `internal/itest/ondata2_crisi_test.go`, `web/e2e/governance/ondata2-crisi.spec.ts`. Testi nell'area `crisi` del catalogo.
+Specifica: `replica/usabilita.md`, proposte 3 e 5. Test: `internal/itest/crisis_view_test.go`, `web/e2e/governance/ondata2-crisi.spec.ts`. Testi nell'area `crisi` del catalogo.
 - **Vista di crisi** (`/crisi/<chiave>`, `web/src/pages/IncidentCrisis.tsx`): si apre dalla banda dell'incidente («Apri la vista di crisi»). Progettata prima per il telefono: orologio delle notifiche con conto alla rovescia, prossima azione, barra d'azione fissa in basso (da 44 px; su schermo largo diventa una riga sotto l'intestazione) con «Registra» (decisione, comunicazione, aggiornamento, contenimento) e il comando della prossima azione. Sotto: impatto sulle applicazioni, fornitori, decisioni e comunicazioni, bozza della notifica, cronologia unica.
 - **API.** `GET /api/v1/incidents/{ref}/crisis` (chi legge l'incidente) risponde con l'incidente e: `next` (classify, notify, contain, update, resolve, close, postmortem, none; un incidente aperto senza aggiornamenti da 4 ore chiede `update`), `applications` (ultimo rilascio, sospetto se in produzione nelle 24 ore prima della rilevazione; vulnerabilità aperte, oltre lo SLA, critiche; rischi aperti; altri incidenti; documenti collegati; applicazioni che ne dipendono dal grafo), `providers` (causa e fornitori delle applicazioni, con criticità e fine contratto), `timeline` (eventi, rilasci e CVE critiche prima della rilevazione, scadenze future come segnaposto), `decisions`, `communications`, `draft` (campi della notifica dai dati classificati, con `missing` per i campi obbligatori). Il nuovo tipo di evento `decision` si registra con `POST /incidents/{ref}/events` (`incident.manage`). Codice in `internal/modules/risk/crisis.go`.
 - **Bozza della notifica.** I campi sono dati (`draft.fields`: chiave, tipo, valore, mancante, obbligatorio); il testo lo compone l'interfaccia nella lingua della persona e si salva con l'API delle notifiche già esistente (`PUT /regulatory-notifications/{id}/draft`, invio con `…/submit`). Resta il disclaimer sul testo normativo da verificare.

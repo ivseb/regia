@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-configurazione";
 
 export default {
-  // Audit log: the priority order of the areas touched (internal/modules/architecture/impacts_ordine.go).
+  // Audit log: the priority order of the areas touched (internal/modules/architecture/impacts_order.go).
   "configurazione.audit.action.impact.reorder": "Areas touched put in priority order",
 
   "configurazione.audit.areaLabel": "Area",

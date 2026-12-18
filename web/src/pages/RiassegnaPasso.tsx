@@ -1,6 +1,6 @@
 // Riassegnare un passo di approvazione fermo, dalla scheda Approvazioni della richiesta (ElementSections.tsx).
 // Chi amministra l'iter sceglie una persona precisa e scrive perché; il passo resta con la riga
-// «Riassegnato da … a … il …» (internal/engine/approval/riassegna.go, riassegnaApi.ts).
+// «Riassegnato da … a … il …» (internal/engine/approval/reassign.go, riassegnaApi.ts).
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { Step } from "../api";

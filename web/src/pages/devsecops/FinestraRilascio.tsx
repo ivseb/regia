@@ -1,5 +1,5 @@
 // La finestra di un rilascio: «giovedì 10 dicembre, 20:00–23:00», dal change quando c'è, altrimenti dal
-// piano. Server: devsecops/rilasci_finestra.go.
+// piano. Server: devsecops/release_window.go.
 import { tr } from "../../i18n/core";
 import { fmtDate, fmtDateTime, fmtTime } from "../../i18n/format";
 

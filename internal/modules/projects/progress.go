@@ -250,7 +250,7 @@ type Numbers struct {
 	// Quality: semaforo di qualità (green | amber | red | none) e i motivi (quality.go).
 	Quality        string   `json:"quality"`
 	QualityReasons []string `json:"quality_reasons"`
-	// Coherence: ciò che non torna tra progetto, work package, richieste e date (coerenza.go).
+	// Coherence: ciò che non torna tra progetto, work package, richieste e date (consistency.go).
 	// Solo nella Panoramica (Numbers); altrove resta vuoto.
 	Coherence []Coherence `json:"coherence"`
 }

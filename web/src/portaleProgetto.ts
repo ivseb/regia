@@ -1,5 +1,5 @@
-// Il progetto nel dettaglio della richiesta del portale (internal/modules/report/portal_progetto.go,
-// internal/modules/projects/portale.go): ciò che la Panoramica del progetto già calcola, per chi segue la richiesta.
+// Il progetto nel dettaglio della richiesta del portale (internal/modules/report/portal_project.go,
+// internal/modules/projects/portal.go): ciò che la Panoramica del progetto già calcola, per chi segue la richiesta.
 import type { RAG } from "./reportApi";
 
 export type PortalPlanPhase = {

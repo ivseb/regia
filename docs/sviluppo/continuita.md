@@ -151,10 +151,10 @@ type BiaView = { id, key, title, state, state_category, capability: Ref,
 
 ## Test e dati di esempio
 - `internal/modules/continuity/continuity_test.go`: proposta della BIA, validazione della configurazione, incoerenze sul modello in memoria;
-- `internal/itest/continuita_test.go`: preparazione, BIA e versione congelata, richiesto ereditato, incoerenze, problemi e lavoro, piani, test con evidenza e rilievi, fatti, configurazione, permessi, modulo spento;
+- `internal/itest/continuity_test.go`: preparazione, BIA e versione congelata, richiesto ereditato, incoerenze, problemi e lavoro, piani, test con evidenza e rilievi, fatti, configurazione, permessi, modulo spento;
 - `web/test/continuita.test.ts` (`node --test`): minuti, proposta lato client, frasi delle incoerenze;
 - e2e `web/e2e/governance/continuita.spec.ts`, anche a 375 px;
-- `scripts/dev-demo-continuita.sh` (lo richiama `dev-demo-data.sh`): BIA approvata dei bonifici, RTO dichiarati con una catena incoerente, un test pianificato.
+- `scripts/dev-demo-continuity.sh` (lo richiama `dev-demo-data.sh`): BIA approvata dei bonifici, RTO dichiarati con una catena incoerente, un test pianificato.
 
 ## Limiti noti (primo giro)
 - **Incoerenze:** solo sulle dipendenze dirette. La catena completa si vede sulla mappa.

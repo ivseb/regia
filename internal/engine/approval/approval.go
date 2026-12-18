@@ -32,7 +32,7 @@ type Policy struct {
 	} `json:"outcomes"`
 	// Rules: vince la prima la cui condizione è vera.
 	Rules []Rule `json:"rules"`
-	// DueDays: giorni lavorativi entro cui decidere (0 = nessuna scadenza; solleciti.go).
+	// DueDays: giorni lavorativi entro cui decidere (0 = nessuna scadenza; reminders.go).
 	DueDays int `json:"due_days,omitempty"`
 }
 
@@ -80,7 +80,7 @@ func stepMode(st Step) string {
 
 type Approver struct {
 	Role   string `json:"role,omitempty"`   // ruolo stakeholder sull'elemento
-	Body   string `json:"body,omitempty"`   // id dell'organo di governance o, come prima, il suo tipo (organi.go)
+	Body   string `json:"body,omitempty"`   // id dell'organo di governance o, come prima, il suo tipo (bodies.go)
 	Member string `json:"member,omitempty"` // membro preciso
 	Group  string `json:"group,omitempty"`  // id di un gruppo dell'organizzazione: decide chi ne è membro (K9)
 }
@@ -112,7 +112,7 @@ type Service struct {
 	// (separazione dei compiti, es. le deroghe ai requisiti).
 	separate map[string]bool
 	// together: se la richiesta di un processo che si apre si approva già insieme a un'altra catena
-	// (il budget, insieme.go); restituisce la nota da scrivere, vuota se la richiesta segue la sua strada.
+	// (il budget, single_chain.go); restituisce la nota da scrivere, vuota se la richiesta segue la sua strada.
 	together TogetherFunc
 	// opened: reazioni all'apertura di una richiesta con passi assegnati a organi (l'ordine del giorno
 	// composto, governance/agenda.go).
@@ -218,7 +218,7 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent
 		return err
 	}
 	// Chiusa subito (tutti gli approvatori hanno già approvato il budget): la richiesta prosegue come dopo
-	// un'approvazione normale (insieme.go).
+	// un'approvazione normale (single_chain.go).
 	return s.finish(ctx, tx, ev.Actor, reqID, el.ID, policyID, ev.Transition.Approval, "approved", tg.Note)
 }
 
@@ -296,7 +296,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 	return id, err
 }
 
-// createReq è create con, in più, l'approvazione insieme a un'altra catena (insieme.go): i passi di chi ha già
+// createReq è create con, in più, l'approvazione insieme a un'altra catena (single_chain.go): i passi di chi ha già
 // approvato quella catena nascono «saltati» con la nota come commento. Se non ne resta nessuno la richiesta
 // nasce approvata, nessuno viene avvisato e restituisce closed; altrimenti prosegue con i passi rimasti.
 func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
@@ -345,7 +345,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		for _, a := range st.Approvers {
 			var bodyID *string
 			if a.Body != "" {
-				// Un organo preciso o, nelle politiche di prima, il primo organo del tipo (organi.go).
+				// Un organo preciso o, nelle politiche di prima, il primo organo del tipo (bodies.go).
 				id, err := resolveBody(ctx, tx, a.Body)
 				if err != nil {
 					return "", false, err
@@ -390,7 +390,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 					if err != nil {
 						return "", false, err
 					}
-					// Dice anche dove si rimedia, secondo il tipo di elemento (vuoti.go, K9).
+					// Dice anche dove si rimedia, secondo il tipo di elemento (empty_steps.go, K9).
 					return "", false, roleMissing(el, a.Role, name)
 				}
 			}
@@ -741,7 +741,7 @@ type DecideInput struct {
 	Decision   string // approved | approved_with_conditions | rejected | deferred
 	Comment    string
 	Conditions string
-	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12, condizioni.go).
+	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12, conditions.go).
 	// Senza, ogni riga di Conditions diventa una voce.
 	ConditionItems []ConditionInput
 	// MeetingID: decisione presa in seduta dall'organo a cui è assegnato il passo. La
@@ -1020,7 +1020,7 @@ type StepView struct {
 	// InlineDecision: si può decidere dall'elenco senza aprire il pacchetto. Per un passo di un
 	// organo vale l'impostazione dell'organo; negli altri casi è sempre vero.
 	InlineDecision bool `json:"inline_decision"`
-	// CanReassign e Reassigned…: riassegnazione di un passo fermo (riassegna.go, fillReassign).
+	// CanReassign e Reassigned…: riassegnazione di un passo fermo (reassign.go, fillReassign).
 	CanReassign    bool       `json:"can_reassign"`
 	ReassignedFrom *string    `json:"reassigned_from"` // chi decideva prima, come lo si leggeva
 	ReassignedBy   *string    `json:"reassigned_by"`   // nome di chi l'ha riassegnato
@@ -1055,9 +1055,9 @@ type RequestView struct {
 	// Subject: «stage_gate», «budget», «budget_transfer»…; RequestedBy: il nome di chi l'ha chiesta.
 	Subject     string  `json:"subject"`
 	RequestedBy *string `json:"requested_by"`
-	// CanWithdraw: chi guarda può ritirare la richiesta (ritira.go).
+	// CanWithdraw: chi guarda può ritirare la richiesta (withdraw.go).
 	CanWithdraw bool `json:"can_withdraw"`
-	// DueAt e Overdue: scadenza della decisione, se l'iter ne prevede una (solleciti.go).
+	// DueAt e Overdue: scadenza della decisione, se l'iter ne prevede una (reminders.go).
 	DueAt     *time.Time `json:"due_at"`
 	Overdue   bool       `json:"overdue"`
 	CanRemind bool       `json:"can_remind"`
@@ -1224,7 +1224,7 @@ type InboxItem struct {
 	// ByAdmin: l'attore è tra chi decide il passo ma ha chiesto lui l'approvazione (o ne ha deciso un altro
 	// passo): lo decide d'ufficio, perché amministra l'organizzazione. Agli altri il passo non arriva.
 	ByAdmin bool `json:"by_admin,omitempty"`
-	// OnBehalfOf: nome di chi l'attore sostituisce, se il passo arriva solo per sostituzione (sostituti.go).
+	// OnBehalfOf: nome di chi l'attore sostituisce, se il passo arriva solo per sostituzione (substitutes.go).
 	OnBehalfOf *string `json:"on_behalf_of" db:"-"`
 }
 

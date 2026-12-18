@@ -1,6 +1,6 @@
 // Il contesto di un punto all'ordine del giorno per chi decide:
 // le decisioni già prese nei passi precedenti, il budget in decisione con quanto resta nell'area e gli avvisi di
-// conflitto d'interesse (internal/modules/governance/contesto.go).
+// conflitto d'interesse (internal/modules/governance/context.go).
 import { BudgetInDecisione } from "../BudgetInDecisione";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";

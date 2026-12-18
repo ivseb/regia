@@ -29,7 +29,7 @@ Disegno in [replica/devsecops.md](../../replica/devsecops.md) §3.2 (stato in §
 - **Eccezioni:** `vuln_exceptions` (una per applicazione), approvazione sul motore (`@vuln_exception`, soggetto `vuln_exception`, richiesta sull'elemento applicazione, soglie `risk_lte`/`risk_gt` sulla gravità più alta: 1 bassa … 4 critica, separazione dei compiti). Collegamento facoltativo a un rischio con la relazione `risk_of` (rischio → applicazione).
 - **Job:** `dsoSvc.RunVulnerabilities` ogni 15 minuti (`serve.go`): ricalcolo, eccezioni scadute e avvisi, escalation. Notifiche `KindVulnerability` (`notify/vuln.go`) sull'applicazione.
 - **Fatti:** `vuln_scadute`, `vuln_in_scadenza`, `vuln_eccezioni` sull'applicazione e sulla richiesta (applicazioni degli impatti).
-- **Pagine:** `/devsecops/vulnerabilita`, `/configurazione/vulnerabilita`. Dati di esempio: `scripts/dev-demo-vulnerabilita.sh [url]`, richiamato da `dev-demo-data.sh`.
+- **Pagine:** `/devsecops/vulnerabilita`, `/configurazione/vulnerabilita`. Dati di esempio: `scripts/dev-demo-vulnerabilities.sh [url]`, richiamato da `dev-demo-data.sh`.
 
 ## DevSecOps, connettore GitHub e profili di pipeline (piano, passo 21)
 
@@ -82,7 +82,7 @@ Disegno e stato in [replica/devsecops.md](../../replica/devsecops.md) §3.3, §3
 - **Adozione** (stessi permessi della modifica): `GET /applications/{id}/adoption`, `GET /adoption/repositories?q=`, `POST /adoption/preview|download|pull-request`, `POST /applications/{id}/adoption/sync`.
 - **Fatti** dell'applicazione: `aderenza_pipeline`, `controlli_mancanti`, `controlli_mancanti_elenco`.
 - **Pagine:** `/configurazione/devsecops/politica` (matrice, versioni, adozione e, nella scheda «Chi la segue», l'aderenza), sezione «Pipeline e politica» della scheda Produzione.
-- **Dati di esempio:** `scripts/dev-demo-politica.sh [url]`, richiamato da `dev-demo-data.sh`. Per provare anche le pull request: `./bin/regia dev fake-github --enterprise --write` e `FINTO_GH_URL=http://127.0.0.1:8122 scripts/dev-demo-politica.sh`.
+- **Dati di esempio:** `scripts/dev-demo-policy.sh [url]`, richiamato da `dev-demo-data.sh`. Per provare anche le pull request: `./bin/regia dev fake-github --enterprise --write` e `FINTO_GH_URL=http://127.0.0.1:8122 scripts/dev-demo-policy.sh`.
 - **Prova:** `go test ./internal/itest -run PipelinePolicy`; il finto GitHub ha le scritture (`internal/devtools/fakegithub/pulls.go`), provate in `go test ./internal/devtools/...`.
 
 ## DevSecOps, connettore GitLab (piano, passo 21, fase 5b)
@@ -206,5 +206,5 @@ Guida per chi configura in [devsecops-sonar.md](../devsecops-sonar.md). Legge il
 - **Finto Sonar:** `regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]`, da usare con `--dev`.
   - Implementa le sette chiamate del client, con paginazione, organizzazione obbligatoria se impostata, 403 sui progetti negati e 404 sugli sconosciuti.
   - Gli stessi dati (`fakesonar.Demo`) e lo stesso server servono ai test. `fakesonar.DemoRegia` usa le chiavi dei servizi del tenant demo.
-  - Gli script demo (`scripts/dev-demo-novita.sh`) non lo avviano ancora: si aggiungerebbe una parte come quella di ALM, con `start_fake("fake-sonar", port)` e `--regia-demo`, l'integrazione con `{"base_url": f"http://127.0.0.1:{port}", "token": "squ_finto_sviluppo", "private_network": True}`, `projects/accept` delle proposte e una sincronizzazione.
+  - Gli script demo (`scripts/dev-demo-news.sh`) non lo avviano ancora: si aggiungerebbe una parte come quella di ALM, con `start_fake("fake-sonar", port)` e `--regia-demo`, l'integrazione con `{"base_url": f"http://127.0.0.1:{port}", "token": "squ_finto_sviluppo", "private_network": True}`, `projects/accept` delle proposte e una sincronizzazione.
 - **Limiti di questa ondata:** le vulnerabilità di Sonar non entrano nel registro delle vulnerabilità (`findings`); nessuna sorgente di evidenza GRC propria (vale quella del gate superato); un ramo per integrazione; solo l'ultima lettura, niente storico.

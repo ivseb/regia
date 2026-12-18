@@ -76,7 +76,7 @@ const inboxRoute = createRoute({
     </>
   ),
 });
-// Approvazioni ferme: le richieste aperte degli iter che chi guarda amministra (engine/approval/ferme.go).
+// Approvazioni ferme: le richieste aperte degli iter che chi guarda amministra (engine/approval/stalled.go).
 const stuckApprovalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/approvazioni/ferme",
@@ -1057,7 +1057,7 @@ const progressConfigRoute = createRoute({
   path: "/configurazione/avanzamento",
   component: ProgressConfig,
 });
-// Fornitori delegati (internal/api/fornitori.go): gestione in Configurazione (?sel=<id> o «nuovo») e
+// Fornitori delegati (internal/api/suppliers.go): gestione in Configurazione (?sel=<id> o «nuovo») e
 // portale delle persone dei fornitori (/fornitore, con il suo guscio: shell.tsx e fornitori/Portale.tsx).
 const FornitoriPage = lazyRouteComponent(() => import("./pages/fornitori/Gestione"), "FornitoriPage");
 const FornitoreHome = lazyRouteComponent(() => import("./pages/fornitori/Portale"), "FornitoreHome");

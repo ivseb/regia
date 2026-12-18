@@ -1,4 +1,4 @@
-// Azioni pronte: anteprima e conferma (internal/api/azioni_pronte.go).
+// Azioni pronte: anteprima e conferma (internal/api/ready_actions.go).
 import { call } from "./api";
 import type { AzioneNome } from "./azioniProntaModel";
 

@@ -1,6 +1,6 @@
 // Separazione dei passi di approvazione (internal/engine/approval/approval.go): chi ha chiesto
 // l'approvazione o ne ha deciso un passo non decide un altro passo della stessa richiesta; il sostituto
-// che decide già un altro passo dello stesso iter (approval/sostituti_iter.go).
+// che decide già un altro passo dello stesso iter (approval/substitutes_iteration.go).
 import type { Source } from "../types";
 
 export default {

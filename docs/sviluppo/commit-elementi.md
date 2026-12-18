@@ -32,7 +32,7 @@ Per la [regressione per rischio](test-management.md#regressione-per-rischio-0151
 - `IngestCommits` → `saveCommitFiles`: solo per i commit legati ad almeno un elemento esistente; tabella `element_commit_files` (tenant, servizio, sha, percorso; stato normalizzato `added|modified|removed|renamed`; righe nulle se non note), RLS, `on conflict do nothing`. I file sono del commit, non dell'elemento.
 - `devsecops.ChangesOf` (`changes.go`): per ogni servizio dell'applicazione la finestra della versione (rilascio con quella versione → `releaseWindow`; altrimenti dopo l'ultimo deploy o rilascio di produzione riuscito, fino ad adesso), gli elementi con commit nella finestra e i file cambiati con il numero di commit.
 - Finto GitHub: `AddCommit` (elenco del branch predefinito senza `path` e singolo commit con i file); `Demo` ne aggiunge due a `esempio/ordini-api`.
-- Test: `commitsync/files_test.go`, `fakegithub/commits_test.go`, `internal/itest/devsecops_commit_elementi_test.go` (Gitea), `devsecops_push_commits_test.go` (push).
+- Test: `commitsync/files_test.go`, `fakegithub/commits_test.go`, `internal/itest/devsecops_commit_items_test.go` (Gitea), `devsecops_push_commits_test.go` (push).
 
 ## Riconoscimento delle chiavi
 `contract.CommitKeys`: `\b([A-Z][A-Z0-9]{1,19})-([0-9]+)\b` sul messaggio intero (commit) o su titolo e branch

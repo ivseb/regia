@@ -1,7 +1,7 @@
 // Continuità operativa (docs/sviluppo/continuita.md): il «cosa manca» con le incoerenze lungo le
 // dipendenze, la BIA con la griglia e la proposta, il piano dei test e il livello sulla mappa,
-// anche a 375 px. I dati di partenza li crea scripts/dev-demo-continuita.sh; le regole (richiesto
-// ereditato, versioni, evidenze, lavoro dai rilievi) le prova internal/itest/continuita_test.go.
+// anche a 375 px. I dati di partenza li crea scripts/dev-demo-continuity.sh; le regole (richiesto
+// ereditato, versioni, evidenze, lavoro dai rilievi) le prova internal/itest/continuity_test.go.
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 import { reteFerma } from "../fixtures";

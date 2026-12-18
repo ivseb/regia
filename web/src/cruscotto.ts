@@ -1,4 +1,4 @@
-// Il cruscotto DevSecOps (GET /devsecops/dashboard, internal/modules/devsecops/cruscotto.go): una riga per
+// Il cruscotto DevSecOps (GET /devsecops/dashboard, internal/modules/devsecops/dashboard.go): una riga per
 // installazione. Filtri, somme e raggruppamenti si fanno qui, così un clic su un grafico aggiorna tutti gli altri.
 import type { EnvColumn, Origine } from "./ambienti";
 

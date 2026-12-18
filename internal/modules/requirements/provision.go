@@ -318,7 +318,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if configured {
 		return nil
 	}
-	raw, err := starters.ReadFile("starter/requisiti_standard.json")
+	raw, err := starters.ReadFile("starter/requirements_standard.json")
 	if err != nil {
 		return err
 	}

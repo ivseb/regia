@@ -1,4 +1,4 @@
-// Finestra e piano di rollback del change, scritti dalla scheda (server: change/piano.go).
+// Finestra e piano di rollback del change, scritti dalla scheda (server: change/plan.go).
 // Chi può compilarli (release manager, chi ha un ruolo del change, chi scrive gli elementi, chi amministra) vede
 // il modulo con data e ora; gli altri leggono a chi spetta e perché non possono.
 import { useState, type FormEvent } from "react";

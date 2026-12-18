@@ -25,13 +25,13 @@ $M tenant provision --data "$DATA" --slug classica
 $M tenant create --data "$DATA" --slug prova --name "Azienda con prova S.r.l." --admin-email prova@demo.test --admin-name "Admin Prova" || true
 $M tenant provision --data "$DATA" --slug prova
 # Organizzazione d'esempio per i pannelli DevSecOps: quattro prodotti inventati con rami, pipeline, rilasci e
-# installazioni che divergono (internal/modules/devsecops/scenari). Le date si contano da oggi: rifacendo
+# installazioni che divergono (internal/modules/devsecops/scenarios). Le date si contano da oggi: rifacendo
 # «regia dev scenari» tornano fresche.
 $M tenant create --data "$DATA" --slug esempio --name "Spedizioni d'esempio" --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug esempio
 $M dev scenari --data "$DATA" --slug esempio
 # Organizzazione d'esempio del processo regolato (modello «SDLC regolato», regia tenant apply-model): un'azienda
-# di servizi inventata, con il processo regolato acceso e pochi dati che lo mostrano (scripts/dev-demo-regolato.sh).
+# di servizi inventata, con il processo regolato acceso e pochi dati che lo mostrano (scripts/dev-demo-regulated.sh).
 # Gli account sono gli stessi delle altre organizzazioni; qui hanno i ruoli e i gruppi del processo regolato.
 $M tenant create --data "$DATA" --slug regolato --name "Esempio regolato" --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug regolato

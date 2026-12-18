@@ -1,5 +1,5 @@
 // Portale del fornitore (/fornitore): l'interfaccia delle persone dei fornitori delegati
-// (member_type «supplier», internal/api/fornitori.go). Il server lascia loro solo un elenco chiuso
+// (member_type «supplier», internal/api/suppliers.go). Il server lascia loro solo un elenco chiuso
 // di API (accesso, profilo, notifiche, /supplier-portal): questo guscio e le sue pagine non ne
 // chiamano altre. Niente menu interni, ricerca, contatori di «Da fare» né aggiornamenti in tempo
 // reale (/events): i dati si ricaricano a intervalli. Qualsiasi altro indirizzo riporta qui.

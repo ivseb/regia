@@ -7,18 +7,18 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
   - `finance.go`: servizio, fatti per le condizioni, `CanRead`, `CanGovern`, valuta base e conversione (`convert`);
   - `structure.go`: impostazioni, esercizi, categorie, fonti, cambi, `Provision` (categorie e fonte di partenza, impostazioni, politiche `@budget` e `@budget_transfer`);
   - `budget.go`: versioni del budget, righe, invio, trasferimenti tra righe;
-  - `catena.go`: una sola catena di approvazione per budget e richiesta;
-  - `importo.go`: approvare un importo più basso di quello presentato;
-  - `plafond.go`: tetto dell'esercizio sul totale dei budget approvati;
+  - `chain.go`: una sola catena di approvazione per budget e richiesta;
+  - `approved_amount.go`: approvare un importo più basso di quello presentato;
+  - `fiscal_year_budget.go`: tetto dell'esercizio sul totale dei budget approvati;
   - `alloc.go`: periodi, nodi dell'albero, registro dei movimenti, numeri di ogni nodo, collegamento del budget di progetto;
   - `closing.go`: «Ripartisci» (anteprima e conferma), chiusura del periodo, trasferimenti tra nodi;
-  - `restituzione.go`: restituzione del budget non impegnato alla chiusura;
+  - `refund.go`: restituzione del budget non impegnato alla chiusura;
   - `org.go`: unità dell'organizzazione, persone con ruolo, import CSV;
   - `costs.go`: voci di costo, tariffe, ore (`worklogs_work.go` ne calcola il costo dalle ore del lavoro);
-  - `importcsv.go`, `importore.go`: import CSV dei costi e delle ore;
+  - `importcsv.go`, `import_hours.go`: import CSV dei costi e delle ore;
   - `totals.go`: totali di una richiesta;
   - `overrun.go`: sforamento; `alerts.go`: avvisi di fine periodo; `ev.go`: earned value e job giornaliero `RunDaily`.
-- Rotte: `internal/api/finance.go` (`/api/v1/finance/*`, `/api/v1/demand/requests/{ref}/finance` e `/ev`), `internal/api/budget.go` (`/api/v1/org/*`, `/api/v1/budget/*`, `PUT /finance/budgets/{id}/allocation`), `budget_importo.go` (`PUT /approvals/steps/{id}/approved-amount`), `approvazioni_budget.go` (`GET /approvals/steps/{id}/budget`).
+- Rotte: `internal/api/finance.go` (`/api/v1/finance/*`, `/api/v1/demand/requests/{ref}/finance` e `/ev`), `internal/api/budget.go` (`/api/v1/org/*`, `/api/v1/budget/*`, `PUT /finance/budgets/{id}/allocation`), `budget_amount.go` (`PUT /approvals/steps/{id}/approved-amount`), `budget_approvals.go` (`GET /approvals/steps/{id}/budget`).
 - Migrazioni: tabelle di base in `0001_schema.sql`; `0016_budget_costi.sql`, `0050_budget_gerarchico.sql`, `0053_budget_ui.sql`, `0080_ore_da_csv.sql`, `0245_budget_nodo_proposto.sql`, `0271_budget_catena.sql`, `0278_budget_importo_approvato.sql`, `0407_budget_a_tranche.sql`.
 - Web: `web/src/pages/Finance.tsx`, `RequestFinance.tsx`, `SchedaBudget.tsx`, `BudgetChiDecide.tsx`, `BudgetInDecisione.tsx`, la cartella `web/src/pages/budget/` (`BudgetTree`, `ClosePeriod`, `MyBudget`, `OrgConfig`, `RestituzioneBudget`…); client nel file `web/src/api.ts`.
 - Testi: `web/src/i18n/{it,en}/budget*.ts` (`budget`, `budget-catena`, `budget-collegamento`, `budget-importo`, `budget-plafond`, `budget-ritiro`, `budget-tetti`, `budgetCheck`, `budgetDecisione`).
@@ -60,5 +60,5 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
 - **Fatti per le condizioni** (sul tipo `business_request`): `budget_approvato`, `consuntivo`, `consumo_budget`.
 
 ## Prove
-- Integrazione: `internal/itest/finance_test.go`, `budget_test.go`, `budget2_test.go`, `budget_catena_test.go`, `budget_importo_test.go`, `budget_plafond_test.go`, `budget_tetti_test.go`, `budget_trasferimenti_test.go`, `budget_tranche_test.go`, `budget_collegamento_test.go`, `budget_proposta_test.go`, `budget_condizioni_test.go`, `budget_aiuto_test.go`, `budget_voltaria_test.go`, `ondata1_budget_test.go`, `import_ore_test.go`, `amministratore_decide_test.go`.
+- Integrazione: `internal/itest/finance_test.go`, `budget_test.go`, `budget2_test.go`, `budget_catena_test.go`, `budget_amount_test.go`, `budget_fiscal_year_test.go`, `budget_ceilings_test.go`, `budget_transfers_test.go`, `budget_tranche_test.go`, `budget_link_test.go`, `budget_proposal_test.go`, `budget_conditions_test.go`, `budget_help_test.go`, `budget_over_node_test.go`, `ranking_budget_fiscal_year_test.go`, `hours_import_test.go`, `admin_decides_approvals_test.go`.
 - Browser (`web/e2e/governance`): `budget-albero.spec.ts`, `budget-catena.spec.ts`, `budget-importo.spec.ts`, `budget-percorso.spec.ts`, `budget-tranche.spec.ts`, `lacune-budget.spec.ts`, `sforamento-budget.spec.ts`, `amministratore-budget.spec.ts`.

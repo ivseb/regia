@@ -219,7 +219,7 @@ type ReleaseRow struct {
 	RunningIn []string `json:"running_in"`
 	// Manual: il rilascio è stato dichiarato a mano, senza pipeline (plans_manual.go).
 	Manual *ManualDecl `json:"manual,omitempty"`
-	// Finestra: quando esce, dal change o dal piano (rilasci_finestra.go); nil se non si sa.
+	// Finestra: quando esce, dal change o dal piano (release_window.go); nil se non si sa.
 	Finestra *RelFinestra `json:"finestra"`
 }
 

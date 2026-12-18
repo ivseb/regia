@@ -21,7 +21,7 @@ test("ogni persona vede i propri profili", async ({ page }) => {
   await apriChiSei(page);
   await expect(page.getByTestId("chi-sei").getByRole("heading", { level: 2 })).toHaveText(
     "Per Regia sei: Project manager e Team Web",
-  ); // PM di PRJ-1 nella demo (dev-demo-progetto.sh)
+  ); // PM di PRJ-1 nella demo (dev-demo-project.sh)
   await expect(page.getByTestId("chi-sei").getByRole("link", { name: "Apri la board" })).toHaveAttribute(
     "href",
     "/delivery/board",

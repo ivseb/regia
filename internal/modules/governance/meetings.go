@@ -106,14 +106,14 @@ type Item struct {
 	// Ask e Summary: che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta.
 	Ask     string `json:"ask"`
 	Summary string `json:"summary"`
-	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (correzioni.go).
+	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (corrections.go).
 	Corrections []Correction `json:"corrections" db:"-"`
-	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (contesto.go).
+	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (context.go).
 	PriorDecisions []PriorDecision `json:"prior_decisions" db:"-"`
 	Budget         *ItemBudget     `json:"budget,omitempty" db:"-"`
 	Conflicts      []Conflict      `json:"conflicts" db:"-"`
 	// OpenApproval: senza un passo attivo dell'organo, l'approvazione in corso sulla richiesta e chi
-	// la decide (passi_aperti.go): la decisione della seduta non sposta la richiesta.
+	// la decide (open_steps.go): la decisione della seduta non sposta la richiesta.
 	OpenApproval *OpenApproval `json:"open_approval,omitempty" db:"-"`
 }
 
@@ -191,7 +191,7 @@ type Meeting struct {
 	// svolta, il solo presidente con una rettifica dopo il verbale.
 	CanCorrect bool `json:"can_correct"`
 	// ByAdmin: chi guarda non presiede né verbalizza ma amministra l'organizzazione: decide, scrive e approva
-	// il verbale d'ufficio, al posto di Officers, con la motivazione (engine/ufficio.go).
+	// il verbale d'ufficio, al posto di Officers, con la motivazione (engine/by_admin.go).
 	ByAdmin  bool   `json:"by_admin,omitempty"`
 	Officers string `json:"officers,omitempty"`
 	// Annullamento: perché, chi e quando.
@@ -555,7 +555,7 @@ func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	// Una seduta spostata: l'ordine del giorno e le presenze restano; la storia delle richieste lo dice
-	// e i partecipanti ricevono l'avviso, anche se cambiano solo il luogo o il collegamento (avvisi.go).
+	// e i partecipanti ricevono l'avviso, anche se cambiano solo il luogo o il collegamento (notices.go).
 	moved := !at.Equal(m.ScheduledAt)
 	if moved {
 		if err := s.agendaMoved(ctx, tx, actor, m, at); err != nil {

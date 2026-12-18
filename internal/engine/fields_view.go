@@ -50,7 +50,7 @@ type FieldView struct {
 	Visible     bool                `json:"visible"`
 	RequiredNow bool                `json:"required_now"`
 	Labels      map[string]RefLabel `json:"labels,omitempty"`
-	// EditableUntil: fase fino a cui il campo si modifica (fields_blocchi.go).
+	// EditableUntil: fase fino a cui il campo si modifica (fields_blocks.go).
 	EditableUntil string `json:"editable_until,omitempty"`
 	// Locked: solo nel dettaglio, il blocco in vigore (sola lettura, con il motivo e il rimedio).
 	Locked *FieldLock `json:"locked,omitempty"`

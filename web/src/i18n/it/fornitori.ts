@@ -1,5 +1,5 @@
 // Fornitori delegati: gestione in Configurazione, riga «Affidata a…» della scheda dell'applicazione
-// e portale delle persone dei fornitori (pages/fornitori/, internal/api/fornitori.go).
+// e portale delle persone dei fornitori (pages/fornitori/, internal/api/suppliers.go).
 import type { Source } from "../types";
 
 export default {

@@ -161,7 +161,7 @@ func (s *Service) importFields(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", FieldClass).Scan(&has); err != nil || has {
 		return err
 	}
-	raw, err := starters.ReadFile("starter/campi_change.json")
+	raw, err := starters.ReadFile("starter/change_fields.json")
 	if err != nil {
 		return err
 	}

@@ -2,7 +2,7 @@
 // l'autrice dei requisiti di business secondo il piano documentale. Li trova nella casa del portale, li scrive con
 // l'editor a blocchi, li manda in revisione; respinti, rivede la nota e li rimanda; approvati, il documento del
 // piano è a posto. Le regole (solo la sua pagina, blocco, versioni, chi non è autore) le prova
-// internal/itest/piano_documentale_autore_test.go. Schermate a 1440 e 375 px.
+// internal/itest/docplan_author_test.go. Schermate a 1440 e 375 px.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, mostraTuttoPortale, uniq } from "../fixtures";
 

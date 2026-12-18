@@ -30,7 +30,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, DevSecOps. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.devsecops.settings": "Impostazioni DevSecOps modificate",
   "configurazione.audit.action.devsecops.policy.save": "Politica DevSecOps salvata",
   "configurazione.audit.action.devsecops.gate": "Gate di rilascio cambiato",

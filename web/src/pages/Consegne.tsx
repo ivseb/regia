@@ -1,7 +1,7 @@
 // Sospensione con passaggio di consegne.
 //
 // Prima di sospendere una persona, Regia mostra cosa resterebbe senza responsabile
-// (GET /admin/members/{id}/handover, internal/api/consegne.go) e offre di passare tutto a
+// (GET /admin/members/{id}/handover, internal/api/handover.go) e offre di passare tutto a
 // un'altra persona nello stesso passo: i ruoli sugli elementi uno per uno con l'editor dei ruoli
 // (PUT /elements/{ref}/stakeholders/{role}), il resto in blocco (POST …/handover), poi la
 // sospensione. Se un ruolo non passa, la sospensione aspetta e l'errore resta sulla riga.

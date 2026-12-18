@@ -239,7 +239,7 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if number > 0 {
 		// Chi amministra l'organizzazione fissa d'ufficio una nuova baseline senza change request, con la
-		// motivazione nella nota (engine/ufficio.go).
+		// motivazione nella nota (engine/by_admin.go).
 		if !engine.ActsAsAdmin(actor) {
 			return nil, BaselineLocked(proj, number)
 		}
@@ -267,7 +267,7 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 // BaselineLocked è il blocco del piano dopo la baseline, con lo stesso linguaggio dei campi bloccati per
-// fase (engine/fields_blocchi.go): date e stime della baseline non si cambiano a mano, e il rimedio è
+// fase (engine/fields_blocks.go): date e stime della baseline non si cambiano a mano, e il rimedio è
 // una change request (approvata, il piano proposto diventa la baseline successiva).
 func BaselineLocked(proj *engine.Element, number int) error {
 	return engine.InvalidParams("validation.projects.baseline_exists", "baseline",

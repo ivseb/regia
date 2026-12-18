@@ -40,5 +40,5 @@ Un modello di change standard dice, una volta per tutte, quando un change si pu√
 - **Ordine del giorno del CAB** (solo organi di tipo `cab`): alla convocazione entrano le proposte di revoca; i change autorizzati da un modello e arrivati in produzione dall'ultima seduta (`sample_size` a sorte per il controllo a campione, gli altri per informazione); le emergenze autorizzate dal CAB ristretto, finch√© una seduta non ha deciso la revisione a posteriori.
 
 ## Prove
-- Integrazione: `internal/itest/change_modelli_test.go`, `change_modelli_veri_test.go` (e `change_autorizzato_test.go` per la via `standard`).
+- Integrazione: `internal/itest/change_templates_test.go`, `change_templates_real_test.go` (e `change_authorized_test.go` per la via `standard`).
 - Browser: `web/e2e/delivery/cab.spec.ts`, `cab-indipendente.spec.ts`; `web/e2e/delivery/change.spec.ts`.

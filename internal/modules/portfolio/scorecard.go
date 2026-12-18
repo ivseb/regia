@@ -491,7 +491,7 @@ func mayScore(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Ele
 		return false, nil
 	}
 	ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, v.Definition.ScorerRoles)
-	return ok || engine.ActsAsAdmin(actor), err // chi amministra valuta d'ufficio (engine/ufficio.go)
+	return ok || engine.ActsAsAdmin(actor), err // chi amministra valuta d'ufficio (engine/by_admin.go)
 }
 
 // Evaluation restituisce scorecard, punteggio corrente, proposte e storia della richiesta.

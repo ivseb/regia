@@ -1,5 +1,5 @@
 // «Chi sei per Regia» in testa a «Da fare» (docs/sviluppo/lavoro.md): i profili della persona, letti
-// dai ruoli che ha davvero (internal/api/ruoli.go), e per ognuno il prossimo passo con il link alla
+// dai ruoli che ha davvero (internal/api/roles.go), e per ognuno il prossimo passo con il link alla
 // pagina da cui partire. Non nasconde niente: orienta. Senza profili invita alla visita guidata.
 // Dalla verifica per compiti i ruoli specialistici (rischi, conformità, DPO, auditor, architettura,
 // test, continuità, sicurezza, incidenti, documenti) e chi siede in un comitato hanno il proprio profilo.

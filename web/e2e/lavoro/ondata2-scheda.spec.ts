@@ -48,7 +48,7 @@ test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", 
   baseURL,
 }) => {
   // Una richiesta propria in approvazione (sotto 50 k€ decide lo sponsor): DEM-3 della demo è già
-  // approvata dal comitato (scripts/dev-demo-progetto.sh).
+  // approvata dal comitato (scripts/dev-demo-project.sh).
   const r = await apiAs(playwright, baseURL!, "richiedente");
   const { id, key } = await newRequest(r.req, uniq("Archivio delle decisioni"));
   await r.req.dispose();

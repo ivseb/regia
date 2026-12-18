@@ -453,7 +453,7 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor Actor, ref, note
 	return s.PublishWith(ctx, tx, actor, ref, PublishInput{Notes: notes})
 }
 
-// PublishWith è Publish con data di entrata in vigore, data di fine e regola di transizione (versioni.go).
+// PublishWith è Publish con data di entrata in vigore, data di fine e regola di transizione (versions.go).
 func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in PublishInput) (*ProcessInfo, []Problem, error) {
 	notes := in.Notes
 	if err := requireProcess(ctx, tx, actor, ref); err != nil {

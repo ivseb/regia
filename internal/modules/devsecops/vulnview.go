@@ -26,7 +26,7 @@ type VulnFilter struct {
 	Q           string
 	Mine        bool
 	// Followed: solo le vulnerabilità che la persona segue, cioè quelle assegnate a lei e quelle dei team di cui
-	// è referente (anche senza assegnatario). È il perimetro di chi non legge le vulnerabilità (rbac/letture.go).
+	// è referente (anche senza assegnatario). È il perimetro di chi non legge le vulnerabilità (rbac/reads.go).
 	Followed bool
 	Sort     string
 	Limit    int

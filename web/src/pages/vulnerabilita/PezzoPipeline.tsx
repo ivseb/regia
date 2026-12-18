@@ -124,7 +124,7 @@ ${servizio ? `    REGIA_SERVICE: ${servizio}\n` : ""}  # il token sta nella vari
     case "altro": // i18n-ok: comandi
       return `# il token sta nel segreto REGIA_TOKEN del tuo sistema di CI
 export REGIA_URL=${url}
-${servizio ? `export REGIA_SERVICE=${servizio}\n` : ""}ci/altri/regia.sh scan --dir .   # lo script sta in ci/altri/ nel repository di Regia`;
+${servizio ? `export REGIA_SERVICE=${servizio}\n` : ""}ci/others/regia.sh scan --dir .   # lo script sta in ci/others/ nel repository di Regia`;
     case "curl":
       return ESEMPIO_CURL;
   }

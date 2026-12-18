@@ -1,4 +1,4 @@
-// Calendario aziendale (internal/api/calendari.go, docs/sviluppo/calendario-aziendale.md):
+// Calendario aziendale (internal/api/calendars.go, docs/sviluppo/calendario-aziendale.md):
 // tipi e chiamate. I calendari dicono quali giorni si lavora (settimana, festività, chiusure,
 // santo patrono) e a chi si applicano (sedi, team, persone).
 import { call } from "./api";

@@ -23,7 +23,7 @@ type phaseTpl struct {
 	gate bool
 	// build: la fase in cui vanno i work package nati dagli impatti della richiesta.
 	build bool
-	// when: solo per i progetti che la soddisfano (fasi_condizionate.go); vuota = sempre.
+	// when: solo per i progetti che la soddisfano (conditional_stages.go); vuota = sempre.
 	when string
 }
 
@@ -444,8 +444,8 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // impactsToWorkPackages: ogni intervento operativo della richiesta diventa un work package agile del
 // progetto, con applicazione, team, stima, date e dipendenze; l'impatto resta (ext_impact) e
 // il work package lo cita, così l'epic del team (figlio dell'impatto) ne porta l'avanzamento.
-// Le parti nascono nell'ordine di priorità delle aree (architecture/impacts_ordine.go): prima quelle che hanno
-// un posto, poi le altre. La priorità non si copia: la parte la legge dall'area (parte.go).
+// Le parti nascono nell'ordine di priorità delle aree (architecture/impacts_order.go): prima quelle che hanno
+// un posto, poi le altre. La priorità non si copia: la parte la legge dall'area (part.go).
 func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, requestID string, restart bool) error {
 	var phaseID *string
 	buildNames, err := buildPhaseNamesOf(ctx, tx, projectID)

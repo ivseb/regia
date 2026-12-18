@@ -1,6 +1,6 @@
 // Percorso della richiesta (o dell'impatto), in cima alla scheda: dove siamo nel processo, chi è coinvolto,
 // il lavoro che ne nasce, cosa succede dopo e «Cosa faccio adesso» per chi guarda. Una sola richiesta
-// (percorsoApi.ts, internal/api/percorso.go): tutto è calcolato dai dati configurati, niente è cablato qui.
+// (percorsoApi.ts, internal/api/request_path.go): tutto è calcolato dai dati configurati, niente è cablato qui.
 // Telefono: la linea delle fasi va a capo dentro il pannello, nessuno scroll orizzontale.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";

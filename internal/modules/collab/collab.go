@@ -197,7 +197,7 @@ func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return s.comment(ctx, tx, actor, c.ID)
 	}
 	// Chi amministra l'organizzazione corregge d'ufficio il commento di un altro, con la motivazione;
-	// l'autore lo sa (engine/ufficio.go).
+	// l'autore lo sa (engine/by_admin.go).
 	if !own {
 		var author []string
 		who := "l'autore del commento"

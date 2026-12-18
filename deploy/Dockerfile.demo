@@ -11,7 +11,7 @@ FROM ${BASE}
 USER root
 RUN apk add --no-cache bash coreutils curl python3
 COPY scripts/ /opt/regia-demo/scripts/
-COPY deploy/demo-avvio.sh /usr/local/bin/regia-demo
+COPY deploy/demo-setup.sh /usr/local/bin/regia-demo
 RUN chmod 755 /usr/local/bin/regia-demo /opt/regia-demo/scripts/*.sh
 USER regia
 ENV REGIA_DEMO=1

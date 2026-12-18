@@ -665,7 +665,7 @@ func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool)
 	}
 	found := map[string][]string{}
 	if len(keys)+len(uuids)+len(names) > 0 {
-		// Tre letture con il loro indice: chiave (di oggi o alias, chiavi.go), id, titolo nel tipo.
+		// Tre letture con il loro indice: chiave (di oggi o alias, keys.go), id, titolo nel tipo.
 		rows, err := b.tx.Query(b.ctx, `
 			select e.id::text, u.k
 			from unnest($1::text[]) u(k)
@@ -793,7 +793,7 @@ func (b *binder) numbers(c *QClause, f *qfield, integer bool) ([]bval, error) {
 }
 
 func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
-	// La chiave è salvata (elements.ref, chiavi.go): «chiave = X» trova l'elemento anche con una
+	// La chiave è salvata (elements.ref, keys.go): «chiave = X» trova l'elemento anche con una
 	// chiave di prima della rinumerazione (alias); confronti e intervalli valgono sul numero della
 	// chiave di oggi, dentro lo stesso prefisso (spazio o tipo).
 	type part struct {

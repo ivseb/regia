@@ -299,7 +299,7 @@ func TestAIWiki(t *testing.T) {
 		t.Fatalf("avvisi ripetuti: %d", n)
 	}
 
-	// --- Esportazione in Markdown (il resto in ai_wiki_condivisione_test.go).
+	// --- Esportazione in Markdown (il resto in ai_wiki_sharing_test.go).
 	req, _ := http.NewRequest("GET", e.srv.URL+"/api/v1/wiki/pages/"+pid+"/export", nil)
 	resp, err := e.ed.c.Do(req)
 	if err != nil {

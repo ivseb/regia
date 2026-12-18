@@ -1,7 +1,7 @@
 // Il gate nelle pagine dei rilasci: «Bloccato dal gate di produzione: perché»,
 // con i motivi e il collegamento alla regola, e «Andato avanti senza il via libera pieno», che dice in chiaro
 // chi ha accettato (un override, il gate in avviso, la pipeline che non ha atteso). Il server risponde
-// in devsecops/gate_rilascio.go; i motivi sono quelli del pannello del gate (ReasonList).
+// in devsecops/gate_release.go; i motivi sono quelli del pannello del gate (ReasonList).
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";

@@ -3,7 +3,7 @@
 // ICT si vedono e si collegano dalla scheda; l'elenco delle applicazioni mostra codice, team owner
 // e criticità; chi gestisce un incidente con dati personali vede la scadenza del Garante.
 // Le regole (permessi della continuità, import senza doppioni, migrazione, avviso al DPO) le provano
-// internal/itest/applicazione_modifica_test.go, dati_applicazione_test.go e violazione_incidente_test.go.
+// internal/itest/application_edit_test.go, application_data_test.go e incident_breach_view_test.go.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 

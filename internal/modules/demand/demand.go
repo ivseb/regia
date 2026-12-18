@@ -46,9 +46,9 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	})
 	eng.Facts(TypeKey, s.facts)
 	eng.PreviewLoader(TypeKey, []string{"descrizione", "stima_min", "stima_max", "importo", "giornate", "driver", "unita", "obbligatoria", "scadenza_normativa", "data_desiderata", FactPeriodStart, FactPeriodEnd, "valuta", "punteggio"}, loadDemandFacts)
-	// In portafoglio si cambia solo il budget, se l'organizzazione ha scelto così (congelata.go).
+	// In portafoglio si cambia solo il budget, se l'organizzazione ha scelto così (frozen.go).
 	eng.ContentLock(TypeKey, s.contentLock)
-	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_fatti.go)
+	registerBudgetFacts(eng) // budget_approvato, budget_stato (budget_facts.go)
 	registerQueryFields(eng) // scadenza:, desiderata: (query.go)
 	// La data desiderata di go-live per le automazioni a tempo (at:data_desiderata:-30), al posto del
 	// campo personalizzato che la ripeteva.
@@ -71,7 +71,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "punteggio", Name: "Punteggio della scorecard", Kind: "number"},
 	)
 	eng.Starter(starterProcess)
-	// Blocchi per fase dei dati della domanda (engine/fields_blocchi.go). Nel processo di partenza: dopo
+	// Blocchi per fase dei dati della domanda (engine/fields_blocks.go). Nel processo di partenza: dopo
 	// l'invio il richiedente non modifica più (tranne quando la richiesta gli torna in Bozza) e
 	// dall'Approvazione in poi stima, obbligo, scadenza normativa, driver e unità sono bloccati.
 	eng.Lockable(TypeKey,
@@ -190,15 +190,15 @@ type Data struct {
 	// BudgetPeriodID è il periodo di budget di competenza; "" lo toglie.
 	BudgetPeriodID *string `json:"budget_period_id,omitempty"`
 	// PeriodFrom e PeriodTo: stima di massima nel tempo, da quale a quale trimestre (2027-Q1); si danno
-	// insieme, "" su entrambi la toglie (periodo.go).
+	// insieme, "" su entrambi la toglie (period.go).
 	PeriodFrom *string `json:"period_from,omitempty"`
 	PeriodTo   *string `json:"period_to,omitempty"`
 	// Reason: perché cambiano i dati. Obbligatoria quando cambia l'obbligo normativo, e quando cambia
-	// la stima di una richiesta già approvata (dati_modifica.go).
+	// la stima di una richiesta già approvata (data_edit.go).
 	// Driver, scadenza normativa e data desiderata "" si svuotano.
 	Reason *string `json:"reason,omitempty"`
 	// Clear: le stime da svuotare, per nome (estimate_low_cents, estimate_high_cents, estimate_effort_days).
-	// Un numero che manca dalla modifica resta com'è: per toglierlo va detto qui (svuota.go).
+	// Un numero che manca dalla modifica resta com'è: per toglierlo va detto qui (clear.go).
 	Clear []string `json:"clear,omitempty"`
 }
 
@@ -325,7 +325,7 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := d.validate(); err != nil {
 		return err
 	}
-	// Dati bloccati dopo la fase (dati_modifica.go): per tutti tranne chi amministra, d'ufficio.
+	// Dati bloccati dopo la fase (data_edit.go): per tutti tranne chi amministra, d'ufficio.
 	if err := engine.LockedByAdmin(ctx, tx, actor, el, s.checkLocks(ctx, tx, el, d), false); err != nil {
 		return err
 	}
@@ -333,7 +333,7 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	// Una stima che il processo chiede per una fase già raggiunta si cambia, non si toglie (engine/svuota.go).
+	// Una stima che il processo chiede per una fase già raggiunta si cambia, non si toglie (engine/clear.go).
 	for _, name := range d.Clear {
 		if c := clearable[name]; chk.had[name] {
 			if err := s.eng.CheckClear(ctx, tx, actor, el, c.lock, c.name, c.facts...); err != nil {
@@ -405,15 +405,15 @@ type View struct {
 	BudgetPeriodID     *string    `json:"budget_period_id"`
 	BudgetPeriod       *string    `json:"budget_period"`
 	// PeriodFrom e PeriodTo: la stima di massima nel tempo, per trimestre (2027-Q1). PeriodFromPlan: gli impatti
-	// hanno già le loro date, quindi il periodo lo calcola il piano e qui si legge soltanto (periodo.go).
+	// hanno già le loro date, quindi il periodo lo calcola il piano e qui si legge soltanto (period.go).
 	PeriodFrom     *string `json:"period_from"`
 	PeriodTo       *string `json:"period_to"`
 	PeriodFromPlan bool    `json:"period_from_plan,omitempty"`
 	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (stima_max, driver…), con il
-	// motivo e la fase in cui riportarla (engine/fields_blocchi.go).
+	// motivo e la fase in cui riportarla (engine/fields_blocks.go).
 	Locks map[string]engine.FieldLock `json:"locks"`
 	// Needed: le stime che non si possono svuotare perché il processo le chiede per una fase già raggiunta,
-	// per chiave del dato (stima_min, stima_max, giornate): si cambiano, non si tolgono (engine/svuota.go).
+	// per chiave del dato (stima_min, stima_max, giornate): si cambiano, non si tolgono (engine/clear.go).
 	Needed map[string]engine.ClearNeed `json:"needed"`
 }
 

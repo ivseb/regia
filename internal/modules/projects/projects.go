@@ -135,9 +135,9 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Facts(TypeProject, s.projectFacts)
 	describe(eng)
 	eng.OnTransition(s.afterTransition)
-	// Condizioni dell'approvazione ancora aperte all'avvio dell'esecuzione (condizioni_avvio.go).
+	// Condizioni dell'approvazione ancora aperte all'avvio dell'esecuzione (start_conditions.go).
 	eng.OnTransitionWarning(s.conditionsWarning)
-	// Cancello di una fase precedente ancora da approvare: il passaggio è bloccato prima del clic (cancello_avvio.go).
+	// Cancello di una fase precedente ancora da approvare: il passaggio è bloccato prima del clic (start_gate.go).
 	eng.OnTransitionWarning(s.gateBlocks)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
@@ -167,7 +167,7 @@ func describe(eng *engine.Service) {
 		engine.FactInfo{Key: "fase", Name: "Fase del piano", Kind: "text"},
 		engine.FactInfo{Key: "avanzamento_piano", Name: "Avanzamento nel piano (%)", Kind: "number", Example: "100"},
 	)
-	// I campi del progetto padre: «progetto.dimensione», «progetto.metodologia»… (fatti_padre.go del motore).
+	// I campi del progetto padre: «progetto.dimensione», «progetto.metodologia»… (parent_facts.go del motore).
 	eng.DescribeParentFacts(TypeWorkPackage, TypeProject, "progetto", "Progetto")
 	eng.DescribeFacts(TypeProject,
 		engine.FactInfo{Key: "modello", Name: "Modello di progetto", Kind: "text", Values: Templates, Example: "mixed"},
@@ -380,7 +380,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	case RequestType:
 		return s.requestMoved(ctx, tx, ev)
 	case TypeProject:
-		// Il progetto in esecuzione o chiuso porta con sé la richiesta (coerenza.go).
+		// Il progetto in esecuzione o chiuso porta con sé la richiesta (consistency.go).
 		return s.projectMoved(ctx, tx, ev)
 	case TypeProgressClaim, TypeDeliverable:
 		// «Ritira» il SAL o «Annulla» il deliverable dal processo.
@@ -411,11 +411,11 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 			}
 			return nil
 		}
-		// Scavalcato d'ufficio da chi amministra (engine/ufficio.go): il cancello era tra i controlli.
+		// Scavalcato d'ufficio da chi amministra (engine/by_admin.go): il cancello era tra i controlli.
 		if ev.System || ev.Overridden || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
 			return nil
 		}
-		// Accettare la parte non è avviare il lavoro (cancello_avvio.go).
+		// Accettare la parte non è avviare il lavoro (start_gate.go).
 		if m, _, err := s.eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccettata {
 			return nil
 		}
@@ -448,7 +448,7 @@ func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 
 // checkGate: una voce di una fase non parte finché un cancello acceso di una fase precedente
 // non è approvato (cancello facoltativo, per fase). Per le persone il passaggio è
-// già bloccato prima (gateBlocks, cancello_avvio.go); qui restano le regole dei processi.
+// già bloccato prima (gateBlocks, start_gate.go); qui restano le regole dei processi.
 func checkGate(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 	g, err := closedGateOf(ctx, tx, el.ID)
 	if err != nil || g == nil {

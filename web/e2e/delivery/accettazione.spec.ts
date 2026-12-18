@@ -1,7 +1,7 @@
 // Accettazione del business sui test (docs/test-management.md): un ciclo di tipo accettazione con i criteri
 // soddisfatti si fa firmare dalla referente di business dal portale, con il solo ruolo «Richiedente»; la matrice
 // di tracciabilità del progetto si apre e si scarica in CSV. Le regole (decadenza della firma, gate, permessi)
-// le prova internal/itest/accettazione_test.go.
+// le prova internal/itest/acceptance_test.go.
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "../fixtures";

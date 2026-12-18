@@ -2,7 +2,7 @@
 // richiesta riceve l'approvazione da decidere, ma il portale mostrava solo fasi e commenti: qui il riquadro con
 // che cosa si approva, l'importo, le righe del budget e i quattro pulsanti. Si appoggia a tre chiamate già
 // aperte a chi deve decidere, senza permessi di finanza: la posta delle approvazioni, le righe del budget del
-// passo e la decisione (internal/api/elements.go, approvazioni_budget.go).
+// passo e la decisione (internal/api/elements.go, budget_approvals.go).
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

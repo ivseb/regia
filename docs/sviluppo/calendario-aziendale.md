@@ -68,7 +68,7 @@ Pagina Configurazione → Calendari (`web/src/pages/Calendari.tsx`, `calendariAp
 ## Test
 
 - `internal/platform/calendar/org_test.go`: il predefinito coincide con le funzioni del pacchetto giorno per giorno; patrono annuale, chiusura, sabato lavorativo, periodo a cavallo d'anno; validazione.
-- `internal/itest/calendario_test.go`: con il predefinito i conti sono quelli di oggi; patrono e chiusura tolgono giorni a capacità e ore attese solo della sede; sabato lavorativo; scadenza che salta la chiusura; spostamento dei destinatari; permessi; audit con prima e dopo; isolamento tra organizzazioni; provisioning.
+- `internal/itest/calendar_test.go`: con il predefinito i conti sono quelli di oggi; patrono e chiusura tolgono giorni a capacità e ore attese solo della sede; sabato lavorativo; scadenza che salta la chiusura; spostamento dei destinatari; permessi; audit con prima e dopo; isolamento tra organizzazioni; provisioning.
 - `web/e2e/lavoro/calendari.spec.ts`.
 
 ## Cosa resta fuori

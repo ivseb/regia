@@ -43,5 +43,5 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
 - **Fatti** per condizioni e gate: sull'applicazione la scadenza del prossimo test, sul progetto «un test è già prenotato», sul test i suoi dati.
 
 ## Prove
-- Integrazione: `internal/itest/test_sicurezza_test.go`, `devsecops_rilascio_sicurezza_test.go`.
+- Integrazione: `internal/itest/test_security_test.go`, `devsecops_release_security_test.go`.
 - Browser: `web/e2e/delivery/test-sicurezza.spec.ts`.

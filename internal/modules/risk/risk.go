@@ -218,7 +218,7 @@ func requireRead(actor engine.Actor) error {
 	return nil
 }
 
-// Lettura per modulo (rbac/letture.go, engine/lettura_tipo.go): il registro dei rischi, gli incidenti e
+// Lettura per modulo (rbac/reads.go, engine/type_reads.go): il registro dei rischi, gli incidenti e
 // i fornitori con i contratti si leggono con un permesso proprio. Chi non lo ha trova negli elenchi solo
 // ciò in cui è coinvolto; cruscotto, esportazioni e contratti chiedono il permesso.
 

@@ -50,5 +50,5 @@ Il modulo tiene i requisiti di una richiesta, di un progetto e di ogni applicazi
 - **Azioni in blocco:** ogni riga passa gli stessi controlli dell'azione singola, le altre restano ferme con il motivo; `dry_run` mostra senza scrivere.
 
 ## Prove
-- Integrazione: `internal/itest/requirements_test.go`, `requisiti_progetto_test.go`, `requisiti_questionari_test.go`, `deroghe_uniformi_test.go`, `test_sicurezza_test.go` (verifica da test).
+- Integrazione: `internal/itest/requirements_test.go`, `requirements_project_test.go`, `requirements_questionnaires_test.go`, `waivers_uniform_test.go`, `test_security_test.go` (verifica da test).
 - Browser: `web/e2e/demand/requirements.spec.ts`, `lacune-requisiti-questionari.spec.ts`, `web/e2e/governance/deroghe.spec.ts`.

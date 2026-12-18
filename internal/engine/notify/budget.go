@@ -23,7 +23,7 @@ func describeBudget(lang string, it Item) string {
 	en := lang == i18n.En
 	switch str("event") {
 	case "budget_requested":
-		// «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
+		// «Chiedi il budget alla finanza» (internal/api/todo_budget.go).
 		who, key := it.ActorName, it.ElementKey
 		if en {
 			if who == "" {

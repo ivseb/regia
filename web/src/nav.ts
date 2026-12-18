@@ -523,7 +523,7 @@ export const sectionKey = (s: NavSection) => (s.icon ? `${s.module}-${s.icon}` :
 
 /**
  * Aree del menu che riguardano chi guarda: partono aperte, le altre chiuse (si aprono con un clic e la scelta si
- * ricorda per persona). Le chiavi sono quelle di `sectionKey`, i profili quelli di «Chi sei per Regia» (ruoli.go).
+ * ricorda per persona). Le chiavi sono quelle di `sectionKey`, i profili quelli di «Chi sei per Regia» (roles.go).
  * «Personale», «Elenchi» e «Configurazione» riguardano tutti; un'area che non compare qui resta aperta.
  */
 const AREA_PROFILES: Record<string, readonly string[]> = {

@@ -9,7 +9,7 @@ Codice:
 - casi di test proposti dall'AI per una story: `internal/ai/testcases.go` e `internal/api/testing_ai.go`, descritti in [ai.md](ai.md#casi-di-test-dalla-story-internalaitestcasesgo-internalapitesting_aigo-ondata-a);
 - regressione per rischio: `internal/modules/testmgmt/regression.go`, `internal/api/testing_regression.go`, `internal/modules/devsecops/changes.go`, `internal/ai/regression.go` (sotto, [Regressione per rischio](#regressione-per-rischio-0151));
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
-- dati di esempio `scripts/dev-demo-test.sh` (con i criteri di accettazione delle story verificate) e `scripts/dev-demo-file-cambiati.sh` (file cambiati dei commit demo, richiamato da `dev-demo-novita.sh`).
+- dati di esempio `scripts/dev-demo-test.sh` (con i criteri di accettazione delle story verificate) e `scripts/dev-demo-changed-files.sh` (file cambiati dei commit demo, richiamato da `dev-demo-news.sh`).
 
 ## Modello
 
@@ -80,7 +80,7 @@ Codice:
 
 ## Modulo e permessi
 
-- Modulo `testing` in `internal/api/modules.go`, prefisso API `testing`, **spento di default**. Accenderlo chiama `testmgmt.Provision`; `POST /testing/setup` fa lo stesso come riserva. Il modello di avvio banca/assicurazione lo accende (`avvio_modelli.go`).
+- Modulo `testing` in `internal/api/modules.go`, prefisso API `testing`, **spento di default**. Accenderlo chiama `testmgmt.Provision`; `POST /testing/setup` fa lo stesso come riserva. Il modello di avvio banca/assicurazione lo accende (`setup_models.go`).
 - Permessi in `internal/platform/rbac/testing.go`: `testing.write`, `testing.execute`, `testing.admin`. Ruoli di sistema `test_manager` (Responsabile dei test) e `tester`.
 - Lettura: `element.read` e i diritti sullo spazio (`engine.Rights`); gli elementi con visibilità limitata passano da `engine.CanRead`.
 - Nomi inglesi in `internal/platform/i18n/names_en_testing.go`.

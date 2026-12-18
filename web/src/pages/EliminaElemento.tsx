@@ -1,7 +1,7 @@
 // «Elimina» per gli elementi di catalogo rimasti: applicazioni,
 // asset logici, rischi, controlli e fornitori ICT creati per errore o doppi dopo un import.
 // Si elimina solo ciò che non ha storia (GET /elements/{ref}/deletion dice cosa la impedisce);
-// il resto si chiude con il suo processo. internal/api/elimina_elementi.go.
+// il resto si chiude con il suo processo. internal/api/delete_items.go.
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ type DeletionCheck = {
 
 const q = encodeURIComponent;
 
-/** L'elenco di provenienza di ogni tipo eliminabile (internal/api/elimina_elementi.go, deletablePerm). */
+/** L'elenco di provenienza di ogni tipo eliminabile (internal/api/delete_items.go, deletablePerm). */
 function elencoDi(type: string | undefined) {
   switch (type) {
     case "application":

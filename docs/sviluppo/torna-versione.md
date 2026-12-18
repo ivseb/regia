@@ -92,7 +92,7 @@ L'azione nuova `process.version_restore` ha l'etichetta in `configurazione-regis
 
 ## Test
 
-- `internal/itest/torna_versione_test.go`:
+- `internal/itest/restore_version_test.go`:
   - `TestTornaVersioneProcesso`: versione in vigore → nuova → «riporta in bozza» (la bozza è uguale alla versione di origine, nota «Riportata la versione N») → pubblicazione uguale alla versione di origine; 403 per chi non gestisce il processo, 404 per una versione inesistente, 422 con bozza aperta senza conferma; audit con la versione di origine;
   - `TestTornaVersionePolitica`: torna alla v1 → versione 4, storico intero, `restored_from_version` nell'audit, 403 senza permesso;
   - `TestRipristinaValori`: SLA (anteprima, non scrive, permessi, ripristino, `restored_from_seq`, «già così» 422, `newer`, secondo ripristino), matrice dei rischi (creazione senza «prima» 422, 403 per un altro permesso), impostazioni dei rischi, evento non ripristinabile 422, evento inesistente 404, evento di un'altra organizzazione 404.

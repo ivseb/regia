@@ -1,4 +1,4 @@
-// Azioni d'ufficio dell'agenda prenotabile degli organi (engine/ufficio.go): la frase della storia.
+// Azioni d'ufficio dell'agenda prenotabile degli organi (engine/by_admin.go): la frase della storia.
 import type { Source } from "../types";
 
 export default {

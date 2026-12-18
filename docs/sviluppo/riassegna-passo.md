@@ -22,7 +22,7 @@ si salva com'era perché ruoli, organi e insiemi possono cambiare dopo.
 
 ## Motore
 
-`Service.Reassign(ctx, tx, actor, stepID, memberID, reason)` in `internal/engine/approval/riassegna.go`:
+`Service.Reassign(ctx, tx, actor, stepID, memberID, reason)` in `internal/engine/approval/reassign.go`:
 
 - controlli, in ordine: passo esistente (404), `CanAdminister` (403), motivazione (`validation.approval.reassign_reason`),
   passo e richiesta ancora `pending` (`reassign_closed`), persona attiva, non del solo portale, non di servizio né
@@ -63,7 +63,7 @@ guarda amministra l'iter) e `reassigned_from`, `reassigned_by` (nome), `reassign
 
 ## Test
 
-- `internal/itest/riassegna_test.go` (`go test -count=1 -run Riassegn ./internal/itest/`): passo dello sponsor
+- `internal/itest/reassign_test.go` (`go test -count=1 -run Riassegn ./internal/itest/`): passo dello sponsor
   riassegnato da `process.admin`, casella della persona nuova e non più dello sponsor, decisione e avanzamento,
   storia, audit e avviso; motivazione obbligatoria, persona del solo portale, stessa persona, passo già deciso,
   `finance.write` che non tocca uno stage-gate, `can_reassign` falso per chi non amministra.

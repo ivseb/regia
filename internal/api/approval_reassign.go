@@ -12,16 +12,16 @@ import (
 
 // Riassegnazione di un passo di approvazione fermo (configurazione delegata):
 // chi amministra l'iter sposta un passo aperto su una persona precisa, con motivazione
-// (approval.Service.Reassign, internal/engine/approval/riassegna.go).
+// (approval.Service.Reassign, internal/engine/approval/reassign.go).
 func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/approvals/steps/{id}/reassign", inTenant(s.reassignStep))
 	// Ritiro e sollecito di una richiesta di approvazione:
-	// approval.Service.Withdraw e Remind (internal/engine/approval/ritira.go, solleciti.go).
+	// approval.Service.Withdraw e Remind (internal/engine/approval/withdraw.go, reminders.go).
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/withdraw", inTenant(s.withdrawApproval))
 	mux.HandleFunc("POST /api/v1/approvals/requests/{id}/remind", inTenant(s.remindApproval))
-	// Approvazioni ferme: le richieste aperte degli iter che chi chiama amministra (approval/ferme.go).
+	// Approvazioni ferme: le richieste aperte degli iter che chi chiama amministra (approval/stalled.go).
 	mux.HandleFunc("GET /api/v1/approvals/open", inTenant(s.openApprovals))
-	s.approvalBudgetRoutes(mux) // righe del budget per chi decide (approvazioni_budget.go)
+	s.approvalBudgetRoutes(mux) // righe del budget per chi decide (budget_approvals.go)
 }
 
 func (s *Server) openApprovals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

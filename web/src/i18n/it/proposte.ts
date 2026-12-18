@@ -1,4 +1,4 @@
-// Proposte di aggiornamento dei processi di partenza (web/src/pages/ProposteProcesso.tsx, engine/proposte.go).
+// Proposte di aggiornamento dei processi di partenza (web/src/pages/ProposteProcesso.tsx, engine/proposals.go).
 import type { Source } from "../types";
 
 export default {

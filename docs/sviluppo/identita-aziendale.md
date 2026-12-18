@@ -87,7 +87,7 @@ Letture con `tenant.admin`; modifiche con una sessione.
 
 ## Test
 - **Go:**
-  - `internal/itest/identita_aziendale_test.go`: scalata, OIDC con l'IdP finto e i gruppi, SCIM con un client di prova e l'isolamento fra organizzazioni;
+  - `internal/itest/corporate_identity_test.go`: scalata, OIDC con l'IdP finto e i gruppi, SCIM con un client di prova e l'isolamento fra organizzazioni;
   - `internal/platform/auth/oidc_groups_test.go`;
   - `internal/platform/admin/escalation_test.go`.
 - **e2e:** `web/e2e/accessi/identita-aziendale.spec.ts` (`pnpm e2e e2e/accessi/identita-aziendale.spec.ts --reporter=dot`).

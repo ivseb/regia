@@ -54,7 +54,7 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 
 ## Modello «Demand snello, valutazioni nel progetto»
 
-- Codice: `internal/modules/reviews/modello_snello.go` (`ApplyLean`, `LeanDefinition`), pacchetto `starter/valutazioni_progetto.json`.
+- Codice: `internal/modules/reviews/lean_model.go` (`ApplyLean`, `LeanDefinition`), pacchetto `starter/assessments_project.json`.
 - Tipi nuovi: `security_review_wp`, `design_review_wp`, `dpia_applicazione` (ambito work package) e `parere_compliance_progetto` (ambito progetto), con i team e i modelli di questionario di partenza. I tipi sulla richiesta restano.
 - `work_package_standard`: regole su `enter:Proposto` e gate `valutazioni` sui passaggi verso «In corso».
 - `project_standard`: gate `valutazioni` sui passaggi verso «In esecuzione».
@@ -66,6 +66,6 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 
 ## Prove
 
-- `internal/itest/valutazioni_progetto_test.go`: apply-model due volte, versione precedente conservata, audit di sistema, «Quando si apre», validazione dell'ambito, regola del work package (security solo sull'applicazione critica), apertura a mano sul progetto, scheda della valutazione, cancello del work package e del progetto.
+- `internal/itest/project_assessments_test.go`: apply-model due volte, versione precedente conservata, audit di sistema, «Quando si apre», validazione dell'ambito, regola del work package (security solo sull'applicazione critica), apertura a mano sul progetto, scheda della valutazione, cancello del work package e del progetto.
 - `web/e2e/demand/valutazioni-progetto.spec.ts`: organizzazione nuova, modello dal primo avvio, regola sul work package, cancello del progetto, 375 px con axe.
-- Organizzazioni di prova: `classica` nel seed (`scripts/dev-seed.sh`) resta sul modello classico; `scripts/dev-demo-snello.sh <url> <slug>` crea pochi dati in un'organizzazione portata al modello snello.
+- Organizzazioni di prova: `classica` nel seed (`scripts/dev-seed.sh`) resta sul modello classico; `scripts/dev-demo-lean.sh <url> <slug>` crea pochi dati in un'organizzazione portata al modello snello.

@@ -149,7 +149,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if configured {
 		return nil
 	}
-	raw, err := starters.ReadFile("starter/rischi_standard.json")
+	raw, err := starters.ReadFile("starter/risks_standard.json")
 	if err != nil {
 		return err
 	}

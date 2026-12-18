@@ -13,7 +13,7 @@ Il motore delle approvazioni (`approval_requests`, passi, `Inbox`, `Decide`) fis
 - `config_proposals`: `sensitive_kind` (la voce del registro), `area`, `kind`, `key` (l'oggetto), `title` (nome dell'oggetto), `payload` (l'input della funzione di salvataggio di sempre), `base` (impronta dell'oggetto alla proposta), `before` (stato di prima), `changes` (le frasi di «Cosa cambia»), `status` (`pending|approved|rejected|withdrawn|superseded`), `proposed_by/at`, `decided_by/at`, `decision_note`. Un indice univoco consente **una sola proposta in attesa** per voce e oggetto: una nuova sostituisce la precedente (`superseded`).
 - `config_sensitive_settings`: una riga per organizzazione con l'elenco delle voci sensibili (`kinds`). Senza riga valgono i predefiniti del registro.
 
-## Motore (`internal/engine/quattro_occhi.go`)
+## Motore (`internal/engine/four_eyes.go`)
 
 `engine.FourEyes` è il registro e il punto unico di decisione; il server ne tiene uno (`Server.fe`).
 
@@ -46,9 +46,9 @@ Decisioni:
 - `Approve`: blocca la riga, ricalcola l'impronta con `Current`; se è diversa segna la proposta `superseded` **senza errore** (così la transazione conferma), avvisa il proponente e l'API risponde **409** `quattro_occhi.stale`. Altrimenti chiama `Apply` con l'attore che approva, segna `approved`, audit `config.proposal.approve` (`four_eyes: "approved"`), avviso al proponente.
 - `Reject` (motivazione obbligatoria), `Withdraw` (solo il proponente). Una proposta già decisa dà 409 `quattro_occhi.closed`.
 
-`FieldChanges(before, after, ignore...)` (`quattro_occhi_diff.go`) racconta le differenze di due strutture: `field` (campo cambiato), `item_added`, `item_removed`, `item_changed` (elenchi di oggetti con `id`, `key` o `name`). Le politiche di «Chi approva» riusano invece `PreviewPolicy` (codici `policy.<codice>`, tradotti da `pages/chiApprova/model.ts`).
+`FieldChanges(before, after, ignore...)` (`four_eyes_diff.go`) racconta le differenze di due strutture: `field` (campo cambiato), `item_added`, `item_removed`, `item_changed` (elenchi di oggetti con `id`, `key` o `name`). Le politiche di «Chi approva» riusano invece `PreviewPolicy` (codici `policy.<codice>`, tradotti da `pages/chiApprova/model.ts`).
 
-## Voci registrate (`internal/api/quattro_occhi_voci.go`)
+## Voci registrate (`internal/api/four_eyes_entries.go`)
 
 | Voce (`kind`) | Chiave | Funzione chiamata da `Apply` | Rotta |
 |---|---|---|---|
@@ -83,7 +83,7 @@ L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensit
 | `GET /api/v1/config-sensitive` | `{items: [{kind, area, enabled, default}], customized}` |
 | `PUT /api/v1/config-sensitive` `{kinds}` | solo `tenant.admin` |
 
-«Da fare» (`internal/api/dafare.go`): `counts.config_changes` e `config_proposals`, le proposte che chi legge può approvare. Avvisi (`internal/engine/notify/configurazione.go`, tipo `config_change`, eventi `proposed`, `approved`, `rejected`, `superseded`, `withdrawn`): la proposta agli approvatori possibili, la decisione a chi ha proposto.
+«Da fare» (`internal/api/todo.go`): `counts.config_changes` e `config_proposals`, le proposte che chi legge può approvare. Avvisi (`internal/engine/notify/settings.go`, tipo `config_change`, eventi `proposed`, `approved`, `rejected`, `superseded`, `withdrawn`): la proposta agli approvatori possibili, la decisione a chi ha proposto.
 
 ## Interfaccia
 
@@ -91,8 +91,8 @@ L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensit
 
 ## Test
 
-- `internal/itest/quattro_occhi_test.go` (`go test -run QuattroOcchi ./internal/itest/`): proposta di un responsabile con il valore ancora vecchio, il proponente non approva, un estraneo non vede né decide, «Da fare» e avviso del secondo responsabile, approvazione e valore nuovo, rifiuto con motivazione, ritiro, proposta superata (409), audit «senza seconda approvazione», elenco delle voci sensibili solo da `tenant.admin`, voce non sensibile applicata subito.
-- Aggiornati perché ora una modifica sensibile di un non amministratore è una proposta: `chi_approva_test.go`, `responsabili_iter_test.go`, `responsabili_test.go`, `process_test.go`, `versioni_vigore_test.go`, `grc_rischi_test.go`, `grc_conformita_test.go` e l'e2e `chi-approva.spec.ts`.
+- `internal/itest/four_eyes_test.go` (`go test -run QuattroOcchi ./internal/itest/`): proposta di un responsabile con il valore ancora vecchio, il proponente non approva, un estraneo non vede né decide, «Da fare» e avviso del secondo responsabile, approvazione e valore nuovo, rifiuto con motivazione, ritiro, proposta superata (409), audit «senza seconda approvazione», elenco delle voci sensibili solo da `tenant.admin`, voce non sensibile applicata subito.
+- Aggiornati perché ora una modifica sensibile di un non amministratore è una proposta: `who_approves_test.go`, `owners_approval_path_test.go`, `owners_test.go`, `process_test.go`, `versions_in_force_test.go`, `grc_risks_test.go`, `grc_compliance_test.go` e l'e2e `chi-approva.spec.ts`.
 - `web/test/quattro-occhi.test.ts`, `web/e2e/governance/quattro-occhi.spec.ts` (proposta, «Da fare» dell'altro responsabile, approvazione, telefono a 375 px).
 
 ## Limiti noti

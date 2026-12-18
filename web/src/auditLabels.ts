@@ -1,6 +1,6 @@
 // Etichette del registro di audit: un evento si mostra con una frase, non con il suo codice.
 // Le chiavi sono `configurazione.audit.action.<azione>` nei file web/src/i18n/{it,en}/configurazione-*.ts;
-// internal/platform/audit/etichette_test.go fallisce se un'azione scritta nel codice Go non ne ha una.
+// internal/platform/audit/labels_test.go fallisce se un'azione scritta nel codice Go non ne ha una.
 import { lookup } from "./i18n/core";
 
 /** Frase breve per l'azione; se manca la chiave, il codice dell'azione. */

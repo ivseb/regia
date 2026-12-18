@@ -186,7 +186,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	// Test di sicurezza: scadenze secondo la criticità, avviso una volta sola (sectest/cadence.go).
 	go apiSrv.Sectest().RunCadence(ctx, rt.db, 24*time.Hour, log)
 	go reviewSvc.RunSLA(ctx, rt.db, 15*time.Minute, log)
-	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/solleciti.go).
+	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/reminders.go).
 	go approvals.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	go reportSvc.RunReminders(ctx, rt.db, time.Hour, log)
 	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo.

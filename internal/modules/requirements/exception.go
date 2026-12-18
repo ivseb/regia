@@ -622,7 +622,7 @@ func (s *Service) UpdateException(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, engine.InvalidCode("validation.requirements.waiver_only_draft", "stage", "si modifica solo una deroga in bozza")
 	}
 	if !ok {
-		// Chi amministra l'organizzazione modifica d'ufficio la deroga di un altro (engine/ufficio.go).
+		// Chi amministra l'organizzazione modifica d'ufficio la deroga di un altro (engine/by_admin.go).
 		ids, names, err := engine.RoleHolders(ctx, tx, el.ID, []string{RoleRequester})
 		if err != nil {
 			return nil, err

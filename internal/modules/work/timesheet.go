@@ -874,7 +874,7 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.Required("comment", "per respingere indica il motivo")
 	}
 	// Chi amministra l'organizzazione decide d'ufficio anche la propria settimana, con la motivazione
-	// (engine/ufficio.go); la stessa motivazione passa al motore delle approvazioni.
+	// (engine/by_admin.go); la stessa motivazione passa al motore delle approvazioni.
 	if own {
 		reason := comment
 		if reason == "" {

@@ -362,7 +362,7 @@ func TestKnowledge(t *testing.T) {
 		t.Fatalf("revisori: %v", ctl["reviewers"])
 	}
 	// In SEC il lettore non vede lo spazio, ma può essere revisore di una pagina di SEC: legge solo la versione da
-	// decidere, dal passo (accettazione.go: TestDocumentoControllatoFirmatoSenzaLeggereLoSpazio). Resta fuori chi non esiste.
+	// decidere, dal passo (acceptance.go: TestDocumentoControllatoFirmatoSenzaLeggereLoSpazio). Resta fuori chi non esiste.
 	autore.do("PUT", "/api/v1/kb/pages/"+secKey+"/control", map[string]any{"controlled": true, "reviewers": []string{lettore.member},
 		"approvers": []string{approvatore.member}}, http.StatusOK)
 	autore.do("PUT", "/api/v1/kb/pages/"+secKey+"/control", map[string]any{"controlled": true, "reviewers": []string{"00000000-0000-0000-0000-000000000001"},

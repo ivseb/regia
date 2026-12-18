@@ -1,4 +1,4 @@
-// Chi concede ruoli e deleghe (GET /api/v1/grantors, internal/api/chi_concede.go): dove manca un
+// Chi concede ruoli e deleghe (GET /api/v1/grantors, internal/api/who_grants.go): dove manca un
 // permesso l'interfaccia dice «chiedilo a …» con dei nomi invece di un errore (seconda verifica per
 // compiti). Sono gli amministratori dell'organizzazione, al massimo tre, escluso chi guarda.
 import { useQuery } from "@tanstack/react-query";

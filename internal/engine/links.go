@@ -18,12 +18,12 @@ type LinkedElement struct {
 	StateCategory string `json:"state_category"`
 	// Relation: per le relazioni, il nome nel verso dell'elemento (es. "dipende da").
 	Relation string `json:"relation,omitempty"`
-	// Solo per le relazioni (collegamenti.go): come si toglie e, se non da qui, dove si gestisce.
+	// Solo per le relazioni (item_links.go): come si toglie e, se non da qui, dove si gestisce.
 	RelationID  string `json:"relation_id,omitempty"`
 	RelationKey string `json:"relation_key,omitempty"`
 	CanRemove   bool   `json:"can_remove"`
 	Manage      string `json:"manage,omitempty"`
-	// NoAccess: l'elemento si vede solo in breve; per aprirlo serve la lettura del suo tipo (lettura_tipo.go).
+	// NoAccess: l'elemento si vede solo in breve; per aprirlo serve la lettura del suo tipo (type_reads.go).
 	NoAccess bool `json:"no_access,omitempty"`
 }
 
@@ -32,7 +32,7 @@ type Links struct {
 	Parent    *LinkedElement  `json:"parent"`
 	Children  []LinkedElement `json:"children"`
 	Relations []LinkedElement `json:"relations"`
-	// CanAdd e AddTypes: chi può scrivere l'elemento aggiunge collegamenti, di questi tipi (collegamenti.go).
+	// CanAdd e AddTypes: chi può scrivere l'elemento aggiunge collegamenti, di questi tipi (item_links.go).
 	CanAdd   bool      `json:"can_add"`
 	AddTypes []AddType `json:"add_types"`
 }

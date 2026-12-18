@@ -51,7 +51,7 @@ type SystemRole struct {
 // SystemRoles sono i ruoli di default; nomi in italiano, modificabili dal tenant.
 var SystemRoles = []SystemRole{
 	{"tenant_admin", "Amministratore del tenant", []string{All}},
-	// L'editor corregge incidenti e vulnerabilità: li legge. Registro dei rischi e contratti no (rbac/letture.go).
+	// L'editor corregge incidenti e vulnerabilità: li legge. Registro dei rischi e contratti no (rbac/reads.go).
 	{"editor", "Editor", []string{ElementRead, ElementWrite, CommentWrite, IncidentRead, VulnRead}},
 	{"viewer", "Lettore", []string{ElementRead}},
 	// Il revisore legge anche la finanza (mai scrive): FinanceRead, non FinanceWrite (migrazione 0268 per i tenant esistenti).

@@ -35,10 +35,10 @@ type Impact struct {
 	CostCents      *int64   `json:"estimate_cost_cents"`
 	DependsOn      []string `json:"depends_on"`
 	// Priority: il posto dell'area nell'ordine di priorità della richiesta (1 = la prima); vuoto = senza ordine
-	// (impacts_ordine.go).
+	// (impacts_order.go).
 	Priority *int `json:"priority"`
 	// EffortNeeded: solo nella scheda dell'impatto, se la stima in giornate non si può svuotare perché il processo
-	// la chiede per una fase già raggiunta (engine/svuota.go).
+	// la chiede per una fase già raggiunta (engine/clear.go).
 	EffortNeeded *engine.ClearNeed `json:"estimate_needed,omitempty"`
 }
 
@@ -180,7 +180,7 @@ func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if out.Proposed, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ProposedApp]); err != nil {
 		return nil, err
 	}
-	// In ordine di priorità: prima le aree che hanno un posto, poi le altre com'erano (impacts_ordine.go).
+	// In ordine di priorità: prima le aree che hanno un posto, poi le altre com'erano (impacts_order.go).
 	rows, err = tx.Query(ctx, selectImpact+` where x.request_id = $1 order by impact_priority(e.id) nulls last, e.number`, el.ID)
 	if err != nil {
 		return nil, err
@@ -199,7 +199,7 @@ func (s *Service) CiteAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return firstErr(err, engine.ErrForbidden)
 	}
 	if err := s.eng.CheckContent(ctx, tx, actor, el); err != nil {
-		return err // il perimetro della richiesta è fermo (engine/contenuto_fermo.go)
+		return err // il perimetro della richiesta è fermo (engine/frozen_content.go)
 	}
 	if ok, err := isType(ctx, tx, assetID, AssetType); err != nil || !ok {
 		return firstErr(err, engine.NotFound("asset_id", "asset", "asset logico inesistente"))
@@ -232,7 +232,7 @@ type ImpactInput struct {
 	CostCents     *int64   `json:"estimate_cost_cents"`
 	DependsOn     []string `json:"depends_on"` // chiavi o id di altri impatti della stessa richiesta
 	// Clear: le stime da svuotare, per nome (estimate_effort_days, estimate_cost_cents). Un numero che manca dalla
-	// modifica resta com'è: per toglierlo va detto qui (engine/svuota.go).
+	// modifica resta com'è: per toglierlo va detto qui (engine/clear.go).
 	Clear []string `json:"clear,omitempty"`
 }
 
@@ -271,7 +271,7 @@ func (s *Service) CreateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
 	// Le aree toccate sono il perimetro della richiesta: quando il suo contenuto è fermo non se ne aggiungono
-	// (engine/contenuto_fermo.go). La stima di quelle che ci sono resta libera: serve al progetto.
+	// (engine/frozen_content.go). La stima di quelle che ci sono resta libera: serve al progetto.
 	if err := s.eng.CheckContent(ctx, tx, actor, req); err != nil {
 		return nil, err
 	}
@@ -346,7 +346,7 @@ func (s *Service) createImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if in.TechnicalNote != nil {
 		note = *in.TechnicalNote
 	}
-	// Se la richiesta ha già un ordine di priorità, la nuova area prende l'ultimo posto (impacts_ordine.go).
+	// Se la richiesta ha già un ordine di priorità, la nuova area prende l'ultimo posto (impacts_order.go).
 	last, err := nextPriority(ctx, tx, req.ID)
 	if err != nil {
 		return nil, err

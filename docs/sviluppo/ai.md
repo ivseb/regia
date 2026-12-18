@@ -1,6 +1,6 @@
 # AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio, impatti dalla richiesta, story dall'epic, proposte dal client MCP, OAuth del server MCP
 
-Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_ondata2_test.go`, `ai_scheda_test.go`, `ai_wiki_test.go`, `ai_wiki_condivisione_test.go`, `ai_grc_test.go`, `ai_ondata6_test.go` e `query_relazioni_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-condivisione.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
+Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione «Stato»); guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_mcp_test.go`, `ai_tab_assistant_test.go`, `ai_wiki_test.go`, `ai_wiki_sharing_test.go`, `ai_grc_test.go`, `ai_providers_test.go` e `query_relations_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-ondata2.spec.ts`, `ai-scheda.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-condivisione.spec.ts`, `ai-grc.spec.ts` e `ai-ondata6.spec.ts`.
 
 ## Pezzi
 
@@ -52,7 +52,7 @@ Disegno e decisioni in [replica/ai.md](../../replica/ai.md) (stato nella sezione
 
 Tutte con la RLS per tenant. Le conversazioni e le proposte si cancellano con il membro.
 
-Migrazione 0086: `ai_proposals.feature` (funzione della proposta: `bozze` o `classificazione`; nulla = assistente o client MCP). Migrazione 0085 (registro di audit, non solo AI): l'unicità di `audit_log` è per catena, `(tenant_id, seq, at) nulls not distinct`, al posto della chiave primaria `(at, seq)` che faceva scontrare due tenant con lo stesso numero nello stesso microsecondo (due organizzazioni create insieme davano 500; `internal/itest/audit_chiave_test.go`).
+Migrazione 0086: `ai_proposals.feature` (funzione della proposta: `bozze` o `classificazione`; nulla = assistente o client MCP). Migrazione 0085 (registro di audit, non solo AI): l'unicità di `audit_log` è per catena, `(tenant_id, seq, at) nulls not distinct`, al posto della chiave primaria `(at, seq)` che faceva scontrare due tenant con lo stesso numero nello stesso microsecondo (due organizzazioni create insieme davano 500; `internal/itest/audit_key_test.go`).
 
 Migrazione 0084: `ai_settings.mcp_enabled` (interruttore del server MCP, spento), `ai_calls.cache_read_tokens` e `cache_write_tokens` (cache del prompt), indice sulle proposte senza conversazione (quelle dei client MCP).
 
@@ -107,7 +107,7 @@ Migrazione 0088 (GRC assistito): `grc_evidence_controls` ha `coverage` (`full`/`
 - **Fase** (`checkPhase`): fra `Engine.Available` per l'attore (passaggi di sistema e forzature esclusi), per nome della fase o etichetta del passaggio; un gate non superato blocca, tranne i campi obbligatori della fase se la proposta imposta dei campi; `commento` se il passaggio lo chiede.
 - **Riepilogo**: «Aggiornare WEB-1: assegnatario: Mario Rossi (prima: nessuno); Priorità: Alta; fase: Da fare → In corso».
 
-`Apply`, in una transazione con l'attore di chi conferma: versione uguale a quella della proposta (altrimenti `ErrConflict`, «l'elemento è cambiato dopo la proposta»), poi `Engine.Update` (titolo, testo, campi), assegnatario, responsabile e per ultimo `Engine.Transition`, che vede i campi appena scritti. `leggi` mostra anche assegnatario e responsabile attuali. Test: `internal/itest/ai_aggiorna_test.go` (`TestAIAggiorna`, assistente con il fornitore finto e server MCP).
+`Apply`, in una transazione con l'attore di chi conferma: versione uguale a quella della proposta (altrimenti `ErrConflict`, «l'elemento è cambiato dopo la proposta»), poi `Engine.Update` (titolo, testo, campi), assegnatario, responsabile e per ultimo `Engine.Transition`, che vede i campi appena scritti. `leggi` mostra anche assegnatario e responsabile attuali. Test: `internal/itest/ai_update_tool_test.go` (`TestAIAggiorna`, assistente con il fornitore finto e server MCP).
 
 ## Cache del prompt e streaming
 
@@ -170,9 +170,9 @@ Funzione `grc` (approfondito). Le istruzioni (`grcSystem` più il compito, con i
 
 `POST /api/v1/ai/grc/map` `{evidence | control}` → `{mode, subject, proposals[{evidence, control, coverage, reason, requirements, can_accept}], missing[{text, requirement, source}], candidates, unverified, status}`; `POST /ai/grc/map/decide` `{evidence, control, coverage, reason, accept}`; `POST /ai/grc/draft` `{source, kind: policy|runbook, hint}` → `{title, text, refs, unverified, tools, source}`; `POST /ai/grc/draft/save` `{source, kind, title, text, space}` → `{key, state, controlled, linked}`; `POST /ai/grc/notice` `{notification}` → `{notification, fields[{num, name, name_en, section, when, hint, narrative, value, status, source, by_assistant}], markdown, missing, written, unverified, sources, versions}`; `POST /ai/grc/notice/save` `{notification, fields[{num, value, status, source}]}` → `{notification, version}`. Senza AI: `GET /api/v1/regulatory-notifications/{id}/drafts` (versioni) e `GET …/drafts/{n}/export?format=md|json` (`incident.manage`). Map, draft e notice non pubblicano l'evento «changed». Errori `ai.grc_map_subject`, `ai.grc_kind_invalid`, `ai.grc_source_invalid`, `validation.grc.evidence_not_linkable`, `validation.risk.notification_not_dora`.
 
-## Questionari precompilati (`internal/ai/questionnaire.go`, `internal/modules/reviews/ai_fonti.go`, `ai_proposte.go`)
+## Questionari precompilati (`internal/ai/questionnaire.go`, `internal/modules/reviews/ai_sources.go`, `ai_proposals.go`)
 
-Funzione `questionari` (approfondito, senza strumenti). Migrazione `0115_questionari_ai.sql`; test `internal/itest/ai_questionari_test.go`, `TestHighlights` in `reviews`, `TestCapConfidence` in `ai`, `web/e2e/ai/ai-questionari.spec.ts`.
+Funzione `questionari` (approfondito, senza strumenti). Migrazione `0115_questionari_ai.sql`; test `internal/itest/ai_questionnaires_test.go`, `TestHighlights` in `reviews`, `TestCapConfidence` in `ai`, `web/e2e/ai/ai-questionari.spec.ts`.
 
 ### Fonti
 `reviews.AIContext` è una lettura con i permessi della persona, e serve poter compilare la sezione adesso (`perms.canAnswer`). Raccoglie:
@@ -256,13 +256,13 @@ Ogni fonte ha un alias `fN`.
 
 Nelle tre tabelle dei casi di test, degli impatti e delle story si conta per `origin` (migrazione 0158): le proposte scritte da un client MCP (`origin = 'mcp'`) sono una riga a parte della stessa funzione con `origin: "mcp"` (costo e chiamate zero), dopo quella di Regia; il totale le comprende. Nell'interfaccia la riga ha `data-feature="<funzione>:mcp"` e la nota «dall'assistente (MCP), senza costo».
 
-Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da lì: si conterebbero due volte. Il costo è la somma di `ai_calls.cost_usd` della funzione nel periodo; `calls` esclude le righe `regia`. Le funzioni che propongono (`proposingFeatures`) compaiono anche senza dati, prima delle altre e nell'ordine di `Features`. Interfaccia: `web/src/pages/AiYield.tsx` (`YieldPanel`), dentro `AiUsage.tsx`. Test: `internal/itest/ai_resa_test.go`.
+Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da lì: si conterebbero due volte. Il costo è la somma di `ai_calls.cost_usd` della funzione nel periodo; `calls` esclude le righe `regia`. Le funzioni che propongono (`proposingFeatures`) compaiono anche senza dati, prima delle altre e nell'ordine di `Features`. Interfaccia: `web/src/pages/AiYield.tsx` (`YieldPanel`), dentro `AiUsage.tsx`. Test: `internal/itest/ai_proposal_yield_test.go`.
 
 ## Casi di test dalla story (`internal/ai/testcases.go`, `internal/api/testing_ai.go`, ondata A)
 
-Funzione `casi_test` (approfondito, senza strumenti). Migrazione `0150_casi_di_test_ai.sql`; test `internal/itest/ai_casi_test_test.go`, `web/e2e/ai/ai-casi-test.spec.ts`.
+Funzione `casi_test` (approfondito, senza strumenti). Migrazione `0150_casi_di_test_ai.sql`; test `internal/itest/ai_test_cases_test.go`, `web/e2e/ai/ai-casi-test.spec.ts`.
 
-- **Campo:** `criteri_accettazione` (testo, `settings.markdown = true`, `is_system`) sulla story, sezione «Accettazione». Lo aggiunge `work.Provision` (`provisionCriteria`, file `starter/work_fields_criteri.json`) se la chiave non c'è: tenant nuovi ed esistenti con `regia tenant provision`; un campo già presente, anche rinominato o archiviato, non si tocca. `FieldSettings.Markdown` vale solo per `text`; `web/src/fields.tsx` mostra il valore con `Markdown`.
+- **Campo:** `criteri_accettazione` (testo, `settings.markdown = true`, `is_system`) sulla story, sezione «Accettazione». Lo aggiunge `work.Provision` (`provisionCriteria`, file `starter/work_fields_criteria.json`) se la chiave non c'è: tenant nuovi ed esistenti con `regia tenant provision`; un campo già presente, anche rinominato o archiviato, non si tocca. `FieldSettings.Markdown` vale solo per `text`; `web/src/fields.tsx` mostra il valore con `Markdown`.
 - **Contesto** (`Service.TestCases`, letto con i permessi della persona, `Engine.Get` per ogni elemento): la story (titolo, fase, descrizione, criteri, fino a 4000 caratteri l'uno), fino a 20 requisiti (`requirement`) e bug collegati in tutte e due le direzioni (600 caratteri di testo), fino a 50 casi che la verificano (`verifies` dal caso alla story) con i primi 10 passi. Solo le story: altrimenti `ai.test_cases_story_only` (422).
 - **Messaggio:** `testCasesSystem` più `testCasesTask` (marcatori `TestCasesSystemMarker` e `TestCasesTaskMarker`); i dati stanno fra `<dati origine="story">`, `<dati origine="collegati">` e `<dati origine="casi_esistenti">`, mascherati. Risposta JSON `{"casi":[{"titolo","precondizioni","passi":[{"azione","atteso","dati"}],"motivo","confidenza"}]}`.
 - **Controlli di Regia:** testi smascherati e tagliati, al massimo 20 passi per caso e 6 casi; scartati (e contati in `skipped`) i casi senza titolo, senza passi con un'azione o con il titolo di un caso esistente o di un'altra proposta (`normTitle`: minuscole, solo lettere e cifre); confidenza `alta`, `media` o `bassa`.
@@ -290,11 +290,11 @@ Funzione `regressione` (rapido, senza strumenti, facoltativa). I candidati e il 
 - **Stato:** `regressione` in `Status.features`; la pagina usa `ai_ready` della risposta per il testo d'aiuto.
 - **Fornitore finto** (`internal/devtools/fakeai/regressione.go`): prima i candidati con «fallito» nei motivi, poi per punteggio; motivo «Da rieseguire: » più il primo motivo; in più una chiave inventata (`NONCE-999`) che Regia deve scartare.
 
-Test: `internal/itest/test_regressione_test.go`, `web/e2e/delivery/test-regressione.spec.ts`.
+Test: `internal/itest/test_regression_test.go`, `web/e2e/delivery/test-regressione.spec.ts`.
 
 ## Impatti dalla richiesta (`internal/ai/impacts.go`, `internal/api/demand_ai_impacts.go`, ondata C)
 
-Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_proposti_ai.sql`; test `internal/itest/ai_impatti_test.go` (`TestAIImpatti`, anche la prova all'indietro), `web/e2e/ai/ai-impatti.spec.ts`.
+Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_proposti_ai.sql`; test `internal/itest/ai_impacts_test.go` (`TestAIImpatti`, anche la prova all'indietro), `web/e2e/ai/ai-impatti.spec.ts`.
 
 - **Fonti** (`impactsContext`, una transazione in lettura con il membro; tutto con i permessi della persona):
   - la richiesta (`Engine.Get`, solo `business_request`, altrimenti `ai.impacts_request_only` 422) con unità (`ext_demand.requesting_unit_id`) e richiedente (ruolo `requester`);
@@ -319,7 +319,7 @@ Funzione `impatti` (approfondito, senza strumenti). Migrazione `0156_impatti_pro
 
 ## Analisi all'invio (`internal/ai/submit.go`, `internal/api/demand_ai_intake.go`)
 
-Categoria di rischio e applicazioni impattate proposte dopo l'invio di una richiesta. Migrazione `0162_analisi_all_invio.sql`; test `internal/itest/ai_analisi_invio_test.go` (`TestAIAnalisiInvio`), `web/e2e/ai/ai-analisi-invio.spec.ts`.
+Categoria di rischio e applicazioni impattate proposte dopo l'invio di una richiesta. Migrazione `0162_analisi_all_invio.sql`; test `internal/itest/ai_submit_analysis_test.go` (`TestAIAnalisiInvio`), `web/e2e/ai/ai-analisi-invio.spec.ts`.
 
 - **Interruttore:** `ai_settings.submit_analysis` (spento di default), in `Settings`/`SettingsInput` come `submit_analysis`; `Status.submit_analysis` è vero con l'AI accesa e l'interruttore acceso.
 - **Avvio** (`Server.startSubmitAnalysis`): dopo `createRequest` (creazione interna, `POST /api/v1/demand/requests`) e dopo `submitPortalDraft` (invio dal portale), a transazione chiusa, solo per `business_request`. `StartSubmitAnalysis` legge le impostazioni in una transazione breve: AI spenta o interruttore spento → niente. Altrimenti inserisce la riga `request_ai_intake` (`state = 'running'`, `on conflict do nothing`) e lavora in una goroutine (contesto staccato dalla richiesta, 15 minuti). Non restituisce errori: vanno nel log e nell'esito. Le altre vie di creazione (importazione, strumenti MCP) non la avviano.
@@ -362,7 +362,7 @@ Funzione `story` (approfondito, senza strumenti). Migrazione `0155_story_propost
 
 ## Proposte dal client MCP (`internal/ai/mcpproposals.go`, `internal/ai/mcpserver/proposals.go`, ondata E)
 
-Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive casi di test, story o impatti; Regia li controlla e li conserva come proposte da decidere nell'interfaccia. Nessuna chiamata a un fornitore di Regia, nessun costo né budget. Migrazione `0158_proposte_dal_client_mcp.sql`; test `internal/ai/mcpproposals_test.go` (`checkTestCases`, `checkImpacts` con i motivi), `internal/ai/tools/schema_test.go` (schemi e nomi), `internal/itest/ai_mcp_proposte_test.go` (`TestAIMCPProposte`, chiamate MCP JSON-RPC con l'SDK), `web/e2e/ai/ai-mcp-proposte.spec.ts`.
+Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive casi di test, story o impatti; Regia li controlla e li conserva come proposte da decidere nell'interfaccia. Nessuna chiamata a un fornitore di Regia, nessun costo né budget. Migrazione `0158_proposte_dal_client_mcp.sql`; test `internal/ai/mcpproposals_test.go` (`checkTestCases`, `checkImpacts` con i motivi), `internal/ai/tools/schema_test.go` (schemi e nomi), `internal/itest/ai_mcp_proposals_test.go` (`TestAIMCPProposte`, chiamate MCP JSON-RPC con l'SDK), `web/e2e/ai/ai-mcp-proposte.spec.ts`.
 
 - **Origine.** `test_case_ai_proposals`, `story_ai_proposals` e `impact_ai_proposals` hanno `origin` (`regia` di default, `mcp`); il trigger di immutabilità delle story la protegge. Le viste (`OpenTestCases`, `OpenStories`, `OpenImpacts`) e le API la restituiscono (`origin`).
 - **Strumenti** (nome, descrizione e schema in `tools.ProposalSpecs()`, `internal/ai/tools/proposals.go`; esecuzione in `mcpserver/proposals.go`):

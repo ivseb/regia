@@ -746,11 +746,11 @@ type ItemView struct {
 	CanUpdate bool    `json:"can_update"` // avanzamento e date del proprio perimetro
 	// CanPlanPart: chi guarda pianifica dentro la parte (attività, milestone, stima) senza pianificare il progetto.
 	CanPlanPart bool `json:"can_plan_part"`
-	// Awaiting: il work package aspetta che il responsabile lo accetti (attesa_accettazione.go).
+	// Awaiting: il work package aspetta che il responsabile lo accetti (waiting_acceptance.go).
 	Awaiting *Awaiting `json:"awaiting,omitempty"`
 	// OwnEpics: gli id delle epic che hanno il work package come genitore: sono quelle che si possono staccare.
 	OwnEpics []string `json:"own_epics"`
-	// BusinessPriority: la priorità per il business del work package, letta dall'area toccata da cui nasce (parte.go).
+	// BusinessPriority: la priorità per il business del work package, letta dall'area toccata da cui nasce (part.go).
 	BusinessPriority *int `json:"business_priority"`
 }
 

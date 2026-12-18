@@ -1,4 +1,4 @@
-// Administrator action on a request frozen in the portfolio (internal/engine/contenuto_fermo.go).
+// Administrator action on a request frozen in the portfolio (internal/engine/frozen_content.go).
 import type { Source } from "../types";
 
 export default {

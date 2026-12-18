@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Etichette del registro per i blocchi per fase dei campi (internal/engine/fields_blocchi_config.go).
+  // Etichette del registro per i blocchi per fase dei campi (internal/engine/fields_blocks_settings.go).
   "configurazione.audit.action.field.lock": "«Modificabile fino a» di un campo cambiato",
   "configurazione.audit.action.field.lock_proposal": "Proposta dei blocchi per fase decisa",
 
@@ -19,7 +19,7 @@ export default {
 
   // Registro di audit: la modifica sul posto e la registrazione a mano di un rilascio pianificato
   // (devsecops/plans_manual.go). Stanno in un configurazione-*.ts perché il test
-  // internal/platform/audit/etichette_test.go le cerca lì.
+  // internal/platform/audit/labels_test.go le cerca lì.
   "configurazione.audit.action.devsecops.release_plan.update": "Rilascio pianificato modificato",
   "configurazione.audit.action.devsecops.release.manual": "Rilascio dichiarato a mano, senza pipeline",
   "configurazione.audit.action.devsecops.release.change": "Change di un rilascio già uscito collegato o cambiato",

@@ -8,7 +8,7 @@ import (
 )
 
 // DueCount riassume le scadenze dei test periodici per la misura degli indicatori «test_sicurezza_scaduti»
-// (internal/api/indicatori.go): Required sono le coppie applicazione e tipo di test con una ripetizione
+// (internal/api/indicators.go): Required sono le coppie applicazione e tipo di test con una ripetizione
 // configurata, Overdue quelle con la prossima esecuzione già passata, Never quelle mai fatte.
 type DueCount struct {
 	Required int

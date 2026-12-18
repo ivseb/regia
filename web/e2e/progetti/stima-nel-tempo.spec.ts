@@ -1,5 +1,5 @@
 // Stima di massima nel tempo della richiesta: da quale a quale trimestre ci si aspetta il lavoro. Si scrive tra
-// i dati della richiesta, si rilegge lì, in «Cosa si chiede» e nella sintesi (internal/modules/demand/periodo.go).
+// i dati della richiesta, si rilegge lì, in «Cosa si chiede» e nella sintesi (internal/modules/demand/period.go).
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "../fixtures";
 

@@ -1,6 +1,6 @@
 // «Da fare» → «Agenda degli organi»: per chi presiede o verbalizza un organo prenotabile, le
 // date da promettere dopo una seduta e gli esiti promessi da consegnare, con la scadenza in evidenza.
-// Dati: /todo, campo agenda (internal/api/dafare_agenda.go). La voce apre la seduta, dove si promette e si consegna.
+// Dati: /todo, campo agenda (internal/api/todo_agenda.go). La voce apre la seduta, dove si promette e si consegna.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import type { AgendaTodo } from "../../agendaApi";

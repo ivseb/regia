@@ -1,4 +1,4 @@
-// L'ordine di priorità delle aree toccate della richiesta (internal/modules/architecture/impacts_ordine.go).
+// L'ordine di priorità delle aree toccate della richiesta (internal/modules/architecture/impacts_order.go).
 // Ogni area mostra il suo posto; chi può modificare le aree le sposta su o giù con due pulsanti (da tastiera,
 // con il nome dell'area per lo screen reader) e il salvataggio è immediato. Finché nessuna area ha un posto non si
 // mostrano numeri: una riga lo dice a chi può dare l'ordine.

@@ -6,14 +6,14 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 - Pacchetto `internal/modules/change`:
   - `change.go`: costanti (tipo, spazio, fasi, ruoli, chiavi dei campi), `Register`, fatti per condizioni e cancelli;
   - `create.go`: `Create` (registra un change) e `View` (la scheda);
-  - `autorizzazione.go`: reazione ai passaggi di fase; segna o toglie l'autorizzazione sull'anagrafica e ne calcola la «via»;
-  - `anagrafica.go`: reazioni agli eventi dell'anagrafica (change nuovo, rilascio in produzione), creazione dell'elemento, azione di processo `change_register`;
-  - `dal_piano.go`: change nato da un rilascio pianificato;
-  - `piano.go`: `SetPlan`, finestra e strategia di rollback dalla scheda;
-  - `gestione.go`: `SetApplications`, applicazioni toccate;
-  - `verifiche.go`: verifiche dopo il rilascio e impostazioni (elenco di partenza);
-  - `perimetro.go`: perimetro dell'autorizzazione (`Scope`) e `Review`;
-  - `modelli_check.go`: `ConnectModels` e fatti legati ai modelli standard;
+  - `authorization.go`: reazione ai passaggi di fase; segna o toglie l'autorizzazione sull'anagrafica e ne calcola la «via»;
+  - `registry.go`: reazioni agli eventi dell'anagrafica (change nuovo, rilascio in produzione), creazione dell'elemento, azione di processo `change_register`;
+  - `from_plan.go`: change nato da un rilascio pianificato;
+  - `plan.go`: `SetPlan`, finestra e strategia di rollback dalla scheda;
+  - `management.go`: `SetApplications`, applicazioni toccate;
+  - `checks.go`: verifiche dopo il rilascio e impostazioni (elenco di partenza);
+  - `scope.go`: perimetro dell'autorizzazione (`Scope`) e `Review`;
+  - `models_check.go`: `ConnectModels` e fatti legati ai modelli standard;
   - `provision.go` e `starter/*.json`: preparazione del modulo in un'organizzazione (processo `change_standard`, campi).
 - Rotte in `internal/api/change.go` (`/api/v1/changes`):
   - `POST /changes` registra; `GET /changes/{ref}` scheda;
@@ -21,7 +21,7 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
   - `PUT /changes/{ref}/plan` e `PUT /changes/{ref}/applications`;
   - `POST /changes/{ref}/review` riesame del perimetro;
   - `GET|PUT /changes/settings` elenco di partenza delle verifiche.
-- Calendario in `internal/api/change_calendario.go`: `GET /changes/calendar?from&to` e `/change-blackouts` (elenco, crea, modifica, elimina). La costruzione sta in `devsecops.ChangeCalendar`.
+- Calendario in `internal/api/change_calendar.go`: `GET /changes/calendar?from&to` e `/change-blackouts` (elenco, crea, modifica, elimina). La costruzione sta in `devsecops.ChangeCalendar`.
 - Il resto (fasi, campi, ruoli, commenti, approvazioni) passa dalle rotte generiche degli elementi.
 - Migrazioni: `0320_change_autorizzato.sql` (autorizzazione sull'anagrafica `changes`), `0321_change_verifiche.sql`, `0322_change_impostazioni.sql`, `0327_change_blackouts.sql`, `0438_perimetro_change.sql` (perimetro), più `0324`/`0326` per i modelli. L'anagrafica `changes` nasce in `0024_devsecops.sql`.
 - Web: `web/src/pages/change/` (`ChangeSection`, `NuovoChange`, `FinestraEPiano`, `ElencoVerifiche`, `ApplicazioniDelChange`, `PianificaDalChange`, `ScopePanel`, `ChangeRegister`), `web/src/pages/ChangeCalendario.tsx`, `CertificazioneChange.tsx`; client `web/src/changeApi.ts` e `calendarioChangeApi.ts`.
@@ -55,5 +55,5 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 - **Anagrafica verso elementi:** un change nato da un rilascio, un deploy o un piano (eventi `devsecops.EventChange`, `EventChangePlanned`) riceve il suo elemento; la prima volta lo ricevono anche quelli esistenti (un change già in produzione nasce «Chiuso»). Chi pianifica diventa change manager se non ce n'è uno. Un guasto in queste reazioni non ferma il rilascio: si registra e si riprova.
 
 ## Prove
-- Integrazione (`internal/itest`): `change_test.go`, `change_autorizzato_test.go`, `change_scope_test.go`, `change_finestra_test.go`, `change_gestibili_test.go`, `change_release_manager_test.go`, `change_calendario_test.go`, `change_modelli_test.go`, `change_modelli_veri_test.go`, `cab_indipendente_test.go`, `devsecops_collega_change_test.go`.
+- Integrazione (`internal/itest`): `change_test.go`, `change_authorized_test.go`, `change_scope_test.go`, `change_window_test.go`, `change_manageable_test.go`, `change_release_manager_test.go`, `change_calendar_test.go`, `change_templates_test.go`, `change_templates_real_test.go`, `cab_independent_test.go`, `devsecops_link_change_test.go`.
 - Browser (`web/e2e/delivery`): `change.spec.ts`, `change-calendario.spec.ts`, `cab.spec.ts`, `cab-indipendente.spec.ts`, `rilasci-pianificati.spec.ts`.

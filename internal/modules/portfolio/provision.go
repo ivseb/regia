@@ -11,10 +11,10 @@ import (
 	"regia/internal/platform/db"
 )
 
-// La scorecard di partenza non è nel codice: è il pacchetto starter/scorecard_portafoglio.json,
+// La scorecard di partenza non è nel codice: è il pacchetto starter/scorecard_portfolio.json,
 // pubblicato come versione 1 alla creazione del tenant e poi modificabile (nuove versioni).
 //
-//go:embed starter/scorecard_portafoglio.json
+//go:embed starter/scorecard_portfolio.json
 var starterScorecard []byte
 
 // Bundle è il formato di scambio di una scorecard (regia.scorecard/v1).

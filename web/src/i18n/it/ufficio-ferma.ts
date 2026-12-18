@@ -1,4 +1,4 @@
-// Azione d'ufficio sulla richiesta ferma in portafoglio (internal/engine/contenuto_fermo.go).
+// Azione d'ufficio sulla richiesta ferma in portafoglio (internal/engine/frozen_content.go).
 import type { Source } from "../types";
 
 export default {

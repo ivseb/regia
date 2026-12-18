@@ -59,9 +59,9 @@ func (s *Service) Rights(ctx context.Context, tx pgx.Tx, actor Actor, spaceID st
 // interessati sono pochi (indice parziale sugli spazi riservati).
 type spaceScope struct {
 	hidden, granted []string
-	// confHidden: radici delle richieste riservate che l'attore non vede (riservatezza.go).
+	// confHidden: radici delle richieste riservate che l'attore non vede (confidentiality.go).
 	confHidden []string
-	// typeHidden: tipi che l'attore non legge per permesso (lettura_tipo.go); restano gli elementi in cui è coinvolto.
+	// typeHidden: tipi che l'attore non legge per permesso (type_reads.go); restano gli elementi in cui è coinvolto.
 	typeHidden []string
 }
 

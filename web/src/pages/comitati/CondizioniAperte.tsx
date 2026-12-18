@@ -1,6 +1,6 @@
 // Condizioni dell'approvazione non ancora soddisfatte:
 // nella Sintesi della richiesta e nella Panoramica del progetto (le condizioni delle sue richieste).
-// «Avvia l'esecuzione» con condizioni aperte chiede conferma e motivazione (projects/condizioni_avvio.go);
+// «Avvia l'esecuzione» con condizioni aperte chiede conferma e motivazione (projects/start_conditions.go);
 // qui si vede prima che cosa manca e a chi tocca, con la richiesta da aprire.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";

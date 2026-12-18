@@ -1,4 +1,4 @@
-// I pannelli DevSecOps sugli scenari dell'organizzazione «esempio» (internal/modules/devsecops/scenari):
+// I pannelli DevSecOps sugli scenari dell'organizzazione «esempio» (internal/modules/devsecops/scenarios):
 // che cosa chiede una decisione, il cruscotto coi grafici, i rami con la loro pull request, i rilasci con la change provvisoria, gli
 // ambienti che divergono, le vulnerabilità per intervento, il percorso di un'applicazione e i collegamenti.
 import { test, expect, type Page } from "@playwright/test";

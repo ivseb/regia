@@ -79,7 +79,7 @@ func (s *Server) createVoluntaryNotification(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// Norme a cui è soggetta l'organizzazione (internal/modules/risk/norme.go).
+// Norme a cui è soggetta l'organizzazione (internal/modules/risk/regulations.go).
 func (s *Server) getNorme(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.Norme, error) {
 		return s.risk.Norme(r.Context(), tx, actorOf(r, p))

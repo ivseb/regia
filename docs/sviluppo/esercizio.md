@@ -70,7 +70,7 @@ create index concurrently if not exists activities_kind_idx on activities (tenan
 
   L'indice della madre diventa valido quando tutte le partizioni hanno il loro, e le partizioni create dopo lo ereditano.
 - **Migrazioni già applicate:** non si toccano, il checksum lo impedisce. La direttiva vale per quelle nuove.
-- **Test:** `TestMigrazioniFuoriTransazione` (`internal/itest/operativo_test.go`) e `internal/platform/db/migrate_test.go`.
+- **Test:** `TestMigrazioniFuoriTransazione` (`internal/itest/production_readiness_test.go`) e `internal/platform/db/migrate_test.go`.
 
 **Stato.** `db.Status` confronta le migrazioni del binario con quelle del database (applicate, in attesa, modificate, sconosciute) senza scrivere nulla. Lo usano `regia doctor` e il backup automatico prima delle migrazioni (`docs/operativo.md`).
 

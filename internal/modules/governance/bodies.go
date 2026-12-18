@@ -133,7 +133,7 @@ type Body struct {
 	AutoAgenda bool `json:"auto_agenda"`
 	// SampleSize: quanti elementi a campione l'organo rivede a ogni seduta (0 = nessuno).
 	SampleSize int `json:"sample_size"`
-	// RatifyOffsession: le decisioni prese fuori seduta tornano alla seduta successiva per la ratifica (ratifica.go).
+	// RatifyOffsession: le decisioni prese fuori seduta tornano alla seduta successiva per la ratifica (ratification.go).
 	RatifyOffsession bool        `json:"ratify_offsession"`
 	Archived         bool        `json:"archived"`
 	Members          []Member    `json:"members"` // membri diretti (modificabili)

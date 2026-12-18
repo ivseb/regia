@@ -1,6 +1,6 @@
 // Passaggi di fase della scheda (pulsanti in testata e anteprima nell'elenco delle richieste). I passaggi
 // importanti (avvio dell'esecuzione, chiusura senza ritorno, annullamento, respingimento: «confirm» del
-// motore, engine/indietro.go) e quelli con controlli che non bloccano ma avvisano (gate «warn», per
+// motore, engine/go_back.go) e quelli con controlli che non bloccano ma avvisano (gate «warn», per
 // esempio il budget non approvato all'avvio) chiedono conferma con una frase su cosa succede. Un passaggio
 // «torna da dove veniva» («Riprendi» da Sospesa) dice dove torna. Se serve la motivazione, si scrive nella
 // stessa conferma.
@@ -111,13 +111,13 @@ export function Transitions({
   const stateName = useStateName();
   const nm = (name: string) => stateName(name, detail.phases?.find((p) => p.name === name)?.labels);
   const key = detail.element.key || detail.element.id;
-  // Passaggi riservati a un ruolo che chi guarda non ha (engine/riservati.go): chi amministra li forza,
+  // Passaggi riservati a un ruolo che chi guarda non ha (engine/reserved.go): chi amministra li forza,
   // con la motivazione; gli altri leggono a chi spettano.
   const reserved = (detail.reserved_transitions ?? []) as Passaggio[];
   const others = reserved.filter((t) => !t.override);
   const list = [...(detail.transitions as Passaggio[]), ...reserved.filter((t) => t.override)];
   // Il passaggio in attesa: con la conferma o solo con la motivazione da scrivere. force: chi amministra
-  // scavalca d'ufficio i controlli non superati (engine/ufficio.go), sempre con la motivazione.
+  // scavalca d'ufficio i controlli non superati (engine/by_admin.go), sempre con la motivazione.
   const [pending, setPending] = useState<(Passaggio & { force?: boolean }) | null>(null);
   const [comment, setComment] = useState("");
   // Conferma con nota facoltativa (rischio): la nota non è obbligatoria.
@@ -453,7 +453,7 @@ export function Transitions({
   );
 }
 
-/** Le voci che bloccano un cancello, con chi deve agire (engine/cancelli_chi.go): «VAL-8 Security review: la
+/** Le voci che bloccano un cancello, con chi deve agire (engine/gate_approvers.go): «VAL-8 Security review: la
  * compila il team Sicurezza: Giulia Sala». */
 export function GateItems({ items }: { items?: GateItem[] }) {
   if (!items?.length) return null;

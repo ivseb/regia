@@ -77,7 +77,7 @@ type editorRegistry struct {
 	actions  []ActionSchema
 	starters []Bundle
 	dates    map[string][]DateSource  // date dei moduli per gli eventi «at:», per chiave del tipo
-	parents  map[string][]parentFacts // campi di un altro elemento offerti come fatti con prefisso (fatti_padre.go)
+	parents  map[string][]parentFacts // campi di un altro elemento offerti come fatti con prefisso (parent_facts.go)
 }
 
 // DescribeFacts dà nome, tipo e valori suggeriti ai fatti che un modulo fornisce per un
@@ -209,7 +209,7 @@ type ProcessMeta struct {
 	Webhooks  []string     `json:"webhooks"`
 	Spaces    []NamedKey   `json:"spaces"`
 	Templates []string     `json:"templates"`
-	// Meanings: che cosa può essere una fase di questo tipo per il programma (significato.go); vuoto se il
+	// Meanings: che cosa può essere una fase di questo tipo per il programma (meaning.go); vuoto se il
 	// tipo non ne usa.
 	Meanings []MeaningInfo `json:"meanings"`
 }

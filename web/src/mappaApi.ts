@@ -1,4 +1,4 @@
-// Mappa d'insieme dei processi (sola lettura): internal/api/mappa.go.
+// Mappa d'insieme dei processi (sola lettura): internal/api/map.go.
 import { call } from "./api";
 
 export type MapItem = {

@@ -3,11 +3,11 @@
 Parte della configurazione delegata (terza ondata). Una richiesta, e ciò che ne discende (impatti, lavoro), si può marcare **riservata**, con un elenco di persone e gruppi che la vedono. Non è RLS: la RLS resta l'isolamento tra organizzazioni.
 
 - **Migrazione:** `0167_riservatezza.sql`.
-- **Motore:** `internal/engine/riservatezza.go` (stato, marcatura, filtri), `elements.go` (`CanRead`), `space_access.go` (`spaceScope.confHidden`), `query_plan.go` (`visibleWhere`), `links.go`.
+- **Motore:** `internal/engine/confidentiality.go` (stato, marcatura, filtri), `elements.go` (`CanRead`), `space_access.go` (`spaceScope.confHidden`), `query_plan.go` (`visibleWhere`), `links.go`.
 - **Contesto della persona:** `internal/platform/db/db.go` (`WithViewer`, `ViewerOf`, `app.viewer`), `internal/api/middleware.go` (lo imposta per sessione e token), `internal/api/swr.go` (`confClass`, chiave delle cache).
 - **HTTP:** `PUT /api/v1/elements/{id}/confidential` (`internal/api/elements.go`); il dettaglio dell'elemento porta `confidential`.
 - **Interfaccia:** `web/src/pages/Riservatezza.tsx` (sezione «Riservatezza»), `web/src/riservatezza.tsx` (etichetta e segno), `web/src/riservatezzaApi.ts`; aree i18n `riservatezza` e `errors-riservatezza`.
-- **Test:** `internal/itest/riservatezza_test.go`, `web/e2e/accessi/riservatezza.spec.ts`.
+- **Test:** `internal/itest/confidentiality_test.go`, `web/e2e/accessi/riservatezza.spec.ts`.
 - Guida per chi usa Regia: `docs/riservatezza.md`.
 
 ## Chi vede una richiesta riservata

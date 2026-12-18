@@ -206,12 +206,12 @@ type GateResult struct {
 	Name    string `json:"name"`
 	Passed  bool   `json:"passed"`
 	Message string `json:"message,omitempty"`
-	// Remedy: dove si rimedia, se il controllo non è superato (rimedio.go).
+	// Remedy: dove si rimedia, se il controllo non è superato (remedy.go).
 	Remedy *Remedy `json:"remedy,omitempty"`
 	// Warning: un controllo di conferma non superato. Passed resta vero (non blocca), Message dice
 	// cosa confermare: l'interfaccia chiede «procedi comunque?» prima del passaggio.
 	Warning bool `json:"warning,omitempty"`
-	// Items: le voci che bloccano il cancello, con chi deve agire (cancelli_chi.go).
+	// Items: le voci che bloccano il cancello, con chi deve agire (gate_approvers.go).
 	Items []GateItem `json:"items,omitempty"`
 }
 

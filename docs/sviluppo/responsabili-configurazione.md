@@ -49,7 +49,7 @@ Per **requisiti** e **DevSecOps** l'incarico sull'area intera vale anche come pe
 
 | Configurazione | Controllo | Elenchi e dettaglio |
 |---|---|---|
-| Processi | `requireProcess(ctx, tx, actor, ref)` in `process_admin.go`, `process_editor.go`, `versioni.go`, `automation_log.go`, `automation_job.go`; creare e importare: area intera | `ListProcesses` mostra tutti a chi ha una delega, con `can_edit`; `GetProcess` è 403 per un processo non gestito |
+| Processi | `requireProcess(ctx, tx, actor, ref)` in `process_admin.go`, `process_editor.go`, `versions.go`, `automation_log.go`, `automation_job.go`; creare e importare: area intera | `ListProcesses` mostra tutti a chi ha una delega, con `can_edit`; `GetProcess` è 403 per un processo non gestito |
 | Valutazioni | `reviews/config.go`: `requireAdmin` (team, importazione, modelli nuovi: area intera), `requireType`, `requireTemplate`; creare o spostare un tipo vale solo sul proprio team (`requireTeamOrArea`) | `Types` e `Templates` danno `can_edit`; `/review-config` dà `can_edit` per l'area intera |
 | Requisiti | `requirements/catalog.go`: `requireCatalog(key)` per bozza, scarto e pubblicazione; impostazioni, politica delle deroghe e importazione: area intera | `Catalogs` e `GetCatalog` danno `can_edit` |
 | Approvazioni | `approval.CanAdministerIn(scope, actor, policyID, stage, subject, typeKey)` in modifica, creazione e riassegnazione | `PolicySummary.can_edit`; `managed_by` mostra i responsabili veri (`owner: true`, `people`), e solo se non ce ne sono ripiega sui ruoli come prima |
@@ -86,7 +86,7 @@ Il percorso della richiesta restituisce `owners` (nomi dei responsabili del proc
 
 ## Test
 
-- `internal/itest/responsabili_test.go` e `responsabili_iter_test.go`: un membro con solo `element.read` responsabile di un solo processo (modifica e pubblica quello, non apre né modifica gli altri, vede l'elenco con `can_edit`); responsabile tramite gruppo; responsabile di un team valutatore (modello e tipo del suo team sì, quelli dell'altro no); responsabile di un catalogo; responsabile di un iter («Chi approva» e riassegnazione); area DevSecOps; revoca; amministratore e `process.admin`.
+- `internal/itest/owners_test.go` e `owners_approval_path_test.go`: un membro con solo `element.read` responsabile di un solo processo (modifica e pubblica quello, non apre né modifica gli altri, vede l'elenco con `can_edit`); responsabile tramite gruppo; responsabile di un team valutatore (modello e tipo del suo team sì, quelli dell'altro no); responsabile di un catalogo; responsabile di un iter («Chi approva» e riassegnazione); area DevSecOps; revoca; amministratore e `process.admin`.
 - `web/e2e/lavoro/responsabili.spec.ts`: l'amministratore assegna dalla pagina Persone, la persona usa l'area, l'amministratore toglie.
 
 ## Cosa resta fuori

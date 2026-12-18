@@ -1,4 +1,4 @@
-// L'ordine di priorità delle aree toccate della richiesta (internal/modules/architecture/impacts_ordine.go).
+// L'ordine di priorità delle aree toccate della richiesta (internal/modules/architecture/impacts_order.go).
 import type { Source } from "../types";
 
 export default {

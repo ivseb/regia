@@ -62,7 +62,7 @@ export default {
   "errors.validation.approval.reassign_excluded":
     "This person asked for the approval or already decided another step of it: choose someone else.",
 
-  // The request frozen after it enters the portfolio (internal/modules/demand/congelata.go).
+  // The request frozen after it enters the portfolio (internal/modules/demand/frozen.go).
   "errors.validation.demand.frozen":
     "The request is in the portfolio: only the budget can change. To change the scope, raise a change request on the project.",
 
@@ -121,7 +121,7 @@ export default {
   "errors.validation.devsecops.join_third_party": "Only third-party applications can be joined.",
   "errors.validation.devsecops.join_confidential": "The applications to join must have the same confidentiality.",
 
-  // Errors of administrator actions on someone else's behalf (internal/engine/ufficio.go).
+  // Errors of administrator actions on someone else's behalf (internal/engine/by_admin.go).
   "errors.validation.by_admin_reason":
     "You are acting as administrator: write why. It stays in the history and whoever had to act reads it.",
 

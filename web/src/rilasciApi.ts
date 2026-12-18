@@ -1,7 +1,7 @@
 // Rilasci (DevSecOps): gli elementi contenuti in un rilascio, «in produzione dal…» di un
 // elemento e dei suoi discendenti, le impostazioni dei rilasci, la certificazione del rilascio
 // per numero di change e le note per il business (AI, funzione Bozze). Server:
-// internal/api/rilasci.go, internal/modules/devsecops/{release_items,certification,close_keywords}.go.
+// internal/api/releases.go, internal/modules/devsecops/{release_items,certification,close_keywords}.go.
 import { call } from "./api";
 import type { ManualDecl, Release, VulnSummary } from "./devsecopsApi";
 

@@ -25,7 +25,7 @@ I destinatari stanno in un JSON per leggerli con la stessa query della regola. L
 
 ## Eventi e dove sono agganciati
 
-`engine.NotifyOrgRules(ctx, tx, actor, el, event, stage)` in `internal/engine/avvisi_org.go`. Esce subito se l'elemento non ha un processo (`ProcessVersionID` nullo). Altrimenti **una query sola** (`process_versions` → `org_notification_rules`, per evento e fase) e niente altro se non ci sono regole.
+`engine.NotifyOrgRules(ctx, tx, actor, el, event, stage)` in `internal/engine/org_notices.go`. Esce subito se l'elemento non ha un processo (`ProcessVersionID` nullo). Altrimenti **una query sola** (`process_versions` → `org_notification_rules`, per evento e fase) e niente altro se non ci sono regole.
 
 | Evento | Aggancio |
 |---|---|
@@ -72,7 +72,7 @@ Azioni `notification_rule.create`, `.update`, `.delete` (entità `notification_r
 
 ## Test
 
-- `internal/itest/avvisi_organizzazione_test.go`: il responsabile crea la regola; il gruppo riceve l'avviso (non l'autore, non chi non legge la richiesta riservata); chi ha silenziato tutto lo riceve in app e non per email; il responsabile di un altro processo ottiene 403; validazione; eventi «nasce» e «si apre un'approvazione»; regola spenta; audit con prima e dopo; «Ultime modifiche».
+- `internal/itest/organization_notices_test.go`: il responsabile crea la regola; il gruppo riceve l'avviso (non l'autore, non chi non legge la richiesta riservata); chi ha silenziato tutto lo riceve in app e non per email; il responsabile di un altro processo ottiene 403; validazione; eventi «nasce» e «si apre un'approvazione»; regola spenta; audit con prima e dopo; «Ultime modifiche».
 - `web/e2e/configurazione/avvisi-organizzazione.spec.ts`: scheda del processo, pagina d'insieme, modifica, cancellazione, preferenze, telefono a 375 px.
 
 ## Lacune note

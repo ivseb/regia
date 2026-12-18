@@ -1,4 +1,4 @@
-// Elenco di partenza delle verifiche dopo il rilascio (server: GET/PUT /changes/settings, change/verifiche.go):
+// Elenco di partenza delle verifiche dopo il rilascio (server: GET/PUT /changes/settings, change/checks.go):
 // ogni change che entra in «In osservazione» parte con queste voci. Lo legge chi legge gli elementi, lo cambia
 // chi amministra l'organizzazione. Sta in Configurazione → Change.
 import { useEffect, useState } from "react";

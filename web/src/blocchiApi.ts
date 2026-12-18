@@ -1,4 +1,4 @@
-// Blocchi per fase dei campi (internal/engine/fields_blocchi.go): ogni campo ha un «modificabile fino a»
+// Blocchi per fase dei campi (internal/engine/fields_blocks.go): ogni campo ha un «modificabile fino a»
 // (una fase); dopo è bloccato per tutti e si cambia solo riportando l'elemento indietro con «Correggi la
 // fase». I dati dei moduli (stima, obbligo normativo, driver… della richiesta) hanno i loro blocchi,
 // consigliati dal processo di partenza: alle organizzazioni nate prima arrivano come proposta.
@@ -18,12 +18,12 @@ export type FieldLock = {
   requester?: boolean;
   /** Campo personalizzato (altrimenti un dato del modulo). */
   field?: boolean;
-  /** Chi guarda amministra l'organizzazione: lo modifica lo stesso, d'ufficio (engine/ufficio.go). */
+  /** Chi guarda amministra l'organizzazione: lo modifica lo stesso, d'ufficio (engine/by_admin.go). */
   by_admin?: boolean;
 };
 
 /**
- * Un dato che non si può svuotare (internal/engine/svuota.go): l'elemento è in `phase` e un controllo del
+ * Un dato che non si può svuotare (internal/engine/clear.go): l'elemento è in `phase` e un controllo del
  * processo (`gate`) lo chiede da `since` in poi. Si cambia; per toglierlo si riporta l'elemento in `until`
  * ("" se serve fin dalla prima fase).
  */

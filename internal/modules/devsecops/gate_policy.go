@@ -34,7 +34,7 @@ const (
 	RuleChecks          = "checks"          // controlli della pipeline superati
 	RuleTests           = "tests"           // test del change (ALM in lettura, poi test management)
 	RuleCodeQuality     = "code_quality"    // quality gate di Sonar (connettore in lettura)
-	RuleAcceptance      = "acceptance"      // UAT firmato dal business (gate_accettazione.go)
+	RuleAcceptance      = "acceptance"      // UAT firmato dal business (gate_acceptance.go)
 	// RuleSectest (gate_sectest.go): il test di sicurezza concluso, senza rilievi bloccanti aperti.
 	gateWildcard        = "*"              // ambiente: tutti gli altri
 	gateOverrideStage   = "@gate_override" // approval_policies.stage

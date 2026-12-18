@@ -324,7 +324,7 @@ type DeclareInput struct {
 
 // DeclarePlan registra che la versione pianificata è uscita, senza pipeline. Valuta il gate dell'ambiente
 // come farebbe la pipeline: con il gate rosso la registrazione è rifiutata con i motivi, tranne per chi
-// amministra l'organizzazione, che lo supera d'ufficio con la motivazione (engine/ufficio.go); un override
+// amministra l'organizzazione, che lo supera d'ufficio con la motivazione (engine/by_admin.go); un override
 // approvato vale come per la pipeline. Poi il rilascio entra con lo stesso ingest (deploy compreso, come
 // una dichiarazione della pipeline) e si aggancia al piano.
 func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in DeclareInput) (*ReleaseDetail, error) {

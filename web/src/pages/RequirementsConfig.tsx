@@ -45,7 +45,7 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
         path={t("configurazione.path.requirements")}
         title={t("configurazione.requirements.requisiti")}
         actions={
-          <a className="btn no-underline" href={requirementsApi.exportUrl()} download="requisiti.json">
+          <a className="btn no-underline" href={requirementsApi.exportUrl()} download="requirements.json">
             {t("configurazione.common.esportaJson")}
           </a>
         }

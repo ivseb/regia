@@ -4,7 +4,7 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 ## «Correggi la fase» (R1)
 
-**Motore** (`internal/engine/correggi.go`). `PhaseCorrectionOf` dice se l'elemento si può correggere: chi guarda ha `process.admin` o `tenant.admin`, la richiesta ha un processo ed è in una fase finale (`done`, `cancelled`) o fuori percorso. Le fasi di arrivo sono quelle già attraversate, lette dalla storia (`activities` di tipo `state`, nome nuovo e vecchio), che esistono nella versione dell'elemento e non sono finali, nell'ordine del processo. Restituisce anche le approvazioni in attesa e il nome del richiedente, per l'anteprima.
+**Motore** (`internal/engine/fix.go`). `PhaseCorrectionOf` dice se l'elemento si può correggere: chi guarda ha `process.admin` o `tenant.admin`, la richiesta ha un processo ed è in una fase finale (`done`, `cancelled`) o fuori percorso. Le fasi di arrivo sono quelle già attraversate, lette dalla storia (`activities` di tipo `state`, nome nuovo e vecchio), che esistono nella versione dell'elemento e non sono finali, nell'ordine del processo. Restituisce anche le approvazioni in attesa e il nome del richiedente, per l'anteprima.
 
 `CorrectPhase` controlla motivazione e fase di arrivo, scrive lo stato con `writeState` (la stessa scrittura di `Transition`, che azzera `resolved_at` uscendo da una fase finale), chiude le `approval_requests` in attesa (`cancelled`), scrive la storia (`state` con `corrected: true` e la motivazione), l'audit `element.correct_phase` e l'avviso `phase` a chi segue la richiesta (richiedente compreso). Non esegue le regole di uscita e di ingresso né le reazioni dei moduli (`AfterTransition`), e non tocca il processo.
 
@@ -12,13 +12,13 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 **Interfaccia**: `web/src/pages/CorreggiFase.tsx` nel pannello Percorso, accanto a «Riprendi» (`PercorsoVersioni.tsx`); testi in `percorso-correggi.ts`, etichetta dell'audit in `configurazione-correggi.ts`, riga della storia `lavoro.elementsections.h.stateCorrected`.
 
-**Test**: `internal/itest/correggi_fase_test.go`, `web/e2e/progetti/correggi-fase.spec.ts`.
+**Test**: `internal/itest/stage_correction_test.go`, `web/e2e/progetti/correggi-fase.spec.ts`.
 
 ## Pubblicazione che sposta le richieste toccate (R2)
 
-`DefaultTransitionRule(prev, next)` (`internal/engine/versioni.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
+`DefaultTransitionRule(prev, next)` (`internal/engine/versions.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
 
-**Test**: `TestVersioniUnit`, `internal/itest/pubblica_uscite_test.go`, `web/e2e/governance/sposta-uscite.spec.ts`.
+**Test**: `TestVersioniUnit`, `internal/itest/publish_exits_test.go`, `web/e2e/governance/sposta-uscite.spec.ts`.
 
 ## «Coinvolgi un team» (R6)
 
@@ -45,7 +45,7 @@ Nei testi di configurazione il gate di processo è «controllo» (il gate di ril
 ## Terza ondata: responsabili, permessi separati, riservatezza
 
 - [Responsabili della configurazione](responsabili-configurazione.md): `config_owners` (migrazione 0166) per area o per oggetto, con titolare gruppo o persona; `engine.CanConfigure(ctx, tx, actor, area, kind, key)` è l'unico punto che decide (amministratore, permesso globale dell'area, incarico d'area, incarico sull'oggetto, responsabile del team valutatore). Gli incarichi sull'area intera dei requisiti e di DevSecOps valgono il permesso dell'area (`internal/platform/auth/config_owners.go`).
-- Permessi separati: `requirements.admin` (`rbac/requisiti.go`) e `devsecops.admin` (`rbac/devsecops.go`), con la sola implicazione `process.admin ⇒ requirements.admin` in `rbac.Implied`. Chi gestisce il catalogo con `architecture.write` riceve la configurazione DevSecOps solo su delega esplicita. Le implicazioni sono applicate da `rbac.Expand` nel calcolo dei permessi del membro (`loadTenant`, `memberPermissions`) e dei token. `approval.AdminPerm` passa `@exception` a `requirements.admin` e `@vuln_exception`/`@gate_override` a `devsecops.admin`. L'import di un pacchetto dei requisiti salta le modifiche ai processi se manca `process.admin`. Test: `internal/itest/permessi_separati_test.go`, `TestImplicazioni` e `TestDescrizioniComincianoConVerbo` in `rbac`.
+- Permessi separati: `requirements.admin` (`rbac/requirements.go`) e `devsecops.admin` (`rbac/devsecops.go`), con la sola implicazione `process.admin ⇒ requirements.admin` in `rbac.Implied`. Chi gestisce il catalogo con `architecture.write` riceve la configurazione DevSecOps solo su delega esplicita. Le implicazioni sono applicate da `rbac.Expand` nel calcolo dei permessi del membro (`loadTenant`, `memberPermissions`) e dei token. `approval.AdminPerm` passa `@exception` a `requirements.admin` e `@vuln_exception`/`@gate_override` a `devsecops.admin`. L'import di un pacchetto dei requisiti salta le modifiche ai processi se manca `process.admin`. Test: `internal/itest/separate_permissions_test.go`, `TestImplicazioni` e `TestDescrizioniComincianoConVerbo` in `rbac`.
 - [Riservatezza della richiesta](riservatezza.md): `elements.confidential_root_id` e `element_visibility` (migrazione 0167), `app.viewer` impostato da `db.InTenant`, filtro in `CanRead`, nel piano delle query e nelle query dei moduli (`engine.ConfOK`). Le radici annidate (un figlio marcato a sé) tengono il loro elenco: la propagazione si ferma lì.
 
 ## Quarta ondata: quattro occhi, azioni pronte, ritorno alle versioni, registro, calendario, avvisi

@@ -72,7 +72,7 @@ type PackageType struct {
 	Deciders    string    `json:"deciders,omitempty"`
 	Outcomes    []Outcome `json:"outcomes,omitempty"`
 	OwnerRoles  []string  `json:"owner_roles,omitempty"`
-	// OutputFields: i campi che la valutazione scrive alla conclusione (uscite.go); assenti = invariati.
+	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); assenti = invariati.
 	OutputFields []OutputField `json:"output_fields,omitempty"`
 }
 
@@ -374,7 +374,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if configured {
 		return nil
 	}
-	raw, err := starters.ReadFile("starter/valutazioni_standard.json")
+	raw, err := starters.ReadFile("starter/assessments_standard.json")
 	if err != nil {
 		return err
 	}

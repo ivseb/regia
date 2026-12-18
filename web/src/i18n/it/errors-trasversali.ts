@@ -56,7 +56,7 @@ export default {
   "errors.validation.chi_approva.due_days": "La scadenza va da 0 (nessuna) a {max} giorni lavorativi.",
 
   // Errori delle rifiniture: motivazione dei cambi di ruolo (stakeholders.go) e dei
-  // passaggi con avvisi dei moduli (engine/avvisi_passaggio.go).
+  // passaggi con avvisi dei moduli (engine/transition_notices.go).
   "errors.validation.stakeholder_reason": "Scrivi perché cambi o togli il ruolo: la motivazione resta nella storia.",
   "errors.validation.transition_warning_reason":
     "Per procedere nonostante gli avvisi scrivi perché: la motivazione resta nella storia.",
@@ -75,7 +75,7 @@ export default {
   "errors.validation.chi_approva.step_mode":
     "Soglia {rule}, passo {step}: scegli se devono firmare tutti o ne basta uno.",
 
-  // Errori della «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
+  // Errori della «Chiedi il budget alla finanza» (internal/api/todo_budget.go).
   "errors.validation.budget.ask_approved": "Il budget è già approvato: non serve chiederlo alla finanza.",
 
   // Messaggi: rischi segnalati, passaggio di consegne,

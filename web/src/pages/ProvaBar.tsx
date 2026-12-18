@@ -1,5 +1,5 @@
 // Barra «Ambiente di prova» in testa a ogni pagina del tenant di prova: ben visibile, per non
-// confondere la prova con i dati veri. Vedi internal/api/prova.go.
+// confondere la prova con i dati veri. Vedi internal/api/sandbox.go.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { provaApi } from "../provaApi";

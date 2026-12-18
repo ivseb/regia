@@ -1,4 +1,4 @@
-// Indicatori configurabili e monitoraggio per eccezione (internal/api/indicatori.go, pages/indicatori/, pages/monitoraggio/):
+// Indicatori configurabili e monitoraggio per eccezione (internal/api/indicators.go, pages/indicatori/, pages/monitoraggio/):
 // il pacchetto di partenza, un indicatore proprio con il suo valore e il suo stato, il parametro mancante detto a parole,
 // la modifica delle soglie dalla configurazione e il monitoraggio che mostra solo ciò che è fuori soglia.
 import { test, expect } from "@playwright/test";

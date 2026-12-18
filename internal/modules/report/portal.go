@@ -602,7 +602,7 @@ type PortalRequest struct {
 	Outcome *Outcome `json:"outcome,omitempty"`
 	// Delivered: cosa è stato consegnato (progetto, rilascio e data in produzione), per una richiesta conclusa.
 	Delivered *Delivered `json:"delivered,omitempty"`
-	// Project: il progetto nato dalla richiesta e il suo avanzamento (portal_progetto.go); assente se non c'è.
+	// Project: il progetto nato dalla richiesta e il suo avanzamento (portal_project.go); assente se non c'è.
 	Project *PortalProject `json:"project,omitempty"`
 	// ContinuesIn: un'altra richiesta del richiedente la riprende («riproposta come DEM-19»).
 	ContinuesIn *KeyTitle `json:"continues_in,omitempty"`

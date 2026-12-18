@@ -4,7 +4,7 @@ La guida per chi la usa è in [docs/revisione-accessi.md](../revisione-accessi.m
 - **Migrazioni:** `0140_scadenze_accessi.sql`, `0141_revisione_accessi.sql`.
 - **Regole:** `internal/modules/access` (campagne, voci, conti, giro periodico, evidenza).
 - **Revoche e scadenze:** `internal/platform/admin/review.go`, `expiry.go`.
-- **Permessi:** `internal/platform/rbac/access.go`; nomi inglesi in `i18n/names_en_accessi.go`.
+- **Permessi:** `internal/platform/rbac/access.go`; nomi inglesi in `i18n/names_en_access.go`.
 - **Notifiche:** `internal/engine/notify/access.go` (tipo `access`, senza elemento).
 - **HTTP:** `internal/api/access.go`. Il giro periodico parte in `cmd/regia/serve.go` (ogni 15 minuti).
 - **Interfaccia:** `web/src/pages/access/`, `web/src/accessApi.ts`, aree i18n `accessi`, `errors-accessi`, `casa-accessi`.
@@ -117,7 +117,7 @@ Il ruolo di sistema «Responsabile degli accessi» (`access_manager`) ha `elemen
 ## Test
 
 - **Go:**
-  - `internal/itest/revisione_accessi_test.go`: `TestScadenzeAccessi`, `TestRevisioneAccessiRegia`, `TestRevisioneAccessiApplicazioni`;
+  - `internal/itest/access_review_test.go`: `TestScadenzeAccessi`, `TestRevisioneAccessiRegia`, `TestRevisioneAccessiApplicazioni`;
   - il giro si lancia con `Server.Access().RunOnce`.
 - **e2e:**
   - `web/e2e/accessi/revisione-accessi.spec.ts`;

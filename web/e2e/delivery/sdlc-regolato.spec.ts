@@ -1,7 +1,7 @@
 // Modello «SDLC regolato» (docs/sdlc-regolato.md): da un'organizzazione vuota, il modello si applica dalla
 // schermata «Inizia da qui» e si percorrono i tre casi: il progetto grande, il correttivo e la vulnerabilità
 // critica. I passi ripetitivi si preparano via API; i punti da vedere si provano a schermo. Contenuti e nomi
-// sono d'esempio. Le regole stanno negli itest (internal/itest/sdlc_regolato_test.go).
+// sono d'esempio. Le regole stanno negli itest (internal/itest/sdlc_regulated_test.go).
 //
 // Una sola organizzazione per tutto il file, nuova a ogni giro (mai il demo e mai «avvio»): le prove vanno
 // in serie perché ognuna parte da ciò che la precedente ha lasciato.

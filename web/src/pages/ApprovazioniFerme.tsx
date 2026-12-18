@@ -9,7 +9,7 @@ import { moneyExact } from "../money";
 import { useT } from "../i18n/react";
 import { weekLabel } from "../tempoApi";
 
-// Approvazioni ferme (internal/engine/approval/ferme.go): chi amministra un iter vede le richieste
+// Approvazioni ferme (internal/engine/approval/stalled.go): chi amministra un iter vede le richieste
 // aperte, prima quelle che nessuno può decidere e poi le scadute. Le azioni (sollecita, riassegna,
 // decidi d'ufficio) stanno sulla scheda dell'elemento, dove c'è anche ciò che si decide.
 

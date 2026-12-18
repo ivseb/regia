@@ -5,7 +5,7 @@ import { fieldsApi, type FieldView } from "../fieldsApi";
 import type { ReviewOutcome, ReviewOutputField, ReviewScope } from "../api";
 import { useT } from "../i18n/react";
 
-// «Cosa scrive sull'elemento» (internal/modules/reviews/uscite.go): quando la valutazione si conclude,
+// «Cosa scrive sull'elemento» (internal/modules/reviews/exits.go): quando la valutazione si conclude,
 // scrive da sola un campo della richiesta, del progetto o del work package. Ogni voce dice quale
 // campo, da dove prende il valore (l'esito, il punteggio, una risposta) e come si traduce.
 

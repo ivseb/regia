@@ -127,7 +127,7 @@ export type Stakeholder = {
   group_id: string | null;
   name: string;
 };
-/** Una voce che blocca un cancello, con chi deve agire (engine/cancelli_chi.go): «VAL-8 Security review: la compila…». */
+/** Una voce che blocca un cancello, con chi deve agire (engine/gate_approvers.go): «VAL-8 Security review: la compila…». */
 export type GateItem = { key?: string; title: string; who?: string; link?: string };
 export type GateResult = { key: string; name: string; passed: boolean; message?: string; items?: GateItem[] };
 export type TransitionView = {
@@ -137,11 +137,11 @@ export type TransitionView = {
   gates: GateResult[];
   blocked: string[];
   forward?: boolean;
-  /** Passaggio riservato a un ruolo che non hai (engine/riservati.go): lo forzi da amministratore, con motivazione. */
+  /** Passaggio riservato a un ruolo che non hai (engine/reserved.go): lo forzi da amministratore, con motivazione. */
   override?: boolean;
   /** A chi spetta il passaggio riservato: i ruoli con chi li ricopre. */
   roles?: string;
-  /** Bloccato, ma chi guarda amministra e scavalca i controlli d'ufficio con la motivazione (engine/ufficio.go). */
+  /** Bloccato, ma chi guarda amministra e scavalca i controlli d'ufficio con la motivazione (engine/by_admin.go). */
   can_override?: boolean;
 };
 
@@ -580,7 +580,7 @@ export type ConditionCheck = {
   facts?: Record<string, unknown[]>;
 };
 
-/** Che cosa fa una modifica dei campi oltre a scriverli (engine/effetti_modifica.go). */
+/** Che cosa fa una modifica dei campi oltre a scriverli (engine/edit_effects.go). */
 export interface ChangeEffects {
   process_from?: string;
   process_to?: string;
@@ -802,13 +802,13 @@ export type NotificationKind =
   | "access"
   // Sostituti per assenza: nomina e revoca, al sostituto (sostitutiApi.ts).
   | "delegation"
-  // Sedute degli organi: spostata, con un altro luogo o annullata, ai partecipanti (notify/sedute.go).
+  // Sedute degli organi: spostata, con un altro luogo o annullata, ai partecipanti (notify/meetings.go).
   | "meeting"
   // Modifiche sensibili alla configurazione che aspettano una seconda approvazione (quattro occhi).
   | "config_change"
   // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (avvisiOrgApi.ts).
   | "org"
-  // Azioni d'ufficio di chi amministra, a chi avrebbe dovuto agire (engine/ufficio.go).
+  // Azioni d'ufficio di chi amministra, a chi avrebbe dovuto agire (engine/by_admin.go).
   | "by_admin";
 export type Notification = {
   id: string;
@@ -1908,7 +1908,7 @@ export type ReviewType = {
   outcomes: ReviewOutcome[];
   deciders: "team" | "lead";
   owner_roles: string[];
-  /** Cosa scrive la valutazione sull'elemento quando si conclude (internal/modules/reviews/uscite.go). */
+  /** Cosa scrive la valutazione sull'elemento quando si conclude (internal/modules/reviews/exits.go). */
   output_fields: ReviewOutputField[];
   archived: boolean;
   /** La persona può modificare questo tipo (permesso, responsabile dell'area o del team). */
@@ -2022,7 +2022,7 @@ export type ReviewAnswer = {
   source: "manual" | "prefill" | "ai";
   ai?: { proposal: string; edited?: boolean };
 };
-/** Fonte di una proposta dell'AI per una risposta (internal/modules/reviews/ai_proposte.go). */
+/** Fonte di una proposta dell'AI per una risposta (internal/modules/reviews/ai_proposals.go). */
 export type ReviewAISource = {
   kind: "answer" | "similar" | "page" | "fact" | "attachment";
   key?: string;
@@ -2112,7 +2112,7 @@ export type ReviewView = {
       at: string;
     }[];
   } | null;
-  /** Il disaccordo sull'esito, aperto o deciso (internal/modules/reviews/disaccordo.go). */
+  /** Il disaccordo sull'esito, aperto o deciso (internal/modules/reviews/disagreement.go). */
   dispute: {
     at: string;
     by: string | null;
@@ -2143,7 +2143,7 @@ export type ReviewView = {
     read_only_reason?: string;
     /** Chi agisce nello stadio («il team Sicurezza: Giulia Sala»), per chi non può agire. */
     who?: string;
-    /** Chi guarda agisce solo d'ufficio, da amministratore (internal/modules/reviews/ufficio.go). */
+    /** Chi guarda agisce solo d'ufficio, da amministratore (internal/modules/reviews/gate_summary.go). */
     by_admin?: boolean;
     /** Il team che esamina e decide, in parole. */
     team_who?: string;

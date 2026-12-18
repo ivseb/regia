@@ -1,4 +1,4 @@
-// Letture per modulo (internal/platform/rbac/letture.go): rischi, incidenti, fornitori ICT con i contratti e
+// Letture per modulo (internal/platform/rbac/reads.go): rischi, incidenti, fornitori ICT con i contratti e
 // vulnerabilità hanno un permesso di lettura proprio. Il server decide sempre; qui si sceglie che cosa mostrare.
 export type ModuleRead = "risk.read" | "incident.read" | "provider.read" | "vuln.read";
 

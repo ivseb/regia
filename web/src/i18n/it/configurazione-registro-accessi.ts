@@ -16,7 +16,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Persone, accessi e sicurezza. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.member.provision": "Persona creata dal provider di identità",
   "configurazione.audit.action.member.idp_sync": "Persona allineata al provider di identità",
   "configurazione.audit.action.member.expiry": "Accesso di una persona scaduto",

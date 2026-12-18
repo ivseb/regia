@@ -238,7 +238,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 				return nil, invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
 			}
 			// Chi amministra l'organizzazione rivede d'ufficio anche i propri accessi, con la motivazione
-			// (engine/ufficio.go): l'audit lo segna per chi controlla la campagna.
+			// (engine/by_admin.go): l'audit lo segna per chi controlla la campagna.
 			if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "access.self_review", InPlaceOf: "un altro revisore",
 				Reason: note, NeedReason: true, Extra: map[string]any{"campaign": c.ID, "item": it.ID, "decision": in.Decision}}); err != nil {
 				return nil, err

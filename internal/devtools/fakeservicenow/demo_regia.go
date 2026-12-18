@@ -6,7 +6,7 @@ import "time"
 // scripts/dev-demo-data.sh): servizi con il codice delle applicazioni del catalogo demo
 // (PAY, API-CLI, WEB-AR, APP-MOB), incidenti P1-P3 e le change con gli stessi numeri dei
 // rilasci demo, così la certificazione del rilascio mostra stato e approvazione da ServiceNow.
-// Lo usa `regia dev fake-servicenow --regia-demo` (scripts/dev-demo-novita.sh).
+// Lo usa `regia dev fake-servicenow --regia-demo` (scripts/dev-demo-news.sh).
 func DemoRegia(s *Server, now time.Time) {
 	at := func(d time.Duration) string { return now.Add(-d).UTC().Format(Layout) }
 	day := 24 * time.Hour

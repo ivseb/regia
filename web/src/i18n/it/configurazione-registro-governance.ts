@@ -9,7 +9,7 @@ export default {
   "configurazione.audit.action.governance.meeting.decision_correct": "Decisione della seduta corretta",
   "configurazione.audit.action.governance.minutes.rectify": "Decisione rettificata dopo il verbale",
 
-  // Registro di audit: fornitori delegati e affidamenti delle applicazioni (internal/api/fornitori.go).
+  // Registro di audit: fornitori delegati e affidamenti delle applicazioni (internal/api/suppliers.go).
   "configurazione.audit.action.supplier.create": "Fornitore aggiunto",
   "configurazione.audit.action.supplier.update": "Fornitore modificato",
   "configurazione.audit.action.supplier.assign": "Applicazione affidata a un fornitore",
@@ -17,7 +17,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Governance. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.governance.body.create": "Organo di governance creato",
   "configurazione.audit.action.governance.body.update": "Organo di governance modificato",
   "configurazione.audit.action.governance.body.merge": "Due organi di governance riuniti",
@@ -52,7 +52,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Processi. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.process.create": "Processo creato",
   "configurazione.audit.action.process.update": "Processo modificato",
   "configurazione.audit.action.process.draft.save": "Bozza del processo salvata",
@@ -77,7 +77,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Rischi, conformità e continuità. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.risk.create": "Rischio creato",
   "configurazione.audit.action.risk.update": "Rischio modificato",
   "configurazione.audit.action.risk.accepted": "Rischio accettato",

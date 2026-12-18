@@ -11,7 +11,7 @@ export default {
     "Per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già.",
   "errors.validation.coinvolgi.phase_unknown": "La fase «{phase}» non esiste nel processo.",
 
-  // Errori delle letture per modulo (internal/engine/lettura_tipo.go, internal/api/portale_letture.go).
+  // Errori delle letture per modulo (internal/engine/type_reads.go, internal/api/portal_reads.go).
   "errors.element.read_denied.risk":
     "Questo rischio lo vedi solo in breve: per aprirlo serve il permesso «Vedere i rischi». Chiedilo a chi amministra l'organizzazione.",
   "errors.element.read_denied.incident":
@@ -53,7 +53,7 @@ export default {
   "errors.validation.portal.support_text": "Scrivi una riga per dire che hai la stessa esigenza.",
   "errors.validation.portal.too_many_files": "Al massimo {max} allegati per richiesta.",
 
-  // Messaggi di validazione della riassegnazione di un passo di approvazione (internal/engine/approval/riassegna.go).
+  // Messaggi di validazione della riassegnazione di un passo di approvazione (internal/engine/approval/reassign.go).
   "errors.validation.approval.reassign_reason": "Scrivi perché riassegni il passo: resta nella storia della richiesta.",
   "errors.validation.approval.reassign_closed":
     "Il passo è già deciso o la richiesta è chiusa: non si può riassegnare.",
@@ -65,7 +65,7 @@ export default {
   "errors.validation.approval.reassign_excluded":
     "Questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona.",
 
-  // La richiesta ferma dopo l'ingresso in portafoglio (internal/modules/demand/congelata.go).
+  // La richiesta ferma dopo l'ingresso in portafoglio (internal/modules/demand/frozen.go).
   "errors.validation.demand.frozen":
     "La richiesta è in portafoglio: si cambia solo il budget. Per cambiare il perimetro serve una change request del progetto.",
 
@@ -122,7 +122,7 @@ export default {
   "errors.validation.devsecops.join_third_party": "Si riuniscono solo applicazioni di terze parti.",
   "errors.validation.devsecops.join_confidential": "Le applicazioni da riunire devono avere la stessa riservatezza.",
 
-  // Errori delle azioni d'ufficio dell'amministratore (internal/engine/ufficio.go).
+  // Errori delle azioni d'ufficio dell'amministratore (internal/engine/by_admin.go).
   "errors.validation.by_admin_reason":
     "Stai agendo d'ufficio, da amministratore: scrivi perché. Resta nella storia e lo legge chi doveva agire.",
 

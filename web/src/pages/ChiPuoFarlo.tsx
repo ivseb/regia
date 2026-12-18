@@ -1,4 +1,4 @@
-// «Chi può farlo» (internal/api/chi_fa_cosa.go): per chi si trova davanti un'azione che non può fare,
+// «Chi può farlo» (internal/api/who_does_what.go): per chi si trova davanti un'azione che non può fare,
 // al posto di un pulsante che manca o di un elenco vuoto. Dice quale ruolo serve, chi fa l'azione oggi
 // (a chi chiederla) e chi concede il ruolo; se nessuno ce l'ha, lo dice.
 import { useT } from "../i18n/react";

@@ -1,4 +1,4 @@
-// Fornitori delegati (internal/api/fornitori.go, pages/fornitori/): l'amministratore crea un fornitore,
+// Fornitori delegati (internal/api/suppliers.go, pages/fornitori/): l'amministratore crea un fornitore,
 // gli affida un'applicazione e ne invita una persona; la scheda dell'applicazione dice a chi è affidata.
 // La persona del fornitore entra con il secondo fattore (obbligatorio), vede solo l'applicazione affidata
 // e le sue vulnerabilità, ne prende in carico una, e da un indirizzo interno torna al suo portale.

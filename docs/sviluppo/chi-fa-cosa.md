@@ -9,7 +9,7 @@ amministra: [Chi fa cosa](../chi-fa-cosa.md).
 
 ## Registro delle azioni
 
-`internal/platform/rbac/compiti.go`: `Duties` elenca le azioni del lavoro di tutti i giorni, ognuna con il modulo
+`internal/platform/rbac/tasks.go`: `Duties` elenca le azioni del lavoro di tutti i giorni, ognuna con il modulo
 (`internal/api/modules.go`; vuoto = sempre acceso), i permessi (basta uno: `release_manage` vale con `release.manage`
 o con `devsecops.admin`) e il livello:
 
@@ -24,7 +24,7 @@ lavoro quotidiano (configurazione, token delle macchine, amministrazione). Nomi 
 
 ## Chi conta
 
-`internal/api/chi_fa_cosa.go`, `loadDutyHolders`: membri attivi, non fornitori, con un ruolo d'organizzazione
+`internal/api/who_does_what.go`, `loadDutyHolders`: membri attivi, non fornitori, con un ruolo d'organizzazione
 (`space_id is null`) che dà il permesso, di persona o con un gruppo (`member_groups`), più i responsabili di un'area
 intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al login (`rbac.Expand`). Un ruolo con
 `*` non conta: è l'amministratore. Un'azione è **scoperta** (`Gap`) se il modulo è acceso e nessuno la può fare.
@@ -39,7 +39,7 @@ intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al
 - **Inizia da qui**: il passo «Persone» è fatto solo se, oltre a esserci qualcuno, nessuna azione `blocking` dei moduli
   accesi è scoperta (`avvioState.role_gaps`); sotto il passo compare l'incoerenza `ruoli_scoperti`.
 - **Da fare** dell'amministratore: la voce `coverage` («N azioni che nessuno può fare, a parte te»).
-- **Code che andavano solo a chi ha il permesso proprio** (`dafare_sezioni.go`, `todoChecks`): evidenze da validare
+- **Code che andavano solo a chi ha il permesso proprio** (`todo_sections.go`, `todoChecks`): evidenze da validare
   (`grc.admin`) e BIA da approvare (`continuity.approve`). Se nessuno ha il permesso di suo, vanno all'amministratore
   con `fallback` = chiave dell'azione; l'interfaccia dice «Arriva a te perché nessuno può …» con il collegamento per
   assegnare il ruolo. Prima, senza nessuno con il ruolo, non le vedeva nessuno.
@@ -69,5 +69,5 @@ gli accessi e chi li controlla). I conti delle applicazioni restano a chi gestis
 ## Prove
 
 - `go test ./internal/platform/rbac/` (registro);
-- `internal/itest/chi_fa_cosa_test.go` (copertura, ripiego in «Da fare», «chi può», conformità e campagne);
+- `internal/itest/who_does_what_test.go` (copertura, ripiego in «Da fare», «chi può», conformità e campagne);
 - `node --test web/test/i18n.test.ts`.

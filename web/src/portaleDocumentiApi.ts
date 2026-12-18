@@ -1,4 +1,4 @@
-// Documenti da scrivere dal portale (internal/api/portale_documenti.go): chi il piano documentale indica come autore
+// Documenti da scrivere dal portale (internal/api/portal_documents.go): chi il piano documentale indica come autore
 // scrive la sola pagina del suo documento, senza leggere lo spazio dei documenti.
 import { call } from "./api";
 import type { Lock, VersionView } from "./knowledgeApi";

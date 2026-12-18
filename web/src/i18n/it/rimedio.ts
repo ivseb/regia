@@ -16,7 +16,7 @@ export default {
   "rimedio.tabName.dettagli": "i dettagli",
   "rimedio.tabName.approvazioni": "le approvazioni",
   "rimedio.blockedBy": "Per «{step}»:",
-  // Chi non apre la finanza chiede il budget a chi lo prepara (internal/api/dafare_budget.go).
+  // Chi non apre la finanza chiede il budget a chi lo prepara (internal/api/todo_budget.go).
   "rimedio.askBudget": "Chiedi il budget alla finanza",
   "rimedio.askBudget.sent": {
     one: "Chiesto: la finanza ha l'avviso e la voce in «Da fare».",

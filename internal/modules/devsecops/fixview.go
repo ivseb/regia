@@ -411,7 +411,7 @@ func (s *Service) mayDecideFix(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return slices.Contains(led, *f.AppID), err
 }
 
-// mayDecideFixAdmin è mayDecideFix con la regola dell'amministratore (engine/ufficio.go): chi amministra
+// mayDecideFixAdmin è mayDecideFix con la regola dell'amministratore (engine/by_admin.go): chi amministra
 // l'organizzazione firma d'ufficio una correzione che aspetta una firma, anche la seconda dopo la sua.
 func (s *Service) mayDecideFixAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, f FixItem, pol FixPolicy) (ok, byAdmin bool, err error) {
 	if ok, err = s.mayDecideFix(ctx, tx, actor, f, pol); err != nil || ok {

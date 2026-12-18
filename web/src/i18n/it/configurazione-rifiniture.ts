@@ -1,5 +1,5 @@
 // Configurazione → Ambiente di prova: i blocchi per fase nel confronto (rifiniture,
-// Prova.tsx e prova_diff.go).
+// Prova.tsx e sandbox_diff.go).
 import type { Source } from "../types";
 
 export default {

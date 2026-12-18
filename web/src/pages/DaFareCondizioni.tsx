@@ -1,6 +1,6 @@
 // «Da fare» → «Condizioni da soddisfare»: le condizioni poste da chi ha
 // approvato, di cui chi guarda è responsabile, la più urgente prima. La voce apre la richiesta, dove la
-// condizione si segna come soddisfatta (comitati/CondizioniRichiesta.tsx). Dati: /todo (internal/api/dafare_condizioni.go).
+// condizione si segna come soddisfatta (comitati/CondizioniRichiesta.tsx). Dati: /todo (internal/api/todo_conditions.go).
 import { Link } from "@tanstack/react-router";
 import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";

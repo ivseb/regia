@@ -189,7 +189,7 @@ type List struct {
 	// sono lì; quelli della richiesta restano consultabili.
 	Project *ProjectLink `json:"project,omitempty"`
 	// Managers: i PM (o i demand manager) a cui va «Chiedi un aggiornamento»; CanAskUpdate: chi guarda
-	// può chiederlo (chiedi_aggiornamento.go).
+	// può chiederlo (ask_update.go).
 	Managers     []string `json:"managers"`
 	CanAskUpdate bool     `json:"can_ask_update"`
 }
@@ -726,7 +726,7 @@ func (s *Service) Acknowledge(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return nil, engine.ErrForbidden
 	}
-	// Chi amministra l'organizzazione prende visione d'ufficio anche del report che ha scritto lui (engine/ufficio.go).
+	// Chi amministra l'organizzazione prende visione d'ufficio anche del report che ha scritto lui (engine/by_admin.go).
 	if r.AuthorID != nil && *r.AuthorID == actor.MemberID {
 		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "status_report.acknowledge_own", ElementID: r.ElementID,
 			InPlaceOf: "lo sponsor o il PMO", NeedReason: true}); err != nil {

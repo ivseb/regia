@@ -54,19 +54,19 @@ bash "$(dirname "$0")/dev-demo-tempo.sh" "$B"
 bash "$(dirname "$0")/dev-demo-report.sh" "$B"
 bash "$(dirname "$0")/dev-demo-requirements.sh" "$B"
 bash "$(dirname "$0")/dev-demo-devsecops.sh" "$B"
-bash "$(dirname "$0")/dev-demo-politica.sh" "$B"
+bash "$(dirname "$0")/dev-demo-policy.sh" "$B"
 bash "$(dirname "$0")/dev-demo-knowledge.sh" "$B"
 bash "$(dirname "$0")/dev-demo-ea.sh" "$B"
 bash "$(dirname "$0")/dev-demo-risk.sh" "$B"
-bash "$(dirname "$0")/dev-demo-continuita.sh" "$B"
+bash "$(dirname "$0")/dev-demo-continuity.sh" "$B"
 bash "$(dirname "$0")/dev-demo-dora.sh" "$B"
 bash "$(dirname "$0")/dev-demo-grc.sh" "$B"
 bash "$(dirname "$0")/dev-demo-gate.sh" "$B"
-bash "$(dirname "$0")/dev-demo-viste.sh" "$B"
-bash "$(dirname "$0")/dev-demo-vulnerabilita.sh" "$B"
+bash "$(dirname "$0")/dev-demo-views.sh" "$B"
+bash "$(dirname "$0")/dev-demo-vulnerabilities.sh" "$B"
 # Il Portale B2B approvato dal comitato diventa un progetto: dopo gli altri, che lo vogliono in attesa.
-bash "$(dirname "$0")/dev-demo-progetto.sh" "$B"
-bash "$(dirname "$0")/dev-demo-novita.sh" "$B"
+bash "$(dirname "$0")/dev-demo-project.sh" "$B"
+bash "$(dirname "$0")/dev-demo-news.sh" "$B"
 # Gli SLA delle vulnerabilità dipendono dalla criticità delle applicazioni, che novita può aver cambiato dopo
 # l'ultimo calcolo (di norma lo rifà il giro notturno): si risalva la politica com'è per ricalcolare subito
 # le scadenze, così non si spostano da sole alla prima operazione che le ricalcola.
@@ -80,9 +80,9 @@ if [ -n "${DATA:-}" ]; then
   "${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia}" dev chiavi-precedenti --data "$DATA" --slug demo --types work_package,impact \
     || echo "ATTENZIONE: chiavi di prima non simulate" >&2
 fi
-bash "$(dirname "$0")/dev-demo-scenari.sh" "$B"
+bash "$(dirname "$0")/dev-demo-scenarios.sh" "$B"
 # L'organizzazione «regolato» (modello «SDLC regolato», creata da dev-seed.sh): un progetto grande a metà, un correttivo
 # con change standard, una CVE critica con change d'emergenza, una campagna, una prenotazione della Design Authority.
-bash "$(dirname "$0")/dev-demo-regolato.sh" "$B" regolato
+bash "$(dirname "$0")/dev-demo-regulated.sh" "$B" regolato
 rm -rf $T
 echo "Richieste di esempio create."

@@ -9,7 +9,7 @@
 // Non contano: acronimi, numeri, simboli, nomi di classe, i testi dentro t(…), i file di web/src/i18n.
 // Un'eccezione motivata si segna con un commento `i18n-ok: motivo` sulla stessa riga o su quella prima.
 //
-// La soglia sta in scripts/i18n-soglia.json: il numero può solo scendere. Il conteggio per file si
+// La soglia sta in scripts/i18n-threshold.json: il numero può solo scendere. Il conteggio per file si
 // stampa sempre. Alla fine della conversione la soglia è 0.
 //
 //   node scripts/check-i18n.mjs             controlla (esce con errore se il numero sale)
@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(root, "web", "src");
-const thresholdFile = join(root, "scripts", "i18n-soglia.json");
+const thresholdFile = join(root, "scripts", "i18n-threshold.json");
 const VISIBLE_ATTRS = new Set(["aria-label", "title", "placeholder", "alt"]);
 const BRAND = new Set(["Regia"]);
 

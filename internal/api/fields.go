@@ -32,8 +32,8 @@ func (s *Server) fieldsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/types/{key}/fields", inTenant(s.typeFields))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/links", inTenant(s.elementLinks))
 	mux.HandleFunc("GET /api/v1/groups", inTenant(s.listGroups))
-	s.blocchiRoutes(mux)      // blocchi per fase dei campi (blocchi.go)
-	s.collegamentiRoutes(mux) // collegamenti dalla scheda (collegamenti.go)
+	s.blocchiRoutes(mux)      // blocchi per fase dei campi (blocks.go)
+	s.collegamentiRoutes(mux) // collegamenti dalla scheda (item_links.go)
 }
 
 func (s *Server) listFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -132,7 +132,7 @@ func (s *Server) exportFields(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.engineError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="campi.json"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="fields.json"`)
 	w.Header().Set("Content-Type", "application/json")
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")

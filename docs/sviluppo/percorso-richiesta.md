@@ -3,7 +3,7 @@
 ## Percorso della richiesta
 Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si trova una richiesta, chi è coinvolto, che lavoro ne nasce e cosa succede dopo. Specifica: `replica/prossimi-passi.md`. Migrazioni: nessuna.
 
-**Endpoint** (`internal/api/percorso.go`, rotta registrata da `percorsoRoutes` in `server.go`)
+**Endpoint** (`internal/api/request_path.go`, rotta registrata da `percorsoRoutes` in `server.go`)
 - `GET /api/v1/elements/{ref}/percorso`: sola lettura, una transazione con permessi e RLS di chi chiede. Vale per `business_request` e per `impact`; per gli altri tipi risponde 422 (`validation.percorso.of_request`).
 - Risposta: `phases` (fatte, attuale, prossime; le fuori percorso restano marcate `off_path`), `reviews` (aperte e chiuse, con tipo e team), `approvals` in attesa, `impacts` per team, `delivery` (epic e avanzamento delle story, da `work.Service.DeliveryOf`), `next` (passaggi dalla fase attuale con motivi di blocco, valutazioni obbligatorie aperte e approvazioni che si aspettano), `triggers` (regole del processo `enter:<fase>` dei passaggi in avanti), `todo` («Cosa faccio adesso»).
 - Tutto è calcolato dai dati configurati: le fasi e i passaggi vengono dal motore (`Phases`, `Available`), le regole dalla versione di processo in uso dall'elemento (`process_versions.definition`), e una regola con `when` sui fatti della richiesta si valuta con `ElementFacts` (`when_met`); la condizione propria dell'azione, valida per ogni impatto, resta in `action_when`. I tipi di valutazione citati dalle regole prendono il nome da `review_types`.
@@ -19,7 +19,7 @@ Ondata «semplicità»: chi amministra o usa Regia deve vedere subito dove si tr
 
 ## Ritorno alla richiesta
 
-Il progetto può riportare la richiesta al business («non fattibile così») dalla scheda del progetto. Il modulo è `internal/modules/ritorno`; la migrazione 0313 aggiunge `demand_settings` (fase di ritorno), `demand_returns` (ritorni, con decisione, nota e autore) e `project_budget_returns` (restituzioni, sotto `app_finance()`).
+Il progetto può riportare la richiesta al business («non fattibile così») dalla scheda del progetto. Il modulo è `internal/modules/sendback`; la migrazione 0313 aggiunge `demand_settings` (fase di ritorno), `demand_returns` (ritorni, con decisione, nota e autore) e `project_budget_returns` (restituzioni, sotto `app_finance()`).
 
 La fase di ritorno è un'impostazione del demand: senza scelta vale «Da ridecidere» se il processo la ha (starter delle organizzazioni nuove), altrimenti l'azione risponde `validation.ritorno.not_configured`. I passaggi da e verso la fase sono di sistema e tracciati; se il processo non li prevede la risposta è `validation.ritorno.transition_missing`. La fase è fuori percorso: la coerenza progetto-richiesta non la segnala come ritardo.
 

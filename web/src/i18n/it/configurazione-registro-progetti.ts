@@ -12,7 +12,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Finanza. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.finance.settings": "Impostazioni della finanza modificate",
   "configurazione.audit.action.finance.portfolio_sync": "Portafoglio allineato alla finanza",
   "configurazione.audit.action.exchange_rate.set": "Tasso di cambio impostato",

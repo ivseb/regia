@@ -1,6 +1,6 @@
 // Configurazione → Ambiente di prova: un tenant di prova
 // collegato, con una copia della configurazione, in cui si lavora con le pagine normali; «Promuovi»
-// porta nel principale gli oggetti scelti, con «Cosa cambia» per ognuno. Vedi internal/api/prova.go.
+// porta nel principale gli oggetti scelti, con «Cosa cambia» per ognuno. Vedi internal/api/sandbox.go.
 import { useState } from "react";
 import { useEnterTenant } from "../useEnterTenant";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

@@ -25,7 +25,7 @@ import (
 //	every:week:<1-7>       ogni settimana, nel giorno indicato (1 = lunedì)
 //	linked:enter:<fase>    un elemento collegato (il progetto di una richiesta, la richiesta d'origine
 //	                       di un progetto) entra nella fase; al posto del nome, «significato:<chiave>»
-//	                       oppure «categoria:<categoria>» (collegati.go)
+//	                       oppure «categoria:<categoria>» (linked.go)
 //
 // Gli eventi a tempo e periodici li esegue il lavoratore (automation_job.go), una volta per
 // elemento e per occorrenza (rule_runs).

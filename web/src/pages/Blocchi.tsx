@@ -1,4 +1,4 @@
-// Blocchi per fase dei campi (internal/engine/fields_blocchi.go).
+// Blocchi per fase dei campi (internal/engine/fields_blocks.go).
 //
 // Un campo «modificabile fino a» una fase, dopo quella fase è in sola lettura con il lucchetto e il motivo
 // («Stima massima è bloccata perché DEM-12 è in Approvazione: si modifica fino a Prioritizzazione»). Il

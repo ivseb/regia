@@ -1,5 +1,5 @@
 // Configurazione → Campi: il campo calcolato, con la tabella a due entrate e la percentuale
-// (pages/FormulaEditor.tsx, engine/fields_calcolati.go).
+// (pages/FormulaEditor.tsx, engine/fields_computed.go).
 import type { Source } from "../types";
 
 export default {

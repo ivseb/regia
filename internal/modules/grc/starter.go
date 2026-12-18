@@ -59,7 +59,7 @@ func ParsePackage(raw []byte) (*Package, error) {
 }
 
 func starterPackage() (*Package, error) {
-	raw, err := starters.ReadFile("starter/conformita_standard.json")
+	raw, err := starters.ReadFile("starter/compliance_standard.json")
 	if err != nil {
 		return nil, err
 	}

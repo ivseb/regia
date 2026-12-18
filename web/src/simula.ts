@@ -1,7 +1,7 @@
 // Simulare un utente (docs/simula-utente.md): chi amministra entra nei panni di un'altra persona per
 // mostrare che cosa vede e che cosa può fare. Qui stanno l'API e lo stato «finestra aperta», piccoli
 // e caricati subito, così il menu, la barra e Persone e accessi la aprono; la finestra e la barra
-// stanno in pages/SimulaUtente.tsx, caricato solo quando serve. Rispecchia internal/api/simula.go.
+// stanno in pages/SimulaUtente.tsx, caricato solo quando serve. Rispecchia internal/api/impersonate.go.
 import { useSyncExternalStore } from "react";
 import { call, type Me } from "./api";
 
@@ -17,7 +17,7 @@ export type SimulaPerson = {
   email: string;
   member_type: string;
   admin: boolean;
-  /** I profili di «Chi sei per Regia» (internal/api/ruoli.go), dal principale. */
+  /** I profili di «Chi sei per Regia» (internal/api/roles.go), dal principale. */
   profiles: string[];
   roles: SimulaRole[];
   object_roles: SimulaObjectRole[];

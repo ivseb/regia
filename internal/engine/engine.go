@@ -21,7 +21,7 @@ type Actor struct {
 	Permissions []string
 	IP          netip.Addr
 	// Person: l'attore è la persona che ha fatto la richiesta (sessione o token), non un attore che un
-	// modulo si costruisce per i suoi calcoli. Per lei vale la lettura per tipo (lettura_tipo.go).
+	// modulo si costruisce per i suoi calcoli. Per lei vale la lettura per tipo (type_reads.go).
 	Person bool
 }
 
@@ -106,17 +106,17 @@ type Hooks struct {
 	ModuleFacts     map[string][]FactsFunc // per modulo: valgono per i tipi del modulo senza fatti propri (anche creati dopo)
 	AfterTransition []func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error
 	Actions         map[string]actionDef // azioni delle regole registrate dai moduli
-	// Warnings: avvisi dei moduli sui passaggi delle persone (avvisi_passaggio.go).
+	// Warnings: avvisi dei moduli sui passaggi delle persone (transition_notices.go).
 	Warnings []TransitionWarningFunc
-	// GateItems: chi sa dire cosa blocca un cancello e chi deve agire (cancelli_chi.go).
+	// GateItems: chi sa dire cosa blocca un cancello e chi deve agire (gate_approvers.go).
 	GateItems []GateItemsFunc
-	// FieldsChanged: reazioni dei moduli ai campi cambiati (campi_cambiati.go).
+	// FieldsChanged: reazioni dei moduli ai campi cambiati (fields_changed.go).
 	FieldsChanged []FieldsChangedFunc
-	// ApplicationChanged: reazioni alla modifica dei dati dell'applicazione (dati_applicazione.go).
+	// ApplicationChanged: reazioni alla modifica dei dati dell'applicazione (application_data.go).
 	ApplicationChanged []ApplicationChangedFunc
-	// VariantChanged: reazioni dei moduli allo spostamento su un'altra variante di processo (variante.go).
+	// VariantChanged: reazioni dei moduli allo spostamento su un'altra variante di processo (variant.go).
 	VariantChanged []VariantChangedFunc
-	// Linked: come si trovano gli elementi collegati a quelli di un tipo (collegati.go).
+	// Linked: come si trovano gli elementi collegati a quelli di un tipo (linked.go).
 	Linked map[string][]LinkedFunc
 }
 
@@ -165,16 +165,16 @@ type Service struct {
 	// queryFields: campi del linguaggio di query offerti dai moduli (query_fields.go).
 	queryFields []QueryField
 	hooks       Hooks
-	// events: reazioni dei moduli agli eventi di altri moduli (eventi.go).
+	// events: reazioni dei moduli agli eventi di altri moduli (events.go).
 	events map[string][]func(ctx context.Context, tx pgx.Tx, id string) error
 	editor editorRegistry // descrizioni per l'editor dei processi (process_editor.go)
-	// contentLocks: quando il contenuto di un elemento non si cambia più a mano, per tipo (contenuto_fermo.go).
+	// contentLocks: quando il contenuto di un elemento non si cambia più a mano, per tipo (frozen_content.go).
 	contentLocks map[string][]ContentLockFunc
 }
 
 func New() *Service {
 	s := &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}, Linked: map[string][]LinkedFunc{}}}
-	// La variante di processo si sceglie anche dopo la creazione, quando cambia un campo (variante.go).
+	// La variante di processo si sceglie anche dopo la creazione, quando cambia un campo (variant.go).
 	s.OnFieldsChanged(s.variantOnChange)
 	return s
 }

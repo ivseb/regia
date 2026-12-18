@@ -1364,7 +1364,7 @@ function Transitions({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         {v.transitions.map((x) => {
-          // D'ufficio (internal/engine/ufficio.go): un passaggio di un altro ruolo (override) o con controlli non
+          // D'ufficio (internal/engine/by_admin.go): un passaggio di un altro ruolo (override) o con controlli non
           // superati (can_override) lo fa chi amministra, sempre con la motivazione.
           const force = x.blocked.length > 0 && !!x.can_override;
           const ufficio = force || !!x.override;
@@ -1795,7 +1795,7 @@ function Decision({
   // Il punteggio propone un esito: sceglierne un altro è lecito, ma si scrive perché (il server lo pretende).
   const proposedLabel = proposedOutcome ? v.outcomes.find((o) => o.key === proposedOutcome)?.label : undefined;
   const overridden = !!proposedLabel && !!outcome && outcome !== proposedOutcome;
-  // D'ufficio: chi amministra decide al posto del team, con la motivazione (internal/modules/reviews/ufficio.go).
+  // D'ufficio: chi amministra decide al posto del team, con la motivazione (internal/modules/reviews/gate_summary.go).
   const byAdmin = !!v.can.by_admin && !v.can.is_team;
   const hint =
     proposed > 0

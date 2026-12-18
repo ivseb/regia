@@ -100,7 +100,7 @@ type Can struct {
 	TeamWho string `json:"team_who,omitempty"`
 	// ClearRevisit: può togliere il segno «da rivedere» (con una nota).
 	ClearRevisit bool `json:"clear_revisit,omitempty"`
-	// Dispute: può aprire il disaccordo sull'esito. DecideDispute: è il livello sopra che lo decide (disaccordo.go).
+	// Dispute: può aprire il disaccordo sull'esito. DecideDispute: è il livello sopra che lo decide (disagreement.go).
 	Dispute       bool `json:"dispute,omitempty"`
 	DecideDispute bool `json:"decide_dispute,omitempty"`
 }
@@ -172,7 +172,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	// Chi amministra vede anche i passaggi riservati agli altri ruoli («Invia al team», «Prendi in carico»):
-	// li forza d'ufficio con la motivazione (engine/riservati.go).
+	// li forza d'ufficio con la motivazione (engine/reserved.go).
 	if engine.ActsAsAdmin(actor) {
 		held, err := s.eng.Reserved(ctx, tx, actor, el)
 		if err != nil {
@@ -609,7 +609,7 @@ type Inbox struct {
 	Team    []Summary `json:"team"`
 	// Revisit: valutazioni concluse del suo team che usavano un dato del dossier poi cambiato.
 	Revisit []Summary `json:"revisit"`
-	// Dispute: valutazioni con un disaccordo sull'esito che aspetta la sua decisione (disaccordo.go).
+	// Dispute: valutazioni con un disaccordo sull'esito che aspetta la sua decisione (disagreement.go).
 	Dispute []Summary `json:"dispute"`
 	// More: la coda ha altre voci oltre le prime InboxLimit (le più urgenti).
 	More bool `json:"more"`

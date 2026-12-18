@@ -605,7 +605,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   const save = useSaveField(detail);
   const box = useRef<HTMLFormElement>(null);
   // Bloccato dopo la fase (blocchi per fase): in sola lettura, con il motivo e il rimedio.
-  // Chi amministra lo modifica lo stesso, d'ufficio (engine/ufficio.go): resta nella storia.
+  // Chi amministra lo modifica lo stesso, d'ufficio (engine/by_admin.go): resta nella storia.
   const editable = canEdit && !f.archived && (!f.locked || !!f.locked.by_admin);
   const refKey = detail.element.key || detail.element.id;
   const open = () => {

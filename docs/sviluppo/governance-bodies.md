@@ -5,18 +5,18 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 ## Codice
 - Pacchetto `internal/modules/governance` (`New(eng, approvals)`):
   - `bodies.go`: `Body`, `Member`, membri effettivi (diretti più gruppi), quorum, assenze con sostituto, creazione e modifica, `Kinds` (tipi di partenza);
-  - `bodies_riunisci.go`: «Riunisci questi organi» (sposta tutto nel primo e archivia il secondo);
+  - `bodies_gather.go`: «Riunisci questi organi» (sposta tutto nel primo e archivia il secondo);
   - `bodies_usage.go`: «Dove interviene questo organo» (le regole di «Chi approva» che lo nominano);
   - `meetings.go`: sedute, stati, ordine del giorno, presenze, decisioni (`Decide`), verbale;
   - `minutes.go`: bozza del verbale dalle presenze e dalle decisioni;
   - `agenda.go`: ordine del giorno composto (`Compose`, `OnDecision`, `AgendaPoint`, scopi dei punti);
-  - `contesto.go`, `passi_aperti.go`: cosa vede chi decide su un punto, e chi deve decidere se il passo è aperto;
-  - `correzioni.go`: correzione di una decisione registrata per errore, e storia degli spostamenti;
-  - `ratifica.go`: ratifica in seduta di ciò che l'organo ha deciso fuori seduta;
-  - `proposte.go`: proposte al comitato;
-  - `slots.go`, `slots_sposta.go`, `booking.go`: finestre prenotabili, spostamento di una serie, prenotazioni, esito promesso e consegnato;
-  - `avvisi.go`: avviso ai partecipanti di una seduta spostata, annullata o con altro luogo.
-- Rotte (`internal/api/server.go`, `governance_agenda.go`, `governance_proposte.go`, `comitati.go`):
+  - `context.go`, `open_steps.go`: cosa vede chi decide su un punto, e chi deve decidere se il passo è aperto;
+  - `corrections.go`: correzione di una decisione registrata per errore, e storia degli spostamenti;
+  - `ratification.go`: ratifica in seduta di ciò che l'organo ha deciso fuori seduta;
+  - `proposals.go`: proposte al comitato;
+  - `slots.go`, `slots_move.go`, `booking.go`: finestre prenotabili, spostamento di una serie, prenotazioni, esito promesso e consegnato;
+  - `notices.go`: avviso ai partecipanti di una seduta spostata, annullata o con altro luogo.
+- Rotte (`internal/api/server.go`, `governance_agenda.go`, `governance_proposals.go`, `committees.go`):
   - organi: `GET|POST /api/v1/governance/bodies`, `PATCH /bodies/{id}`, `POST /bodies/{id}/merge`, `GET /bodies/{id}/usage`, `GET /bodies/{id}/to-ratify`;
   - sedute: `GET|POST /governance/meetings`, `GET|PATCH /meetings/{id}`, `POST /meetings/{id}/status`, `/items`, `DELETE /items/{element}`, `POST /items/{element}/decision`, `POST /items/{element}/correction`, `PUT /meetings/{id}/attendance`, `PUT /minutes`, `POST /minutes/approve`, `POST /meetings/{id}/compose`;
   - agenda prenotabile: `GET|POST /bodies/{id}/slots`, `GET /governance/slots`, `POST /slots/move`, `POST /meetings/{id}/slot/cancel`, `GET|POST /meetings/{id}/bookings` (e `…/{booking}/cancel`, `/promise`, `/deliver`), `GET /governance/bookings`;
@@ -55,5 +55,5 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 - **Estensioni:** altri moduli si agganciano con `gov.Compose` e `gov.OnDecision(scopo, …)`; il progetto registra la milestone «Esito <organo>» con una funzione iniettata dal livello API.
 
 ## Prove
-- Integrazione: `internal/itest/governance_sedute_test.go`, `organi_sedute_test.go`, `comitati_test.go`, `governance_agenda_test.go`, `governance_sostituto_test.go`, `ratifica_fuori_seduta_test.go`, `proposta_comitato_test.go`, `rifiniture_sedute_test.go`, `ondata1_governo_test.go`, `progetti_governo_test.go`, `avvisi_organizzazione_test.go`.
+- Integrazione: `internal/itest/governance_meetings_test.go`, `bodies_meetings_test.go`, `committees_test.go`, `governance_agenda_test.go`, `governance_substitute_test.go`, `ratification_outside_meeting_test.go`, `committee_proposal_test.go`, `meeting_participants_notice_test.go`, `incident_resolution_catalog_code_test.go`, `projects_governance_test.go`, `organization_notices_test.go`.
 - Browser: `web/e2e/governance/organi-sedute.spec.ts`, `comitati.spec.ts`, `voltaria-comitati.spec.ts`, `web/e2e/delivery/cab.spec.ts`, `cab-indipendente.spec.ts`, `web/e2e/lavoro/agenda.spec.ts`.

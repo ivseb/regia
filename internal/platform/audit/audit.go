@@ -62,7 +62,7 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 		payload = p
 	}
 	if id := Impersonator(ctx); id != "" {
-		// Richiesta fatta da un amministratore che simula la persona (auth/simula.go): l'evento
+		// Richiesta fatta da un amministratore che simula la persona (auth/impersonate.go): l'evento
 		// resta a nome della persona simulata e dice chi c'era davvero (l'id del membro).
 		p := make(map[string]any, len(payload)+1)
 		for k, v := range payload {

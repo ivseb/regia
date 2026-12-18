@@ -43,7 +43,7 @@ type BudgetSettings struct {
 	FreeAllocation         bool   `json:"free_allocation"`
 	WarnDays               int    `json:"warn_days"`
 	// ApprovalMode: «together» = chi approva il budget approva anche la richiesta, una volta sola;
-	// «separate» = due approvazioni distinte (catena.go).
+	// «separate» = due approvazioni distinte (chain.go).
 	ApprovalMode string `json:"approval_mode"`
 }
 

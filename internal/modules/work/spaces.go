@@ -156,7 +156,7 @@ func freeKey(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 		if i > 1 {
 			cand = key + strconv.Itoa(i)
 		}
-		// I prefissi fissi dei tipi (WP, TC, CR...) non sono chiavi di spazio (engine/chiavi.go).
+		// I prefissi fissi dei tipi (WP, TC, CR...) non sono chiavi di spazio (engine/keys.go).
 		used := engine.ReservedSpaceKey(cand)
 		if !used {
 			if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", cand).Scan(&used); err != nil {

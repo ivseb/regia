@@ -45,7 +45,7 @@ type Element struct {
 	DueAt   *time.Time `json:"due_at"`
 	// Tags: etichette dell'elemento, solo nelle liste (la ricerca le aggiunge con AttachTags).
 	Tags []Tag `json:"tags,omitempty"`
-	// Confidential: l'elemento è una richiesta riservata o dipende da una (riservatezza.go).
+	// Confidential: l'elemento è una richiesta riservata o dipende da una (confidentiality.go).
 	Confidential bool `json:"confidential,omitempty"`
 }
 
@@ -96,7 +96,7 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*Element, error) {
 	var row pgx.Row
 	if keyRe.MatchString(strings.ToUpper(ref)) {
-		// Chiave di oggi o alias (una chiave di prima della rinumerazione, chiavi.go).
+		// Chiave di oggi o alias (una chiave di prima della rinumerazione, keys.go).
 		row = tx.QueryRow(ctx, selectElement+` where e.id = element_ref_id($1) and e.deleted_at is null`, ref)
 	} else if uuidRe.MatchString(strings.ToLower(ref)) {
 		// Senza membro (i job di sistema, es. le scadenze delle deroghe) non si vedono bozze.
@@ -151,11 +151,11 @@ func (s *Service) catalogCodeID(ctx context.Context, tx pgx.Tx, code string) str
 // arriverà con element_visibility); il richiedente del portale vede solo gli
 // elementi in cui è segnalatore o stakeholder.
 func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
-	// Riservatezza della singola richiesta (riservatezza.go): vale prima di ogni altro permesso.
+	// Riservatezza della singola richiesta (confidentiality.go): vale prima di ogni altro permesso.
 	if ok, err := s.confVisible(ctx, tx, actor, elementID); err != nil || !ok {
 		return false, err
 	}
-	// Lettura per tipo (lettura_tipo.go): rischi, incidenti e fornitori hanno un permesso proprio.
+	// Lettura per tipo (type_reads.go): rischi, incidenti e fornitori hanno un permesso proprio.
 	if ok, err := s.typeReadOK(ctx, tx, actor, elementID); err != nil || !ok {
 		return false, err
 	}
@@ -214,7 +214,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 		return nil, err
 	}
 	// La chiave la assegna il database (elements.ref); un tipo standard riceve qui il suo prefisso
-	// se non l'ha ancora (chiavi.go).
+	// se non l'ha ancora (keys.go).
 	if err := ensureTypeRefPrefix(ctx, tx, t); err != nil {
 		return nil, err
 	}
@@ -300,7 +300,7 @@ type UpdateInput struct {
 
 // CheckEditable dice se un elemento si può modificare a mano: non se è chiuso (fatto o annullato: prima lo si
 // riapre), per una richiesta di approvazione non finché c'è un'approvazione in attesa (prima la si ritira), e non
-// se il suo modulo ne ha fermato il contenuto (contenuto_fermo.go).
+// se il suo modulo ne ha fermato il contenuto (frozen_content.go).
 // Commenti, allegati, osservatori e ruoli non passano da qui.
 func (s *Service) CheckEditable(ctx context.Context, tx pgx.Tx, el *Element) error {
 	if err := s.checkOpen(ctx, tx, el); err != nil {
@@ -406,7 +406,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 				return nil, err
 			}
 		}
-		// Blocco per fase di chi ha aperto l'elemento (fields_blocchi.go): dopo l'invio lo modifica solo
+		// Blocco per fase di chi ha aperto l'elemento (fields_blocks.go): dopo l'invio lo modifica solo
 		// quando gli torna indietro.
 		if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
 			return nil, err
@@ -441,7 +441,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields); err != nil {
 			return nil, err
 		}
-		// Campi bloccati dopo la fase (fields_blocchi.go): per tutti tranne chi amministra, che li modifica
+		// Campi bloccati dopo la fase (fields_blocks.go): per tutti tranne chi amministra, che li modifica
 		// d'ufficio (LockedByAdmin); le regole del processo invece scrivono.
 		if !byRule {
 			err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))

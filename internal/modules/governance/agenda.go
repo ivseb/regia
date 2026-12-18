@@ -30,7 +30,7 @@ const (
 	PurposeSample     = "campione"
 	PurposeInfo       = "informazione"
 	PurposeRevoke     = "revoca"
-	// PurposeRatify: decisioni prese dall'organo fuori seduta, da ratificare (ratifica.go).
+	// PurposeRatify: decisioni prese dall'organo fuori seduta, da ratificare (ratification.go).
 	PurposeRatify = "ratifica"
 )
 

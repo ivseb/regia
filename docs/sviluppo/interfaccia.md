@@ -47,6 +47,6 @@
   - In cima: «nessuno» se il campo è facoltativo, «io» (persone), recenti per campo (memoria locale `regia.selettore.recenti.<campo>`) e la voce attuale. Scelta multipla a chip (`multiple`).
   - Tastiera: frecce, Home/End, Pagina su/giù, Invio, Esc, Tab, iniziale (senza ricerca), scrivere sul pulsante apre la ricerca. Sotto i 640 px il pannello è a tutto schermo con la ricerca in alto e voci da 44 px.
   - Un `<select>` nativo si ammette solo con un commento `select-nativo: motivo` (vedi `web/test/select-nativi.test.ts`, parte di `pnpm test`). Negli e2e si sceglie con `scegli()` di `web/e2e/fixtures.ts`.
-  - API di ricerca: `q` (testo nel nome), `limit` (massimo 200) e `ids` (restringe a quelle voci) su `GET /members`, `/groups`, `/teams`, `/org-units`, `/architecture/applications`, `/ict/providers`; per gli elementi vale `GET /elements?q=…&limit=…`. Test: `internal/itest/ricerca_selettori_test.go`.
+  - API di ricerca: `q` (testo nel nome), `limit` (massimo 200) e `ids` (restringe a quelle voci) su `GET /members`, `/groups`, `/teams`, `/org-units`, `/architecture/applications`, `/ict/providers`; per gli elementi vale `GET /elements?q=…&limit=…`. Test: `internal/itest/search_selectors_test.go`.
 - **Da fare:** client generato da OpenAPI.
 Per il frontend con ricarica a caldo: `make run` in un terminale e `cd web && pnpm dev` in un altro (proxy di /api verso :8080).

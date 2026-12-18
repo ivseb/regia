@@ -89,7 +89,7 @@ type ReleaseDetail struct {
 	// Plan: il rilascio pianificato (plans.go). Con Plan.Status «planned» la pipeline non l'ha
 	// ancora dichiarato: Release porta i dati del piano e Window non conta.
 	Plan *PlanView `json:"plan"`
-	// Finestra: quando esce, dal change o dal piano; nil se non si sa (rilasci_finestra.go).
+	// Finestra: quando esce, dal change o dal piano; nil se non si sa (release_window.go).
 	Finestra *RelFinestra `json:"finestra"`
 	// CanManage: chi guarda può collegare e togliere gli elementi (release manager).
 	CanManage bool `json:"can_manage"`
@@ -205,7 +205,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return err
 		}
 	}
-	// La finestra: del change se c'è, altrimenti quella scritta sul piano (rilasci_finestra.go).
+	// La finestra: del change se c'è, altrimenti quella scritta sul piano (release_window.go).
 	var numbers, planIDs []string
 	if out.Release.ChangeNumber != nil && *out.Release.ChangeNumber != "" {
 		numbers = append(numbers, *out.Release.ChangeNumber)

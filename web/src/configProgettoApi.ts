@@ -1,4 +1,4 @@
-// «Progetto» in sola lettura e indice dei contenuti della Configurazione (internal/api/config_progetto.go):
+// «Progetto» in sola lettura e indice dei contenuti della Configurazione (internal/api/config_project.go):
 // un solo quadro di come funziona il progetto in questa organizzazione, e l'elenco leggero di ciò che si può
 // cercare dentro le pagine di configurazione (regole, fasi, campi, organi…).
 import { call } from "./api";

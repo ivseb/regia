@@ -1,4 +1,4 @@
-// «Chi fa cosa» (internal/api/chi_fa_cosa.go, internal/platform/rbac/compiti.go): le azioni del lavoro
+// «Chi fa cosa» (internal/api/who_does_what.go, internal/platform/rbac/tasks.go): le azioni del lavoro
 // di tutti i giorni dei moduli accesi, con i ruoli che le permettono e le persone che le fanno; e, per
 // chi si trova davanti un'azione che non può fare, chi la fa e a chi chiedere il ruolo.
 import { useQuery } from "@tanstack/react-query";

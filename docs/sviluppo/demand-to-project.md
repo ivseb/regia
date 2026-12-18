@@ -3,11 +3,11 @@
 Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una funzione, `Apply`, che porta in un'organizzazione il percorso «richiesta → candidata → messa a punto → verifica del budget → portafoglio → progetto → esecuzione». La richiesta diventa un progetto, che parte solo se il costo pianificato sta nel budget approvato. Lo applica chi amministra dall'avvio guidato. Per chi sviluppa: serve a capire quali processi, ruoli, campi e politiche il modello scrive, e cosa fare quando si cambiano. Contesto: [demand.md](demand.md), [progetti.md](progetti.md), [budget-collegamento.md](budget-collegamento.md), [primo-avvio.md](primo-avvio.md).
 
 ## Codice
-- Pacchetto `internal/modules/demandprogetto`:
-  - `demandprogetto.go`: `Apply`, i passi, le trasformazioni dei processi (`RequestDefinition`, `ProjectDefinition`) e il modello di pagina del BR;
+- Pacchetto `internal/modules/demandproject`:
+  - `demandproject.go`: `Apply`, i passi, le trasformazioni dei processi (`RequestDefinition`, `ProjectDefinition`) e il modello di pagina del BR;
   - `tranche.go`: accende il «budget a tranche».
-- Chi lo chiama: `internal/api/avvio_modelli.go` (`runModelAs`, `demandProgettoDeps`), con la chiave del modello `demand_progetto` (`ModelKey`). Il modello accende i moduli `demand`, `work` e `knowledge`.
-- Rotte (`internal/api/avvio.go`, tutte per `tenant.admin`): `GET /api/v1/avvio/modelli`, `GET|POST /avvio/modelli/{key}` (anteprima e applicazione), `GET /avvio/applicato`, `GET /avvio/applicato/processi/{key}` (anteprima del ripristino).
+- Chi lo chiama: `internal/api/setup_models.go` (`runModelAs`, `demandProgettoDeps`), con la chiave del modello `demand_progetto` (`ModelKey`). Il modello accende i moduli `demand`, `work` e `knowledge`.
+- Rotte (`internal/api/setup.go`, tutte per `tenant.admin`): `GET /api/v1/avvio/modelli`, `GET|POST /avvio/modelli/{key}` (anteprima e applicazione), `GET /avvio/applicato`, `GET /avvio/applicato/processi/{key}` (anteprima del ripristino).
 - Il resto del giro vive altrove: la nascita del progetto dalla richiesta in portafoglio e lo sblocco a tranche del budget sono in `internal/modules/projects` (`FactStartedProjects`, `FactOpenProjects`, `EnsureTranches`, `ActionRegisterInPortfolio`); il congelamento della richiesta in `internal/modules/demand` (`EnsureFreeze`, `AskFields`).
 - Web: `web/src/pages/Avvio.tsx`; testi `web/src/i18n/{it,en}/configurazione-avvio.ts` e correlati.
 
@@ -49,5 +49,5 @@ I passi 8 e 9 sono impostazioni: se l'organizzazione non le ha mai scelte si acc
 - **Risposta:** `Result.Items` elenca ciò che è nuovo e ciò che c'era già; è l'anteprima mostrata a chi amministra.
 
 ## Prove
-- Integrazione: `internal/itest/modello_demand_progetto_test.go`, `budget_tranche_test.go`, `richiesta_ferma_test.go`, `avvio_test.go`, `progetti_rettifiche_test.go`.
+- Integrazione: `internal/itest/model_demand_project_test.go`, `budget_tranche_test.go`, `request_stalled_test.go`, `setup_test.go`, `projects_amendments_test.go`.
 - Browser: `web/e2e/progetti/progetto-annullato.spec.ts`, `web/e2e/governance/budget-tranche.spec.ts`, `web/e2e/avvio/primo-avvio.spec.ts`.

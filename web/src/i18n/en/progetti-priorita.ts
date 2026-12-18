@@ -1,5 +1,5 @@
 // The business priority of a project part: the place of the area touched that the part comes from
-// (internal/modules/projects/parte.go).
+// (internal/modules/projects/part.go).
 import type { Source } from "../types";
 
 export default {

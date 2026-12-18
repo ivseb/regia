@@ -11,7 +11,7 @@ Commenti con menzioni, allegati e osservatori di un elemento, con le notifiche c
   - `GET|POST /api/v1/elements/{id}/comments`, `PATCH|DELETE /api/v1/comments/{id}`;
   - `GET|POST /api/v1/elements/{id}/attachments`, `GET /api/v1/attachments/{id}/content`, `DELETE /api/v1/attachments/{id}`;
   - osservatore di sé: `GET|PUT|DELETE /api/v1/elements/{id}/watch`;
-  - osservatori scelti da altri (`work_gestibile.go`): `GET|POST /api/v1/elements/{id}/watchers`, `DELETE /elements/{id}/watchers/{member}`;
+  - osservatori scelti da altri (`work_manageable.go`): `GET|POST /api/v1/elements/{id}/watchers`, `DELETE /elements/{id}/watchers/{member}`;
   - notifiche: `GET /api/v1/notifications`, `/notifications/count`, `POST /notifications/{id}/read`, `/notifications/read-all`.
 - Migrazione: tabelle `comments`, `attachments`, `watchers`, `notifications` in `0001_schema.sql`.
 - Web: `web/src/pages/Collaboration.tsx` (`CommentComposer`, `CommentItem`, `Attachments`, `FollowButton`), usato da `ElementPage.tsx` e da altre pagine; client in `web/src/api.ts` (`comments`, `addComment`, `editComment`, `deleteComment`, `attachments`, caricamento con `XMLHttpRequest` per mostrare l'avanzamento).
@@ -40,5 +40,5 @@ Commenti con menzioni, allegati e osservatori di un elemento, con le notifiche c
 - **Senza cartella utilizzabile** gli allegati sono disattivati (`Files` nullo) e l'avvio lo registra.
 
 ## Prove
-- Integrazione: `internal/itest/collaboration_test.go` (`TestCollaboration`), `grc_entita_notifiche_test.go` per le notifiche.
+- Integrazione: `internal/itest/collaboration_test.go` (`TestCollaboration`), `grc_entities_notifications_test.go` per le notifiche.
 - Browser: gli allegati sono esercitati da `web/e2e/conoscenza/documenti-diagrammi.spec.ts` e `documenti-figure.spec.ts`; non c'è una prova dedicata ai commenti.

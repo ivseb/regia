@@ -182,7 +182,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+it+"/{id}", inTenant(s.deletePlanItem))
 	mux.HandleFunc("PUT "+it+"/{id}/schedule", inTenant(s.schedulePlanItem))
 	mux.HandleFunc("PUT "+it+"/{id}/dependencies", inTenant(s.planItemDeps))
-	// La parte del progetto: chi la segue, stima di costo, quota di budget e consumato (modules/projects/parte.go).
+	// La parte del progetto: chi la segue, stima di costo, quota di budget e consumato (modules/projects/part.go).
 	mux.HandleFunc("GET "+b+"/{ref}/impact-links", inTenant(s.projectTrace))
 	mux.HandleFunc("PUT "+b+"/{ref}/impact-links", inTenant(s.projectTrace))
 	mux.HandleFunc("GET "+b+"/{ref}/parts", inTenant(s.projectParts))
@@ -256,11 +256,11 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/{ref}/items", inTenant(s.createPlanItem))
 	mux.HandleFunc("POST "+b+"/{ref}/phases", inTenant(s.createPhase))
 	mux.HandleFunc("POST "+b+"/{ref}/requests", inTenant(s.attachRequest))
-	// Correzioni di progetti e fornitori: progetti_rettifiche.go.
+	// Correzioni di progetti e fornitori: projects_amendments.go.
 	s.projectFixRoutes(mux)
 	s.projectManageRoutes(mux)
 	s.projectHeldRoutes(mux)
-	s.projectTrancheRoutes(mux) // budget a tranche (progetti_tranche.go)
+	s.projectTrancheRoutes(mux) // budget a tranche (projects_tranche.go)
 	// La richiesta: il suo progetto (o se può diventarlo) e «Crea il progetto».
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/project", inTenant(s.requestProject))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/project", inTenant(s.projectFromRequest))

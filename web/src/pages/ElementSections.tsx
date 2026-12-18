@@ -533,7 +533,7 @@ export function describe(
                         ? h("field.other", { what: hn(`fieldlabel.${field}`) ?? "" })
                         : h("field.custom", { name: fieldNames[field] ?? words(field) })
                       : h("field.unknown");
-    // Campo calcolato forzato con la motivazione, o tornato al calcolo (engine/fields_calcolati.go).
+    // Campo calcolato forzato con la motivazione, o tornato al calcolo (engine/fields_computed.go).
     case "computed_override":
       return t("scheda.calcolato.historyForced", {
         name: fieldNames[field ?? ""] ?? words(field ?? ""),
@@ -542,7 +542,7 @@ export function describe(
       });
     case "computed_revert":
       return t("scheda.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
-    // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variante.go).
+    // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variant.go).
     case "pianodoc":
       return t(`pianodoc.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
     case "process":
@@ -553,7 +553,7 @@ export function describe(
         ? h("processMigration", { version: s(added?.version), state: s(added?.state) })
         : h("processStart", { process: s(added?.process), version: s(added?.version) });
     case "impact":
-      // Le aree toccate messe in ordine di priorità (architecture/impacts_ordine.go).
+      // Le aree toccate messe in ordine di priorità (architecture/impacts_order.go).
       if (field === "reordered")
         return t("richieste.ordine.history", { list: ((added?.order as unknown[]) ?? []).map(s).join(", ") });
       return h("impact", { impact: s(added?.impact), application: s(added?.application) });
@@ -798,7 +798,7 @@ export function describe(
   }
 }
 
-/** Un'azione d'ufficio di chi amministra (engine/ufficio.go): cosa ha fatto, al posto di chi, e perché. */
+/** Un'azione d'ufficio di chi amministra (engine/by_admin.go): cosa ha fatto, al posto di chi, e perché. */
 function byAdminLine(t: ReturnType<typeof useT>, action: string | null, added: Record<string, unknown> | null): string {
   const a = (action ?? "").startsWith("field.locked.") ? "field.locked" : (action ?? "");
   const what = lookup(`ufficio.azione.${a}`) ?? t("ufficio.azione.generic");

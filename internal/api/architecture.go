@@ -243,7 +243,7 @@ func (s *Server) createImpact(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
-// reorderImpacts scrive l'ordine di priorità delle aree toccate della richiesta (architecture/impacts_ordine.go).
+// reorderImpacts scrive l'ordine di priorità delle aree toccate della richiesta (architecture/impacts_order.go).
 func (s *Server) reorderImpacts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IDs []string `json:"ids"`

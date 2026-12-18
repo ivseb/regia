@@ -3,7 +3,7 @@ import type { Source } from "../types";
 export default {
   // Registro di audit: etichette delle azioni, Approvazioni. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.approval.open": "Approvazione aperta",
   "configurazione.audit.action.approval.policy.update": "Politica di approvazione modificata",
   "configurazione.audit.action.approval.together": "Richiesta approvata insieme al budget",
@@ -34,7 +34,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Portale. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.portal.entry.create": "Voce del portale creata",
   "configurazione.audit.action.portal.edit": "Richiesta modificata dal portale",
   "configurazione.audit.action.portal.entry.update": "Voce del portale modificata",
@@ -48,7 +48,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Requisiti. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.requirement.create": "Requisito creato",
   "configurazione.audit.action.requirement.update": "Requisito modificato",
   "configurazione.audit.action.requirement.baseline": "Base di riferimento del requisito fissata",
@@ -78,7 +78,7 @@ export default {
 
   // Registro di audit: etichette delle azioni, Valutazioni e questionari. Una frase breve al participio, per chi non è tecnico.
   // Chi aggiunge un'azione nuova scrive qui (o in un altro configurazione-registro-*.ts) le etichette it ed en:
-  // il test internal/platform/audit/etichette_test.go fallisce se ne manca una.
+  // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "configurazione.audit.action.review.open": "Valutazione aperta",
   "configurazione.audit.action.review.decide": "Valutazione decisa",
   "configurazione.audit.action.review.not_needed": "Valutazione non più necessaria (cambio di variante)",

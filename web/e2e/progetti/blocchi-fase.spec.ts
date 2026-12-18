@@ -1,4 +1,4 @@
-// Blocchi per fase dei campi (internal/engine/fields_blocchi.go, pages/Blocchi.tsx): nel processo di
+// Blocchi per fase dei campi (internal/engine/fields_blocks.go, pages/Blocchi.tsx): nel processo di
 // partenza, dall'Approvazione in poi la stima della richiesta è bloccata per tutti. La scheda la mostra
 // con il lucchetto e il motivo; il pulsante apre «Correggi la fase» già su «Prioritizzazione»; dopo la
 // correzione la stima si cambia di nuovo. La configurazione per tipo sta nella scheda del processo.

@@ -193,7 +193,7 @@ export type Todo = {
   audit: TodoItem[];
   checks: TodoItem[];
   readings: TodoItem[];
-  /** Verifica per compiti (internal/api/dafare_compiti.go). */
+  /** Verifica per compiti (internal/api/todo_tasks.go). */
   risks?: TodoItem[];
   meetings?: TodoItem[];
   audit_watch?: TodoItem[];
@@ -218,7 +218,7 @@ export type Todo = {
 };
 
 /**
- * Voce delle sezioni aggiunte in un secondo tempo (internal/api/dafare_sezioni.go). `kind` dice
+ * Voce delle sezioni aggiunte in un secondo tempo (internal/api/todo_sections.go). `kind` dice
  * di che cosa si tratta e quale azione porta:
  * - richieste: take (presa in carico), approval (approvazione da chiedere), start (esecuzione da avviare),
  *   resubmit (rimandata al richiedente);
@@ -248,7 +248,7 @@ export type TodoItemKind =
   | "bia"
   | "reading"
   | "budget"
-  // Verifica per compiti (internal/api/dafare_compiti.go): progetto nato da impostare, rischi, sedute,
+  // Verifica per compiti (internal/api/todo_tasks.go): progetto nato da impostare, rischi, sedute,
   // richieste dell'auditor seguite in sola lettura.
   | "project_setup"
   | "project_follow"
@@ -266,9 +266,9 @@ export type TodoItemKind =
   | "close_asked"
   | "meeting_proposal"
   | "audit_watch"
-  // «In attesa di altri» (internal/api/dafare_attesa.go): una richiesta di approvazione che ho chiesto io.
+  // «In attesa di altri» (internal/api/todo_waiting.go): una richiesta di approvazione che ho chiesto io.
   | "waiting_approval"
-  // «Chi fa cosa» (internal/api/chi_fa_cosa.go): all'amministratore, azioni che nessuno può fare nei moduli accesi.
+  // «Chi fa cosa» (internal/api/who_does_what.go): all'amministratore, azioni che nessuno può fare nei moduli accesi.
   | "coverage"
   // Scadenze di deroghe, eccezioni, piani e tappe (internal/modules/deadlines).
   | "waiver";
@@ -338,11 +338,11 @@ export const dafareApi = {
     }),
   silenced: () => call<{ items: string[] }>("GET", "/me/silenced"),
   silence: (ref: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/me/silenced/${q(ref)}`),
-  /** «Chi sei per Regia» (internal/api/ruoli.go): i profili dai ruoli che la persona ha davvero. */
+  /** «Chi sei per Regia» (internal/api/roles.go): i profili dai ruoli che la persona ha davvero. */
   profile: () => call<MyProfile>("GET", "/me/profilo"),
   /** SAL e deliverable in attesa del progetto (Panoramica). */
   supplierWaiting: (ref: string) => call<{ items: SupplierWaiting[] }>("GET", `/projects/${q(ref)}/supplier-waiting`),
-  /** Gli epic nati dal work package accettato, con la board (internal/api/dafare_compiti.go). */
+  /** Gli epic nati dal work package accettato, con la board (internal/api/todo_tasks.go). */
   bornEpics: (ref: string) => call<{ items: BornEpic[] }>("GET", `/todo/born-epics/${q(ref)}`),
 };
 

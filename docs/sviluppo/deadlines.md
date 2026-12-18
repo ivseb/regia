@@ -7,15 +7,15 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
   - `classes.go`: `Class`, `ClassInput`, `Case` (i fatti di una richiesta), `Assign`, `ListClasses`, `CreateClass`, `UpdateClass`;
   - `queue.go`: `Item`, `Filter`, `Source`, `Register`, `Kinds`, `List`, `Count`, `CanRenew`, `DueItem`;
   - `sources.go`: le cinque sorgenti proprie (deroghe, eccezioni, piani, tappe, override del gate);
-  - `fatti.go`: `RatificaNegata`.
-- Rotte in `internal/api/deroghe.go`:
+  - `facts.go`: `RatificaNegata`.
+- Rotte in `internal/api/waivers.go`:
   - `GET|POST /api/v1/waiver-classes`, `PATCH /waiver-classes/{id}`;
   - `GET /api/v1/deadlines` (coda);
   - rinnovi e tappe, che stanno nei moduli proprietari: `POST /requirements/exceptions/{ref}/renew`, `POST /devsecops/vuln/exceptions/{id}/renew`, `POST /devsecops/vuln/plan-steps/{id}/done`;
   - `GET /governance/bodies/{id}/to-ratify` (decisioni da ratificare).
 - Migrazione `0335_classi_di_deroga.sql` (`waiver_classes` e i rinnovi contati).
-- Altre sorgenti si registrano da fuori: `internal/modules/grc/scadenze.go` (rinnovo evidenza), `internal/modules/risk/scadenze.go` (riesame e trattamento dei rischi), `internal/modules/sectest/scadenze.go` (test di sicurezza).
-- Web: `web/src/pages/Scadenze.tsx`, `web/src/pages/DerogheClassi.tsx`, client `web/src/derogheApi.ts`. La coda alimenta anche «Da fare» (`internal/api/dafare_sezioni.go`).
+- Altre sorgenti si registrano da fuori: `internal/modules/grc/deadlines.go` (rinnovo evidenza), `internal/modules/risk/deadlines_register.go` (riesame e trattamento dei rischi), `internal/modules/sectest/deadlines.go` (test di sicurezza).
+- Web: `web/src/pages/Scadenze.tsx`, `web/src/pages/DerogheClassi.tsx`, client `web/src/derogheApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo_sections.go`).
 - Testi: `web/src/i18n/{it,en}/deroghe.ts`, `deroghe-piano.ts`, `chi-approva-scadenza.ts`.
 
 ## Modello
@@ -37,5 +37,5 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
 - **Ratifica negata:** `RatificaNegata` dice se un organo ha rifiutato di ratificare una decisione presa fuori seduta, ed è il fatto `ratifica_negata` per i processi.
 
 ## Prove
-- Integrazione: `internal/itest/deroghe_uniformi_test.go`; la coda è toccata anche da `dafare_sezioni_test.go`, `grc_conformita_test.go`, `grc_rischi_test.go`, `test_sicurezza_test.go`, `requirements_test.go`.
+- Integrazione: `internal/itest/waivers_uniform_test.go`; la coda è toccata anche da `todo_sections_test.go`, `grc_compliance_test.go`, `grc_risks_test.go`, `test_security_test.go`, `requirements_test.go`.
 - Browser: `web/e2e/governance/deroghe.spec.ts`, `sposta-uscite.spec.ts`.

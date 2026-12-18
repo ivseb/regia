@@ -54,7 +54,7 @@ func (s *Server) devsecopsOpsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/ops/requests/{id}/status", can(rbac.DevsecopsWrite, func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		s.opsStatus(ops, w, r, p)
 	}))
-	// Portale del fornitore: solo le applicazioni affidate (fornitori.go, supplierExact).
+	// Portale del fornitore: solo le applicazioni affidate (suppliers.go, supplierExact).
 	mux.HandleFunc("GET /api/v1/supplier-portal/ops/availability", h(s.supplierOpsAvailability))
 	mux.HandleFunc("GET /api/v1/supplier-portal/ops/requests", h(s.supplierOpsList))
 	mux.HandleFunc("POST /api/v1/supplier-portal/ops/requests", h(s.supplierOpsRequest))

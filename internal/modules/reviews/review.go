@@ -1075,7 +1075,7 @@ func (s *Service) teamInExam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, nil, engine.ErrForbidden
 	}
 	if r.Stage != StageExam {
-		// Con un disaccordo aperto il livello sopra, per decidere, rivede anche le prescrizioni (disaccordo.go).
+		// Con un disaccordo aperto il livello sopra, per decidere, rivede anche le prescrizioni (disagreement.go).
 		d, err := s.disputeOf(ctx, tx, r)
 		if err != nil {
 			return nil, nil, err
@@ -1273,7 +1273,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err := s.requestActivity(ctx, tx, actor, r, "decided", map[string]any{"outcome": o.Label, "polarity": o.Polarity, "prescriptions": accepted}); err != nil {
 		return nil, err
 	}
-	// Il dato dell'elemento: i campi di uscita e le regole «review:<tipo>» (uscite.go).
+	// Il dato dell'elemento: i campi di uscita e le regole «review:<tipo>» (exits.go).
 	if err := s.writeOutputs(ctx, tx, actor, r, o, suggested); err != nil {
 		return nil, err
 	}

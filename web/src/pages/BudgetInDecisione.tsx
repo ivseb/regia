@@ -1,4 +1,4 @@
-// Le righe del budget per chi lo decide (internal/api/approvazioni_budget.go):
+// Le righe del budget per chi lo decide (internal/api/budget_approvals.go):
 // lo sponsor non ha il permesso della finanza, ma vede le voci della versione in decisione e cosa cambia
 // rispetto alla precedente.
 import { useState } from "react";

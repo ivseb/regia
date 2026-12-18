@@ -1,4 +1,4 @@
-// Il disaccordo sull'esito di una valutazione (internal/modules/reviews/disaccordo.go): chi l'ha chiesta dice che
+// Il disaccordo sull'esito di una valutazione (internal/modules/reviews/disagreement.go): chi l'ha chiesta dice che
 // non è d'accordo, con il perché; la valutazione sale al livello sopra, che conferma l'esito o lo cambia.
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";

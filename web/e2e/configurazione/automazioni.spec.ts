@@ -1,7 +1,7 @@
 // Automazioni (docs/sviluppo/automazioni.md): nell'editor «Quando… allora…» le regole a tempo,
 // periodiche e su cambio di campo si compongono come frasi, con le azioni nuove, l'anteprima dei
 // prossimi 30 giorni e il formato salvato di sempre. Gli effetti (lavoratore, idempotenza, cicli)
-// li prova il test di integrazione internal/itest/automazioni_test.go.
+// li prova il test di integrazione internal/itest/automations_test.go.
 import { test, expect, type Page } from "@playwright/test";
 import { call, login, scegli, uniq } from "../fixtures";
 

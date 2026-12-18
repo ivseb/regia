@@ -123,7 +123,7 @@ func (s *Server) tenantDefault(ctx context.Context, p *auth.Principal) (tenantAp
 }
 
 // appearanceAccount è l'account di cui si legge e si salva l'aspetto: quello di chi è entrato.
-// Chi simula un'altra persona (simula.go) tiene il suo tema e il suo font, e non cambia quelli
+// Chi simula un'altra persona (impersonate.go) tiene il suo tema e il suo font, e non cambia quelli
 // dell'altra, che valgono in tutte le sue organizzazioni.
 func appearanceAccount(p *auth.Principal) string {
 	account, _ := p.Real()

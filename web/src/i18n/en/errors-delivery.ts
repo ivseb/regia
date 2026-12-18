@@ -5,7 +5,7 @@ export default {
   "errors.alm.unit_not_found": "ALM unit not found.",
   "errors.alm.error": "ALM returned an error.",
 
-  // Messages for fields locked by stage (internal/engine/fields_blocchi.go).
+  // Messages for fields locked by stage (internal/engine/fields_blocks.go).
   "errors.validation.field_locked":
     "“{field}” is locked: {key} is in “{phase}” and it can be changed up to “{until}”. To change it, take {key} back to “{until}” with “Correct the stage”.",
   "errors.validation.field_locked_requester":
@@ -54,12 +54,12 @@ export default {
   "errors.validation.devsecops.fix_same_person": "You have already signed: another person's sign-off is needed.",
   "errors.validation.devsecops.fix_not_withdrawable": "The fix is already closed: it cannot be withdrawn.",
 
-  // Errors of the shared release freezes (internal/modules/devsecops/change_finestra.go).
+  // Errors of the shared release freezes (internal/modules/devsecops/change_window.go).
   "errors.validation.devsecops.blackout_dates":
     "A freeze has invalid dates: use YYYY-MM-DD and a start date not after the end date.",
   "errors.validation.devsecops.blackout_envs": "At most 20 environments per freeze.",
 
-  // Errors of the document plan and plan templates (internal/modules/pianodoc, internal/modules/projects/modelli_piano.go).
+  // Errors of the document plan and plan templates (internal/modules/docplan, internal/modules/projects/plan_models.go).
   "errors.validation.pianodoc.format": "The file is not a Regia document plan.",
   "errors.validation.pianodoc.too_many": "Too many documents in the plan.",
   "errors.validation.pianodoc.space": "The documents space does not exist.",

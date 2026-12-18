@@ -1,4 +1,4 @@
-// Configurazione → Persone → Chi fa cosa (internal/api/chi_fa_cosa.go): per ogni modulo acceso le
+// Configurazione → Persone → Chi fa cosa (internal/api/who_does_what.go): per ogni modulo acceso le
 // azioni del lavoro di tutti i giorni, chi le fa oggi e con quale ruolo. Un'azione che nessuno, a parte
 // l'amministratore, può fare è evidenziata, con il ruolo da assegnare lì accanto. Il blocco di un modulo
 // (ModuloCompiti) compare anche quando si accende il modulo (ModulesConfig.tsx).

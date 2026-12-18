@@ -6,7 +6,7 @@ Pagina `/cabina` (ondata 3, proposta 9): graduatoria, budget, capacità dei team
 
 ## Una chiamata sola
 
-`GET /api/v1/portfolio/cabina?unit=&period=&budget_cents=` (`internal/api/cabina.go`) restituisce tutto: la graduatoria di sempre (`ranking`), il plafond dell'esercizio (`plafond`), per ogni richiesta sponsor, unità, rischio di esecuzione e sforzo per team (`rows`), le finestre della roadmap (`windows`), la capacità settimanale dei team e il carico del resto del piano (`weeks`, `teams`, da `planning.PortfolioLoad`) e gli scenari. Nessuna chiamata per riga.
+`GET /api/v1/portfolio/cabina?unit=&period=&budget_cents=` (`internal/api/control_room.go`) restituisce tutto: la graduatoria di sempre (`ranking`), il plafond dell'esercizio (`plafond`), per ogni richiesta sponsor, unità, rischio di esecuzione e sforzo per team (`rows`), le finestre della roadmap (`windows`), la capacità settimanale dei team e il carico del resto del piano (`weeks`, `teams`, da `planning.PortfolioLoad`) e gli scenari. Nessuna chiamata per riga.
 
 La linea di taglio, il budget residuo, i team in sovraccarico e la fine prevista si ricalcolano nel browser (`evalCut`) mentre si sposta la linea: il carico di un team in una settimana è `base + somma degli sforzi delle richieste sopra la linea`, contro la capacità (festività e assenze già tolte dal server).
 

@@ -1,4 +1,4 @@
-// Indicatori configurabili e monitoraggio per eccezione. Server: internal/api/indicatori.go.
+// Indicatori configurabili e monitoraggio per eccezione. Server: internal/api/indicators.go.
 import { call } from "./api";
 import type { AreaSignal, PortfolioProject, Signals } from "./projectsApi";
 

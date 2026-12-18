@@ -2,7 +2,7 @@
 // pianifica il rilascio dalla scheda con il change già scritto e l'applicazione proposta, ne sposta la data sul
 // posto e, senza una pipeline, lo registra a mano con il motivo. Il rilascio resta «dichiarato a mano» nella
 // pagina, nell'elenco e nella certificazione. In staging il gate della demo è in avviso: lascia passare.
-// Le regole (gate rosso, permessi, audit) le prova internal/itest/rilascio_pianificato_avanti_test.go.
+// Le regole (gate rosso, permessi, audit) le prova internal/itest/planned_release_advance_test.go.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 

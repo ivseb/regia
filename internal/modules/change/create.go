@@ -73,7 +73,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 			fields[k] = v
 		}
 	}
-	// Inizio e fine in ordine, come quando la finestra si scrive dalla scheda (piano.go).
+	// Inizio e fine in ordine, come quando la finestra si scrive dalla scheda (plan.go).
 	if a, b := fieldTime(&engine.Element{Fields: fields}, FieldWindowStart, nil), fieldTime(&engine.Element{Fields: fields}, FieldWindowEnd, nil); !a.IsZero() && !b.IsZero() && !b.After(a) {
 		return nil, engine.InvalidCode("validation.change.window_order", FieldWindowEnd, "la fine della finestra deve venire dopo l'inizio")
 	}
@@ -128,12 +128,12 @@ type View struct {
 	CanPlanRelease bool `json:"can_plan_release"`
 	// Applications: le applicazioni toccate dal change («riguarda»), da proporre quando si pianifica il rilascio.
 	Applications []AppRef `json:"applications"`
-	// CanEditPlan: chi guarda può scrivere finestra e strategia di rollback (piano.go); PlanClosed dice perché no
+	// CanEditPlan: chi guarda può scrivere finestra e strategia di rollback (plan.go); PlanClosed dice perché no
 	// se non lo può per la fase («phase») o per il ruolo («role»); PlanWho sono i nomi di chi lo compila.
 	CanEditPlan bool     `json:"can_edit_plan"`
 	PlanBlocked string   `json:"plan_blocked,omitempty"`
 	PlanWho     []string `json:"plan_who"`
-	// CanEditLinks: chi guarda può aggiungere e togliere le applicazioni toccate (gestione.go); CanLinkRequest:
+	// CanEditLinks: chi guarda può aggiungere e togliere le applicazioni toccate (management.go); CanLinkRequest:
 	// può collegare il change a una richiesta (PATCH /devsecops/changes/{numero}).
 	CanEditLinks   bool `json:"can_edit_links"`
 	CanLinkRequest bool `json:"can_link_request"`

@@ -65,7 +65,7 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   await expectStep(page, 4, /L'approvazione/);
   await expect(page).toHaveURL(/scheda=approvazioni/);
 
-  // Il comitato ha approvato DEM-3 (scripts/dev-demo-progetto.sh): il passo apre il progetto, sui
+  // Il comitato ha approvato DEM-3 (scripts/dev-demo-project.sh): il passo apre il progetto, sui
   // work package delle applicazioni impattate.
   await next();
   await expectStep(page, 5, /Il progetto/);

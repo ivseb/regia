@@ -19,7 +19,7 @@ export type StepMode = "all" | "any";
 export type Step = { approvers: Approver[]; mode?: StepMode; independent?: boolean };
 export type Rule = { when: When; steps: Step[] };
 export type Outcomes = { approve: string; reject: string; defer: string };
-/** due_days: giorni lavorativi per decidere, 0 o assente = nessuna scadenza (approval/solleciti.go). */
+/** due_days: giorni lavorativi per decidere, 0 o assente = nessuna scadenza (approval/reminders.go). */
 export type Rules = { outcomes: Outcomes; rules: Rule[]; due_days?: number };
 
 export type Area =

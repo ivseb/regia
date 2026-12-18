@@ -212,7 +212,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		payload["note"] = note
 	}
 	// Le azioni composte («devsecops.vuln_take», «_false_positive»…) hanno l'etichetta del registro e
-	// sono elencate in azioniDinamiche (internal/platform/audit/etichette_test.go).
+	// sono elencate in azioniDinamiche (internal/platform/audit/labels_test.go).
 	return res, auditEvent(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
 }
 

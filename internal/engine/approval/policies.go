@@ -130,7 +130,7 @@ type PolicyDetail struct {
 	Rules Policy `json:"rules"`
 	// Names: "role:<chiave>", "body:<id o tipo>", "member:<id>" → nome da mostrare.
 	Names map[string]string `json:"names"`
-	// Ambiguous: "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9, organi.go): la
+	// Ambiguous: "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9, bodies.go): la
 	// vista chiede di scegliere quello preciso.
 	Ambiguous map[string][]Choice `json:"ambiguous"`
 	// Phases: fasi dei processi del tipo, per gli esiti.

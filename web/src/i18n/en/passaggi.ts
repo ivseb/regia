@@ -1,4 +1,4 @@
-// Confirmation of important stage changes on the item page (web/src/pages/Passaggi.tsx, engine/indietro.go).
+// Confirmation of important stage changes on the item page (web/src/pages/Passaggi.tsx, engine/go_back.go).
 import type { Translation } from "../types";
 import type it from "../it/passaggi";
 

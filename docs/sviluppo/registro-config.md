@@ -10,7 +10,7 @@ In `web/src/auditLabels.ts`: `actionLabel(azione)` cerca la chiave e ripiega sul
 
 ### Il controllo automatico
 
-`internal/platform/audit/etichette_test.go` fallisce se un'azione del codice Go non ha l'etichetta it **ed** en (e se le due lingue hanno chiavi diverse). Lo stesso scanner (`scansione_test.go`, `go/ast`, senza database) serve a `area_test.go`. Trova le azioni:
+`internal/platform/audit/labels_test.go` fallisce se un'azione del codice Go non ha l'etichetta it **ed** en (e se le due lingue hanno chiavi diverse). Lo stesso scanner (`scan_test.go`, `go/ast`, senza database) serve a `area_test.go`. Trova le azioni:
 
 - `audit.Event{Action: "x.y"}`;
 - `Action: action` quando `action` è un parametro di una funzione d'appoggio: allora ogni chiamata con una stringa in quella posizione conta (anche a catena: un helper che gira il parametro a un altro);
@@ -74,7 +74,7 @@ Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`ChiApprova
 ## Test
 
 - `internal/platform/audit`: `TestOgniAzioneHaLEtichetta`, `TestOgniAzioneHaUnArea`, `TestAreaOf`.
-- `internal/itest/registro_config_test.go`: il responsabile di un processo legge le sue modifiche (chi, payload, ordine, limite) e non quelle di un altro (403); 403 per area intera, altra area e chi non configura; filtro per area di `/audit`; 400 per dati sbagliati.
+- `internal/itest/settings_log_test.go`: il responsabile di un processo legge le sue modifiche (chi, payload, ordine, limite) e non quelle di un altro (403); 403 per area intera, altra area e chi non configura; filtro per area di `/audit`; 400 per dati sbagliati.
 - `web/e2e/configurazione/registro-config.spec.ts`: frase nel registro, filtro per area, riquadro nella pagina del processo (con e senza link al registro) e telefono a 375 px.
 
 ## Lacune note

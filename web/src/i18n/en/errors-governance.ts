@@ -78,7 +78,7 @@ export default {
     "Step {step}: the due date cannot be after the plan's target date ({until}).",
   "errors.validation.waivers.plan_not_active": "Steps are marked done when the plan is in force.",
 
-  // Errors of delegated suppliers and their perimeter (internal/api/fornitori.go, migration 0231).
+  // Errors of delegated suppliers and their perimeter (internal/api/suppliers.go, migration 0231).
   "errors.perimeter.outside": "This page is not available to supplier people.",
   "errors.perimeter.not_supplier": "The portal is for supplier people.",
   "errors.validation.supplier_exists": "A supplier with this name already exists.",

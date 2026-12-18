@@ -48,9 +48,9 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 
 ## Cosa non c'è (ancora)
 
-- Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui` → Modelli, `avvio_modelli.go`), e la pagina lo dice.
+- Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui` → Modelli, `setup_models.go`), e la pagina lo dice.
 - Niente eliminazione (né stato «in chiusura» dall'interfaccia) di un'organizzazione.
 
 ## Test
 
-`internal/itest/organizzazioni_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa) e `web/e2e/avvio/lacune-organizzazioni.spec.ts` (anche a 375 px).
+`internal/itest/organizations_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa) e `web/e2e/avvio/lacune-organizzazioni.spec.ts` (anche a 375 px).

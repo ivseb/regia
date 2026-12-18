@@ -34,10 +34,10 @@ func cmdDev(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "fake-servicenow" { // un finto ServiceNow: dev_servicenow.go
 		return cmdDevServiceNow(ctx, args[1:])
 	}
-	if len(args) > 0 && args[0] == "chiavi-precedenti" { // chiavi di prima della numerazione per tipo: dev_chiavi.go
+	if len(args) > 0 && args[0] == "chiavi-precedenti" { // chiavi di prima della numerazione per tipo: dev_keys.go
 		return cmdDevChiaviPrecedenti(ctx, args[1:])
 	}
-	if len(args) > 0 && args[0] == "scenari" { // gli scenari DevSecOps d'esempio: dev_scenari.go
+	if len(args) > 0 && args[0] == "scenari" { // gli scenari DevSecOps d'esempio: dev_scenarios.go
 		return cmdDevScenari(ctx, args[1:])
 	}
 	if len(args) == 0 || args[0] != "fake-github" {

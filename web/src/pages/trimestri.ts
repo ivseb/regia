@@ -1,4 +1,4 @@
-// Trimestri della stima di massima nel tempo di una richiesta (demand/periodo.go): «2027-Q1».
+// Trimestri della stima di massima nel tempo di una richiesta (demand/period.go): «2027-Q1».
 import type { Bound } from "../i18n/core";
 
 type TFn = Bound["t"];
