@@ -1,4 +1,3 @@
-// Package api espone l'API REST /api/v1 e serve il frontend incluso nel binario.
 package api
 
 import (

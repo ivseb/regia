@@ -1,4 +1,3 @@
-// Package discovery keeps pre-demand evidence and proposals outside the operational graph.
 package discovery
 
 import (

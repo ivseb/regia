@@ -188,6 +188,8 @@ jobs:
           no-cache: true
           push: true
           build-args: |
+            VERSION=${{ steps.rilascio.outputs.tag }}
+            COMMIT=${{ github.sha }}
             BASE=${{ env.IMMAGINE }}:${{ steps.rilascio.outputs.revisione }}
           tags: |
             ${{ env.IMMAGINE }}:demo

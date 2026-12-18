@@ -90,12 +90,12 @@ I connettori leggono comunque a intervalli. Il webhook fa arrivare prima i cambi
 
 | Strumento | Indirizzo | Verifica | Guida |
 |---|---|---|---|
-| GitHub | `POST /api/v1/devsecops/github/webhook/{integrazione}` | firma `X-Hub-Signature-256` | [GitHub](devsecops-github.md) |
-| GitLab | `POST /api/v1/devsecops/gitlab/webhook/{integrazione}` | token `X-Gitlab-Token` | [GitLab](devsecops-gitlab.md) |
-| Gitea, Forgejo | `POST /api/v1/devsecops/gitea/webhook/{integrazione}` | firma `X-Gitea-Signature` (o `X-Hub-Signature-256`) | [Gitea](devsecops-gitea.md) |
-| ServiceNow | `POST /api/v1/devsecops/servicenow/webhook/{integrazione}` | firma `X-Regia-Signature` | [ServiceNow](devsecops-servicenow.md) |
+| GitHub | `POST /api/v1/devsecops/github/webhook/{integration}` | firma `X-Hub-Signature-256` | [GitHub](devsecops-github.md) |
+| GitLab | `POST /api/v1/devsecops/gitlab/webhook/{integration}` | token `X-Gitlab-Token` | [GitLab](devsecops-gitlab.md) |
+| Gitea, Forgejo | `POST /api/v1/devsecops/gitea/webhook/{integration}` | firma `X-Gitea-Signature` (o `X-Hub-Signature-256`) | [Gitea](devsecops-gitea.md) |
+| ServiceNow | `POST /api/v1/devsecops/servicenow/webhook/{integration}` | firma `X-Regia-Signature` | [ServiceNow](devsecops-servicenow.md) |
 
-`{integrazione}` è l'identificativo dell'integrazione in Regia. Con una GitHub App creata con un clic l'indirizzo e il segreto li imposta Regia da sola.
+`{integration}` è l'identificativo dell'integrazione in Regia. Con una GitHub App creata con un clic l'indirizzo e il segreto li imposta Regia da sola.
 
 Risposte:
 

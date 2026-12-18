@@ -2,7 +2,7 @@
 
 ## Rischi, fornitori ICT e incidenti (piano, passo 20)
 
-Disegno in [replica/grc.md](../../replica/grc.md), sezione «Rischi, terze parti e incidenti»; migrazione `0029_grc_rischi.sql`; test in `internal/itest/grc_risks_test.go`.
+Migrazione `0029_grc_rischi.sql`; test in `internal/itest/grc_risks_test.go`.
 
 - **Rischi:**
   - registro: `GET /api/v1/risks?q=&fase=aperti|<fase>&livello=<fascia>&trattamento=&categoria=&oltre_soglia=true&titolare=<membro>&collegato=<chiave>` e lo stesso in CSV su `/api/v1/risks.csv`;
@@ -42,9 +42,9 @@ Disegno in [replica/grc.md](../../replica/grc.md), sezione «Rischi, terze parti
 - **Ruoli:** «Risk manager» (`risk.admin`) e «Incident manager» (`incident.manage`); i membri vanno anche nei gruppi «Risk management» e «Incident management», titolari dei ruoli sugli elementi che abilitano i passaggi.
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` crea spazi, tipi, ruoli, gruppi, relazioni, processi e, la prima volta, il pacchetto di configurazione.
 - **Dati di esempio:** `scripts/dev-demo-risk.sh [url]`, richiamato da `dev-demo-data.sh` (fornitori con nomi inventati; entità «Banca Demo S.p.A.», che tiene il registro, e «Demo Pagamenti S.r.l.», con LEI di fantasia ma con le cifre di controllo giuste, collegate ai contratti).
-- **Prove:** `go test ./internal/itest -run 'GRCRischi|GRCEntitaENotifiche'`; e2e `web/e2e/governance/risks-entities-notifications.spec.ts` (anche a 375 px con axe). Persone: `rischi@`, `rischi2@` (Risk manager) e `incidenti@demo.test` (Incident manager).
+- **Prove:** `go test -tags devtools ./internal/itest -run 'GRCRischi|GRCEntitaENotifiche'`; e2e `web/e2e/governance/risks-entities-notifications.spec.ts` (anche a 375 px con axe). Persone: `rischi@`, `rischi2@` (Risk manager) e `incidenti@demo.test` (Incident manager).
 
-## Conformità (piano, passo 20; replica/grc.md)
+## Conformità
 
 - **Migrazione:** `0028_grc_conformita.sql` (cataloghi privati del tenant sotto RLS, `control_requirements`, applicabilità estesa, `ext_evidence` estesa, `grc_requirement_links`).
 - **Modulo:** `internal/modules/grc` (cataloghi, OSCAL/CSV, controlli, applicabilità, evidenze, copertura, pacchetto per l'audit, collegamenti). Rotte in `internal/api/grc.go` sotto `/api/v1/grc/...`: `dashboard`, `library`, `frameworks/{key}` (+ `coverage`, `export`, `draft`, `publish`), `starters/{key}`, `mappings`, `rules`, `scopes/{kind}/{target}`, `controls`, `evidence`, `project-requirements/{ref}/links`, `audit-pack`.
@@ -52,10 +52,10 @@ Disegno in [replica/grc.md](../../replica/grc.md), sezione «Rischi, terze parti
 - **Pagine:** `/compliance` (Governo → Conformità), scheda controllo e scheda evidenza in `/e/{chiave}`.
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` crea tipi, ruoli, processi e il pacchetto di partenza.
 - **Dati di esempio:** `scripts/dev-demo-grc.sh [url]`, richiamato da `dev-demo-data.sh`; `dev-seed.sh` crea `conformita@demo.test` (Compliance officer).
-- **Prova:** `go test ./internal/itest -run GRCConformita`.
+- **Prova:** `go test -tags devtools ./internal/itest -run GRCConformita`.
 
 ## Ondata 2: vista di crisi e dal problema all'azione (migrazione 0056)
-Specifica: `replica/usabilita.md`, proposte 3 e 5. Test: `internal/itest/crisis_view_test.go`, `web/e2e/governance/crisis-view.spec.ts`. Testi nell'area `crisi` del catalogo.
+Test: `internal/itest/crisis_view_test.go`, `web/e2e/governance/crisis-view.spec.ts`. Testi nell'area `crisi` del catalogo.
 - **Vista di crisi** (`/crisis/<chiave>`, `web/src/pages/IncidentCrisis.tsx`): si apre dalla banda dell'incidente («Apri la vista di crisi»). Progettata prima per il telefono: orologio delle notifiche con conto alla rovescia, prossima azione, barra d'azione fissa in basso (da 44 px; su schermo largo diventa una riga sotto l'intestazione) con «Registra» (decisione, comunicazione, aggiornamento, contenimento) e il comando della prossima azione. Sotto: impatto sulle applicazioni, fornitori, decisioni e comunicazioni, bozza della notifica, cronologia unica.
 - **API.** `GET /api/v1/incidents/{ref}/crisis` (chi legge l'incidente) risponde con l'incidente e: `next` (classify, notify, contain, update, resolve, close, postmortem, none; un incidente aperto senza aggiornamenti da 4 ore chiede `update`), `applications` (ultimo rilascio, sospetto se in produzione nelle 24 ore prima della rilevazione; vulnerabilità aperte, oltre lo SLA, critiche; rischi aperti; altri incidenti; documenti collegati; applicazioni che ne dipendono dal grafo), `providers` (causa e fornitori delle applicazioni, con criticità e fine contratto), `timeline` (eventi, rilasci e CVE critiche prima della rilevazione, scadenze future come segnaposto), `decisions`, `communications`, `draft` (campi della notifica dai dati classificati, con `missing` per i campi obbligatori). Il nuovo tipo di evento `decision` si registra con `POST /incidents/{ref}/events` (`incident.manage`). Codice in `internal/modules/risk/crisis.go`.
 - **Bozza della notifica.** I campi sono dati (`draft.fields`: chiave, tipo, valore, mancante, obbligatorio); il testo lo compone l'interfaccia nella lingua della persona e si salva con l'API delle notifiche già esistente (`PUT /regulatory-notifications/{id}/draft`, invio con `…/submit`). Resta il disclaimer sul testo normativo da verificare.

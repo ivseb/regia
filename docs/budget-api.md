@@ -1,6 +1,6 @@
 # API del budget gerarchico
 
-Disegno: [replica/budget.md](../replica/budget.md). Questo file descrive ciò che il backend espone (passi 1-3: organizzazione, stanziamenti, fine periodo e trasferimenti). I tipi TypeScript e le chiamate sono in `web/src/api.ts` (`orgApi`, `budgetApi`).
+Questo file descrive ciò che il backend espone (passi 1-3: organizzazione, stanziamenti, fine periodo e trasferimenti). I tipi TypeScript e le chiamate sono in `web/src/api.ts` (`orgApi`, `budgetApi`).
 
 Convenzioni:
 - Tutti gli importi sono **centesimi** nella valuta base del tenant.

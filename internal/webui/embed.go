@@ -1,4 +1,3 @@
-// Package webui include nel binario il frontend compilato da web/ (vite build).
 package webui
 
 import (

@@ -18,9 +18,9 @@ Il generatore `scripts/gen-i18n.mjs` conserva il catalogo tipizzato originale e 
 Dalla radice del progetto, con le dipendenze di sviluppo e Chrome installati, eseguire
 
 ```sh
-make web build
+make web build-dev
 cd web
-pnpm e2e e2e/setup/bootstrap.spec.ts e2e/access/login.spec.ts e2e/interface/language.spec.ts e2e/interface/themes.spec.ts
+E2E_BIN=bin/regia-dev pnpm e2e e2e/setup/bootstrap.spec.ts e2e/access/login.spec.ts e2e/interface/language.spec.ts e2e/interface/themes.spec.ts
 ```
 
 La build esegue `web/compress.mjs` prima che Go incorpori il frontend. Il server serve le copie gzip di JS e CSS ai client compatibili, conserva gli originali e varia la risposta in base ad `Accept-Encoding`. Gli asset con hash restano in cache per un anno. L'HTML viene riverificato a ogni apertura.

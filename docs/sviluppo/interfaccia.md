@@ -1,7 +1,7 @@
 # Interfaccia
 
 ## Interfaccia
-- **Design:** Atlante, specifica in [replica/design.md](../../replica/design.md); token in `web/src/styles.css`.
+- **Design:** Atlante; token in `web/src/styles.css`.
 - **Temi:** chiaro, scuro o quello del sistema.
 - **Font:** inclusi nel pacchetto (nessuna richiesta a Google Fonts, coerente con la CSP `default-src 'self'`).
 - **Schermate:** accesso, richieste (query, lista con stage-gate, tabella, dettaglio con passaggi, stima, persone, approvazioni e storia), le mie approvazioni, nuova richiesta.
@@ -22,14 +22,14 @@
   - «+ Crea» (barra laterale, `c`, e sul telefono un pulsante fisso in basso a destra) apre un dialogo breve per richiesta, story, task, bug, epic, documento, rischio e incidente; i tipi offerti sono quelli di `createKinds()` (permessi, moduli accesi, il revisore non crea);
   - le azioni sull'elemento stanno in `keyboard.tsx` (`runItemAction`, `assignToMe`, `copyLink`) e si caricano al primo uso; gli avvisi brevi sono una regione `role="status"` del guscio.
 - **Filtro per tipo e colonne delle richieste**: `GET /api/v1/query/fields` aggiunge `types` (i tipi a cui un campo si applica: associazioni dei campi personalizzati e `Types` dei campi dei moduli); il filtro «+ Filtro» mostra in cima «Campi di <tipo>» e nasconde quelli di altri tipi (compaiono cercando per nome). `GET /api/v1/elements?demand=1` aggiunge `demand` (unità, sponsor, stima, scadenza normativa, punteggio, giorni nella fase) per le richieste della pagina; la lista richieste si apre in tabella con le colonne `unit`, `sponsor`, `estimate`, `deadline`, `score`, `stage`, `assignee`.
-- **Vista Tabella delle richieste** (`web/src/pages/RequestsTable.tsx`, `?vista=tabella`):
+- **Vista Tabella delle richieste** (`web/src/pages/Requests.tsx` con `web/src/views/ElementTable.tsx`, `?vista=tabella`):
   - colonne di sistema e campi personalizzati, scelte e riordinate dal menu "Colonne";
   - clic sull'intestazione: ordina e scrive `ordina per:` nella query;
   - larghezza regolabile trascinando il bordo o con le frecce;
   - scelta salvata nel browser per persona (`regia.tabella.richieste.<membro>`);
   - sotto i 768 px restano chiave, titolo e fase.
 - **Board, backlog e sprint, il mio lavoro:** sezione «Work management» qui sotto.
-- **Casa della configurazione** (`web/src/casa/`, area di testi `casa`; replica/usabilita.md, proposte 6 e 7A):
+- **Casa della configurazione** (`web/src/casa/`, area di testi `casa`):
   - **Costruttore unico di condizioni** (`pages/processEditor/ConditionBuilder.tsx`, modello a gruppi in `casa/groups.ts`): righe «dato, operatore, valore» (E) in gruppi alternativi (O), la frase «Solo se…» e «Oggi la condizione è vera per N su M elementi». Il testo del linguaggio resta in «avanzato» («Scrivi come testo»). Usato in processi (applicabilità, gate, passaggi, regole), gate di rilascio, questionari, applicabilità GRC, filtro dei webhook, «Visibile se» dei campi, baseline dei requisiti e criteri degli incidenti. Props: `facts` (o `type`, che li chiede al server), `type` (conteggio sugli elementi del tipo) o `count` (conteggio proprio, per i perimetri GRC). Conversione senza perdite da e verso il testo: `web/test/conditions.test.ts`.
   - API: `GET /api/v1/conditions/facts?type=<tipo>` (dati usabili per un tipo) e `POST /api/v1/conditions/count` (`{condition, type}` → quanti elementi la soddisfano oggi, i primi 5, al massimo 300 valutati).
   - **«Modifica → anteprima → pubblica»** (`casa/Draft.tsx`, differenze in `casa/differences.ts`): `useBozza(saved, chiave)` tiene la bozza (anche nella sessione del browser), `<BozzaBar>` mostra «n modifiche non salvate», «Cosa cambia» (prima → dopo), l'impatto previsto, Pubblica e Scarta. Applicato a priorità e applicabilità dei processi, regole del gate di rilascio e scheda del tipo di elemento.

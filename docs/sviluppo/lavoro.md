@@ -33,8 +33,6 @@
 
 ## Work management e assegnazione ai team (piano, passi 10 e 18)
 
-Disegno e decisioni: [replica/work.md](../../replica/work.md).
-
 - **API degli spazi:** `GET /api/v1/work/spaces` (spazi dei team e team senza spazio, con la chiave proposta), `POST /api/v1/work/spaces` con `{"team_id", "key"}` (`architecture.write` o `tenant.admin`). Un team creato con `POST /api/v1/teams` riceve subito il suo spazio.
 - **API della board:**
   - `GET /api/v1/work/spaces/{chiave}/board?q=&sprint=&swimlane=`: colonne con conteggi e WIP, swimlane, card compatte, persone, epic, priorità, sprint (`sprint` vuoto = quello attivo, `tutti`, o la chiave); gzip se accettato;
@@ -69,7 +67,7 @@ Procedura in Configurazione → Import (solo amministratori); cosa si porta e co
 - Mappatura: `PUT /imports/{id}/mapping`, `GET /imports/{id}/suggest`; profili `GET/POST /import-profiles`, `PUT/DELETE /import-profiles/{id}`, `POST /imports/{id}/profile/{pid}`.
 - `POST /imports/{id}/preview` (prova senza salvare, errori riga per riga), `POST /imports/{id}/start` (202, in background a lotti), `POST /imports/{id}/rollback`. Un solo import `running` per tenant (indice parziale).
 - I dati letti stanno compressi in `import_datasets`; la chiave d'origine in `import_origins` e nel campo «origine»: un secondo import aggiorna invece di duplicare. La storia degli stati non si porta.
-- Test: `go test ./internal/itest -run TestImport -v` (fixture anonime in `internal/itest/testdata/import`; `TestImportVolume` stampa il tempo di 5.000 righe, `REGIA_IMPORT_VOLUME=50000` per il carico pieno).
+- Test: `go test -tags devtools ./internal/itest -run TestImport -v` (fixture anonime in `internal/itest/testdata/import`; `TestImportVolume` stampa il tempo di 5.000 righe, `REGIA_IMPORT_VOLUME=50000` per il carico pieno).
 
 ## Viste salvate, filtri visuali e liste uniformi (piano, passo 16)
 

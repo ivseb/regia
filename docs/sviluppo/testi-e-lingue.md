@@ -1,7 +1,7 @@
 # Testi e lingue
 
 ## Testi e lingue
-Piano e decisioni: [replica/lingua.md](../../replica/lingua.md). Glossario inglese e stile: `web/src/i18n/GLOSSARIO.md`. Niente libreria: catalogo e `t()` sono in `web/src/i18n/`.
+Glossario inglese e stile: `web/src/i18n/GLOSSARIO.md`. Niente libreria: catalogo e `t()` sono in `web/src/i18n/`.
 
 **Dove stanno i testi**
 - `web/src/i18n/it/<area>.ts` è la sorgente, `web/src/i18n/en/<area>.ts` la traduzione. Un file per area, così più persone lavorano senza conflitti. Le aree si registrano da sole: una nuova area è solo la coppia di file `it/<area>.ts` e `en/<area>.ts`, senza toccare indici né elenchi. Lo script `scripts/gen-i18n.mjs` elenca i file di area e scrive i `areas.gen.ts` (in `.gitignore`) che tengono tipizzate le chiavi; parte da solo prima di `pnpm typecheck`, `build`, `dev` e `test` (anche da `make vet`, `make test`, `make web`). Anche `it/work.ts` aggrega in automatico `it/work/*.ts` (stesso schema in `en/`). Il test controlla che ogni file di area abbia il gemello nell'altra lingua. Un'area può stare in più file: `errors-finance.ts` appartiene all'area `errors` (le chiavi iniziano con `errors.`), così chi lavora in parallelo aggiunge un file invece di toccare quello comune.

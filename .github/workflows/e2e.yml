@@ -49,8 +49,8 @@ jobs:
           sudo apt-get install -y postgresql-18 postgresql-18-pgvector
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
-      - name: Binario con il frontend
-        run: make web build
+      - name: Binario di sviluppo con il frontend
+        run: make web build-dev
 
       - name: Browser
         run: cd web && pnpm exec playwright install --with-deps chromium
@@ -59,12 +59,14 @@ jobs:
         if: matrix.shard != 'readability' && matrix.shard != 'volumes'
         run: cd web && pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/4
         env:
+          E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
 
       - name: Volumi sintetici su database temporaneo dedicato
         if: matrix.shard == 'volumes'
         run: cd web && pnpm e2e e2e/volumes.spec.ts --workers=1 --retries=0
         env:
+          E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
           E2E_VOLUME: "1"
 
@@ -72,6 +74,7 @@ jobs:
         if: matrix.shard == 'readability'
         run: cd web && pnpm e2e:readability
         env:
+          E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
 
       - uses: actions/upload-artifact@v4

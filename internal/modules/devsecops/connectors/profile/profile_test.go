@@ -1,3 +1,5 @@
+//go:build devtools
+
 package profile_test
 
 import (

@@ -7,13 +7,13 @@
 # non riesce (ATTENZIONE: …) ed è il più possibile idempotente.
 #
 # Uso: scripts/dev-demo-news.sh [url]  — dopo gli altri script demo (lo richiama dev-demo-data.sh).
-# ServiceNow e ALM: servono il binario di Regia (M, come in dev-seed.sh; predefinito ./bin/regia)
+# ServiceNow e ALM: servono il binario di Regia (M, come in dev-seed.sh; predefinito ./bin/regia-dev)
 # e un Regia avviato con --dev (i finti ascoltano su 127.0.0.1). Senza, quella parte si salta.
 # L'AI finta (fornitore «fake») esiste solo con --dev: altrimenti la parte dell'AI si salta.
 set -euo pipefail
 B=${1:-http://127.0.0.1:8080}
 PW=${REGIA_DEV_PASSWORD:-'prova-locale-2026!'}
-M=${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia}
+M=${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia-dev}
 python3 - "$B" "$PW" "$M" <<'PY'
 import datetime as dt, hashlib, http.cookiejar, json, os, socket, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request
 

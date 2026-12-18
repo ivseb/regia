@@ -49,7 +49,6 @@
 ## Migrazioni
 File SQL in `migrations/`, inclusi nel binario e applicati all'avvio con un advisory lock (più istanze, una sola applicazione).
 Un file applicato non si modifica: il checksum è verificato e l'avvio si blocca. Ogni cambiamento è una nuova migrazione, additiva e retrocompatibile per un rilascio.
-`migrations/0001_schema.sql` nasce da `replica/schema.sql`, che da ora resta come documento di progetto.
 
 **Indici senza blocco (piano, passo 17).** Ogni migrazione gira nella sua transazione. Un file che inizia con la riga di commento `-- regia:no-transaction` gira invece fuori transazione, un'istruzione alla volta: serve per `create index concurrently` sulle tabelle grandi (`elements`, `activities`, `element_values`), che altrimenti bloccherebbero le scritture per tutta la costruzione dell'indice.
 

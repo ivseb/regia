@@ -1,5 +1,5 @@
-// Package itest contiene i test di integrazione: girano su un Postgres incluso
-// avviato in una cartella temporanea. Se i binari di Postgres non ci sono, si saltano.
+//go:build devtools
+
 package itest
 
 import (

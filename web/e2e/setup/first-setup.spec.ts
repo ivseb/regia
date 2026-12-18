@@ -20,7 +20,7 @@ test("dal primo avvio al collaudo con ripresa e codice monouso", async ({ page, 
   await new Promise<void>((ok) => listener.close(() => ok()));
   const data = mkdtempSync("/tmp/regia-avvio-"),
     file = join(data, "keys", "setup.code");
-  const bin = resolve("..", process.env.E2E_BIN || "bin/regia");
+  const bin = resolve("..", process.env.E2E_BIN || "bin/regia-dev");
   const server = spawn(bin, ["serve", "--data", data, "--dev", "--http", "127.0.0.1:" + port], {
     stdio: "ignore",
     env: { ...process.env, REGIA_PG_TEST_NOFSYNC: "1" },

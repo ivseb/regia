@@ -1,6 +1,6 @@
 # Connettore GitHub e GitHub Enterprise Server
 
-Regia legge da GitHub quello che le pipeline producono già (repository, Release con i loro allegati, deploy, esiti dei controlli, pull request dei robot delle dipendenze) e lo collega alle applicazioni del catalogo. **Di norma non scrive su GitHub** e non esegue pipeline. Le eccezioni sono facoltative e da attivare a parte: le pull request di Regia (adozione guidata del §8 e configurazione di Renovate del §9: un branch nuovo, mai il branch principale) e l'avvio nel CI delle azioni consentite, fuori produzione (§9). Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §2 e §4.
+Regia legge da GitHub quello che le pipeline producono già (repository, Release con i loro allegati, deploy, esiti dei controlli, pull request dei robot delle dipendenze) e lo collega alle applicazioni del catalogo. **Di norma non scrive su GitHub** e non esegue pipeline. Le eccezioni sono facoltative e da attivare a parte: le pull request di Regia (adozione guidata del §8 e configurazione di Renovate del §9: un branch nuovo, mai il branch principale) e l'avvio nel CI delle azioni consentite, fuori produzione (§9).
 
 Dove: **Configurazione → GitHub** (pagina `/settings/integrations/github`, schede Integrazioni, Repository, Profili di pipeline, Sincronizzazioni; serve il permesso «Amministrare l'organizzazione»).
 
@@ -253,9 +253,9 @@ Il giro completo legge anche l'elenco dei repository: nuovi, scomparsi, proposte
 ## 7. Provarlo senza GitHub
 
 ```bash
-make build
-./bin/regia dev fake-github --addr 127.0.0.1:8122 --enterprise --key /tmp/finta-app.pem
-./bin/regia serve --dev --http 127.0.0.1:8080        # in un altro terminale
+make build-dev
+./bin/regia-dev dev fake-github --addr 127.0.0.1:8122 --enterprise --key /tmp/finta-app.pem
+./bin/regia-dev serve --dev --http 127.0.0.1:8080        # in un altro terminale
 ```
 
 Il finto GitHub ha un'organizzazione `esempio` con dati inventati: due servizi con Release complete, uno con la Deployments API, un repository GitOps e un repository che non corrisponde a nessuna applicazione. Il comando stampa:
@@ -268,7 +268,7 @@ Con `--dev` la protezione SSRF è spenta, quindi `http://127.0.0.1` è ammesso.
 
 ## 8. Adozione guidata tramite pull request (facoltativa)
 
-Dall'applicazione (scheda **Produzione → Pipeline e politica → Proponi la pipeline**, oppure da **Configurazione → DevSecOps → Politica → Chi la segue**) Regia genera i file per il repository e, se può, apre la pull request. Il disegno è in [replica/devsecops.md](../replica/devsecops.md) §3.4 e §7.
+Dall'applicazione (scheda **Produzione → Pipeline e politica → Proponi la pipeline**, oppure da **Configurazione → DevSecOps → Politica → Chi la segue**) Regia genera i file per il repository e, se può, apre la pull request.
 
 ### La App «azioni» (facoltativa)
 
@@ -338,7 +338,7 @@ Nessun contenuto dei tuoi template è noto a Regia: i riferimenti li scrivi tu, 
 
 Una sola pull request di Regia può essere aperta per repository. Il suo stato si aggiorna da solo: ogni dieci minuti dal job del connettore, subito con il webhook **Pull request** (aggiungi l'evento alla App) e a richiesta da «Aggiorna lo stato». Quando la pull request è unita, gli esiti dei controlli arrivano con la prima esecuzione della pipeline e l'aderenza alla politica si aggiorna.
 
-Provarla senza GitHub: `./bin/regia dev fake-github --enterprise --write` (il finto GitHub con i permessi in scrittura).
+Provarla senza GitHub: `./bin/regia-dev dev fake-github --enterprise --write` (il finto GitHub con i permessi in scrittura).
 
 ## 9. Renovate, aggiornamenti dei robot e azioni consentite
 

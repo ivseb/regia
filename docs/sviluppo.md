@@ -10,9 +10,10 @@ Per orientarsi nel codice parti da [Architettura del codice](architecture.md) e 
 ## Primo avvio
 ```bash
 make web     # compila il frontend dentro internal/webui/dist/app
-make build   # binario in bin/regia
-make seed    # tenant "demo" e "altro" + persone del demand (credenziali in scripts/dev-seed.sh)
-make run     # http://127.0.0.1:8080
+make build-dev   # binario di sviluppo in bin/regia-dev (con il tag devtools: finti connettori, AI finta, comandi dev e bench)
+make seed        # tenant "demo" e "altro" + persone del demand (credenziali in scripts/dev-seed.sh)
+make run         # http://127.0.0.1:8080
+# make build produce invece il binario di produzione in bin/regia, senza gli strumenti di sviluppo
 ```
 Persone di prova nel tenant demo: `admin@`, `richiedente@` (solo portale), `dm@` (demand manager), `sponsor@`, `pmo@`, `lead@`, `arch@`, gli sviluppatori `dev@` e `dev2@` e i valutatori `sicurezza@`, `architetture@`, `dpo@`, `compliance@demo.test`, per rischi e incidenti `rischi@`, `rischi2@`, `incidenti@demo.test`, e per gli altri ruoli operativi `conformita@` (compliance officer), `revisore@` (auditor), `rilasci@` (release manager), `test@` (responsabile dei test), `collaudo@` (tester), `continuita@` (responsabile della continuità), `accessi@` (responsabile degli accessi) e `devsecops@demo.test` (responsabile DevSecOps): ogni azione di «Chi fa cosa» ha almeno una persona.
 Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh http://127.0.0.1:8080` (con il server avviato).

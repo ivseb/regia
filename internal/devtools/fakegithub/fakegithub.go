@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package fakegithub è un finto GitHub (API REST) per i test e per lo sviluppo
 // (regia dev fake-github). Copre solo le chiamate che usa il connettore di Regia:
 // GitHub App (JWT RS256 verificato con la chiave pubblica, token di installazione con

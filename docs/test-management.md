@@ -286,4 +286,4 @@ Leggere il piano richiede solo di leggere gli elementi. In uno spazio riservato 
 
 Con i dati di esempio (`scripts/dev-demo-data.sh`) il modulo è acceso e nello spazio **WEB** ci sono le cartelle «Area riservata» e «API» con alcuni casi, e il ciclo «Regressione area riservata 3.2» assegnato all'amministratore.
 
-Per la migrazione: `regia dev fake-alm` avvia un finto ALM con il Test Plan e lo storico ([guida ALM](devsecops-alm.md#9-provarlo)); crea l'integrazione e poi la migrazione del progetto `QUALITA/Pagamenti` o `QUALITA/Ordini_online`.
+Per la migrazione: `regia dev fake-alm` (binario di sviluppo: `make build-dev`) avvia un finto ALM con il Test Plan e lo storico ([guida ALM](devsecops-alm.md#9-provarlo)); crea l'integrazione e poi la migrazione del progetto `QUALITA/Pagamenti` o `QUALITA/Ordini_online`.

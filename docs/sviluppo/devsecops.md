@@ -2,7 +2,7 @@
 
 ## DevSecOps, fase 1 (piano, passo 21)
 
-Disegno in [replica/devsecops.md](../../replica/devsecops.md) (stato in §7); migrazione `0024_devsecops.sql`; test in `internal/itest/devsecops_test.go`.
+Migrazione `0024_devsecops.sql`; test in `internal/itest/devsecops_test.go`.
 
 - **Contratto neutro:** `internal/modules/devsecops/contract`. Il modulo `devsecops.Service` implementa `contract.Ingestor` e `contract.ServiceIngestor`: lo usano l'API di push e i connettori (`devsecops.Register(eng, requisiti)` in `cmd/regia/serve.go`, passato con `api.Options.Devsecops`).
 - **API di push:** `POST /api/v1/devsecops/services|check-runs|releases|deployments|sboms|vuln-reports` con `"format": "regia.devsecops/v1"`, fino a 32 MB (anche gzip), `202` se cambia qualcosa e `200` se già ricevuto. Permesso `devsecops.write`, ruolo di sistema «Pipeline». Esempi `curl` e step di pipeline in [devsecops-api.md](../devsecops-api.md).
@@ -17,7 +17,7 @@ Disegno in [replica/devsecops.md](../../replica/devsecops.md) (stato in §7); mi
 
 ## DevSecOps, fase 2: vulnerabilità governate (piano, passo 21)
 
-Disegno in [replica/devsecops.md](../../replica/devsecops.md) §3.2 (stato in §7); migrazione `0033_vulnerabilita.sql`; codice in `internal/modules/devsecops` (`vuln*.go`), API in `internal/api/devsecops_vuln.go`, interfaccia in `web/src/pages/Vulnerabilities.tsx` e `VulnerabilityConfig.tsx`; test `internal/itest/devsecops_vuln_test.go`.
+Migrazione `0033_vulnerabilita.sql`; codice in `internal/modules/devsecops` (`vuln*.go`), API in `internal/api/devsecops_vuln.go`, interfaccia in `web/src/pages/Vulnerabilities.tsx` e `VulnerabilityConfig.tsx`; test `internal/itest/devsecops_vuln_test.go`.
 
 - **API** (`/api/v1/devsecops/vuln/...`, lettura con `element.read`, azioni con `element.write` o chi configura il catalogo):
   - `GET dashboard` (filtri `team`, `application`, `severity`, `q`, `mine`), `GET items` (più `stage` = open, un singolo stadio, closed, all; `due` = overdue, soon, nosla; `sort`, `limit`, `offset`), `GET items/{id}` con storia ed eccezioni;
@@ -33,7 +33,7 @@ Disegno in [replica/devsecops.md](../../replica/devsecops.md) §3.2 (stato in §
 
 ## DevSecOps, connettore GitHub e profili di pipeline (piano, passo 21)
 
-Guida per chi configura in [devsecops-github.md](../devsecops-github.md); stato in [replica/devsecops.md](../../replica/devsecops.md) §7; migrazione `0025_connettori.sql`; test in `internal/itest/devsecops_github_test.go` e nei package `internal/modules/devsecops/connectors/...`.
+Guida per chi configura in [devsecops-github.md](../devsecops-github.md); migrazione `0025_connettori.sql`; test in `internal/itest/devsecops_github_test.go` e nei package `internal/modules/devsecops/connectors/...`.
 
 - **Codice:**
   - `connectors/github/ghapi`: client REST con la sola libreria standard (JWT della App, token di installazione, paginazione, limiti di velocità, politica di rete);
@@ -58,11 +58,11 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); stato 
 - **Evidenze GRC:** `gate_evidence_map` («check:<nome>» o «gate» → controllo, validità in giorni, solo produzione). Un rilascio con controlli `block` superati e una decisione superata (non per override) chiamano `grc.RecordAutomatic` (collettori `devsecops.release` e `devsecops.gate`, idempotenti).
 - **Interfaccia:** Configurazione → Gate di rilascio (`web/src/pages/GateConfig.tsx`, anteprima «cosa succederebbe ora» con la bozza non salvata), scheda «Gate di rilascio» dell'applicazione e della richiesta e ultimi esiti in `/devsecops` (`GatePanel.tsx`), API in `web/src/gateApi.ts`.
 - **Dati di esempio:** `scripts/dev-demo-gate.sh [url]`, richiamato da `dev-demo-data.sh`.
-- **Prova:** `go test ./internal/itest -run GateRilascio`.
+- **Prova:** `go test -tags devtools ./internal/itest -run GateRilascio`.
 
 ## DevSecOps, metriche DORA delle quattro chiavi (piano, passo 21, fase 5a)
 
-Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`. Il disegno e le approssimazioni stanno in `replica/devsecops.md` §7.
+Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`.
 
 - **Punti:** in `metric_points` (chiavi `dora.deploy_frequency`, `dora.lead_time_days`, `dora.change_failure_rate`, `dora.mttr_hours`, `dora.level`), con ambito (`tenant`, `team`, `application`, `asset`, `service`), soggetto e periodo (`week`, `month`, `quarter`, di calendario in UTC). La chiave primaria si allarga con `scope`, `subject_id` e `period`.
 - **Ricalcolo:** job `RunDora` ogni ora (periodo in corso e precedente, tutta la finestra una volta al giorno e all'avvio) e `POST /devsecops/dora/recompute` (catalogo o amministratore) per tutta la finestra: 26 settimane, 12 mesi, 8 trimestri.
@@ -71,23 +71,23 @@ Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazion
 - **Fatti** dell'applicazione: `frequenza_rilascio`, `lead_time_giorni`, `change_failure_rate`, `mttr_ore`, sugli ultimi `fact_days` giorni.
 - **Riquadro** `DoraCard` nella scheda «Servizi e rilasci» dell'applicazione, in «Produzione» dell'asset e nel team (Architettura → Team → «Consegna»).
 - **Dati di esempio:** `scripts/dev-demo-dora.sh [url]`, richiamato da `dev-demo-data.sh` (54 rilasci in più su sei settimane, un deploy annullato, un ritorno alla versione precedente, tre incidenti collegati).
-- **Prova:** `go test ./internal/itest -run DevsecopsDora`.
+- **Prova:** `go test -tags devtools ./internal/itest -run DevsecopsDora`.
 
 ## DevSecOps, fase 3: politica della pipeline e adozione guidata (piano, passo 21)
 
-Disegno e stato in [replica/devsecops.md](../../replica/devsecops.md) §3.3, §3.4 e §7; guida alla GitHub App e alle pull request in [devsecops-github.md](../devsecops-github.md) §8. Migrazione `0034_politica_pipeline.sql`.
+Guida alla GitHub App e alle pull request in [devsecops-github.md](../devsecops-github.md) §8. Migrazione `0034_politica_pipeline.sql`.
 
 - **Politica** (`element.read` per leggere, `devsecops.admin` o `tenant.admin` per modificare): `GET|PUT /api/v1/devsecops/policy`, `POST /policy/impact` (anteprima, non salva), `GET /policy/diff?from=&to=`, `GET /policy/versions/{n}`.
 - **Aderenza:** `GET /api/v1/devsecops/adherence` (portafoglio) e `GET /api/v1/devsecops/elements/{chiave}/pipeline` (applicazione o asset, con l'elenco «cosa manca» e le pull request).
 - **Adozione** (stessi permessi della modifica): `GET /applications/{id}/adoption`, `GET /adoption/repositories?q=`, `POST /adoption/preview|download|pull-request`, `POST /applications/{id}/adoption/sync`.
 - **Fatti** dell'applicazione: `aderenza_pipeline`, `controlli_mancanti`, `controlli_mancanti_elenco`.
 - **Pagine:** `/settings/devsecops/policy` (matrice, versioni, adozione e, nella scheda «Chi la segue», l'aderenza), sezione «Pipeline e politica» della scheda Produzione.
-- **Dati di esempio:** `scripts/dev-demo-policy.sh [url]`, richiamato da `dev-demo-data.sh`. Per provare anche le pull request: `./bin/regia dev fake-github --enterprise --write` e `FINTO_GH_URL=http://127.0.0.1:8122 scripts/dev-demo-policy.sh`.
-- **Prova:** `go test ./internal/itest -run PipelinePolicy`; il finto GitHub ha le scritture (`internal/devtools/fakegithub/pulls.go`), provate in `go test ./internal/devtools/...`.
+- **Dati di esempio:** `scripts/dev-demo-policy.sh [url]`, richiamato da `dev-demo-data.sh`. Per provare anche le pull request: `./bin/regia-dev dev fake-github --enterprise --write` e `FINTO_GH_URL=http://127.0.0.1:8122 scripts/dev-demo-policy.sh`.
+- **Prova:** `go test -tags devtools ./internal/itest -run PipelinePolicy`; il finto GitHub ha le scritture (`internal/devtools/fakegithub/pulls.go`), provate in `go test -tags devtools ./internal/devtools/...`.
 
 ## DevSecOps, connettore GitLab (piano, passo 21, fase 5b)
 
-Guida per chi configura in [devsecops-gitlab.md](../devsecops-gitlab.md); stato in [replica/devsecops.md](../../replica/devsecops.md) §7. Nessuna migrazione: usa le tabelle generiche dei connettori (`0025_connettori.sql`) e `integrations` con kind `gitlab`. Test in `internal/itest/devsecops_gitlab_test.go` e nel package `internal/modules/devsecops/connectors/gitlab`.
+Guida per chi configura in [devsecops-gitlab.md](../devsecops-gitlab.md). Nessuna migrazione: usa le tabelle generiche dei connettori (`0025_connettori.sql`) e `integrations` con kind `gitlab`. Test in `internal/itest/devsecops_gitlab_test.go` e nel package `internal/modules/devsecops/connectors/gitlab`.
 
 - **Codice:** `connectors/gitlab` (integrazioni, progetti, sincronizzazione, webhook, anteprima, preset, artefatti) e `connectors/gitlab/glapi` (client REST v4 con la sola libreria standard). Riusa, senza modificarli, `ghapi.Policy` e `ghapi.NewHTTPClient` (SSRF e CA interna), `ghconn.Suggest`, `ghconn.ValidateDefinition` e i tipi di anteprima; i profili sono quelli di tutti i connettori.
 - **Collegamento:** gli oggetti vanno a `contract.Ingestor` passato da `serve.go` (`devsecopsGitLab`). In `api.New` senza `Options.GitLab` il servizio si crea senza job. Il job parte con `glSvc.Run(ctx, time.Minute)`.
@@ -103,7 +103,7 @@ Guida per chi configura in [devsecops-servicenow.md](../devsecops-servicenow.md)
   - Crea `servicenow_incidents` e `servicenow_changes`, con RLS e soli campi minimi. Le tabelle non hanno chiamante, assegnatario, commenti o note.
   - Per i servizi CMDB riusa `connector_repositories`: `external_id` = sys_id, `description` = classe, `cursors` = codice e cursori; `service_name` ha il prefisso `servicenow:` e non si scontra con i repository.
   - Riusa anche `connector_sync_state`, `connector_sync_runs` e `inbound_deliveries`.
-- **Test:** `go test ./internal/itest -run ServiceNow` e i package `connectors/servicenow/...` e `connectors/outbound`.
+- **Test:** `go test -tags devtools ./internal/itest -run ServiceNow` e i package `connectors/servicenow/...` e `connectors/outbound`.
 - **Codice:**
   - `connectors/servicenow/snapi`: client della Table API con la sola libreria standard.
     - Autenticazione Basic oppure OAuth client credentials (`/oauth_token.do`, token in memoria fino a poco prima della scadenza).
@@ -151,7 +151,7 @@ Guida per chi configura in [devsecops-alm.md](../devsecops-alm.md). È il primo 
   - Il test management nativo e l'import dello storico scriveranno nelle stesse tabelle con la loro origine. La certificazione e il gate le leggono senza filtrare l'origine.
   - Per le unità (progetto, cartella o valore del campo) riusa `connector_repositories`: `external_id` `p:`/`f:`/`v:`, `description` = tipo, `service_name` con prefisso `alm:`.
   - I cursori stanno in `connector_sync_state.cursors`, per `dominio/progetto` e collezione.
-- **Test:** `go test ./internal/itest -run Alm` e i package `connectors/alm/...`.
+- **Test:** `go test -tags devtools ./internal/itest -run Alm` e i package `connectors/alm/...`.
 - **Codice:**
   - `connectors/alm/almapi`: client REST con la sola libreria standard.
     - Accesso: `alm-authenticate` (utente, o API key da 15.00), con ripiego su `rest/oauth2/login` per l'API key da 12.60 a 14.x.
@@ -184,7 +184,7 @@ Guida per chi configura in [devsecops-sonar.md](../devsecops-sonar.md). Legge il
   - Crea `code_quality`, con RLS: una riga per progetto associato (`repository_id` → `connector_repositories`), sovrascritta a ogni lettura. Stato del gate (`ok`, `warn`, `error`, `none`), `conditions` in jsonb, metriche (bug, vulnerabilità, hotspot da rivedere, code smell, copertura, duplicazioni, righe), rating A-E, `analysis_at`, `url`, `branch`.
   - L'applicazione non si copia: è quella confermata in `connector_repositories`, così un cambio di associazione vale subito.
   - Per i progetti riusa `connector_repositories`: `external_id` e `full_name` = chiave del progetto, `description` `project`, `service_name` con prefisso `sonar:`, `last_error` per l'errore dell'ultima lettura del progetto.
-- **Test:** `go test ./internal/itest -run Sonar` e i package `connectors/sonar/...`; e2e `web/e2e/devsecops/sonar.spec.ts`.
+- **Test:** `go test -tags devtools ./internal/itest -run Sonar` e i package `connectors/sonar/...`; e2e `web/e2e/devsecops/sonar.spec.ts`.
 - **Codice:**
   - `connectors/sonar/sonarapi`: client con la sola libreria standard.
     - Token come `Authorization: Bearer`; a un 401 riprova una volta come utente di Basic (SonarQube 9.x) e lo ricorda (`Basic()`).

@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package fakegitlab è un finto GitLab (API REST v4) per i test e per lo sviluppo
 // (regia dev fake-gitlab). Copre solo le chiamate che usa il connettore di Regia:
 // token (Bearer o PRIVATE-TOKEN) con scope e scadenza, gruppi e sottogruppi, progetti con

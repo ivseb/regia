@@ -1,0 +1,10 @@
+# Video e immagini delle guide (docs/guide) in Git LFS: pesano molto e cambiano per intero a ogni
+# rigenerazione. Valgono per i file nuovi o modificati: la storia non si riscrive, quelli già nel
+# repository restano com'erano finché qualcuno non li ricarica (vedi CONTRIBUTING.md).
+docs/guide/**/*.mp4  filter=lfs diff=lfs merge=lfs -text
+docs/guide/**/*.webm filter=lfs diff=lfs merge=lfs -text
+docs/guide/**/*.jpg  filter=lfs diff=lfs merge=lfs -text
+docs/guide/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+docs/guide/**/*.png  filter=lfs diff=lfs merge=lfs -text
+docs/guide/**/*.gif  filter=lfs diff=lfs merge=lfs -text
+docs/guide/**/*.webp filter=lfs diff=lfs merge=lfs -text

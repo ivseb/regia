@@ -1,3 +1,5 @@
+//go:build devtools
+
 package bench
 
 // Dati dei moduli per il benchmark esteso (2026-11-24): impatti, valutazioni, requisiti con le

@@ -58,7 +58,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
   if (await listening()) throw new Error(`la porta ${port} è occupata: usa E2E_SONAR_PORT`);
-  const bin = resolve(root, process.env.E2E_BIN || "bin/regia");
+  const bin = resolve(root, process.env.E2E_BIN || "bin/regia-dev");
   fake = spawn(bin, ["dev", "fake-sonar", "--addr", `127.0.0.1:${port}`, "--token", TOKEN], {
     cwd: root,
     stdio: "ignore",

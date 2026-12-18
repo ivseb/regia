@@ -19,7 +19,7 @@
 
 ## Persone e accessi, MFA e webhook (piano, passo 15)
 
-Disegno in `replica/architecture.md` §4; migrazione `0022_admin.sql`; test in `internal/itest/admin_users_test.go`.
+Migrazione `0022_admin.sql`; test in `internal/itest/admin_users_test.go`.
 
 **Chiave applicativa: `<data>/keys/secrets.key`.**
 - 32 byte casuali creati al primo avvio, permessi 0600. Cifra (AES-256-GCM) i segreti TOTP e dei webhook e firma i codici di recupero.

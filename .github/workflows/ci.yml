@@ -138,12 +138,22 @@ jobs:
           /usr/lib/postgresql/18/bin/postgres --version
           /usr/lib/postgresql/18/bin/pg_dump --version
 
-      - name: Vet
-        run: go vet ./...
-      - name: Test (con race detector)
-        run: go test -race -count=1 -timeout 30m ./...
+      - name: Vet (con e senza gli strumenti di sviluppo)
+        run: |
+          go vet ./...
+          go vet -tags devtools ./...
+      - name: Test (con race detector; le prove usano i finti connettori, tag devtools)
+        run: go test -tags devtools -race -count=1 -timeout 30m ./...
       - name: Build
         run: make build
+      - name: Il binario di produzione non contiene gli strumenti di sviluppo
+        run: |
+          if go list -deps ./cmd/regia | grep -E 'regia/internal/(devtools|bench)'; then
+            echo "il binario di produzione importa internal/devtools o internal/bench" >&2
+            exit 1
+          fi
+      - name: Build di sviluppo
+        run: make build-dev
 
       - name: Cache di go-licenses
         uses: actions/cache@v4

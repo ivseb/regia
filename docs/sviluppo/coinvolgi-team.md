@@ -1,6 +1,6 @@
 # Procedura guidata «Coinvolgi un team»
 
-Ondata «semplicità» (specifica: `replica/prossimi-passi.md`). Nessuna area aziendale è cablata: ogni azienda dice quale team coinvolgere, quando e cosa fa. La procedura scrive da sola ciò che altrimenti richiederebbe cinque pagine di configurazione.
+Nessuna area aziendale è cablata: ogni azienda dice quale team coinvolgere, quando e cosa fa. La procedura scrive da sola ciò che altrimenti richiederebbe cinque pagine di configurazione.
 
 **Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/settings/involve` (`web/src/pages/InvolveTeam.tsx`, chiamate in `involveTeamApi.ts`).
 

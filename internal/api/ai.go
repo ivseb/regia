@@ -23,7 +23,6 @@ import (
 	aiopenai "regia/internal/ai/openai"
 	"regia/internal/ai/openaicompat"
 	"regia/internal/ai/tools"
-	"regia/internal/devtools/fakeai"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -38,15 +37,19 @@ import (
 
 // aiKinds sono i tipi di fornitore: Anthropic (anche via AWS Bedrock e
 // Google Vertex per la regione UE), OpenAI, Gemini, Ollama e il compatibile OpenAI; il finto
-// solo in sviluppo (regia serve --dev) e nei test, come i finti connettori.
+// solo in sviluppo (regia serve --dev) e nei test, come i finti connettori, e solo se il binario
+// è compilato con il tag devtools: devAIKind è valorizzata da ai_devtools.go.
 func aiKinds(dev bool) []ai.Kind {
 	kinds := []ai.Kind{aianthropic.Register(), aianthropic.RegisterBedrock(), aianthropic.RegisterVertex(),
 		aiopenai.Register(), gemini.Register(), ollama.Register(), openaicompat.Register()}
-	if dev {
-		kinds = append(kinds, fakeai.Register())
+	if dev && devAIKind != nil {
+		kinds = append(kinds, devAIKind())
 	}
 	return kinds
 }
+
+// devAIKind crea il fornitore AI finto; resta nil nel binario di produzione.
+var devAIKind func() ai.Kind
 
 func (s *Server) aiInit(o Options) {
 	s.ai = o.AI

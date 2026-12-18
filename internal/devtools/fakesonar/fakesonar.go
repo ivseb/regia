@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package fakesonar è un finto SonarQube (Server o Cloud) in memoria, con dati inventati, per
 // provare il connettore DevSecOps senza un server vero (regia dev fake-sonar) e per i test.
 //

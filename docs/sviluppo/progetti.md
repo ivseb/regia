@@ -1,6 +1,6 @@
 # Progetti: piano del PM, modi di consegna, Panoramica, baseline, fornitori, programmi, budget, status report e portafoglio
 
-Passi 1-6 di `replica/progetti.md`. La richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa fa un team. Le due viste si toccano nel work package.
+La richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa fa un team. Le due viste si toccano nel work package.
 
 - Backend: `internal/modules/projects` (modulo `projects`), motore del Gantt in `internal/modules/planning/graph.go`, epic dei work package in `internal/modules/work/epic.go`.
 - API: `internal/api/projects.go`.

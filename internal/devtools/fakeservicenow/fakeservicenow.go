@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package fakeservicenow è un finto ServiceNow in memoria, con dati inventati, per provare
 // il connettore DevSecOps senza un'istanza vera (regia dev fake-servicenow) e per i test.
 //
