@@ -320,9 +320,7 @@ export function InterventiPage({
   const delleApp = (d?.items ?? []).filter((i) => !search.app || i.application_ref === search.app);
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
   const importanti = delleApp.filter((i) => i.important);
-  const items = search.all
-    ? delleApp
-    : importanti.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
+  const items = search.all ? delleApp : importanti.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
   const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
   // Una riga può rappresentare riscontri già contati altrove: resta consultabile anche con distinct=0.
   const stati = STATI.filter(

@@ -219,14 +219,7 @@ export type CycleBrief = {
   project: Ref | null;
   acceptance_status: AcceptanceStatus;
 };
-export const CYCLE_KINDS = [
-  "system",
-  "integration",
-  "acceptance",
-  "regression",
-  "performance",
-  "security",
-] as const;
+export const CYCLE_KINDS = ["system", "integration", "acceptance", "regression", "performance", "security"] as const;
 export type CycleKind = (typeof CYCLE_KINDS)[number];
 export type AcceptanceStatus = "none" | "requested" | "signed" | "rejected";
 export type DefectLimits = { critical?: number; high?: number; medium?: number };

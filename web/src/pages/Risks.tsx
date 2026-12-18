@@ -599,7 +599,11 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           </Select>
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={!!f.over_threshold} onChange={(e) => set("over_threshold", e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={!!f.over_threshold}
+            onChange={(e) => set("over_threshold", e.target.checked)}
+          />
           {tr("governance.risks.oltre_la_soglia")}
         </label>
         <span className="ml-auto flex gap-2">

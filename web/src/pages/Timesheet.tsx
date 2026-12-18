@@ -43,9 +43,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   const person = search.person;
   const key = ["tempo", "ts", week, person ?? ""] as const;
   const ts = useQuery({ queryKey: key, queryFn: () => tempoApi.timesheet(week, person), placeholderData: (p) => p });
-  useDropBadSearch(ts.error, !!person, () =>
-    navigate({ to: "/time", search: { week: search.week }, replace: true }),
-  );
+  useDropBadSearch(ts.error, !!person, () => navigate({ to: "/time", search: { week: search.week }, replace: true }));
   const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 30_000 });
   const [extra, setExtra] = useState<TSSuggestion[]>([]);
   const [error, setError] = useState<unknown>(null);

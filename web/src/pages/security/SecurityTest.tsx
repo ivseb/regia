@@ -65,9 +65,7 @@ export function TestSicurezzaBody({ refKey, embedded = false }: { refKey: string
       {d.can.edit && d.stage !== "cancelled" && <EditForm d={d} onDone={refresh} />}
       {(d.checklist_items.length > 0 || d.stage === "preparing") && <Checklist d={d} onDone={refresh} />}
       <Findings d={d} onDone={refresh} />
-      {d.stage === "concluded" && d.outcome !== "failed" && d.can.verify && (
-        <VerifyBlock d={d} onDone={refresh} />
-      )}
+      {d.stage === "concluded" && d.outcome !== "failed" && d.can.verify && <VerifyBlock d={d} onDone={refresh} />}
       {d.stage === "concluded" && d.verified_requirements > 0 && (
         <p className="m-0 text-muted">{t("security.verified.count", { n: d.verified_requirements })}</p>
       )}

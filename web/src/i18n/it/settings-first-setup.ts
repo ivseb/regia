@@ -82,8 +82,7 @@ export default {
   },
   "settings.avvio.step.code.todo": "Nessun repository collegato ancora.",
   "settings.avvio.step.request.title": "Prima richiesta",
-  "settings.avvio.step.request.text":
-    "Inserisci una richiesta vera per provare il percorso dall'invio alla decisione.",
+  "settings.avvio.step.request.text": "Inserisci una richiesta vera per provare il percorso dall'invio alla decisione.",
   "settings.avvio.step.request.done": {
     one: "{count} richiesta inserita.",
     other: "{count} richieste inserite.",

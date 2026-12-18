@@ -1434,11 +1434,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
               {t("todo.ts.cancel")}
             </button>
             {/* Mentre si scrive il motivo il timesheet resta a portata di mano. */}
-            <Link
-              to="/time"
-              search={{ week: w.week, person: w.member_id }}
-              className="btn btn-quiet no-underline"
-            >
+            <Link to="/time" search={{ week: w.week, person: w.member_id }} className="btn btn-quiet no-underline">
               {t("todo.ts.open")}
             </Link>
           </div>

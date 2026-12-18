@@ -373,11 +373,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
             )}
           </Select>
         </label>
-        <Link
-          to="/delivery/backlog"
-          search={{ space: current }}
-          className="pb-1.5 text-[12.5px] text-accent underline"
-        >
+        <Link to="/delivery/backlog" search={{ space: current }} className="pb-1.5 text-[12.5px] text-accent underline">
           {t("work.board.backlog")}
         </Link>
         {b && (

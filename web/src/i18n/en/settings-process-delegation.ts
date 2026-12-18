@@ -6,7 +6,8 @@ export default {
   "settings.homeSetup.ingresso":
     "The steps to set up the organization, with what is missing and what does not add up. For new and already active organizations.",
   "settings.homeSetup.step.spaces.title": "Workspaces",
-  "settings.homeSetup.step.spaces.text": "The containers for requests, work and documents. Each workspace has an owner.",
+  "settings.homeSetup.step.spaces.text":
+    "The containers for requests, work and documents. Each workspace has an owner.",
   "settings.homeSetup.step.spaces.done": {
     one: "{count} workspace, with its owner.",
     other: "{count} workspaces, each with its owner.",

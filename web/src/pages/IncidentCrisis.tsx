@@ -88,12 +88,7 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
     >
       <header className="flex flex-col gap-2 border-b-2 border-rule px-4 pb-3 pt-4 md:px-7">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Link
-            to="/e/$key"
-            params={{ key: inc.key }}
-            search={{ tab: "dettagli" }}
-            className="font-mono text-[12.5px]"
-          >
+          <Link to="/e/$key" params={{ key: inc.key }} search={{ tab: "dettagli" }} className="font-mono text-[12.5px]">
             {"← "}
             {inc.key}
           </Link>

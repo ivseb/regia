@@ -1879,7 +1879,10 @@ function Rules({
         ];
       });
       setOpen(rules.length);
-      void navigate({ search: ((s: Record<string, unknown>) => ({ ...s, create: undefined })) as never, replace: true });
+      void navigate({
+        search: ((s: Record<string, unknown>) => ({ ...s, create: undefined })) as never,
+        replace: true,
+      });
       setTimeout(() => document.getElementById("editor-rules")?.scrollIntoView({ block: "start" }), 50);
     } else if (search.rule && done.current !== `r:${search.rule}`) {
       const i = rules.findIndex((r) => r.key === search.rule);

@@ -120,10 +120,7 @@ const automazioniRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { outcome?: AutomazioniEsito; process?: string; days?: number } => ({
     outcome: AUTOMAZIONI_ESITI.includes(s.outcome as AutomazioniEsito) ? (s.outcome as AutomazioniEsito) : undefined,
     process: typeof s.process === "string" && s.process ? s.process : undefined,
-    days:
-      s.days !== undefined && s.days !== "" && [0, 1, 7, 90].includes(Number(s.days))
-        ? Number(s.days)
-        : undefined,
+    days: s.days !== undefined && s.days !== "" && [0, 1, 7, 90].includes(Number(s.days)) ? Number(s.days) : undefined,
   }),
   component: function AutomazioniRoute() {
     return <AutomazioniPage search={automazioniRoute.useSearch()} />;
@@ -478,8 +475,7 @@ const doraRoute = createRoute({
     period: DORA_PERIODS.includes(s.period as string) ? (s.period as "week" | "month" | "quarter") : undefined,
     scope: DORA_SCOPES.includes(s.scope as string) ? (s.scope as "tenant") : undefined,
     subject: typeof s.subject === "string" && s.subject ? s.subject : undefined,
-    compare:
-      DORA_SCOPES.includes(s.compare as string) && s.compare !== "tenant" ? (s.compare as "team") : undefined,
+    compare: DORA_SCOPES.includes(s.compare as string) && s.compare !== "tenant" ? (s.compare as "team") : undefined,
   }),
   component: function DoraRoute() {
     const search = doraRoute.useSearch();
@@ -1787,7 +1783,14 @@ export const githubRoute = createRoute({
     const { tab, sel, integration: integrazione, app, reason: motivo, kind: tipo } = githubRoute.useSearch();
     // Al ritorno da GitHub si apre il pannello dell'integrazione appena collegata.
     const open = sel ?? (app && tab === undefined ? integrazione : undefined);
-    return <GitHubPage tab={tab ?? "integrazioni"} sel={open} integration={integrazione} ret={{ app, reason: motivo, kind: tipo }} />;
+    return (
+      <GitHubPage
+        tab={tab ?? "integrazioni"}
+        sel={open}
+        integration={integrazione}
+        ret={{ app, reason: motivo, kind: tipo }}
+      />
+    );
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
