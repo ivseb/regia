@@ -133,3 +133,31 @@ func RecordCatalogVerified(ctx context.Context, tx pgx.Tx, catalogKey, memberID 
 			on conflict (tenant_id, kind, key) do update set unverified = false, verified_by = excluded.verified_by, verified_at = now()`, catalogKey, memberID)
 	return err
 }
+
+// AppliedModelKeysByDate elenca le chiavi dei modelli applicati in ordine di applicazione.
+func AppliedModelKeysByDate(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	rows, err := tx.Query(ctx, `select key from setup_applied_models where kind = 'model' order by applied_at`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// BodyModels dà, per chiave dell'organo, il modello che l'ha portato.
+func BodyModels(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+	rows, err := tx.Query(ctx, `select key, model from setup_applied_models where kind = 'body'`)
+	if err != nil {
+		return nil, err
+	}
+	byKey := map[string]string{}
+	for rows.Next() {
+		var k, m string
+		if err := rows.Scan(&k, &m); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		byKey[k] = m
+	}
+	rows.Close()
+	return byKey, rows.Err()
+}
