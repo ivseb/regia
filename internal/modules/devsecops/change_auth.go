@@ -17,9 +17,9 @@ import (
 
 // Vie dell'autorizzazione di un change.
 const (
-	ChangeViaStandard     = "standard"      // modello standard approvato dal CAB
-	ChangeViaResponsabile = "owner"  // responsabile dell'applicazione
-	ChangeViaCAB          = "cab"           // CAB in seduta
+	ChangeViaStandard     = "standard"       // modello standard approvato dal CAB
+	ChangeViaResponsabile = "owner"          // responsabile dell'applicazione
+	ChangeViaCAB          = "cab"            // CAB in seduta
 	ChangeViaCABRistretto = "restricted_cab" // CAB ristretto, per le emergenze
 	ChangeViaEsterno      = "external"       // sistema esterno (connettore ITSM)
 )
