@@ -1,4 +1,4 @@
-// «Chi approva»: «devono firmare tutti» / «ne basta uno», gruppi e passi senza nessuno. Valutazione di usabilità, 10/12/2026.
+// «Chi approva»: «devono firmare tutti» / «ne basta uno», gruppi e passi senza nessuno.
 import type { Source } from "../types";
 
 export default {

@@ -24,7 +24,7 @@ import (
 )
 
 // Progetti nel modello regolato: valutazioni aperte, campo calcolato, documenti richiesti, parere di
-// conformità (N5) una volta sola per progetto e solo con la funzione critica.
+// conformità una volta sola per progetto e solo con la funzione critica.
 func TestSdlcRegolatoProgetti(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -76,7 +76,7 @@ func TestSdlcRegolatoProgetti(t *testing.T) {
 			t.Errorf("progetto grande: manca la valutazione %s (aperte: %v)", want, got)
 		}
 	}
-	// N5: il parere di conformità è uno solo, anche se il campo si cambia di nuovo.
+	// Il parere di conformità è uno solo, anche se il campo si cambia di nuovo.
 	setFields(big, map[string]any{"funzione_critica_progetto": false})
 	setFields(big, map[string]any{"funzione_critica_progetto": true})
 	n := 0
@@ -142,7 +142,7 @@ func TestSdlcRegolatoProgetti(t *testing.T) {
 		t.Errorf("correttivo: i requisiti di business non servono: %v", have)
 	}
 
-	// --- N2: il responsabile dei requisiti del catalogo segue il referente del team della voce ------
+	// --- il responsabile dei requisiti del catalogo segue il referente del team della voce ------
 	sec, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "sec@" + slug + ".test", Name: "sec", Password: testPassword, Roles: []string{"viewer"}})
 	if err != nil {
 		t.Fatal(err)

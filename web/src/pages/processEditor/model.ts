@@ -1,4 +1,4 @@
-// Modello dell'editor visuale dei processi (sdlc.md §10): funzioni pure, senza React,
+// Modello dell'editor visuale dei processi: funzioni pure, senza React,
 // provate con `pnpm test` (node:test). Qui stanno il linguaggio di condizioni lato
 // client, le modifiche alla definizione, le differenze leggibili e la disposizione
 // del diagramma.

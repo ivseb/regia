@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// K9 (valutazione di usabilità): un passo che nessuno può fare.
+// Un passo che nessuno può fare.
 //
 // Prima si pubblicava in «Chi approva» un passo senza nessuno sugli elementi a cui si applica, e l'errore
 // arrivava solo all'invio, con un rimando a «Persone e ruoli» che sulla pagina di un documento non esiste.

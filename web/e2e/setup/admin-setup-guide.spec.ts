@@ -1,4 +1,4 @@
-// Ondata «semplicità»: guida unica «Inizia da qui» dell'amministratore e mappa d'insieme dei processi. La guida mostra
+// Guida unica «Inizia da qui» dell'amministratore e mappa d'insieme dei processi. La guida mostra
 // i passi con lo stato calcolato dai dati veri, le incoerenze e porta alle pagine giuste; la mappa mostra fasi, team,
 // valutazioni e approvazioni dei processi pubblicati, in sola lettura per chi non configura; da telefono è
 // un elenco verticale. Il tenant «avvio» è condiviso con ondata3-avvio: qui si legge soltanto.

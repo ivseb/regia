@@ -14,7 +14,7 @@ import { tr } from "../../i18n/core";
 // Costruttore unico di condizioni: righe «dato, operatore,
 // valore» (E) raccolte in gruppi alternativi (O), la condizione in parole («Solo se…») e,
 // se si sa su che cosa contare, quanti elementi la soddisfano oggi. La sintassi testuale resta
-// in «avanzato». Genera il testo del linguaggio di condizioni (sdlc.md §10).
+// in «avanzato». Genera il testo del linguaggio di condizioni.
 
 const SOURCES: { key: FactInfo["source"]; label: string }[] = [
   {

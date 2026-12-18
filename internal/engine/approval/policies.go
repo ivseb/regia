@@ -1,6 +1,6 @@
 package approval
 
-// «Chi approva» (configurazione delegata, seconda ondata; docs/sviluppo/chi-approva.md): le
+// «Chi approva» (configurazione delegata; docs/sviluppo/chi-approva.md): le
 // politiche di approvazione come le vede chi le amministra. Elenco con il «dove» (processo e
 // fase, oppure l'area: budget, trasferimenti, rischi…), lettura con i nomi leggibili degli
 // approvatori, anteprima di «cosa cambia», salvataggio con versione e storico. La validazione
@@ -130,7 +130,7 @@ type PolicyDetail struct {
 	Rules Policy `json:"rules"`
 	// Names: "role:<chiave>", "body:<id o tipo>", "member:<id>" → nome da mostrare.
 	Names map[string]string `json:"names"`
-	// Ambiguous: "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9, bodies.go): la
+	// Ambiguous: "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (bodies.go): la
 	// vista chiede di scegliere quello preciso.
 	Ambiguous map[string][]Choice `json:"ambiguous"`
 	// Phases: fasi dei processi del tipo, per gli esiti.
@@ -500,7 +500,7 @@ func normalize(p *Policy) {
 			if p.Rules[i].Steps[j].Approvers == nil {
 				p.Rules[i].Steps[j].Approvers = []Approver{}
 			}
-			// K1: un passo senza scelta vale «devono firmare tutti» (così il confronto con le versioni di prima
+			// Un passo senza scelta vale «devono firmare tutti» (così il confronto con le versioni di prima
 			// non segnala un cambiamento che non c'è).
 			p.Rules[i].Steps[j].Mode = stepMode(p.Rules[i].Steps[j])
 		}
@@ -582,7 +582,7 @@ type Choice struct {
 	Name string `json:"name"`
 }
 
-// Approvers: ruoli sugli oggetti e organi di governance, ognuno per sé (G9: due organi dello
+// Approvers: ruoli sugli oggetti e organi di governance, ognuno per sé (due organi dello
 // stesso tipo sono due scelte), con il nome leggibile. Le persone si cercano con GET /api/v1/members.
 func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodies, groups []Choice, err error) {
 	if !canRead(actor) {
@@ -601,7 +601,7 @@ func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodie
 	if bodies, err = collect(`select id::text, name from governance_bodies where not archived order by lower(name), id`); err != nil {
 		return nil, nil, nil, err
 	}
-	// K9: anche i gruppi si scelgono come approvatori.
+	// Anche i gruppi si scelgono come approvatori.
 	groups, err = collect(`select id::text, name from groups order by lower(name), id`)
 	return roles, bodies, groups, err
 }
@@ -717,7 +717,7 @@ func diffPolicies(before, after Policy, names map[string]string, outcomes bool) 
 			if !sameJSON(sb, sa) {
 				out = append(out, Change{"steps_changed", map[string]any{"when": a.When, "steps_before": sb, "steps_after": sa}})
 			}
-			// K1: la scelta «tutti» / «ne basta uno» cambiata su un passo che c'era già.
+			// La scelta «tutti» / «ne basta uno» cambiata su un passo che c'era già.
 			for k := range a.Steps {
 				if k < len(before.Rules[j].Steps) && stepMode(a.Steps[k]) != stepMode(before.Rules[j].Steps[k]) {
 					out = append(out, Change{"step_mode_changed", map[string]any{"when": a.When, "step": k + 1, "names": sa[k],
@@ -789,13 +789,13 @@ func (s *Service) PreviewPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 	} else if sum.OpenRequests > 0 {
 		pv.Changes = append(pv.Changes, Change{"open_requests", map[string]any{"count": sum.OpenRequests}})
 	}
-	// Ruoli che le richieste aperte non hanno: l'approvazione si fermerebbe all'apertura (G4).
+	// Ruoli che le richieste aperte non hanno: l'approvazione si fermerebbe all'apertura.
 	gaps, err := roleGaps(ctx, tx, sum.typeID, next)
 	if err != nil {
 		return nil, err
 	}
 	pv.Changes = append(pv.Changes, gaps...)
-	// K9: passi che sugli elementi già aperti non avrebbero nessuno (organo, persona o gruppo senza chi decide).
+	// Passi che sugli elementi già aperti non avrebbero nessuno (organo, persona o gruppo senza chi decide).
 	empties, err := stepGaps(ctx, tx, sum.typeID, next)
 	if err != nil {
 		return nil, err
@@ -948,7 +948,7 @@ func (s *Service) PolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return out, nil
 }
 
-// withStepModes: le versioni scritte prima di K1 non dicono il modo dei passi; si legge «tutti», come per la
+// withStepModes: le versioni scritte prima che i passi avessero un modo non lo dicono; si legge «tutti», come per la
 // versione in vigore, così «Torna a questa versione» ripristina esattamente le regole che si vedono.
 // Tocca solo i passi: il resto del documento resta com'è.
 func withStepModes(raw json.RawMessage) json.RawMessage {

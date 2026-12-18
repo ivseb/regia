@@ -1,4 +1,4 @@
-// Ondata «semplicità»: la procedura guidata «Coinvolgi un team» scrive da sola tipo di valutazione,
+// La procedura guidata «Coinvolgi un team» scrive da sola tipo di valutazione,
 // regola e nuova versione del processo, con un'anteprima in parole semplici prima di confermare.
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";

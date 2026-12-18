@@ -18,7 +18,7 @@ import (
 //	GET  /api/v1/changes/{ref}                 scheda: fascicolo, rilasci collegati, verifiche
 //	GET  /api/v1/changes/{ref}/verifications   verifiche dopo il rilascio
 //	PUT  /api/v1/changes/{ref}/verifications   {"items": [{"id", "outcome", "note"} | {"item"} | {"id", "remove": true}]}
-//	PUT  /api/v1/changes/{ref}/plan            {"window_start", "window_end", "rollback"}: finestra e piano di rollback (L24)
+//	PUT  /api/v1/changes/{ref}/plan            {"window_start", "window_end", "rollback"}: finestra e piano di rollback
 //	PUT  /api/v1/changes/{ref}/applications    {"add": [...], "remove": [...]}: applicazioni toccate (finché il change non è chiuso)
 //	GET  /api/v1/changes/settings              elenco di partenza delle verifiche
 //	PUT  /api/v1/changes/settings              {"verification_template": [...]} (amministratore)
@@ -62,7 +62,7 @@ func (s *Server) chgSaveApplications(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
-// chgSavePlan scrive finestra e strategia di rollback (L24): {"window_start", "window_end", "rollback"}.
+// chgSavePlan scrive finestra e strategia di rollback: {"window_start", "window_end", "rollback"}.
 func (s *Server) chgSavePlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in change.PlanInput
 	if !decodeJSON(w, r, &in) {

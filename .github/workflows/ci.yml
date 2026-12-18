@@ -40,6 +40,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Contrasti dei temi (WCAG)
         run: node scripts/check-contrast.mjs
+      - name: Commenti senza storia interna
+        run: node scripts/check-comments.mjs
       - name: Tipi
         working-directory: web
         run: pnpm typecheck

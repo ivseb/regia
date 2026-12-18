@@ -1,7 +1,7 @@
 // Budget gerarchico, interfaccia: organizzazione, albero dei budget con
 // modifica in linea e «Ripartisci» con anteprima, visibilità per sottoalbero, chiusura guidata,
 // graduatoria per area, un caso a 375 px e una pagina in inglese.
-import { test, expect, type APIRequestContext, type Playwright } from "@playwright/test";
+import { test, expect, type APIRequestContext, type PlaywrightWorkerArgs } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, scegli, uniq } from "../fixtures";
 
 type Setup = {
@@ -84,7 +84,7 @@ async function setup(
   return out;
 }
 
-async function admin(playwright: Playwright, baseURL: string) {
+async function admin(playwright: PlaywrightWorkerArgs["playwright"], baseURL: string) {
   return (await apiAs(playwright, baseURL, "admin")).req;
 }
 

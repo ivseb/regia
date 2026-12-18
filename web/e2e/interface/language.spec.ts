@@ -1,11 +1,11 @@
 // Lingua dell'interfaccia (passo 1): Accept-Language alla prima visita,
 // accesso e Profilo in inglese, errori tradotti dal `code`, date nel formato della lingua,
 // cambio dal Profilo senza ricaricare e persistenza della scelta.
-import { test, expect, type Page, type Playwright } from "@playwright/test";
+import { test, expect, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import { PASSWORD, apiAs, call, scegli, uniq } from "../fixtures";
 
 /** Persona nuova, senza ruoli e senza scelta di lingua: la scelta non tocca gli altri test. */
-async function freshMember(playwright: Playwright, baseURL: string) {
+async function freshMember(playwright: PlaywrightWorkerArgs["playwright"], baseURL: string) {
   const { req } = await apiAs(playwright, baseURL, "admin");
   const email = `${uniq("lingua").replace(" ", "-")}@demo.test`;
   const added = await call(req, "POST", "/api/v1/admin/members", {

@@ -109,7 +109,7 @@ func testServiceAccount(t *testing.T) string {
 	return string(b)
 }
 
-// Ondata 6 (§4): fornitori nativi dal pannello alla chiamata. OpenAI e Ollama
+// Fornitori nativi dal pannello alla chiamata. OpenAI e Ollama
 // contro server finti; Bedrock e Vertex solo configurazione (nessuna chiamata a servizi veri):
 // credenziali cifrate e mai restituite, regione e progetto in chiaro, prova di connessione che
 // segnala i modelli senza strumenti, funzione spostata su un altro fornitore, registro e costo.

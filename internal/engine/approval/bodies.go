@@ -1,6 +1,6 @@
 package approval
 
-// L'organo che approva (verifica di usabilità, G9). Nelle politiche Approver.Body è l'id di un organo
+// L'organo che approva. Nelle politiche Approver.Body è l'id di un organo
 // preciso oppure, come nelle politiche di prima, il tipo (investment_committee, steering…). Il tipo
 // continua a funzionare: decide il primo organo attivo di quel tipo, nell'ordine del nome. Se gli
 // organi di quel tipo sono più d'uno la scelta è ambigua: «Chi approva» lo segnala e, al salvataggio,
@@ -78,7 +78,7 @@ func ambiguousBodies(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[strin
 }
 
 // FirstBody dice quale organo deciderebbe per primo se si aprisse ora la richiesta della politica dello stage
-// per quell'elemento (L3: «chi decide e quando» prima ancora di chiedere il cancello). Vuoto se la politica non
+// per quell'elemento («chi decide e quando» prima ancora di chiedere il cancello). Vuoto se la politica non
 // c'è, se la prima regola che vale non passa da un organo o se l'organo non esiste più. Non scrive niente.
 func (s *Service) FirstBody(ctx context.Context, tx pgx.Tx, el *engine.Element, stage string) (id, name string, err error) {
 	_, p, err := policyFor(ctx, tx, stage, el.TypeID)

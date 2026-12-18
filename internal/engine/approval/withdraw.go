@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// «Ritira la richiesta di approvazione» (verifica di usabilità, B1).
+// «Ritira la richiesta di approvazione».
 //
 // Un'approvazione chiesta per errore, o con dati sbagliati, prima si poteva solo aspettare: l'unica
 // uscita era la decisione dell'approvatore. Ora chi l'ha chiesta la ritira, e con lui chi segue la
@@ -78,7 +78,7 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return err
 	}
-	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede (L9)
+	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede
 		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
 			if err != nil {
 				return err
@@ -123,7 +123,7 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return err
 	}
 	back := ""
-	// Il documento in revisione (kb_document, L9) torna alla fase da cui è partito, come il cancello di fase.
+	// Il documento in revisione (kb_document) torna alla fase da cui è partito, come il cancello di fase.
 	if w.subject == "stage_gate" && w.elementID != "" {
 		if back, err = s.eng.StepBack(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
 			return err

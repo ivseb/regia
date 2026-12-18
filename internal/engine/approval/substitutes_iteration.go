@@ -11,7 +11,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Sostituto nello stesso iter (verifica di usabilità). Con la separazione dei passi (approval.go) chi
+// Sostituto nello stesso iter. Con la separazione dei passi (approval.go) chi
 // decide un passo non ne decide un altro della stessa richiesta. Se il sostituto scelto decide già un
 // altro passo di un'approvazione in cui decide anche chi lo nomina, da sostituto potrà decidere uno solo
 // dei due passi: l'altro resta agli altri del passo o al loro sostituto. Profilo → Sostituti lo dice

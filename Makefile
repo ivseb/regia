@@ -30,6 +30,7 @@ vet:
 	go vet ./...
 	cd web && pnpm typecheck
 	node scripts/check-contrast.mjs --quiet
+	node scripts/check-comments.mjs
 
 # Formattazione: gofmt per Go, Prettier per web/ e scripts/.
 fmt-check:

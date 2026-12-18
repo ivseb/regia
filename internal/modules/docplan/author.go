@@ -12,7 +12,7 @@ import (
 	"regia/internal/modules/knowledge"
 )
 
-// Autore dal portale (aderenza §2.3). Chi il piano indica come autore di un documento lo
+// Autore dal portale. Chi il piano indica come autore di un documento lo
 // scrive anche se non legge lo spazio dei documenti: di solito la referente di business, col solo ruolo
 // «Richiedente», che entra dal portale e scrive i requisiti di business.
 //

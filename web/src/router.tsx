@@ -763,7 +763,7 @@ const pipelineRoutes = [
   rimando("/devsecops/installations", "/devsecops/environments", { view: "installations" }),
 ];
 
-// Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
+// Pagina di dettaglio completa di un elemento: /e/CHIAVE per tutti i tipi,
 // /requests/CHIAVE come alias per le richieste. La scheda aperta sta nella query.
 type ElementSearch = { tab?: TabKey };
 const validateElementSearch = (s: Record<string, unknown>): ElementSearch => ({

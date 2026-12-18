@@ -621,7 +621,7 @@ function CreateForm({
       <ErrorNote error={create.error ?? baseline.error} />
       {/* Con l'AI accesa: requisiti simili che potrebbero essere lo stesso. */}
       {/* Con l'AI accesa: requisiti simili e categoria, ambito e criterio di verifica
-          proposti fra i valori del form, da accettare uno per uno (ondata 6). */}
+          proposti fra i valori del form, da accettare uno per uno. */}
       <CreateAssistant
         type="requirement"
         title={f.title}

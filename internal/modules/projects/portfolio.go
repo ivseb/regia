@@ -14,7 +14,7 @@ import (
 // Mappa dei semafori del portafoglio: i
 // progetti che l'attore legge, raggruppabili per programma, con un semaforo per ambito (tempi,
 // budget, perimetro, rischi, conflitti) dedotto dagli stessi numeri della Panoramica. La stessa
-// risposta serve la roadmap di portafoglio (§4), che mostra i progetti accanto alle richieste.
+// risposta serve la roadmap di portafoglio, che mostra i progetti accanto alle richieste.
 
 // Signals sono i semafori per ambito: green | amber | red | none (non misurabile) | hidden (il
 // budget per chi non lo vede).

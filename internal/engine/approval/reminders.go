@@ -16,7 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Approvazioni ferme: sollecito e scadenza (verifica di usabilità, G8).
+// Approvazioni ferme: sollecito e scadenza.
 //
 // Prima una «Decisione in attesa» restava così per settimane: niente sollecito, niente scadenza.
 //   - Scadenza: l'iter di «Chi approva» può dare alla decisione un termine in giorni lavorativi
@@ -80,7 +80,7 @@ func (s *Service) mayRemind(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return ok, err
 		}
 	}
-	// Documento controllato (L9): sollecita anche il PM del progetto che il documento documenta.
+	// Documento controllato: sollecita anche il PM del progetto che il documento documenta.
 	if w.subject == "kb_document" && w.elementID != "" {
 		if ok, err := mayRemindAsProjectManager(ctx, tx, actor.MemberID, w.elementID); err != nil || ok {
 			return ok, err
@@ -132,13 +132,13 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 	return err
 }
 
-// RemindWho è Remind e dice a chi è andato il sollecito (L8: «Sollecito mandato a 2 persone: …»).
+// RemindWho è Remind e dice a chi è andato il sollecito («Sollecito mandato a 2 persone: …»).
 func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) ([]string, error) {
 	w, err := loadWithdraw(ctx, tx, requestID, true)
 	if err != nil {
 		return nil, err
 	}
-	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede (L9)
+	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede
 		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
 			if err != nil {
 				return nil, err

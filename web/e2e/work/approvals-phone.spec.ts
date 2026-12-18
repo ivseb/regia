@@ -1,4 +1,4 @@
-// Ondata 1 dell'area lavoro: il link dalla coda delle approvazioni apre la scheda giusta con la riga
+// Area lavoro: il link dalla coda delle approvazioni apre la scheda giusta con la riga
 // «Aspetta la tua decisione» e i pulsanti in vista; fasi con nome e passo avanti in primo piano; attività
 // sui commenti; etichette dello sprint e banner «sola lettura»; board con «Solo i miei» e sprint ricordato;
 // contatore con etichetta nel tempo; testo del documento subito sotto il titolo; origine del budget della

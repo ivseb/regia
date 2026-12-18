@@ -1,4 +1,4 @@
-// Ondata 3, configurazione §5: ambiente di prova e promuovi. Dal tenant «prova» (solo dell'account prova@)
+// Ambiente di prova e promuovi. Dal tenant «prova» (solo dell'account prova@)
 // si crea la prova collegata, si entra (barra «Ambiente di prova» in cima a ogni pagina), si aggiunge una
 // fase a un processo e si blocca prima la stima massima delle richieste, si promuove con «Cosa cambia» e il
 // principale ha la fase nuova e il blocco; telefono a 375 px.

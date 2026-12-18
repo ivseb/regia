@@ -1,4 +1,4 @@
-// Linguaggio di condizioni (sdlc.md §2), stesso comportamento di internal/engine/condition.go:
+// Linguaggio di condizioni, stesso comportamento di internal/engine/condition.go:
 // serve al questionario per mostrare e nascondere le domande mentre si risponde, senza
 // aspettare il server. Il server resta l'autorità: ricalcola tutto a ogni salvataggio.
 //

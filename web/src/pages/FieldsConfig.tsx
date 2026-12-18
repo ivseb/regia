@@ -1,4 +1,4 @@
-// Configurazione → Campi personalizzati (sdlc.md §10): elenco dei campi, creazione e
+// Configurazione → Campi personalizzati: elenco dei campi, creazione e
 // modifica (tipo di dato, opzioni con colori, multiplo, predefinito, aiuto, vincoli),
 // associazione ai tipi di elemento (obbligatorio, da una fase in poi, visibile se, sezione,
 // ordine), archiviazione, export e import in JSON. Serve fields.admin o tenant.admin.

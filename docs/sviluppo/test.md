@@ -28,7 +28,7 @@ Tre job, nessun segreto richiesto:
 Il workflow si controlla con `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
 
 ### Test end-to-end (Playwright)
-`pnpm e2e` (da `web/`) esegue i test dell'interfaccia in `web/e2e/` su un server vero: `global-setup.ts` avvia `bin/regia` su una cartella temporanea (seed di `scripts/dev-seed.sh`, dati demo, host `e2e.localhost`, porta 8140) e a fine corsa ferma il server e cancella i dati. Servono `bin/regia` con il frontend incluso e Chrome installato. **`make build` da solo non ricompila il frontend**: dopo aver toccato `web/src` usa `make e2e` (o `make web build`), altrimenti i test girano contro un'interfaccia vecchia e falliscono senza motivo.
+`pnpm e2e` (da `web/`) esegue i test dell'interfaccia in `web/e2e/` su un server vero: `global-setup.ts` avvia `bin/regia` su una cartella temporanea (seed di `scripts/dev-seed.sh`, dati demo, host `e2e.localhost`, porta 8140) e a fine corsa ferma il server e cancella i dati. Servono `bin/regia` con il frontend incluso e Chrome installato. **`make build` da solo non ricompila il frontend**: dopo aver toccato `web/src` usa `make e2e` (o `make web build`), altrimenti i test girano contro un'interfaccia vecchia e falliscono senza motivo. Gli spec sono sotto controllo dei tipi: `pnpm typecheck` (e `make vet`) li verifica con `web/e2e/tsconfig.json`, senza avviare il browser.
 ```bash
 make e2e                                 # ricompila frontend e binario, poi esegue tutti i test
 # oppure a mano: make web build && cd web && pnpm e2e

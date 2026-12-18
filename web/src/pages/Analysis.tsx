@@ -18,7 +18,7 @@ import { BloccoErrore, NeedNote } from "./Blocks";
 import { Markdown } from "../markdown";
 import { useAreeOrdine } from "./AreaOrder";
 
-// Analisi tecnica della richiesta (sdlc.md §4): asset citati, applicazioni proposte
+// Analisi tecnica della richiesta: asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
 
 export const deliveryKind = (kind: string) => !["none", "verify", "pending"].includes(kind);

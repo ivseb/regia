@@ -1,4 +1,4 @@
-// Ricerca della Configurazione nei contenuti (usabilità A11): oltre a titolo, descrizione e sinonimi delle
+// Ricerca della Configurazione nei contenuti: oltre a titolo, descrizione e sinonimi delle
 // pagine (configIndex.ts), si cercano le cose che stanno dentro: regole di «Chi approva», fasi dei modelli di
 // piano, campi, organi, valutazioni, documenti del piano, gate di rilascio. L'elenco arriva dal server già
 // ristretto a ciò che la persona può leggere (GET /settings/contents); il filtro per parole sta qui

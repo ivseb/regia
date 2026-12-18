@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Le condizioni di un'approvazione (verifica di usabilità, G12). «Approvata con condizioni» non è più
+// Le condizioni di un'approvazione. «Approvata con condizioni» non è più
 // solo un testo: ogni condizione è una voce con un responsabile e una scadenza, da segnare come
 // soddisfatta. Le voci compaiono tra le approvazioni della richiesta e in «Da fare» di chi le deve
 // soddisfare. Il testo resta anche sul passo (approval_steps.conditions), per la storia e il verbale.

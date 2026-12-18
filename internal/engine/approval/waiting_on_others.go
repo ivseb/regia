@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// «In attesa di altri» (verifica di usabilità, L9): le firme e le approvazioni che ho chiesto io e che
+// «In attesa di altri»: le firme e le approvazioni che ho chiesto io e che
 // aspettano qualcuno. Prima chi mandava un documento in revisione non aveva un posto dove vedere cosa
 // stava aspettando, da quando e da chi; il sollecito stava solo sui cancelli di fase.
 
@@ -29,7 +29,7 @@ type WaitingItem struct {
 	// Who: i nomi di chi deve decidere adesso (persone, gruppi, organi).
 	Who []string `json:"who"`
 	// OnMe: tra chi deve decidere adesso c'è l'attore stesso (anche per un gruppo, un organo con voto o una
-	// delega) e può decidere. Una richiesta che aspetta me non è «in attesa di altri» (N7); ma chi l'ha
+	// delega) e può decidere. Una richiesta che aspetta me non è «in attesa di altri»; ma chi l'ha
 	// chiesta di solito non la decide, e allora resta qui: altrimenti non si leggerebbe da nessuna parte.
 	OnMe bool `json:"on_me"`
 }
@@ -150,7 +150,7 @@ func (s *Service) Powers(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 	return remind, withdraw, err
 }
 
-// fillWho dà un nome ai passi in attesa che non lo hanno ancora (L9): un passo non ancora attivo non ha gli
+// fillWho dà un nome ai passi in attesa che non lo hanno ancora: un passo non ancora attivo non ha gli
 // assegnatari calcolati, e la scheda diceva solo «Approvatore del documento». Si legge chi ha oggi il ruolo
 // sulla richiesta, come fa la riassegnazione (approverLabelSQL). Una persona o un organo restano com'erano.
 func (s *Service) fillWho(ctx context.Context, tx pgx.Tx, reqs []RequestView) error {

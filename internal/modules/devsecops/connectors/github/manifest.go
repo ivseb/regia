@@ -48,7 +48,7 @@ const (
 	ManifestActions = "actions"
 )
 
-// ReadPermissions sono i permessi della App di lettura: quelli del connettore (§1 di
+// ReadPermissions sono i permessi della App di lettura: quelli del connettore (vedi
 // docs/devsecops-github.md) più «Pull requests» (PR unite, PR dei robot), «Actions» e
 // «Commit statuses» (controlli quando i check run non bastano).
 var ReadPermissions = map[string]string{"metadata": "read", "contents": "read", "deployments": "read", "checks": "read",

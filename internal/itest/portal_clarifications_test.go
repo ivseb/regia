@@ -94,7 +94,7 @@ func TestPortaleChiarimenti(t *testing.T) {
 		t.Fatalf("inviata con il blocco del richiedente: niente modulo, ma «Non mi serve più» sì: %v", pr["edit"])
 	}
 	req.do("PUT", "/api/v1/portal/requests/"+key, map[string]any{"title": "Cruscotto 2", "data": map[string]any{}, "version": 1}, http.StatusUnprocessableEntity)
-	// I passi fatti hanno la data, quello corrente da quando c'è. B1: cosa serve da lui.
+	// I passi fatti hanno la data, quello corrente da quando c'è; il passo corrente dice cosa serve da lui.
 	path := list(pr["path"])
 	if obj(path[0])["state"] != "done" || obj(path[0])["at"] == nil || obj(path[1])["state"] != "current" || obj(path[1])["at"] == nil {
 		t.Fatalf("date dei passi: %v", path)

@@ -156,7 +156,7 @@ export type DemandView = {
   estimate_high_cents: number | null;
   estimate_effort_days: number | null;
   currency: string;
-  /** Periodo di budget di competenza (budget.md §6). */
+  /** Periodo di budget di competenza. */
   budget_period_id?: string | null;
   budget_period?: string | null;
   /** Stima di massima nel tempo, per trimestre («2027-Q1»); period_from_plan: la calcola il piano degli impatti. */
@@ -234,7 +234,7 @@ export type ElementDetail = {
   previous_keys?: string[];
 };
 
-// Architettura (sdlc.md §3-4): catalogo e analisi tecnica delle richieste.
+// Architettura: catalogo e analisi tecnica delle richieste.
 export type Team = {
   id: string;
   name: string;
@@ -2258,7 +2258,7 @@ export const queryApi = {
 };
 
 // ---------------------------------------------------------------------
-// Editor visuale dei processi (sdlc.md §10): metadati, catalogo, validazione dal vivo.
+// Editor visuale dei processi: metadati, catalogo, validazione dal vivo.
 // ---------------------------------------------------------------------
 
 export type FactInfo = {

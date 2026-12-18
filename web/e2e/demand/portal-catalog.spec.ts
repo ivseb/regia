@@ -1,4 +1,4 @@
-// Ondata 3, catalogo del portale: l'amministratore disegna una voce (passi, campo condizionale, instradamento) e
+// Catalogo del portale: l'amministratore disegna una voce (passi, campo condizionale, instradamento) e
 // la pubblica; il richiedente la trova nel catalogo, la compila, e l'elemento nasce del tipo giusto e assegnato
 // al referente del team. Richieste simili con «È questa» / «No, è diversa». Telefono a 375 px.
 import { test, expect } from "@playwright/test";

@@ -2,7 +2,7 @@ package approval
 
 import "regia/internal/engine"
 
-// Chi amministra un iter di approvazione (configurazione delegata, seconda ondata).
+// Chi amministra un iter di approvazione (configurazione delegata).
 //
 // La stessa regola vale per modificare la politica («Chi approva») e per riassegnare un
 // passo fermo di una richiesta aperta con quella politica: oltre a tenant.admin, che può

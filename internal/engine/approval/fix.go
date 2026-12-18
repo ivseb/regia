@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Correzione di una decisione registrata per errore (verifica di usabilità, G11). L'autorità la
+// Correzione di una decisione registrata per errore. L'autorità la
 // controlla chi chiama (il modulo governance: presidente o segretario della seduta prima del verbale,
 // il presidente con una rettifica dopo). Qui il passo torna «in attesa», come se non fosse mai stato
 // deciso; la storia e l'audit conservano la decisione di prima e la motivazione.

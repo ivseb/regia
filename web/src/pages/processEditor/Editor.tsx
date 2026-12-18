@@ -46,7 +46,7 @@ import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { fmtTime } from "../../i18n/format";
 
-// Editor visuale della bozza di un processo (sdlc.md §10, "Editor visuale dei processi").
+// Editor visuale della bozza di un processo.
 // Lavora su una copia della definizione: ogni modifica si valida dal vivo con
 // POST /processes/{ref}/check e si salva da sola nella bozza dopo una breve pausa.
 

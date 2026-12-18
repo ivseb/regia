@@ -1,4 +1,4 @@
-// Controllo dei testi scritti nel codice (replica/lingua.md, «Controllo in CI»).
+// Controllo dei testi scritti nel codice.
 //
 // Conta i testi dell'interfaccia lasciati nel JSX invece che nel catalogo (web/src/i18n):
 //   1. testo nel JSX:            <p>Salva le modifiche</p>

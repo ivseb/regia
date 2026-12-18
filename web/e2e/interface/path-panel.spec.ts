@@ -1,4 +1,4 @@
-// Ondata «semplicità»: il percorso visibile sulla richiesta e «Cosa faccio adesso», con la spiegazione dei
+// Il percorso visibile sulla richiesta e «Cosa faccio adesso», con la spiegazione dei
 // termini. Numeri uguali alle schede che li mostrano per esteso, impatto, telefono a 375 px, inglese.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, apriSezione, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";

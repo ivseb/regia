@@ -156,7 +156,7 @@ type DecisionView struct {
 	OverrideBy *[]string `json:"override_by,omitempty"`
 	// OverrideMaxHours: la durata massima dell\'override nell\'ambiente, per il modulo.
 	OverrideMaxHours int `json:"override_max_hours,omitempty"`
-	// OverrideApprovers: chi approva l'override, per nome (L27). Solo con CanOverride.
+	// OverrideApprovers: chi approva l'override, per nome. Solo con CanOverride.
 	OverrideApprovers []string      `json:"override_approvers,omitempty"`
 	Override          *OverrideView `json:"override,omitempty"`
 	// CanLinkChange e CanPlan: le azioni nella riga del motivo «Change autorizzato» (verifica per
@@ -299,7 +299,7 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	if err != nil {
 		return nil, err
 	}
-	// Una versione che gira già non si sblocca (L28): sulle sue decisioni passate non si chiede l'override, da qualunque
+	// Una versione che gira già non si sblocca: sulle sue decisioni passate non si chiede l'override, da qualunque
 	// pagina le si guardi (applicazione, richiesta, change, elenco).
 	live := map[string]string{}
 	runs := func(app, env, version, service string) (bool, error) {
@@ -421,7 +421,7 @@ type GateCell struct {
 	CanOverride      bool      `json:"can_override,omitempty"`
 	OverrideBy       *[]string `json:"override_by,omitempty"`
 	OverrideMaxHours int       `json:"override_max_hours,omitempty"`
-	// OverrideApprovers: chi approva l'override, per nome (L27). Solo con CanOverride.
+	// OverrideApprovers: chi approva l'override, per nome. Solo con CanOverride.
 	OverrideApprovers []string `json:"override_approvers,omitempty"`
 	OverridePending   bool     `json:"override_pending,omitempty"`
 }

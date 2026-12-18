@@ -171,7 +171,7 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 				"soglia %d, passo %d: il ruolo %q non esiste", rule, step, a.Role)
 		}
 	case a.Body != "":
-		// Un organo preciso o un tipo; un tipo con più organi è ambiguo (G9, bodies.go).
+		// Un organo preciso o un tipo; un tipo con più organi è ambiguo (bodies.go).
 		var n int
 		n, err = bodiesOf(ctx, tx, a.Body)
 		if err == nil && n == 0 && bodyByID(a.Body) {
@@ -187,7 +187,7 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 				"soglia %d, passo %d: ci sono %d organi «%s», scegli quale decide", rule, step, n, bodyKindName(a.Body))
 		}
 	case a.Group != "":
-		// K9: un gruppo dell'organizzazione (l'id; un valore che non è un id non può esistere).
+		// Un gruppo dell'organizzazione (l'id; un valore che non è un id non può esistere).
 		if engine.IsUUID(a.Group) {
 			err = tx.QueryRow(ctx, "select exists (select 1 from groups where id = $1::uuid)", a.Group).Scan(&ok)
 		}

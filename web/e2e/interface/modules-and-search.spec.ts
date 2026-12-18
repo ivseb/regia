@@ -1,4 +1,4 @@
-// Ondata 1, pacchetto trasversale: moduli accendibili per tenant, menu del revisore, ⌘K con il
+// Pacchetto trasversale: moduli accendibili per tenant, menu del revisore, ⌘K con il
 // tipo accanto alla chiave, pagina 404, titoli e bersagli sul telefono.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";

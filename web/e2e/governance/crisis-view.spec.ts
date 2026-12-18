@@ -1,4 +1,4 @@
-// Ondata 2, crisi e dal problema all'azione: la vista di
+// Crisi e dal problema all'azione: la vista di
 // crisi dell'incidente (telefono prima: barra d'azione fissa, bersagli da 44 px, orologio, bozza
 // della notifica con i campi mancanti), e le azioni che partono da una vulnerabilità, un blocco del
 // gate, un requisito e un'aderenza mancante, con il collegamento visibile da entrambe le parti.
@@ -167,7 +167,7 @@ test("incidente chiuso: la prossima azione è il postmortem", async ({ page, pla
 // --------------------------------------------------------------------------------------------
 // Dal problema all'azione
 
-async function pickTeam(page: Page, dialog: ReturnType<Page["getByRole"]>) {
+async function pickTeam(dialog: ReturnType<Page["getByRole"]>) {
   // Se l'applicazione non ha un team titolare, il team si sceglie a mano.
   const create = dialog.getByRole("button", { name: "Crea", exact: true });
   if (await create.isDisabled()) await scegli(dialog.getByRole("combobox", { name: "Team" }), { index: 1 });
@@ -208,7 +208,7 @@ test("vulnerabilità: crea l'elemento di lavoro e chiedi l'eccezione, con il col
   const dialog = page.getByRole("dialog", { name: "Crea elemento di lavoro" });
   await expect(dialog.getByLabel("Titolo")).toHaveValue(new RegExp(it!.cve));
   await expect(dialog.getByLabel("Descrizione")).toHaveValue(/Origine: vulnerabilità/);
-  await pickTeam(page, dialog);
+  await pickTeam(dialog);
   await dialog.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const workLink = region.getByRole("link", { name: /^[A-Z]+-\d+/ }).first();
@@ -286,7 +286,7 @@ test("gate: lavoro dal blocco e override tracciato accanto al motivo", async ({ 
   await region.getByRole("button", { name: "Crea elemento di lavoro" }).click();
   const dialog = page.getByRole("dialog", { name: "Crea elemento di lavoro" });
   await expect(dialog.getByLabel("Titolo")).toHaveValue(/Sbloccare il rilascio di/);
-  await pickTeam(page, dialog);
+  await pickTeam(dialog);
   await dialog.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(region.getByRole("link", { name: /^[A-Z]+-\d+/ }).first()).toBeVisible();
@@ -316,7 +316,7 @@ test("requisito: crea l'elemento di lavoro dal requisito non soddisfatto", async
   await region.getByRole("button", { name: "Crea elemento di lavoro" }).click();
   const dialog = page.getByRole("dialog", { name: "Crea elemento di lavoro" });
   await expect(dialog.getByLabel("Titolo")).toHaveValue(new RegExp(`Soddisfare il requisito ${key}`));
-  await pickTeam(page, dialog);
+  await pickTeam(dialog);
   await dialog.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const link = region.getByRole("link", { name: /^[A-Z]+-\d+/ }).first();
@@ -369,7 +369,7 @@ test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa
   await region.getByRole("button", { name: "Crea elemento di lavoro" }).click();
   const dialog = page.getByRole("dialog", { name: "Crea elemento di lavoro" });
   await expect(dialog.getByLabel("Titolo")).toHaveValue(/Portare la pipeline di .* alla politica/);
-  await pickTeam(page, dialog);
+  await pickTeam(dialog);
   await dialog.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(region.getByRole("link", { name: /^[A-Z][A-Z0-9]*-\d+/ }).first()).toBeVisible();

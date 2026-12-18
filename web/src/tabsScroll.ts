@@ -1,5 +1,5 @@
-// Le barre delle schede che scorrono (telefono, molte schede) portano in vista la scheda attiva (verifica di
-// usabilità, L42): «In che scheda sono?» restava senza risposta quando la scheda aperta (da indirizzo o dopo un
+// Le barre delle schede che scorrono (telefono, molte schede) portano in vista la scheda attiva: «In che scheda sono?» restava senza risposta
+// quando la scheda aperta (da indirizzo o dopo un
 // clic) era fuori dallo schermo. Un solo osservatore per tutta l'applicazione: ogni elenco di schede
 // (role="tablist") che compare o cambia la scheda selezionata scorre, in orizzontale e solo se serve, fino a
 // mostrarla. Non tocca la posizione verticale della pagina.

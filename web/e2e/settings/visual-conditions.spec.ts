@@ -1,4 +1,4 @@
-// Ondata 2, configurazione: costruttore unico di
+// Configurazione: costruttore unico di
 // condizioni (righe, gruppi, frase, conteggio), indice «Configurazione» con ricerca,
 // «modifica → anteprima → pubblica», «Quando si apre» e righe per esiti e ruoli nel tipo di
 // valutazione, import unificati con i modelli CSV. Una parte in inglese.

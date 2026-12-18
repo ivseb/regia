@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// «Cosa serve da te»: su una bozza dice di completarla e inviarla (N8), a chi la legge soltanto che non ha niente da
-// fare; il rimando a «Cosa ti chiederemo» c'è solo quando la sezione c'è (N10).
+// «Cosa serve da te»: su una bozza dice di completarla e inviarla, a chi la legge soltanto che non ha niente da
+// fare; il rimando a «Cosa ti chiederemo» c'è solo quando la sezione c'è.
 func TestNextAskBozzaERimando(t *testing.T) {
 	main := []string{"Bozza", "Inviata", "Triage", "Pianificazione"}
 	if got := nextAsk(&PortalSettings{}, main, 0, nil, nil, "todo", true, false); got != "Completala e inviala." {
