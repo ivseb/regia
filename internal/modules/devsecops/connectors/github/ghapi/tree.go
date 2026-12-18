@@ -8,21 +8,30 @@ import (
 // SourcePaths reads metadata only. Ignore submodules, links, generated bundles
 // and very large trees. A partial response must not be reported as exhaustive.
 func (c *Client) SourcePaths(ctx context.Context, repo, commit string) ([]string, bool, error) {
-	p, err := repoPath(repo)
+	res, err := c.SourceIndex(ctx, repo, commit)
 	if err != nil {
-		return nil, false, err
-	}
-	var res SourceTree
-	if err = c.Get(ctx, p+"/git/trees/"+esc(commit), url.Values{"recursive": {"1"}}, &res); err != nil {
 		return nil, false, err
 	}
 	files, partial := res.Files()
 	return files, partial, nil
 }
 
+func (c *Client) SourceIndex(ctx context.Context, repo, commit string) (SourceTree, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return SourceTree{}, err
+	}
+	var res SourceTree
+	if err = c.Get(ctx, p+"/git/trees/"+esc(commit), url.Values{"recursive": {"1"}}, &res); err != nil {
+		return SourceTree{}, err
+	}
+	return res, nil
+}
+
 // SourceTree is shared by authenticated integrations and public, read-only Discovery.
 type SourceTree struct {
 	Tree []struct {
+		SHA  string `json:"sha"`
 		Path string `json:"path"`
 		Type string `json:"type"`
 		Mode string `json:"mode"`
@@ -42,4 +51,18 @@ func (res SourceTree) Files() ([]string, bool) {
 		}
 	}
 	return files, res.Truncated
+}
+
+// I file invariati conservano lo stesso identificativo anche quando cambia il ramo.
+func (res SourceTree) Blobs() map[string]string {
+	out := map[string]string{}
+	for _, f := range res.Tree {
+		if len(out) == 25000 {
+			break
+		}
+		if f.Type == "blob" && f.SHA != "" {
+			out[f.Path] = f.SHA
+		}
+	}
+	return out
 }

@@ -20,6 +20,9 @@ import (
 // identity on analysis and reject changed evidence instead of silently sending it.
 type discoveryEvidence struct {
 	codeTerms    []string
+	MissingRef   bool                  `json:"missing_ref,omitempty"`
+	Deep         bool                  `json:"deep,omitempty"`
+	Targets      []github.SourceTarget `json:"targets,omitempty"`
 	Quota        bool                  `json:"quota,omitempty"`
 	Topics       []string              `json:"topics"`
 	Applications []guideMatch          `json:"applications"`
@@ -33,21 +36,17 @@ type discoveryEvidence struct {
 	Unavailable  bool                  `json:"unavailable,omitempty"`
 }
 
-func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, c *discoveryContext, allowed []string) error {
-	if !in.Private || in.Project != "" {
-		return engine.ErrForbidden
-	}
-	// The question can narrow the search but never becomes a cited source.
-	// Use a bounded plain text field, never an expression from the caller.
+func evidenceTopics(c *discoveryContext, in discoveryRequest) ([]string, []string, error) {
+	// La domanda precisa la ricerca ma non è una fonte da citare.
 	materials := []string{c.Goal}
 	if focus := strings.TrimSpace(in.Mapping["focus"]); focus != "" {
 		if len([]rune(focus)) > 3000 {
-			return engine.ErrForbidden
+			return nil, nil, engine.ErrForbidden
 		}
 		materials = append([]string{focus}, materials...)
 	}
 	for i, body := range c.Texts {
-		// Clip each source separately to keep the preview bounded for long interviews.
+		// Le interviste lunghe non devono escludere le altre fonti.
 		runes := []rune(body)
 		if len(runes) > 18000 {
 			runes = append(runes[:9000], runes[len(runes)-9000:]...)
@@ -56,7 +55,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	}
 	topics := dsc.Topics(materials...)
 	if len(in.Mapping["focus"]) > 0 {
-		// Keep a term from the latest question even after many long interviews.
+		// Conserva i termini della domanda anche dopo molte interviste.
 		focus := dsc.Topics(in.Mapping["focus"])
 		terms := slices.Clone(focus[:min(3, len(focus))])
 		for _, term := range topics {
@@ -65,6 +64,17 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 			}
 		}
 		topics = terms[:min(len(terms), 12)]
+	}
+	return materials, topics, nil
+}
+
+func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, c *discoveryContext, allowed []string, targets github.Targets) error {
+	if !in.Private || in.Project != "" {
+		return engine.ErrForbidden
+	}
+	materials, topics, err := evidenceTopics(c, in)
+	if err != nil {
+		return err
 	}
 	info := &discoveryEvidence{Topics: topics}
 	c.Company = info
@@ -103,6 +113,11 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	if err != nil {
 		return err
 	}
+	return s.selectCode(tx, e, in, info, materials, allowed, linked, targets)
+}
+
+func (s *Server) selectCode(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, info *discoveryEvidence, materials, allowed, linked []string, targets github.Targets) error {
+	topics := info.Topics
 	repo := in.Mapping["repo"]
 	if repo == "" {
 		return nil
@@ -118,7 +133,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	} else {
 		return engine.ErrForbidden
 	}
-	return nil
+	return info.selectRevisions(e, tx, in.Mapping, targets)
 }
 
 // Prefer mappings confirmed on the application. Do not query arbitrary repositories
@@ -142,7 +157,7 @@ func chooseRepositories(allowed, linked, topics []string) ([]string, bool) {
 }
 
 func (s *Server) exploreCode(ctx context.Context, tenant string, info *discoveryEvidence) {
-	if len(info.Repositories) == 0 {
+	if len(info.Targets) == 0 || info.MissingRef {
 		return
 	}
 	terms := slices.Clone(info.codeTerms)
@@ -157,13 +172,13 @@ func (s *Server) exploreCode(ctx context.Context, tenant string, info *discovery
 		partial bool
 		err     error
 	}
-	results := make([]result, len(info.Repositories))
+	results := make([]result, len(info.Targets))
 	var group sync.WaitGroup
-	for i, repo := range info.Repositories {
+	for i, repo := range info.Targets {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			results[i].files, results[i].partial, results[i].err = s.gh.DiscoverEvidence(ctx, tenant, repo, terms)
+			results[i].files, results[i].partial, results[i].err = s.gh.DiscoverEvidence(ctx, tenant, repo, terms, info.Deep && len(info.Targets) == 1)
 		}()
 	}
 	group.Wait()

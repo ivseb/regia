@@ -25,6 +25,7 @@ type discoveryContext struct {
 	Model   string
 	Scope   string
 	Company *discoveryEvidence
+	Manual  github.SourceTarget
 }
 
 func (c *discoveryContext) add(label, body string) {
@@ -51,7 +52,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 	if h.Rev != in.Rev || h.Archived {
 		return c, engine.ErrConflict
 	}
-	repos, err := dsc.ConfiguredRepositories(e.ctx, tx)
+	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"])
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
@@ -59,6 +60,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		if !e.admin || e.off["devsecops"] || !slices.Contains(repos, in.Project) || s.gh == nil {
 			return c, engine.ErrForbidden
 		}
+		c.Manual = targets[in.Project]
 		if in.Action == "file" {
 			return c, nil
 		}
@@ -107,7 +109,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		c.add(h.Title, h.Goal)
 	}
 	if in.Kind == "auto" {
-		err = s.relatedEvidence(tx, e, h, in, &c, repos)
+		err = s.relatedEvidence(tx, e, h, in, &c, repos, targets)
 		return c, err
 	}
 	if in.Kind != "" {
@@ -225,7 +227,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 	before := c.fingerprint()
 	var file, commit string
 	if input.Project != "" {
-		file, commit, err = s.gh.DiscoveryFile(ctx, p.TenantID, input.Project, input.ID)
+		file, commit, err = s.gh.DiscoveryFile(ctx, p.TenantID, c.Manual, input.ID)
 		if err != nil {
 			fail(engine.ErrNotFound)
 			return
@@ -293,7 +295,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 			writeJSON(w, 200, map[string]any{"evidence": info, "snapshot": digest})
 			return
 		}
-		if input.Mapping["snapshot"] != digest {
+		if input.Mapping["snapshot"] != digest || info.MissingRef || (input.Mapping["scope"] != "" && (info.Quota || info.Unavailable || len(info.Files) == 0)) {
 			fail(engine.ErrConflict)
 			return
 		}

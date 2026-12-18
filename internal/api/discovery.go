@@ -284,12 +284,13 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	slices.SortFunc(notes, func(a, b dsc.Record) int { return b.At.Compare(a.At) })
-	repos, err := dsc.ConfiguredRepositories(e.ctx, tx)
+	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"])
 	if err != nil {
 		return nil, err
 	}
 	if !e.admin || s.gh == nil || e.off["devsecops"] {
 		repos = nil
+		targets = nil
 	}
 	reason := ""
 	// L'AI di Discovery segue l'impostazione dell'organizzazione: non c'è un interruttore proprio del modulo.
@@ -320,7 +321,7 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": reason == "", "ai_reason": reason, "configure": e.admin, "repositories": repos,
+	return map[string]any{"space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": reason == "", "ai_reason": reason, "configure": e.admin, "repositories": repos, "source_targets": targets,
 		"demand": !e.off["demand"] && e.actor.Has("element.write"), "projects": !e.off["projects"] && e.actor.Has("projects.plan"),
 		"knowledge": !e.off["knowledge"], "architecture": !e.off["architecture"] && e.actor.Has("element.read"),
 		"repository": len(repos) > 0}, nil

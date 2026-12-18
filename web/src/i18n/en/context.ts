@@ -2,6 +2,31 @@
 import type { Source } from "../types";
 
 export default {
+  "context.source.default": "Repository default",
+  "context.source.branch": "Analysis branch",
+  "context.source.allowed": "Discovery enabled",
+  "context.source.denied": "Excluded from Discovery",
+  "context.source.inactive": "Connection inactive",
+  "context.source.edit": "Configure",
+  "context.source.add": "Link GitHub repository",
+  "context.source.saved": "Connection updated.",
+  "context.source.origin": "Source of code",
+  "context.source.integration": "Organisation’s GitHub integration",
+  "context.source.public": "Public GitHub, read only",
+  "context.source.url": "Public URL https://github.com/owner/repository",
+  "context.source.search": "Search available repositories",
+  "context.source.choose": "Select a repository",
+  "context.source.empty":
+    "No repository available. In Settings → Integrations → GitHub check the connection and refresh repository discovery.",
+  "context.source.more": "First 30 results. Refine your search.",
+  "context.source.help":
+    "Leave blank to follow the default branch. The analysis branch does not change pipelines. If the branch is missing, Regia stops reading.",
+  "context.source.allow":
+    "Allow Discovery to read code for administrators’ personal analyses. Sending excerpts to AI requires confirmation.",
+  "context.source.remove": "Unlink this public repository from the application",
+  "context.source.reason": "Audit reason (at least 10 characters)",
+  "context.source.save": "Save settings",
+  "context.source.cancel": "Cancel",
   "context.rilascio.titolo": "What was released",
   "context.rilascio.aiuto":
     "Everything that changed between the previous release of this service in the same environment and this one, even when the commits do not cite Regia items.",
@@ -62,8 +87,7 @@ export default {
     'The observed pipelines are shown service by service in each application\'s "Services and releases" tab, "Services\' pipelines" section.',
 
   "context.app.titolo": "Context",
-  "context.app.aiuto":
-    "What Regia already knows about this application, gathered from the connectors and the pipelines: nothing to fill in by hand.",
+  "context.app.aiuto": "Find the application's source code, services and versions here. Pipelines update release data.",
   "context.app.descrizione": "Description",
   "context.app.no_description": "No description.",
   "context.app.team": "Owner team",
@@ -71,8 +95,7 @@ export default {
   "context.app.criticita": "Criticality",
   "context.app.dati": "Data",
   "context.app.repository": "Repositories",
-  "context.app.no_repository":
-    "No linked repository: link the application to a repository from the GitHub or Gitea connector.",
+  "context.app.no_repository": "No linked repositories.",
   "context.app.ramo": "branch {ramo}",
   "context.app.archiviato": "archived",
   "context.app.private": "private",

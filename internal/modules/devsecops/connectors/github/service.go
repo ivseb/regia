@@ -101,6 +101,7 @@ type Options struct {
 
 // Service gestisce le integrazioni GitHub di tutti i tenant.
 type Service struct {
+	index       sourceIndex
 	publicTrees []publicTree         // immutable metadata only, never repository contents
 	publicUse   map[string]publicUse // organizzazione → richieste all'API pubblica nell'ora in corso
 	o           Options

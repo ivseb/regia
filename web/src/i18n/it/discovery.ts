@@ -1,5 +1,27 @@
 import type { Source } from "../types";
 export default {
+  "discovery.scopeCatalog": "Ramo del catalogo",
+  "discovery.scopeBranch": "Altro ramo",
+  "discovery.scopeCompare": "Confronta due rami",
+  "discovery.scopeProduction": "Produzione · incidenti",
+  "discovery.scopeRelease": "Versione di rilascio",
+  "discovery.scopeVulnerability": "Versione con CVE rilevata",
+  "discovery.scopeProject": "Ramo di progetto",
+  "discovery.branchValue": "Ramo da leggere",
+  "discovery.compareValue": "Ramo da confrontare con il catalogo",
+  "discovery.projectValue": "Chiave del progetto nel nome del ramo",
+  "discovery.cveValue": "Codice CVE",
+  "discovery.releaseValue": "Versione del rilascio",
+  "discovery.codeVersion": "Versione del codice",
+  "discovery.sourceEnvironment": "Ambiente (facoltativo)",
+  "discovery.expandCode": "Approfondisci i riferimenti nel codice",
+  "discovery.sourceLimits":
+    "L’approfondimento usa fino a 6 estratti se si analizza un solo repository. Per più repository la ricerca rimane sintetica. Controlla sempre gli estratti prima dell’invio.",
+  "discovery.missingRevision":
+    "Manca un commit verificabile o ci sono più versioni. Specifica repository e ambiente oppure scegli un altro riferimento.",
+  "discovery.catalogGuide":
+    "Configura i repository nella scheda dell’applicazione in Architettura. Qui puoi autorizzare eccezioni fuori catalogo.",
+  "discovery.exceptions": "Eccezioni fuori catalogo",
   "discovery.partialWork": "Mostro una selezione dei risultati. Puoi restringere la ricerca.",
   "discovery.repoAuto": "Automatico · repository pertinenti",
   "discovery.vulnerability": "Vulnerabilità aperta",
@@ -64,7 +86,7 @@ export default {
   "discovery.infoPersonal":
     "I riscontri aziendali entrano solo nell’analisi personale. Per creare una bozza del gruppo scegli le sole fonti condivise.",
   "discovery.codeHelp":
-    "Fino a tre repository GitHub autorizzati. Regia verifica percorsi, riferimenti e contenuti sul ramo principale. Gli estratti sono parziali.",
+    "Fino a tre repository autorizzati. Regia verifica il ramo o il commit selezionato e mostra i riferimenti effettivamente letti.",
   "discovery.autoSent":
     "Autorizzo l’invio al modello di fonti selezionate, obiettivo, schede confermate e riscontri indicati, compreso l’eventuale codice.",
   "discovery.name": "Discovery",

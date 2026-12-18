@@ -114,7 +114,7 @@ export function Guide({ d, go, edit, note, close }: Props) {
     try {
       // A team draft always starts from scratch. No private chat, retrieved context,
       // personal note or previous answer enters this call.
-      const mapping = { repo: evidence.repo, focus: question };
+      const mapping = { ...evidence.mapping, focus: question };
       const focused =
         !group && question
           ? await send<{ snapshot: string }>(

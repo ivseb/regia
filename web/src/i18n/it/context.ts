@@ -3,6 +3,31 @@
 import type { Source } from "../types";
 
 export default {
+  "context.source.default": "Predefinito del repository",
+  "context.source.branch": "Ramo di analisi",
+  "context.source.allowed": "Discovery autorizzata",
+  "context.source.denied": "Escluso da Discovery",
+  "context.source.inactive": "Collegamento inattivo",
+  "context.source.edit": "Configura",
+  "context.source.add": "Collega repository GitHub",
+  "context.source.saved": "Collegamento aggiornato.",
+  "context.source.origin": "Origine del codice",
+  "context.source.integration": "Integrazione GitHub aziendale",
+  "context.source.public": "GitHub pubblico in sola lettura",
+  "context.source.url": "URL pubblico https://github.com/organizzazione/repository",
+  "context.source.search": "Cerca tra i repository disponibili",
+  "context.source.choose": "Seleziona un repository",
+  "context.source.empty":
+    "Nessun repository disponibile. Controlla in Configurazione → Integrazioni → GitHub che la connessione sia attiva e la ricerca dei repository sia aggiornata.",
+  "context.source.more": "Primi 30 risultati. Restringi la ricerca.",
+  "context.source.help":
+    "Lascia vuoto per seguire il ramo predefinito. Il ramo di analisi non cambia le pipeline. Se il ramo scelto manca, Regia interrompe la lettura.",
+  "context.source.allow":
+    "Autorizza Discovery a leggere il codice nelle analisi personali degli amministratori. L’invio degli estratti all’AI richiede conferma.",
+  "context.source.remove": "Scollega il repository pubblico da questa applicazione",
+  "context.source.reason": "Motivazione per il registro (almeno 10 caratteri)",
+  "context.source.save": "Salva configurazione",
+  "context.source.cancel": "Annulla",
   // --- Pagina di un rilascio: «Cosa è stato rilasciato» ---
   "context.rilascio.titolo": "Cosa è stato rilasciato",
   "context.rilascio.aiuto":
@@ -68,7 +93,7 @@ export default {
   // --- Contesto dell'applicazione (scheda dell'applicazione) ---
   "context.app.titolo": "Contesto",
   "context.app.aiuto":
-    "Ciò che Regia già sa di questa applicazione, raccolto dai connettori e dalle pipeline: niente da compilare a mano.",
+    "Qui trovi il codice, i servizi e le versioni dell’applicazione. Le pipeline aggiornano i dati di rilascio.",
   "context.app.descrizione": "Descrizione",
   "context.app.no_description": "Nessuna descrizione.",
   "context.app.team": "Team proprietario",
@@ -76,8 +101,7 @@ export default {
   "context.app.criticita": "Criticità",
   "context.app.dati": "Dati",
   "context.app.repository": "Repository",
-  "context.app.no_repository":
-    "Nessun repository collegato: collega l'applicazione a un repository dal connettore GitHub o Gitea.",
+  "context.app.no_repository": "Nessun repository collegato.",
   "context.app.ramo": "ramo {ramo}",
   "context.app.archiviato": "archiviato",
   "context.app.private": "privato",

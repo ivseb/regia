@@ -1,7 +1,8 @@
 // Sezione «Contesto» della scheda di un'applicazione: in un colpo d'occhio cosa è, di chi è, dove
 // sta il codice e cosa gira. Raccoglie ciò che Regia già sa (descrizione, team, criticità e dati
 // dell'applicazione; repository collegati, servizi, ultimo rilascio, produzione e vulnerabilità
-// aperte dai connettori e dalle pipeline), senza campi da compilare a mano.
+// aperte dai connettori e dalle pipeline). La scelta delle fonti si gestisce nella scheda.
+import { ApplicationSources } from "./ApplicationSources";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -68,15 +69,23 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
   const rows: [string, ReactNode][] = [];
   rows.push([
     tr("context.app.repository"),
-    c.repositories.length === 0 ? (
-      <span className="text-muted">{tr("context.app.no_repository")}</span>
-    ) : (
-      <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="contesto-repository">
-        {c.repositories.map((r) => (
-          <RepoRow key={r.full_name} r={r} />
-        ))}
-      </ul>
-    ),
+    <ApplicationSources key={app.id} app={app.id}>
+      {(controls) => (
+        <>
+          {c.repositories.length === 0 ? (
+            <span className="text-muted">{tr("context.app.no_repository")}</span>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="contesto-repository">
+              {c.repositories.map((r) => (
+                <RepoRow key={r.full_name} r={r}>
+                  {r.provider === "github" && controls(r.full_name)}
+                </RepoRow>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </ApplicationSources>,
   ]);
   rows.push([
     tr("context.app.servizi"),
@@ -158,7 +167,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
   return rows;
 }
 
-function RepoRow({ r }: { r: ContextRepo }) {
+function RepoRow({ r, children }: { r: ContextRepo; children: ReactNode }) {
   return (
     <li className="flex min-w-0 flex-col gap-0.5">
       <span className="flex flex-wrap items-baseline gap-x-2">
@@ -169,13 +178,16 @@ function RepoRow({ r }: { r: ContextRepo }) {
         ) : (
           <span className="break-all font-mono text-[13px]">{r.full_name}</span>
         )}
-        <span className="text-[12px] text-muted">{tr("context.app.ramo", { ramo: r.default_branch })}</span>
+        {r.default_branch && (
+          <span className="text-[12px] text-muted">{tr("context.app.ramo", { ramo: r.default_branch })}</span>
+        )}
         {r.private && <span className="text-[11px] text-muted">{tr("context.app.private")}</span>}
         {r.archived && (
           <span className="border border-fg px-1 text-[11px] font-semibold">{tr("context.app.archiviato")}</span>
         )}
       </span>
       <span className="text-[12.5px] text-muted">{r.description.trim() || tr("context.app.no_repo_description")}</span>
+      {children}
     </li>
   );
 }

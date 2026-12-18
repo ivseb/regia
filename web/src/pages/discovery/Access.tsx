@@ -141,26 +141,30 @@ export function Settings({ data, save, busy }: { data: Index; save: (ch: Change)
             </div>
           ))}
           <Picker busy={busy} select={(member) => save({ action: "grant", member })} exclude={list.map((p) => p.id)} />
-          <label>
-            {t("repos")}
-            <textarea className="field" value={repos} onChange={(e) => setRepos(e.target.value)} />
-          </label>
-          <small>{t("repoHelp")}</small>
-          <button
-            className="btn ds-fit"
-            disabled={busy}
-            onClick={() =>
-              save({
-                action: "settings",
-                repositories: repos
-                  .split("\n")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              })
-            }
-          >
-            {t("save")}
-          </button>
+          <p>{t("catalogGuide")}</p>
+          <details open={!!data.repositories?.length}>
+            <summary>{t("exceptions")}</summary>{" "}
+            <label>
+              {t("repos")}
+              <textarea className="field" value={repos} onChange={(e) => setRepos(e.target.value)} />
+            </label>
+            <small>{t("repoHelp")}</small>
+            <button
+              className="btn ds-fit"
+              disabled={busy}
+              onClick={() =>
+                save({
+                  action: "settings",
+                  repositories: repos
+                    .split("\n")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                })
+              }
+            >
+              {t("save")}
+            </button>
+          </details>
         </div>
       </details>
       <details className="ds-card">

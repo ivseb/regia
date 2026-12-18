@@ -174,10 +174,3 @@ func LatestRecords(ctx context.Context, tx pgx.Tx, id string) ([]Record, error) 
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Record])
 }
-
-// ConfiguredRepositories legge gli archivi configurati; senza configurazione l'elenco è vuoto.
-func ConfiguredRepositories(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	var repos []string
-	err := tx.QueryRow(ctx, `select coalesce((select repositories from discovery_config),'{}')`).Scan(&repos)
-	return repos, err
-}

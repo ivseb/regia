@@ -2,6 +2,28 @@
 import type { Source } from "../types";
 
 export default {
+  "discovery.scopeCatalog": "Catalog branch",
+  "discovery.scopeBranch": "Other branch",
+  "discovery.scopeCompare": "Compare two branches",
+  "discovery.scopeProduction": "Production · incidents",
+  "discovery.scopeRelease": "Release version",
+  "discovery.scopeVulnerability": "Version with a reported CVE",
+  "discovery.scopeProject": "Project branch",
+  "discovery.branchValue": "Branch to read",
+  "discovery.compareValue": "Branch to compare with the catalog",
+  "discovery.projectValue": "Project key in the branch name",
+  "discovery.cveValue": "CVE identifier",
+  "discovery.releaseValue": "Release version",
+  "discovery.codeVersion": "Source revision",
+  "discovery.sourceEnvironment": "Environment (optional)",
+  "discovery.expandCode": "Follow more code references",
+  "discovery.sourceLimits":
+    "An in-depth search uses up to 6 excerpts for a single repository. Multiple repositories use concise searches. Always review excerpts before sending.",
+  "discovery.missingRevision":
+    "No verifiable commit or multiple versions found. Specify the repository and environment or choose another reference.",
+  "discovery.catalogGuide":
+    "Configure repositories on the application page in Architecture. You can authorise exceptions outside the catalog here.",
+  "discovery.exceptions": "Exceptions outside the catalog",
   "discovery.partialWork": "Showing a selection of matches. You can narrow the search.",
   "discovery.repoAuto": "Automatic · related repositories",
   "discovery.vulnerability": "Open vulnerability",
@@ -65,7 +87,7 @@ export default {
   "discovery.infoPersonal":
     "Company matches are only used in personal analysis. Use shared sources only for a team draft.",
   "discovery.codeHelp":
-    "Up to three authorised GitHub repositories. Regia checks paths, references and contents on the default branch. Excerpts are partial.",
+    "Up to three authorised repositories. Regia checks the selected branch or commit and shows the actual source references.",
   "discovery.autoSent":
     "I authorise sending selected sources, goal, confirmed records and indicated evidence, including any code, to the model.",
   "discovery.name": "Discovery",

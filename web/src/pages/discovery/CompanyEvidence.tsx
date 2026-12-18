@@ -1,3 +1,4 @@
+import { SourceRevision, useRevision } from "./SourceRevision";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { send, useD, type Desk, type View } from "./model";
@@ -17,7 +18,9 @@ type Preview = {
       detail: string;
     }[];
     repositories?: string[];
-    files?: { repo: string; path: string; commit: string; text: string; line: number; via?: string }[];
+    missing_ref?: boolean;
+    targets?: { name: string; branch?: string; commit?: string }[];
+    files?: { repo: string; ref?: string; path: string; commit: string; text: string; line: number; via?: string }[];
     unavailable?: boolean;
     quota?: boolean;
     partial?: boolean;
@@ -83,6 +86,8 @@ export function useEvidence(d: Desk, selected: string[], enabled: boolean, quest
   const v = d.view;
   const [choice, choose] = useState("@auto");
   const repo = v.repository ? choice : "";
+  const revision = useRevision(v, repo);
+  const mapping = { repo, focus, ...revision.mapping };
   const query = useQuery({
     queryKey: [
       "discovery",
@@ -94,16 +99,13 @@ export function useEvidence(d: Desk, selected: string[], enabled: boolean, quest
       selected,
       repo,
       v.repositories,
+      v.source_targets,
+      revision.mapping,
       focus,
     ],
     queryFn: ({ signal }) =>
-      send<Preview>(
-        d,
-        { action: "explore", kind: "auto", private: true, selected, mapping: { repo, focus } },
-        true,
-        signal,
-      ),
-    enabled: enabled && v.ai && current,
+      send<Preview>(d, { action: "explore", kind: "auto", private: true, selected, mapping }, true, signal),
+    enabled: enabled && v.ai && current && revision.ready,
     gcTime: 0,
     retry: false,
     staleTime: 15000,
@@ -113,9 +115,15 @@ export function useEvidence(d: Desk, selected: string[], enabled: boolean, quest
   });
   const data = enabled && !query.isError ? query.data?.evidence : undefined;
   const snapshot = data ? query.data?.snapshot : "";
-  const ready = current && !!snapshot && !query.isFetching;
-  const extra = ready ? { kind: "auto", mapping: { repo, snapshot, focus } } : {};
-  return { data, repo, choose, query, ready, snapshot, extra };
+  const ready =
+    current &&
+    revision.ready &&
+    !!snapshot &&
+    !query.isFetching &&
+    !data?.missing_ref &&
+    (!revision.mapping.scope || (!!data?.files?.length && !data.unavailable && !data.quota));
+  const extra = ready ? { kind: "auto", mapping: { ...mapping, snapshot } } : {};
+  return { data, repo, choose, query, ready, snapshot, extra, revision, mapping };
 }
 type Props = {
   d: Desk;
@@ -205,7 +213,7 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
               </div>
             ))}
             {files.map((file) => (
-              <div key={file.repo + "/" + file.path + ":" + file.line}>
+              <div key={file.repo + "/" + file.path + ":" + file.line + ":" + file.ref + ":" + file.commit}>
                 <strong>
                   {file.repo.startsWith("https://github.com/") ? (
                     <SourceLabel label={file.repo + "/" + file.path + "@" + file.commit + "#L" + file.line} />
@@ -215,6 +223,11 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
                     </>
                   )}
                 </strong>
+                {file.ref && (
+                  <small className="break-all">
+                    {t("codeVersion")} · {file.ref}
+                  </small>
+                )}
                 {file.via && (
                   <small>
                     {t("viaCode")} {file.via}
@@ -238,6 +251,7 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
               value={repo}
               onChange={(ev) => {
                 change();
+                evidence.revision.reset();
                 choose(ev.target.value);
               }}
             >
@@ -250,9 +264,17 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
               ))}
             </Select>
           </label>
+          {repo && <SourceRevision repo={repo} config={evidence.revision} busy={busy} change={change} view={d.view} />}
           {repo && <small>{t("codeHelp")}</small>}
-          {!!data?.repositories?.length && <small>{data.repositories.join(" · ")}</small>}
-          {repo && data && !files.length && !data.unavailable && !data.quota && <small>{t("noCode")}</small>}
+          {data?.missing_ref && <small role="alert">{t("missingRevision")}</small>}
+          {data?.targets?.map((r) => (
+            <small className="break-all" key={r.name + ":" + r.branch + ":" + r.commit}>
+              {r.name} · {r.commit?.slice(0, 10) || r.branch || "HEAD"}
+            </small>
+          ))}
+          {repo && data && !files.length && !data.missing_ref && !data.unavailable && !data.quota && (
+            <small>{t("noCode")}</small>
+          )}
         </>
       )}
       {data?.quota && <small role="status">{t("quota")}</small>}

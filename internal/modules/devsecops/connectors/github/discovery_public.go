@@ -64,6 +64,7 @@ func (s *Service) takePublic(tenant string) bool {
 }
 
 type publicTree struct {
+	blobs   map[string]string
 	key     string
 	paths   []string
 	partial bool
@@ -72,6 +73,10 @@ type publicTree struct {
 // No credentials, no caller-controlled origin, no redirects. Always verify public
 // access and HEAD before reusing tree metadata, even on an analysis of a preview.
 func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, tenant, name string) (*discoverySource, error) {
+	return s.readPublic(ctx, hc, tenant, name, "HEAD")
+}
+
+func (s *Service) readPublic(ctx context.Context, hc *http.Client, tenant, name, ref string) (*discoverySource, error) {
 	client := *hc
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	get := func(endpoint, accept string, limit int64) ([]byte, error) {
@@ -102,7 +107,7 @@ func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, tenant, 
 		return body, nil
 	}
 	api := "https://api.github.com/repos/" + name
-	body, err := get(api+"/commits/HEAD", "application/vnd.github.sha", 128)
+	body, err := get(api+"/commits/"+url.PathEscape(ref), "application/vnd.github.sha", 128)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +126,7 @@ func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, tenant, 
 	s.mu.Lock()
 	for _, t := range s.publicTrees {
 		if t.key == key {
-			src.paths, src.partial = t.paths, t.partial
+			src.paths, src.partial, src.blobs = t.paths, t.partial, t.blobs
 			s.mu.Unlock()
 			return src, nil
 		}
@@ -136,8 +141,9 @@ func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, tenant, 
 		return nil, err
 	}
 	src.paths, src.partial = tree.Files()
+	src.blobs = tree.Blobs()
 	s.mu.Lock()
-	s.publicTrees = append([]publicTree{{key, src.paths, src.partial}}, s.publicTrees[:min(len(s.publicTrees), publicTreeCache-1)]...)
+	s.publicTrees = append([]publicTree{{src.blobs, key, src.paths, src.partial}}, s.publicTrees[:min(len(s.publicTrees), publicTreeCache-1)]...)
 	s.mu.Unlock()
 	return src, nil
 }

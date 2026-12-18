@@ -87,7 +87,9 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	rows, err := tx.Query(ctx, `select r.full_name, r.html_url, r.description, r.default_branch, i.kind, r.archived, r.private, r.service_name, r.last_synced_at
 		from connector_repositories r join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id
 		where r.application_element_id = $1 and r.mapping_status = 'confirmed' and r.missing_since is null
-		order by r.archived, lower(r.full_name)`, id)
+		union all select a.source, a.source, '', '', 'github', false, false, '', null
+		from application_sources a where a.application_id = $1 and a.repository_id is null
+		order by 6, 1`, id)
 	if err != nil {
 		return nil, err
 	}

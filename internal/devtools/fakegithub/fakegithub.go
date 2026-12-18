@@ -388,6 +388,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/actions/workflows", s.authed(true, s.listWorkflows))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits", s.authed(true, s.commits))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits/{ref}", s.authed(true, s.commit))
+	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/git/trees/{sha}", s.authed(true, s.sourceTree))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/branches/{branch}", s.authed(true, s.branch))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/contents/{path...}", s.authed(true, s.contents))
 	// Scritture (pulls.go): adozione guidata di Regia.
@@ -908,6 +909,20 @@ func (s *Server) commits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, []map[string]any{{"sha": rp.Branches[branch], "commit": map[string]any{"committer": map[string]any{"date": at}}}})
+}
+
+func (s *Server) sourceTree(w http.ResponseWriter, r *http.Request) {
+	rp := s.find(w, r)
+	if rp == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var tree []map[string]any
+	for name, data := range rp.Files[rp.branchOf(r.PathValue("sha"))] {
+		tree = append(tree, map[string]any{"type": "blob", "path": name, "size": len(data), "mode": "100644", "sha": blobSHA(data)})
+	}
+	writeJSON(w, map[string]any{"tree": tree, "truncated": false})
 }
 
 func (s *Server) branch(w http.ResponseWriter, r *http.Request) {

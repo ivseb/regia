@@ -15,12 +15,12 @@ import (
 
 // DiscoveryFile uses a read at a pinned commit. The caller verifies the dedicated
 // repository allowlist and the actor's access before and after the network round trip.
-func (s *Service) DiscoveryFile(ctx context.Context, tenant, repo, file string) (string, string, error) {
+func (s *Service) DiscoveryFile(ctx context.Context, tenant string, target SourceTarget, file string) (string, string, error) {
 	invalid := errors.New("file non disponibile per Discovery")
 	if !safeDiscoveryPath(file) {
 		return "", "", invalid
 	}
-	source, err := s.discoverySource(ctx, tenant, repo)
+	source, err := s.discoverySource(ctx, tenant, target)
 	if err != nil || !slices.Contains(source.paths, file) {
 		return "", "", invalid
 	}
@@ -54,6 +54,7 @@ func safeDiscoveryPath(file string) bool {
 }
 
 type Evidence struct {
+	Ref    string `json:"ref,omitempty"`
 	Repo   string `json:"repo"`
 	Path   string `json:"path"`
 	Commit string `json:"commit"`
@@ -92,47 +93,69 @@ func rankPaths(paths, terms []string) []string {
 
 // Only the selected, allowlisted repository is read. No clone, no checkout,
 // no execution and no indexing of unrelated source files.
-func (s *Service) DiscoverEvidence(ctx context.Context, tenant, repo string, terms []string) ([]Evidence, bool, error) {
-	src, err := s.discoverySource(ctx, tenant, repo)
+func (s *Service) DiscoverEvidence(ctx context.Context, tenant string, target SourceTarget, terms []string, deep bool) ([]Evidence, bool, error) {
+	src, err := s.discoverySource(ctx, tenant, target)
 	if err != nil {
 		return nil, false, err
 	}
-	return walkEvidence(ctx, repo, src.sha, src.paths, terms, src.partial, src.read)
+	s.prepareIndex(src, tenant, target, terms)
+	files, partial, err := walkEvidence(ctx, target.Name, src.sha, src.paths, terms, src.partial, src.read)
+	if err == nil && (deep || len(files) == 0 || len(src.hints) > 0) {
+		files, partial, err = expandEvidence(ctx, src, target.Name, files, terms, partial, deep)
+	}
+	for i := range files {
+		files[i].Ref = target.Reference()
+	}
+	return files, partial, err
 }
 
 type discoverySource struct {
+	blobs   map[string]string
+	hints   []string
+	visited map[string][]byte
 	sha     string
 	paths   []string
 	partial bool
 	read    func(string) ([]byte, error)
 }
 
-func (s *Service) discoverySource(ctx context.Context, tenant, repo string) (*discoverySource, error) {
+func (s *Service) discoverySource(ctx context.Context, tenant string, target SourceTarget) (*discoverySource, error) {
+	repo := target.Name
+	if !ValidSourceBranch(target.Branch) || target.Commit != "" && !commitHash.MatchString(target.Commit) {
+		return nil, ErrRepoNotFound
+	}
 	if name, ok := PublicDiscoveryRepo(repo); ok {
 		hc, err := s.httpClient(ghapi.Public, "")
 		if err != nil {
 			return nil, err
 		}
-		return s.publicDiscovery(ctx, hc, tenant, name)
+		return s.readPublic(ctx, hc, tenant, name, target.Reference())
 	}
-	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
+	it, sec, err := s.sourceClient(ctx, tenant, target)
 	if err != nil {
 		return nil, err
 	}
-	cl, err := s.client(r.integrationID, it.Config, sec)
+	cl, err := s.client(it.ID, it.Config, sec)
 	if err != nil {
 		return nil, err
 	}
-	sha, err := cl.BranchHead(ctx, r.fullName, r.branch)
+	sha := target.Commit
+	if sha == "" {
+		sha, err = cl.BranchHead(ctx, repo, target.Branch)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !commitHash.MatchString(sha) {
+		return nil, ErrRepoNotFound
+	}
+	tree, err := cl.SourceIndex(ctx, repo, sha)
 	if err != nil {
 		return nil, err
 	}
-	files, partial, err := cl.SourcePaths(ctx, r.fullName, sha)
-	if err != nil {
-		return nil, err
-	}
-	return &discoverySource{sha: sha, paths: files, partial: partial, read: func(file string) ([]byte, error) {
-		b, _, err := cl.File(ctx, r.fullName, file, sha)
+	files, partial := tree.Files()
+	return &discoverySource{sha: sha, paths: files, blobs: tree.Blobs(), partial: partial, read: func(file string) ([]byte, error) {
+		b, _, err := cl.File(ctx, repo, file, sha)
 		return b, err
 	}}, nil
 }
