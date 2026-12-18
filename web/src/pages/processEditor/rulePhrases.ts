@@ -253,13 +253,13 @@ export function changeFacts(t: T, on: string, facts: FactInfo[], names: Names = 
   const base = facts.find((f) => f.key === key);
   const name = base?.name ?? fieldName(t, ev.field, names);
   const out: FactInfo[] = [];
-  if (!base) out.push({ key, name, kind: "text", source: ev.field === "titolo" ? "base" : "campo" });
+  if (!base) out.push({ key, name, kind: "text", source: ev.field === "titolo" ? "base" : "field" });
   out.push({
     key: `before.${key}`,
     name: t("settings.regole.evento.prima", { name }),
     kind: base?.kind ?? "text",
     values: base?.values,
-    source: base?.source ?? "campo",
+    source: base?.source ?? "field",
   });
   return out;
 }

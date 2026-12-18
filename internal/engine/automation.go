@@ -96,7 +96,7 @@ func ParseRuleEvent(on string) (RuleEvent, error) {
 	case "at":
 		i := strings.LastIndex(rest, ":")
 		if i <= 0 {
-			return RuleEvent{}, fmt.Errorf("serve at:<data>:<giorni>, es. at:scadenza:-30")
+			return RuleEvent{}, fmt.Errorf("serve at:<data>:<giorni>, es. at:due:-30")
 		}
 		date, off := rest[:i], strings.TrimPrefix(rest[i+1:], "+")
 		n, err := strconv.Atoi(off)

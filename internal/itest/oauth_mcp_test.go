@@ -227,7 +227,7 @@ func TestOAuthMCP(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
-		if loc := resp.Header.Get("Location"); loc != "/authorize?error=richiesta&reason="+c.want {
+		if loc := resp.Header.Get("Location"); loc != "/authorize?error=invalid_request&reason="+c.want {
 			t.Fatalf("authorize %s: Location %q", c.want, loc)
 		}
 	}

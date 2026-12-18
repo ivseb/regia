@@ -130,7 +130,7 @@ func TestGitHubAppManifest(t *testing.T) {
 		t.Fatalf("webhook nel manifest: %v", h)
 	}
 	// Uno stato inventato non apre niente.
-	if resp, _ := get(B + "/app-manifest/start?state=inventato"); location(resp).Query().Get("app") != "errore" {
+	if resp, _ := get(B + "/app-manifest/start?state=inventato"); location(resp).Query().Get("app") != "error" {
 		t.Fatal("stato inventato accettato")
 	}
 
@@ -145,7 +145,7 @@ func TestGitHubAppManifest(t *testing.T) {
 		t.Fatalf("installazione: %s", inst)
 	}
 	// Il codice vale una volta.
-	if resp, _ := get(B + "/app-manifest/callback?code=" + code + "&state=" + state); location(resp).Query().Get("app") != "errore" {
+	if resp, _ := get(B + "/app-manifest/callback?code=" + code + "&state=" + state); location(resp).Query().Get("app") != "error" {
 		t.Fatal("codice riusato")
 	}
 	items := list(admin.do("GET", B+"/integrations", nil, http.StatusOK)["items"])
@@ -166,12 +166,12 @@ func TestGitHubAppManifest(t *testing.T) {
 	appID := cfg["app_id"].(string)
 
 	// Un installation ID che non è di nessuna App di Regia si rifiuta.
-	if resp, _ := get(B + "/app-manifest/setup?installation_id=999999&setup_action=install&state=" + state); location(resp).Query().Get("app") != "errore" {
+	if resp, _ := get(B + "/app-manifest/setup?installation_id=999999&setup_action=install&state=" + state); location(resp).Query().Get("app") != "error" {
 		t.Fatal("installazione estranea accettata")
 	}
 	instID := fg.InstallApp(appID)
 	resp, _ = get(B + "/app-manifest/setup?installation_id=" + instID + "&setup_action=install&state=" + state)
-	if q := location(resp).Query(); q.Get("app") != "installata" || q.Get("integration") != id || q.Get("kind") != "read" {
+	if q := location(resp).Query(); q.Get("app") != "installed" || q.Get("integration") != id || q.Get("kind") != "read" {
 		t.Fatalf("ritorno dall'installazione: %v", q)
 	}
 	it = admin.do("GET", B+"/integrations/"+id, nil, http.StatusOK)
@@ -226,7 +226,7 @@ func TestGitHubAppManifest(t *testing.T) {
 	}
 	// Installata più tardi da GitHub: il ritorno senza stato si riconosce lo stesso.
 	resp, _ = get(B + "/app-manifest/setup?setup_action=install&installation_id=" + fg.InstallApp(cfg["actions_app_id"].(string)))
-	if q := location(resp).Query(); q.Get("app") != "installata" || q.Get("kind") != "actions" {
+	if q := location(resp).Query(); q.Get("app") != "installed" || q.Get("kind") != "actions" {
 		t.Fatalf("ritorno dall'installazione delle azioni: %v", q)
 	}
 	if it = admin.do("GET", B+"/integrations/"+id, nil, http.StatusOK); it["actions_app"] != "ready" {

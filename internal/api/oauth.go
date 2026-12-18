@@ -371,7 +371,7 @@ func oauthRedirectURL(redirect string, params map[string]string) string {
 func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
 	if !s.oauthRate.allow("authorize|"+ip.String(), 60, 10*time.Minute) {
-		oauthPage(w, r, "troppe")
+		oauthPage(w, r, "too_many")
 		return
 	}
 	st, err := s.auth.OAuthSettings(r.Context())
@@ -380,7 +380,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !st.Enabled {
-		oauthPage(w, r, "spento")
+		oauthPage(w, r, "disabled")
 		return
 	}
 	q := r.URL.Query()
@@ -413,7 +413,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	// La pagina dice il motivo; al client si torna solo dopo una scelta della persona.
 	fail := func(code string) {
 		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, oauthConsentPage+"?error=richiesta&reason="+url.QueryEscape(code), http.StatusSeeOther)
+		http.Redirect(w, r, oauthConsentPage+"?error=invalid_request&reason="+url.QueryEscape(code), http.StatusSeeOther)
 	}
 	switch {
 	case q.Get("response_type") != "code":

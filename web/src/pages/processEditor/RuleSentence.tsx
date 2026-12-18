@@ -138,7 +138,7 @@ export function RuleSentence({
     if (v === choice) return;
     if (v === "change") setOn(formatEvent({ kind: "change", field: meta.fields?.[0]?.key ?? "titolo" }));
     else if (v === "review") setOn(formatEvent({ kind: "review", review: "*" }));
-    else if (v === "at") setOn(formatEvent({ kind: "at", date: meta.dates?.[0]?.key ?? "scadenza", offset: -7 }));
+    else if (v === "at") setOn(formatEvent({ kind: "at", date: meta.dates?.[0]?.key ?? "due", offset: -7 }));
     else if (v === "every:week") setOn("every:week:1");
     else if (v === "linked") setOn(formatEvent({ kind: "linked", mode: "meaning", value: "execution" }));
     else setOn(v);

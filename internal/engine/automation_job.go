@@ -82,7 +82,7 @@ func SetAutomationSettings(ctx context.Context, tx pgx.Tx, actor Actor, st Autom
 type DateSource struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-	// Source: base (scadenza, inizio) | campo (campo data del tipo) | modulo.
+	// Source: base (scadenza, inizio) | field (campo data del tipo) | module.
 	Source string `json:"source"`
 	sql    string // select element_id, at …
 }
@@ -97,14 +97,14 @@ func (s *Service) DescribeDate(typeKey, key, name, sql string) {
 		r.dates = map[string][]DateSource{}
 	}
 	r.dates[typeKey] = append(slices.DeleteFunc(r.dates[typeKey], func(d DateSource) bool { return d.Key == key }),
-		DateSource{Key: key, Name: name, Source: "modulo", sql: sql})
+		DateSource{Key: key, Name: name, Source: "module", sql: sql})
 }
 
 // DateSources elenca le date del tipo: scadenza e inizio, i campi data, quelle dei moduli.
 func (s *Service) DateSources(ctx context.Context, tx pgx.Tx, typeID string) ([]DateSource, error) {
 	out := []DateSource{
-		{Key: "scadenza", Name: "Scadenza", Source: "base", sql: "select id as element_id, due_at as at from elements where due_at is not null"},
-		{Key: "inizio", Name: "Inizio", Source: "base", sql: "select id as element_id, start_at as at from elements where start_at is not null"},
+		{Key: "due", Name: "Scadenza", Source: "base", sql: "select id as element_id, due_at as at from elements where due_at is not null"},
+		{Key: "start", Name: "Inizio", Source: "base", sql: "select id as element_id, start_at as at from elements where start_at is not null"},
 	}
 	rows, err := tx.Query(ctx, `select f.id::text, f.key, f.name, t.key from type_fields tf
 		join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
@@ -116,7 +116,7 @@ func (s *Service) DateSources(ctx context.Context, tx pgx.Tx, typeID string) ([]
 	}
 	var id, key, name, typeKey string
 	if _, err := pgx.ForEachRow(rows, []any{&id, &key, &name, &typeKey}, func() error {
-		out = append(out, DateSource{Key: "campo." + key, Name: name, Source: "campo",
+		out = append(out, DateSource{Key: "field." + key, Name: name, Source: "field",
 			sql: fmt.Sprintf("select element_id, min(v_ts) as at from element_values where field_id = '%s' and v_ts is not null group by element_id", id)})
 		return nil
 	}); err != nil {
