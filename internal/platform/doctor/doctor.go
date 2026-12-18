@@ -1,6 +1,3 @@
-// Package doctor controlla lo stato di un'istanza di Regia prima di un avvio, di un
-// aggiornamento o dopo un ripristino: cartella dati, Postgres, migrazioni, chiavi
-// applicative, spazio su disco, orologio e backup (comando `regia doctor`).
 package doctor
 
 import (

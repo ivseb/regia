@@ -1,5 +1,3 @@
-// Package config legge la configurazione da variabili d'ambiente e flag.
-// Non c'è differenza tra SaaS e on-premise: cambiano solo i valori.
 package config
 
 import (

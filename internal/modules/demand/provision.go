@@ -1,5 +1,3 @@
-// Package demand è il modulo Demand & Portfolio: business request,
-// stage-gate, ruoli, approvazioni e dati della domanda. Usa il motore degli elementi.
 package demand
 
 import (

@@ -1,5 +1,3 @@
-// Package auth gestisce login con password e con OIDC (oidc.go), sessioni, token API
-// personali (tokens.go), secondo fattore TOTP (mfa.go) e principal della richiesta. SAML arriverà dopo.
 package auth
 
 import (

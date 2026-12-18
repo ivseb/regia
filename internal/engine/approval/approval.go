@@ -1,7 +1,3 @@
-// Package approval è il motore di approvazione: politiche per tipo e fase con soglie,
-// passi sequenziali o paralleli, approvatori per persona, ruolo sull'elemento o organo
-// di governance, deleghe a tempo. L'esito fa avanzare lo stato dell'elemento tramite
-// il motore (transizioni "system" del workflow).
 package approval
 
 import (

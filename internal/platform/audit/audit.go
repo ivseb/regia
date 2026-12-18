@@ -1,6 +1,3 @@
-// Package audit scrive eventi nel registro a prova di manomissione.
-// La catena di hash è calcolata nel database (funzione audit_append), dentro la
-// stessa transazione della modifica: o si salvano entrambe o nessuna.
 package audit
 
 import (

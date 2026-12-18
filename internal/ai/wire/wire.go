@@ -1,7 +1,3 @@
-// Package wire raccoglie ciò che serve agli adattatori che parlano HTTP con il fornitore
-// (OpenAI, Gemini, Ollama): richieste JSON, lettura degli eventi SSE e delle righe NDJSON,
-// traduzione degli stati HTTP in ai.ProviderError senza riportare la risposta grezza (niente
-// segreti nei log). Solo libreria standard.
 package wire
 
 import (

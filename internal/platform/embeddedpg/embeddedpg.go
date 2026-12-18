@@ -1,5 +1,3 @@
-// Package embeddedpg gestisce il Postgres incluso nel pacchetto: initdb al primo
-// avvio, processo figlio sul solo socket unix (nessuna porta TCP), arresto pulito.
 package embeddedpg
 
 import (

@@ -1,5 +1,3 @@
-// Package db apre i pool di connessione e fornisce la transazione "con tenant":
-// l'unico modo in cui il codice applicativo tocca i dati di un tenant.
 package db
 
 import (

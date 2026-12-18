@@ -1,5 +1,3 @@
-// Package portfolio è la valutazione e la priorità del portafoglio (docs/sviluppo/demand.md): scorecard configurabili e versionate per tenant, punteggio pesato delle
-// richieste e graduatoria con obblighi normativi in testa, linea di budget e ordine manuale.
 package portfolio
 
 import (

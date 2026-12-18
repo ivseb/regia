@@ -1,7 +1,3 @@
-// Package engine è il motore unico degli elementi: tipi, campi, stati, workflow,
-// stakeholder, attività e query. Non conosce i moduli di dominio: i moduli
-// registrano controlli (Guards) e reazioni ai cambi di stato (AfterTransition).
-// Tutte le funzioni lavorano dentro una transazione già legata al tenant.
 package engine
 
 import (
