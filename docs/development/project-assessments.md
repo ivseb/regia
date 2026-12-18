@@ -61,7 +61,7 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 - `demand_standard`: nuova versione senza gate con `valutazioni_*`, senza regole `open_review`, senza `analisi_tecnica` verso «Prioritizzazione», e con la fase «Valutazione» che diventa «Stima di massima» (passaggi, regole `enter:`/`exit:` e fase iniziale seguono). Il testo per il richiedente nel portale è in `report/portal.go`.
 - Idempotente: un tipo già presente non si tocca, un processo già allineato non riceve versioni, uno con una bozza aperta si salta.
 - **Primo avvio:** modello `demand_snello` in `avvioCatalogo` (`Lean: true`), dopo le Provision. L'anteprima elenca i tipi di valutazione (`review_type`) e le nuove versioni dei processi (`version`). «Cosa è applicato» mostra i processi come modificati: «Ripristina» li riporta all'originale.
-- **Riga di comando:** `regia tenant apply-model --slug X --model demand_snello` (`cmd/regia/tenant.go`, `api.ApplyModel`, `tenant.Apply`). Le Provision ricevono il primo amministratore; versioni e audit (`avvio.model.apply`, `cli: true`) sono del sistema. Documentazione in [operativo](../operations.md#applicare-un-modello-a-unorganizzazione-esistente).
+- **Riga di comando:** `regia tenant apply-model --slug X --model demand_snello` (`cmd/regia/tenant.go`, `api.ApplyModel`, `tenant.Apply`). Le Provision ricevono il primo amministratore; versioni e audit (`setup.model.apply`, `cli: true`) sono del sistema. Documentazione in [operativo](../operations.md#applicare-un-modello-a-unorganizzazione-esistente).
 - Il comportamento di `demand_standard` e del modello banca/assicurazione non cambia.
 
 ## Prove

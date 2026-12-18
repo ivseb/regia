@@ -48,26 +48,22 @@ test("il confronto tra due dati si legge a parole, con i nomi dei dati", () => {
 });
 
 test("evento «un elemento collegato entra in…»: si legge, si scrive e torna uguale", () => {
-  for (const on of [
-    "linked:enter:significato:esecuzione",
-    "linked:enter:categoria:done",
-    "linked:enter:In esecuzione",
-  ]) {
+  for (const on of ["linked:enter:meaning:execution", "linked:enter:category:done", "linked:enter:In esecuzione"]) {
     assert.equal(formatEvent(parseEvent(on)), on);
   }
-  assert.deepEqual(parseEvent("linked:enter:significato:esecuzione"), {
+  assert.deepEqual(parseEvent("linked:enter:meaning:execution"), {
     kind: "linked",
     mode: "meaning",
-    value: "esecuzione",
+    value: "execution",
   });
   assert.deepEqual(parseEvent("linked:enter:In esecuzione"), { kind: "linked", mode: "phase", value: "In esecuzione" });
   assert.equal(parseEvent("linked:exit:x").kind, "unknown");
   assert.equal(parseEvent("linked:enter:").kind, "unknown");
   assert.equal(
-    eventPhrase(tr, "linked:enter:significato:esecuzione"),
+    eventPhrase(tr, "linked:enter:meaning:execution"),
     "un elemento collegato entra in una fase con il significato «In esecuzione»",
   );
-  assert.equal(eventPhrase(tr, "linked:enter:categoria:done"), "un elemento collegato entra in una fase «conclusa»");
+  assert.equal(eventPhrase(tr, "linked:enter:category:done"), "un elemento collegato entra in una fase «conclusa»");
   assert.equal(eventPhrase(tr, "linked:enter:Approvata"), "un elemento collegato entra nella fase «Approvata»");
 });
 
@@ -75,7 +71,7 @@ test("azioni sul collegato: frasi e tipi di elemento per cui valgono", () => {
   assert.equal(actionPhrase(tr, { kind: "create_project" }, refs), "crea il progetto dalla richiesta");
   assert.equal(actionPhrase(tr, { kind: "register_in_portfolio" }, refs), "registra il progetto nel portafoglio");
   assert.equal(
-    actionPhrase(tr, { kind: "set_linked_phase", params: { phase: "significato:chiusura" } }, refs),
+    actionPhrase(tr, { kind: "set_linked_phase", params: { phase: "meaning:closure" } }, refs),
     "porta gli elementi collegati in una fase con il significato «In chiusura»",
   );
   assert.equal(

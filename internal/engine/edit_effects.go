@@ -80,9 +80,9 @@ func effectsOf(ctx context.Context, tx pgx.Tx, before, after *Element, last int6
 		eff.PhaseFrom, eff.PhaseTo = before.State, after.State
 	}
 	rows, err := tx.Query(ctx, `select a.field_key, coalesce(a.added->>'type', d.title, a.added->>'document', '')
-		from activities a left join elements d on d.tenant_id = a.tenant_id and a.kind = 'pianodoc' and d.id::text = a.added->>'deliverable'
+		from activities a left join elements d on d.tenant_id = a.tenant_id and a.kind = 'docplan' and d.id::text = a.added->>'deliverable'
 		where a.element_id = $1 and a.id > $2
-		  and ((a.kind = 'review' and a.field_key = 'not_needed') or (a.kind = 'pianodoc' and a.field_key in ('not_required', 'phase_skipped')))
+		  and ((a.kind = 'review' and a.field_key = 'not_needed') or (a.kind = 'docplan' and a.field_key in ('not_required', 'phase_skipped')))
 		order by a.id`, after.ID, last)
 	if err != nil {
 		return eff, err

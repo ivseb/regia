@@ -168,8 +168,8 @@ export default {
   "errors.validation.docplan.author_group": "Il gruppo indicato non esiste.",
 
   // Errori dei «quattro occhi» (internal/engine/four_eyes.go, internal/api/four_eyes.go).
-  "errors.quattro_occhi.closed": "La modifica è già stata decisa o ritirata.",
-  "errors.quattro_occhi.stale":
+  "errors.four_eyes.closed": "La modifica è già stata decisa o ritirata.",
+  "errors.four_eyes.stale":
     "L'oggetto è cambiato dopo che la modifica era stata preparata, quindi non vale più. Va preparata di nuovo.",
   "errors.validation.four_eyes.kind": "Questa modifica sensibile non esiste.",
   "errors.validation.four_eyes.payload": "La proposta non si riesce a leggere. Preparala di nuovo.",

@@ -75,7 +75,7 @@ export function ModelliPianoPage() {
 
 function Templates() {
   const t = useT();
-  const list = useQuery({ queryKey: ["pianodoc", "templates"], queryFn: plandocApi.templates });
+  const list = useQuery({ queryKey: ["docplan", "templates"], queryFn: plandocApi.templates });
   const settings = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
   const quando = useWhen();
   const [edit, setEdit] = useState<PlanTemplate | null>(null);
@@ -88,7 +88,7 @@ function Templates() {
   if (!list.data) return <Loading className="m-0 text-muted" />;
   const canEdit = settings.data?.can_edit ?? false;
   return (
-    <section className="flex flex-col gap-4" aria-label={t("docplan.tpl.title")} data-testid="pianodoc-modelli">
+    <section className="flex flex-col gap-4" aria-label={t("docplan.tpl.title")} data-testid="docplan-templates-list">
       <ul className="m-0 flex list-none flex-col p-0">
         {list.data.items.map((x) => (
           <li key={x.key} className="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-hair py-2">
@@ -207,7 +207,7 @@ function TemplateForm({
         phases: tpl.phases.filter((p) => p.name.trim()),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["pianodoc", "templates"] });
+      qc.invalidateQueries({ queryKey: ["docplan", "templates"] });
       onClose();
     },
   });

@@ -2,7 +2,7 @@
 // React, provate con `pnpm test`. L'editor (RuleSentence.tsx) le usa per l'elenco e per i menu.
 // Gli eventi sono quelli del motore (internal/engine/automation.go): create, enter:<fase>,
 // exit:<fase>, change:<campo>, review:<tipo di valutazione>, at:<data>:<±giorni>, every:day, every:week:<1-7>,
-// linked:enter:<fase | significato:<chiave> | categoria:<categoria>> (un elemento collegato entra in una fase).
+// linked:enter:<fase | meaning:<key> | category:<category>> (un elemento collegato entra in una fase).
 import type { ActionSchema, FactInfo, NamedKey, Rule, RuleAction } from "../../api";
 import type { Key, tr } from "../../i18n/core.ts";
 import { CATEGORIES, describeCondition, splitOn } from "./model.ts";
@@ -120,8 +120,8 @@ export function parseEvent(on: string): RuleEvent {
     case "linked": {
       const v = rest.startsWith("enter:") ? rest.slice(6).trim() : "";
       if (!v) break;
-      if (v.startsWith("significato:")) return { kind, mode: "meaning", value: v.slice(12) };
-      if (v.startsWith("categoria:")) return { kind, mode: "category", value: v.slice(10) };
+      if (v.startsWith("meaning:")) return { kind, mode: "meaning", value: v.slice(8) };
+      if (v.startsWith("category:")) return { kind, mode: "category", value: v.slice(9) };
       return { kind, mode: "phase", value: v };
     }
     case "every": {
@@ -151,7 +151,7 @@ export function formatEvent(ev: RuleEvent): string {
     case "every":
       return ev.weekday ? `every:week:${ev.weekday}` : "every:day";
     case "linked":
-      return `linked:enter:${ev.mode === "meaning" ? "significato:" : ev.mode === "category" ? "categoria:" : ""}${ev.value}`;
+      return `linked:enter:${ev.mode === "meaning" ? "meaning:" : ev.mode === "category" ? "category:" : ""}${ev.value}`;
   }
   return ev.raw;
 }
@@ -197,9 +197,9 @@ export function linkedValueName(t: T, ev: Extract<RuleEvent, { kind: "linked" }>
   return ev.value;
 }
 
-/** Il nome di una fase indicata per significato («significato:esecuzione»), o la fase com'è scritta. */
+/** Il nome di una fase indicata per significato («meaning:execution»), o la fase com'è scritta. */
 export function phaseRefName(t: T, ref: string): string {
-  const m = ref.startsWith("significato:") ? ref.slice(12) : "";
+  const m = ref.startsWith("meaning:") ? ref.slice(8) : "";
   return m && MEANING_NAME[m] ? t(MEANING_NAME[m]) : ref;
 }
 
@@ -351,7 +351,7 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
       return t("rules.azione.register_in_portfolio");
     case "set_linked_phase":
       return t(
-        p.phase?.startsWith("significato:") ? "rules.azione.set_linked_phaseMeaning" : "rules.azione.set_linked_phase",
+        p.phase?.startsWith("meaning:") ? "rules.azione.set_linked_phaseMeaning" : "rules.azione.set_linked_phase",
         { phase: p.phase ? phaseRefName(t, p.phase) : none },
       );
     case "set_phase": {

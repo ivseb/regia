@@ -32,62 +32,62 @@ export default {
   "settings.avvio.striscia.testo": "Inizia da qui: {done} di {total} passi fatti.",
   "settings.avvio.striscia.open": "Apri",
 
-  "settings.avvio.step.organization.title": "Organizzazione e lingua",
-  "settings.avvio.step.organization.text":
+  "settings.setup.step.organization.title": "Organizzazione e lingua",
+  "settings.setup.step.organization.text":
     "Scegli la lingua dell'organizzazione: i nomi di tipi, fasi e processi nascono in quella lingua.",
-  "settings.avvio.step.organization.done": "La lingua dell'organizzazione è scelta.",
-  "settings.avvio.step.organization.todo": "Non l'hai ancora scelta: per ora è l'italiano.",
-  "settings.avvio.step.modules.title": "Moduli scelti",
-  "settings.avvio.step.modules.text":
+  "settings.setup.step.organization.done": "La lingua dell'organizzazione è scelta.",
+  "settings.setup.step.organization.todo": "Non l'hai ancora scelta: per ora è l'italiano.",
+  "settings.setup.step.modules.title": "Moduli scelti",
+  "settings.setup.step.modules.text":
     "Tieni accese solo le parti del prodotto che usate: le altre spariscono da menu e ricerche.",
-  "settings.avvio.step.modules.done": "I moduli sono stati scelti.",
-  "settings.avvio.step.modules.todo": "Per ora sono accesi tutti i moduli.",
-  "settings.avvio.step.people.title": "Persone invitate",
-  "settings.avvio.step.people.text": "Invita colleghe e colleghi e dai a ciascuno il ruolo giusto.",
-  "settings.avvio.step.people.done": {
+  "settings.setup.step.modules.done": "I moduli sono stati scelti.",
+  "settings.setup.step.modules.todo": "Per ora sono accesi tutti i moduli.",
+  "settings.setup.step.people.title": "Persone invitate",
+  "settings.setup.step.people.text": "Invita colleghe e colleghi e dai a ciascuno il ruolo giusto.",
+  "settings.setup.step.people.done": {
     one: "{count} persona oltre a te.",
     other: "{count} persone oltre a te.",
   },
-  "settings.avvio.step.people.gaps": {
+  "settings.setup.step.people.gaps": {
     one: "{count} persona oltre a te, ma {gaps} azioni non hanno ancora nessuno che le faccia: dai il ruolo in «Chi fa cosa».",
     other:
       "{count} persone oltre a te, ma {gaps} azioni non hanno ancora nessuno che le faccia: dai il ruolo in «Chi fa cosa».",
   },
-  "settings.avvio.step.people.todo": "Per ora ci sei solo tu.",
-  "settings.avvio.step.team.title": "Team",
-  "settings.avvio.step.team.text": "Crea i team che fanno il lavoro: ognuno ha la sua board.",
-  "settings.avvio.step.team.done": { one: "{count} team.", other: "{count} team." },
-  "settings.avvio.step.team.todo": "Nessun team: la board non ha dove mostrare il lavoro.",
-  "settings.avvio.step.process.title": "Processo della richiesta",
-  "settings.avvio.step.process.text":
+  "settings.setup.step.people.todo": "Per ora ci sei solo tu.",
+  "settings.setup.step.team.title": "Team",
+  "settings.setup.step.team.text": "Crea i team che fanno il lavoro: ognuno ha la sua board.",
+  "settings.setup.step.team.done": { one: "{count} team.", other: "{count} team." },
+  "settings.setup.step.team.todo": "Nessun team: la board non ha dove mostrare il lavoro.",
+  "settings.setup.step.process.title": "Processo della richiesta",
+  "settings.setup.step.process.text":
     "Guarda le fasi con cui una richiesta arriva alla decisione e adattale al vostro modo di lavorare.",
-  "settings.avvio.step.process.done": "Il processo è stato adattato o confermato.",
-  "settings.avvio.step.process.todo":
+  "settings.setup.step.process.done": "Il processo è stato adattato o confermato.",
+  "settings.setup.step.process.todo":
     "Stai usando il processo di partenza: controllalo, adattalo o parti da un modello.",
-  "settings.avvio.step.bodies.title": "Organi di governo",
-  "settings.avvio.step.bodies.text": "I comitati che decidono: chi ne fa parte e di cosa rispondono.",
-  "settings.avvio.step.bodies.done": { one: "{count} organo di governo.", other: "{count} organi di governo." },
-  "settings.avvio.step.bodies.todo": "C'è solo il comitato investimenti, con te dentro.",
-  "settings.avvio.step.regulations.title": "Norme applicabili",
-  "settings.avvio.step.regulations.text":
+  "settings.setup.step.bodies.title": "Organi di governo",
+  "settings.setup.step.bodies.text": "I comitati che decidono: chi ne fa parte e di cosa rispondono.",
+  "settings.setup.step.bodies.done": { one: "{count} organo di governo.", other: "{count} organi di governo." },
+  "settings.setup.step.bodies.todo": "C'è solo il comitato investimenti, con te dentro.",
+  "settings.setup.step.regulations.title": "Norme applicabili",
+  "settings.setup.step.regulations.text":
     "Carica i cataloghi normativi che vi riguardano e decidi a quali requisiti siete soggetti.",
-  "settings.avvio.step.regulations.done": { one: "{count} norma caricata.", other: "{count} norme caricate." },
-  "settings.avvio.step.regulations.todo": "Nessuna norma caricata.",
-  "settings.avvio.step.code.title": "Codice e vulnerabilità",
-  "settings.avvio.step.code.text":
+  "settings.setup.step.regulations.done": { one: "{count} norma caricata.", other: "{count} norme caricate." },
+  "settings.setup.step.regulations.todo": "Nessuna norma caricata.",
+  "settings.setup.step.code.title": "Codice e vulnerabilità",
+  "settings.setup.step.code.text":
     "Collega GitHub, Gitea o GitLab: Regia legge rilasci e scansioni, e «Prepara le vulnerabilità» ti dice applicazione per applicazione cosa manca.",
-  "settings.avvio.step.code.done": {
+  "settings.setup.step.code.done": {
     one: "{count} integrazione con il codice.",
     other: "{count} integrazioni con il codice.",
   },
-  "settings.avvio.step.code.todo": "Nessun repository collegato ancora.",
-  "settings.avvio.step.request.title": "Prima richiesta",
-  "settings.avvio.step.request.text": "Inserisci una richiesta vera per provare il percorso dall'invio alla decisione.",
-  "settings.avvio.step.request.done": {
+  "settings.setup.step.code.todo": "Nessun repository collegato ancora.",
+  "settings.setup.step.request.title": "Prima richiesta",
+  "settings.setup.step.request.text": "Inserisci una richiesta vera per provare il percorso dall'invio alla decisione.",
+  "settings.setup.step.request.done": {
     one: "{count} richiesta inserita.",
     other: "{count} richieste inserite.",
   },
-  "settings.avvio.step.request.todo": "Nessuna richiesta ancora.",
+  "settings.setup.step.request.todo": "Nessuna richiesta ancora.",
 
   "settings.avvio.modelli.intro":
     "Un modello porta in un colpo solo ciò che serve a un tipo di azienda: moduli, processi, organi di governo e norme. Prima di applicarlo vedi esattamente cosa crea; non cancella e non sovrascrive niente di ciò che c'è già.",
@@ -186,9 +186,9 @@ export default {
   "settings.avvio.gate": "Controlli",
   "settings.avvio.regola": "Regola",
   "settings.avvio.stato.starting": "di partenza, da rivedere",
-  "settings.avvio.step.starter":
+  "settings.setup.step.starter":
     "Di partenza, da rivedere: c'è già del contenuto, portato da un modello o nato con l'organizzazione, e nessuno l'ha ancora riguardato.",
-  "settings.avvio.step.bodies.starter": {
+  "settings.setup.step.bodies.starter": {
     one: "Di partenza, da rivedere: {count} organo, ma dentro non c'è nessuno a parte te.",
     other: "Di partenza, da rivedere: {count} organi, ma dentro non c'è nessuno a parte te.",
   },

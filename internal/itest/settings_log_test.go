@@ -88,7 +88,7 @@ func TestConfigLogLatestChanges(t *testing.T) {
 		t.Fatalf("area intera: %v can_audit=%v", got, all["can_audit"])
 	}
 	for _, a := range actionsOf(all) {
-		if !strings.HasPrefix(a, "process.") && !strings.HasPrefix(a, "coinvolgi") && !strings.HasPrefix(a, "avvio.process") {
+		if !strings.HasPrefix(a, "process.") && !strings.HasPrefix(a, "involve") && !strings.HasPrefix(a, "setup.process") {
 			t.Fatalf("azione fuori area: %s", a)
 		}
 	}
@@ -132,7 +132,7 @@ func TestConfigLogAreaFilter(t *testing.T) {
 		t.Fatal("area processi vuota")
 	}
 	for _, a := range proc2 {
-		if !strings.HasPrefix(a, "process.") && !strings.HasPrefix(a, "coinvolgi") && !strings.HasPrefix(a, "avvio.process") {
+		if !strings.HasPrefix(a, "process.") && !strings.HasPrefix(a, "involve") && !strings.HasPrefix(a, "setup.process") {
 			t.Fatalf("area processi: azione estranea %s", a)
 		}
 	}

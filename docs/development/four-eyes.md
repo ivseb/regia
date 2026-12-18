@@ -43,8 +43,8 @@ Chi approva (`canObject` e `approvers`): `tenant.admin`; il permesso globale del
 
 Decisioni:
 
-- `Approve`: blocca la riga, ricalcola l'impronta con `Current`; se è diversa segna la proposta `superseded` **senza errore** (così la transazione conferma), avvisa il proponente e l'API risponde **409** `quattro_occhi.stale`. Altrimenti chiama `Apply` con l'attore che approva, segna `approved`, audit `config.proposal.approve` (`four_eyes: "approved"`), avviso al proponente.
-- `Reject` (motivazione obbligatoria), `Withdraw` (solo il proponente). Una proposta già decisa dà 409 `quattro_occhi.closed`.
+- `Approve`: blocca la riga, ricalcola l'impronta con `Current`; se è diversa segna la proposta `superseded` **senza errore** (così la transazione conferma), avvisa il proponente e l'API risponde **409** `four_eyes.stale`. Altrimenti chiama `Apply` con l'attore che approva, segna `approved`, audit `config.proposal.approve` (`four_eyes: "approved"`), avviso al proponente.
+- `Reject` (motivazione obbligatoria), `Withdraw` (solo il proponente). Una proposta già decisa dà 409 `four_eyes.closed`.
 
 `FieldChanges(before, after, ignore...)` (`four_eyes_diff.go`) racconta le differenze di due strutture: `field` (campo cambiato), `item_added`, `item_removed`, `item_changed` (elenchi di oggetti con `id`, `key` o `name`). Le politiche di «Chi approva» riusano invece `PreviewPolicy` (codici `policy.<codice>`, tradotti da `pages/whoApproves/model.ts`).
 

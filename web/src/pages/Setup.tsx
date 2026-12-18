@@ -65,7 +65,7 @@ const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string
 const stepText = (key: StepKey, part: string) =>
   (key === "spaces" || key === "assessments"
     ? `settings.homeSetup.step.${key}.${part}`
-    : `settings.avvio.step.${key}.${part}`) as Key;
+    : `settings.setup.step.${key}.${part}`) as Key;
 
 export function AvvioPage({ tab }: { tab: SetupTab }) {
   const t = useT();
@@ -193,11 +193,11 @@ function Steps() {
                   {st.not_needed
                     ? t("settings.avvio.nonServe")
                     : st.starter
-                      ? t(st.key === "bodies" ? "settings.avvio.step.bodies.starter" : "settings.avvio.step.starter", {
+                      ? t(st.key === "bodies" ? "settings.setup.step.bodies.starter" : "settings.setup.step.starter", {
                           count: Math.max(0, st.count),
                         })
                       : st.reason === "uncovered_roles"
-                        ? t("settings.avvio.step.people.gaps", {
+                        ? t("settings.setup.step.people.gaps", {
                             count: Math.max(0, st.count),
                             gaps: s.role_gaps,
                           })

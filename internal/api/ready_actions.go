@@ -84,11 +84,11 @@ type readyAction struct {
 
 func (s *Server) readyActions() []readyAction {
 	return []readyAction{
-		{"domanda", "azione_pronta.domanda", (*actionEnv).domanda},
-		{"campo", "azione_pronta.campo", (*actionEnv).requiredField},
-		{"sla", "azione_pronta.sla", (*actionEnv).slaVulnerability},
-		{"norma", "azione_pronta.norma", (*actionEnv).applicationRegulation},
-		{"indietro", "azione_pronta.indietro", (*actionEnv).handoffBack},
+		{"question", "ready_action.question", (*actionEnv).domanda},
+		{"field", "ready_action.field", (*actionEnv).requiredField},
+		{"sla", "ready_action.sla", (*actionEnv).slaVulnerability},
+		{"regulation", "ready_action.regulation", (*actionEnv).applicationRegulation},
+		{"back", "ready_action.back", (*actionEnv).handoffBack},
 	}
 }
 

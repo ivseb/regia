@@ -2,32 +2,32 @@
 import type { Source } from "../types";
 
 export default {
-  "proposals.riprendi_da_dove_era.title": "«{label}» può tornare alla fase giusta",
-  "proposals.riprendi_da_dove_era.body":
+  "proposals.resume_where_left.title": "«{label}» può tornare alla fase giusta",
+  "proposals.resume_where_left.body":
     "Nel processo «{process}», «{label}» riporta sempre in «{to}». Con l'aggiornamento torna alla fase in cui il lavoro era prima della sospensione, e possono farlo gli stessi ruoli che possono sospendere.",
-  "proposals.conferma_avvio.title": "«{label}» può chiedere conferma",
-  "proposals.conferma_avvio.body":
+  "proposals.confirm_start.title": "«{label}» può chiedere conferma",
+  "proposals.confirm_start.body":
     "Nel processo «{process}», «{label}» parte con un clic. Con l'aggiornamento chiede conferma e dice che cosa succede.",
-  "proposals.ritiro_su_richiesta.title": "Ritirare una richiesta già presa in carico",
-  "proposals.ritiro_su_richiesta.body":
+  "proposals.withdraw_on_request.title": "Ritirare una richiesta già presa in carico",
+  "proposals.withdraw_on_request.body":
     "Nel processo «{process}», dopo la presa in carico il richiedente non può più ritirare la richiesta. Con l'aggiornamento c'è «{label}»: chi gestisce la domanda la ritira, con la motivazione.",
-  "proposals.riapri_incidente.title": "Riaprire un incidente chiuso",
-  "proposals.riapri_incidente.body":
+  "proposals.reopen_incident.title": "Riaprire un incidente chiuso",
+  "proposals.reopen_incident.body":
     "Nel processo «{process}» un incidente chiuso non si riapre. Con l'aggiornamento c'è «{label}», con la motivazione: torna in «{to}».",
-  "proposals.annulla_in_gestione.title": "Annullare un incidente già in gestione",
-  "proposals.annulla_in_gestione.body":
+  "proposals.cancel_in_progress.title": "Annullare un incidente già in gestione",
+  "proposals.cancel_in_progress.body":
     "Nel processo «{process}», «{label}» c'è solo prima della presa in carico. Con l'aggiornamento si annulla anche da «{phase}», per esempio un falso allarme scoperto tardi.",
-  "proposals.riapri_sprint.title": "Riaprire uno sprint chiuso",
-  "proposals.riapri_sprint.body":
+  "proposals.reopen_sprint.title": "Riaprire uno sprint chiuso",
+  "proposals.reopen_sprint.body":
     "Nel processo «{process}» uno sprint chiuso non si riapre. Con l'aggiornamento c'è «{label}», con la motivazione: resta l'impegno dell'avvio e gli incompiuti già spostati restano dove sono.",
-  "proposals.annulla_sprint_attivo.title": "Annullare uno sprint avviato per errore",
-  "proposals.annulla_sprint_attivo.body":
+  "proposals.cancel_active_sprint.title": "Annullare uno sprint avviato per errore",
+  "proposals.cancel_active_sprint.body":
     "Nel processo «{process}», «{label}» c'è solo prima dell'avvio. Con l'aggiornamento si annulla anche da «{phase}», con la motivazione: gli elementi non chiusi tornano nel backlog.",
-  "proposals.ripristina_bozza.title": "Ripristinare un documento obsoleto",
-  "proposals.ripristina_bozza.body":
+  "proposals.restore_draft.title": "Ripristinare un documento obsoleto",
+  "proposals.restore_draft.body":
     "Nel processo «{process}» un documento obsoleto non torna indietro. Con l'aggiornamento c'è «{label}», con la motivazione: torna in «{to}» e si può rivedere e approvare di nuovo.",
-  "proposals.avvio_senza_budget.title": "«{label}» senza l'avviso sul budget per i progetti nati da zero",
-  "proposals.avvio_senza_budget.body":
+  "proposals.start_without_budget.title": "«{label}» senza l'avviso sul budget per i progetti nati da zero",
+  "proposals.start_without_budget.body":
     "Nel processo «{process}», «{label}» avvisa «budget non approvato» anche su un progetto senza richieste né budget. Con l'aggiornamento l'avviso resta solo per chi un budget ce l'ha e non è ancora approvato.",
   "proposals.effect":
     "Nasce una versione nuova del processo, pubblicata subito. Gli elementi in «{phase}» passano alla versione nuova; gli altri restano sulla loro finché non li migri dal processo.",

@@ -19,15 +19,15 @@ import (
 
 func init() {
 	i18n.Register(map[string]i18n.Msg{
-		"pianodoc.who": {
+		"docplan.who": {
 			It: "Autore: {author}. Lo approva: {approvers}.",
 			En: "Author: {author}. Approved by: {approvers}.",
 		},
-		"pianodoc.who.noApprover": {
+		"docplan.who.noApprover": {
 			It: "Autore: {author}. Non ha approvatori: lo completa l'autore.",
 			En: "Author: {author}. It has no approvers: the author completes it.",
 		},
-		"pianodoc.nobody": {It: "nessuno indicato", En: "nobody set"},
+		"docplan.nobody": {It: "nessuno indicato", En: "nobody set"},
 	})
 }
 
@@ -149,7 +149,7 @@ func (s *Service) Sync(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 		if err := s.setStatus(ctx, tx, act, d.id, "cancelled", "non più richiesto dal piano documentale", true); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "pianodoc", "not_required", map[string]any{"row": key, "deliverable": d.id}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "docplan", "not_required", map[string]any{"row": key, "deliverable": d.id}, nil); err != nil {
 			return nil, err
 		}
 		res.Cancelled++
@@ -338,10 +338,10 @@ func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 	if _, err := s.eng.StartProcess(ctx, tx, act, d); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "pianodoc", "required", map[string]any{"document": r.Name, "deliverable": d.Key, "page": pv.Page.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "docplan", "required", map[string]any{"document": r.Name, "deliverable": d.Key, "page": pv.Page.Key}, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "pianodoc.required", EntityType: projects.TypeDeliverable, EntityID: d.ID,
+	return audit.Append(ctx, tx, audit.Event{Action: "docplan.required", EntityType: projects.TypeDeliverable, EntityID: d.ID,
 		ActorAccountID: act.AccountID, ActorMemberID: act.MemberID, IP: act.IP,
 		Payload: map[string]any{"project": proj.Key, "row": r.Key, "page": pv.Page.Key, "approver": hasApprover}})
 }
@@ -364,7 +364,7 @@ func (s *Service) reactivate(ctx context.Context, tx pgx.Tx, act engine.Actor, p
 	if _, err := tx.Exec(ctx, `update ext_deliverable set no_longer_required = false where element_id = $1`, d.id); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "pianodoc", "required_again", map[string]any{"document": r.Name, "deliverable": d.id}, nil)
+	return engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "docplan", "required_again", map[string]any{"document": r.Name, "deliverable": d.id}, nil)
 }
 
 // statusFor: lo stato del deliverable che segue la pagina. Una versione approvata in vigore vale approvata anche

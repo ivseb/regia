@@ -96,7 +96,7 @@ func (s *Service) FieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fields
 	}
 	for field, names := range map[string][]string{"phase_added": added, "phase_skipped": removed} {
 		for _, n := range names {
-			if err := engine.AddActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "pianodoc", field, map[string]any{"document": n}, nil); err != nil {
+			if err := engine.AddActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "docplan", field, map[string]any{"document": n}, nil); err != nil {
 				return err
 			}
 		}

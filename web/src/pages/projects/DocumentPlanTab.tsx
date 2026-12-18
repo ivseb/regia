@@ -16,12 +16,12 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: ["pianodoc", "project", refKey],
+    queryKey: ["docplan", "project", refKey],
     queryFn: () => plandocApi.forProject(refKey),
     retry: false,
   });
   const refresh = (v: unknown) => {
-    qc.setQueryData(["pianodoc", "project", refKey], v);
+    qc.setQueryData(["docplan", "project", refKey], v);
     qc.invalidateQueries({ queryKey: ["kb", "documents", refKey] });
   };
   // la scadenza di un documento è la fine prevista della sua fase (le date del piano).

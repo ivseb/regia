@@ -79,7 +79,7 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		if _, err := tx.Exec(ctx, `update ext_deliverable set reminded_at = now() where element_id = $1`, del.ID); err != nil {
 			return nil, false, 0, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.remind", EntityType: projects.TypeDeliverable, EntityID: del.ID,
+		if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.remind", EntityType: projects.TypeDeliverable, EntityID: del.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 			return nil, false, 0, err
 		}

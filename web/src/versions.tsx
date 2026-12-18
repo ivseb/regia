@@ -12,7 +12,7 @@ import { Select } from "./select";
 import { ErrorNote, SectionTitle, date } from "./ui";
 import { useT } from "./i18n/react";
 
-/** Regola di transizione: modo (auto | resta | manuale) per fase, più il predefinito. */
+/** Regola di transizione: modo (auto | stay | manual) per fase, più il predefinito. */
 export type FlowRule = { default?: string; phases?: Record<string, string> };
 /** Un gruppo di elementi già avviati: stessa versione di partenza, stessa fase. */
 export type FlowGroup = {
@@ -52,7 +52,7 @@ type Props = {
   itemsLabel?: string;
 };
 
-const MODES = ["auto", "resta", "manuale"] as const;
+const MODES = ["auto", "stay", "manual"] as const;
 
 function today(): string {
   const d = new Date();
@@ -104,7 +104,7 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
     for (const g of q.data?.groups ?? []) if (!seen.has(g.phase)) seen.set(g.phase, g);
     return [...seen.keys()];
   }, [q.data]);
-  const modeOf = (phase: string) => overrides[phase] ?? q.data?.rule.phases?.[phase] ?? q.data?.rule.default ?? "resta";
+  const modeOf = (phase: string) => overrides[phase] ?? q.data?.rule.phases?.[phase] ?? q.data?.rule.default ?? "stay";
   const steps = [
     t("settings.versioni.step.edit"),
     t("settings.versioni.step.preview"),

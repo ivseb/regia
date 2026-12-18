@@ -194,7 +194,7 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 	if in.RestoredFrom > 0 {
 		payload["restored_from_version"] = in.RestoredFrom
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.config", EntityType: "document_plan",
+	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.config", EntityType: "document_plan",
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return nil, err
 	}

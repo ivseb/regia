@@ -15,13 +15,13 @@ import (
 // della richiesta e lo accende con un clic, come «Riprendi» (resume.go). Lo stesso comando lo spegne
 // o lo rende più o meno severo, perché c'è chi preferisce l'altro modello.
 //
-// Il controllo è il gate «budget_approvato» sui passaggi che chiedono un'approvazione:
+// Il controllo è il gate «approved_budget» sui passaggi che chiedono un'approvazione:
 //   - strict (predefinito nel pacchetto di partenza): serve il budget approvato;
 //   - soft: basta che il budget non sia in sospeso (in bozza o inviato); chi non ha budget passa.
 
 // Chiave del gate e condizioni (fatti di demand/budget_facts.go).
 const (
-	BudgetGateKey    = "budget_approvato"
+	BudgetGateKey    = "approved_budget"
 	budgetCondSoft   = "approved_budget: >0 oppure budget_status: assente"
 	budgetCondStrict = "approved_budget: >0"
 )

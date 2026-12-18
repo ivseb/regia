@@ -49,15 +49,15 @@ var Aree = []string{
 // tutte le «p.qualcosa». Un'azione deve ricadere in un solo prefisso di un'sola area (o in
 // prefissi annidati della stessa area): il test lo controlla.
 var prefissiArea = map[string][]string{
-	AreaProcesses:    {"process", "coinvolgi", "avvio.process", "notification_rule", "azione_pronta.campo", "azione_pronta.indietro"},
-	AreaAssessments:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "azione_pronta.domanda"},
+	AreaProcesses:    {"process", "involve", "setup.process", "notification_rule", "ready_action.field", "ready_action.back"},
+	AreaAssessments:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "ready_action.question"},
 	AreaRequirements: {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy", "waiver_class"},
-	AreaDevSecOps:    {"devsecops", "release_gate", "azione_pronta.sla", "supplier", "sectest"},
+	AreaDevSecOps:    {"devsecops", "release_gate", "ready_action.sla", "supplier", "sectest"},
 	AreaApprovals:    {"approval"},
 	AreaPortal:       {"portal"},
 	AreaGovernance:   {"governance", "change_model"},
 	AreaRisks:        {"risk", "risk_matrix", "risk_policy", "risk_settings", "risk_config"},
-	AreaGRC: {"grc", "azione_pronta.norma", "privacy", "incident", "incident_scheme", "regulatory_notification", "continuity", "impact",
+	AreaGRC: {"grc", "ready_action.regulation", "privacy", "incident", "incident_scheme", "regulatory_notification", "continuity", "impact",
 		"ict_contract", "ict_entity", "ict_provider", "ict_register"},
 	AreaFinance: {"budget", "cost", "rate", "exchange_rate", "funding_source", "finance", "fiscal_year", "cost_category"},
 	AreaPeople:  {"member", "role", "group", "delegation", "stakeholder_role", "config_owner", "org", "org_unit"},
@@ -65,14 +65,32 @@ var prefissiArea = map[string][]string{
 		"admin.by_admin", "tenant.platform_admin_join"},
 	AreaArchitectures: {"application", "capability", "diagram", "technology", "relation", "relation_type", "architecture"},
 	AreaConoscenza:    {"kb", "page", "wiki", "discovery"},
-	AreaProjects:      {"plan", "project", "projects", "pianodoc", "portfolio", "board", "demand", "problem", "status_report", "sprint"},
+	AreaProjects:      {"plan", "project", "projects", "docplan", "portfolio", "board", "demand", "problem", "status_report", "sprint"},
 	AreaTest:          {"testing", "test"},
 	AreaIA:            {"ai"},
 	AreaOrganizzazione: {"tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules", "tenant.cve_profile", "tenant.group_navigation", "tenant.cve_reconciled",
 		"import", "import_profile", "fields", "field", "type", "view", "automation", "time", "space", "sandbox",
-		"avvio.catalog", "avvio.model", "avvio.step", "report", "config"},
+		"setup.catalog", "setup.model", "setup.step", "report", "config"},
 	AreaCalendars: {"calendar"},
 	AreaContents:  {"element", "comment", "attachment", "work", "work_log", "absence", "timesheet", "team", "assignment"},
+}
+
+// legacyPrefixes: i prefissi italiani delle azioni scritte prima che i codici passassero all'inglese.
+// Le righe del registro non si riscrivono (catena di hash), quindi il filtro per area e AreaOf devono
+// riconoscerle ancora; web/src/auditLabels.ts le mostra con l'etichetta del codice nuovo.
+var legacyPrefixes = map[string][]string{
+	AreaProcesses:      {"coinvolgi", "avvio.process", "azione_pronta.campo", "azione_pronta.indietro"},
+	AreaAssessments:    {"azione_pronta.domanda"},
+	AreaDevSecOps:      {"azione_pronta.sla"},
+	AreaGRC:            {"azione_pronta.norma"},
+	AreaProjects:       {"pianodoc"},
+	AreaOrganizzazione: {"avvio.catalog", "avvio.model", "avvio.step"},
+}
+
+func init() {
+	for area, ps := range legacyPrefixes {
+		prefissiArea[area] = append(prefissiArea[area], ps...)
+	}
 }
 
 // entityArea: per un'azione che nessun prefisso conosce (scritta da poco), l'area si

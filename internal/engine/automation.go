@@ -24,8 +24,8 @@ import (
 //	every:day              ogni giorno
 //	every:week:<1-7>       ogni settimana, nel giorno indicato (1 = lunedì)
 //	linked:enter:<fase>    un elemento collegato (il progetto di una richiesta, la richiesta d'origine
-//	                       di un progetto) entra nella fase; al posto del nome, «significato:<chiave>»
-//	                       oppure «categoria:<categoria>» (linked.go)
+//	                       di un progetto) entra nella fase; al posto del nome, «meaning:<key>»
+//	                       oppure «category:<category>» (linked.go)
 //
 // Gli eventi a tempo e periodici li esegue il lavoratore (automation_job.go), una volta per
 // elemento e per occorrenza (rule_runs).
@@ -64,17 +64,17 @@ func ParseRuleEvent(on string) (RuleEvent, error) {
 	case "linked":
 		what, val, ok := strings.Cut(rest, ":")
 		if !ok || what != "enter" || strings.TrimSpace(val) == "" {
-			return RuleEvent{}, fmt.Errorf("serve linked:enter:<fase>, linked:enter:significato:<chiave> o linked:enter:categoria:<categoria>")
+			return RuleEvent{}, fmt.Errorf("serve linked:enter:<fase>, linked:enter:meaning:<key> o linked:enter:category:<category>")
 		}
 		ev := RuleEvent{Kind: kind}
 		switch {
-		case strings.HasPrefix(val, "significato:"):
-			ev.Meaning = strings.TrimPrefix(val, "significato:")
+		case strings.HasPrefix(val, "meaning:"):
+			ev.Meaning = strings.TrimPrefix(val, "meaning:")
 			if !IsMeaning(ev.Meaning) {
 				return RuleEvent{}, fmt.Errorf("significato %q non ammesso (%s)", ev.Meaning, strings.Join(Meanings, ", "))
 			}
-		case strings.HasPrefix(val, "categoria:"):
-			ev.Category = strings.TrimPrefix(val, "categoria:")
+		case strings.HasPrefix(val, "category:"):
+			ev.Category = strings.TrimPrefix(val, "category:")
 			if !categories[ev.Category] {
 				return RuleEvent{}, fmt.Errorf("categoria %q non ammessa (todo, in_progress, done, cancelled)", ev.Category)
 			}

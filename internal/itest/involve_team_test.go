@@ -107,7 +107,7 @@ func TestInvolveATeam(t *testing.T) {
 		t.Fatalf("conferma: %v", done)
 	}
 	proc := admin.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
-	if r := jsonString(obj(proc["current"])["rules"]); !strings.Contains(r, "coinvolgi_cloud_broker") || !strings.Contains(r, "create_impact") || !strings.Contains(r, "parere_cloud_broker") {
+	if r := jsonString(obj(proc["current"])["rules"]); !strings.Contains(r, "involve_cloud_broker") || !strings.Contains(r, "create_impact") || !strings.Contains(r, "parere_cloud_broker") {
 		t.Fatalf("regola non scritta: %s", r)
 	}
 	cfg := admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)

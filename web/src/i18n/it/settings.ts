@@ -988,40 +988,39 @@ export default {
   "settings.scorecard.publishVersion": "Pubblica la v{version}",
   "settings.scorecard.updatedBy": "modificate da {name}",
   "settings.processEditor.renamingUpdatesSteps": "Rinominando si aggiornano passaggi e regole.",
-  "settings.significato.label": "Che cos'è questa fase",
-  "settings.significato.aiuto":
+  "settings.meaning.label": "Che cos'è questa fase",
+  "settings.meaning.help":
     "Dice al programma che cosa rappresenta la fase, qualunque nome abbia. Senza, la fase è un passo come gli altri.",
-  "settings.significato.nessuno": "Un passo come gli altri",
-  "settings.significato.dalNome": "{name} (dal nome)",
-  "settings.significato.bozza": "Bozza",
-  "settings.significato.bozza.aiuto":
+  "settings.meaning.none": "Un passo come gli altri",
+  "settings.meaning.fromName": "{name} (dal nome)",
+  "settings.meaning.draft": "Bozza",
+  "settings.meaning.draft.help":
     "La richiesta è ancora di chi la scrive: il richiedente la modifica, non entra in graduatoria e la campagna la conta tra quelle da completare.",
-  "settings.significato.inviata": "Inviata",
-  "settings.significato.inviata.aiuto": "La richiesta è stata inviata e aspetta che qualcuno la prenda in carico.",
-  "settings.significato.presa_in_carico": "Presa in carico",
-  "settings.significato.presa_in_carico.aiuto":
+  "settings.meaning.submitted": "Inviata",
+  "settings.meaning.submitted.help": "La richiesta è stata inviata e aspetta che qualcuno la prenda in carico.",
+  "settings.meaning.taken_on": "Presa in carico",
+  "settings.meaning.taken_on.help":
     "Il passaggio da «Inviata» a questa fase è la presa in carico: chi lo fa diventa responsabile, se manca.",
-  "settings.significato.valutazione": "In valutazione",
-  "settings.significato.valutazione.aiuto":
+  "settings.meaning.assessment": "In valutazione",
+  "settings.meaning.assessment.help":
     "Si stimano costi e impatti: da qui la scheda della richiesta mostra i requisiti.",
-  "settings.significato.priorita": "In verifica, prima di decidere",
-  "settings.significato.priorita.aiuto":
+  "settings.meaning.priority": "In verifica, prima di decidere",
+  "settings.meaning.priority.help":
     "Ultima fase prima dell'approvazione: fino a qui stima, obbligo, scadenza normativa, motivazione e unità si modificano.",
-  "settings.significato.approvazione": "In approvazione",
-  "settings.significato.approvazione.aiuto":
+  "settings.meaning.approval": "In approvazione",
+  "settings.meaning.approval.help":
     "Qui si decide. Una variazione che chiede una nuova decisione riporta la richiesta in questa fase.",
-  "settings.significato.approvata": "Approvata",
-  "settings.significato.approvata.aiuto":
+  "settings.meaning.approved": "Approvata",
+  "settings.meaning.approved.help":
     "La richiesta è approvata: da qui può nascere il progetto, la scheda mostra piano e cancelli e parte lo status report.",
-  "settings.significato.esecuzione": "In esecuzione",
-  "settings.significato.esecuzione.aiuto": "Il lavoro è partito: lo status report si chiede anche in questa fase.",
-  "settings.significato.pianificazione": "In pianificazione",
-  "settings.significato.pianificazione.aiuto": "Il progetto si prepara: piano, persone e budget.",
-  "settings.significato.chiusura": "In chiusura",
-  "settings.significato.chiusura.aiuto":
-    "Il progetto ha consegnato e si chiude: bilancio, lezioni, passaggio all'esercizio.",
-  "settings.significato.accettata": "Accettata",
-  "settings.significato.accettata.aiuto":
+  "settings.meaning.execution": "In esecuzione",
+  "settings.meaning.execution.help": "Il lavoro è partito: lo status report si chiede anche in questa fase.",
+  "settings.meaning.planning": "In pianificazione",
+  "settings.meaning.planning.help": "Il progetto si prepara: piano, persone e budget.",
+  "settings.meaning.closure": "In chiusura",
+  "settings.meaning.closure.help": "Il progetto ha consegnato e si chiude: bilancio, lezioni, passaggio all'esercizio.",
+  "settings.meaning.accepted": "Accettata",
+  "settings.meaning.accepted.help":
     "Chi realizza la parte l'ha accettata, ma il lavoro non è ancora partito: si può accettare anche prima che il cancello della fase precedente sia approvato.",
   "settings.processEditor.categoria": "Categoria",
   "settings.processEditor.saysIfElement":

@@ -195,7 +195,7 @@ const DEFS: Def[] = [
   {
     id: "azDomanda",
     goal: "processes",
-    to: "/settings/actions/domanda",
+    to: "/settings/actions/question",
     perms: ["process.admin"],
     areas: ["reviews"],
     keywords: "configHub.indice.e.azDomanda.k",
@@ -203,7 +203,7 @@ const DEFS: Def[] = [
   {
     id: "azCampo",
     goal: "processes",
-    to: "/settings/actions/campo",
+    to: "/settings/actions/field",
     perms: ["process.admin"],
     areas: ["processes"],
     keywords: "configHub.indice.e.azCampo.k",
@@ -211,7 +211,7 @@ const DEFS: Def[] = [
   {
     id: "azIndietro",
     goal: "processes",
-    to: "/settings/actions/indietro",
+    to: "/settings/actions/back",
     perms: ["process.admin"],
     areas: ["processes"],
     keywords: "configHub.indice.e.azIndietro.k",
@@ -227,7 +227,7 @@ const DEFS: Def[] = [
   {
     id: "azNorma",
     goal: "compliance",
-    to: "/settings/actions/norma",
+    to: "/settings/actions/regulation",
     perms: ["grc.admin"],
     editPerms: ["grc.admin"],
     keywords: "configHub.indice.e.azNorma.k",

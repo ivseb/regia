@@ -305,7 +305,7 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (
 	if err := recordModelApplication(ctx, tx, m, adminMemberID, items); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "avvio.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": res.Lean}}); err != nil {
+	if err := audit.Append(ctx, tx, audit.Event{Action: "setup.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": res.Lean}}); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -686,7 +686,7 @@ func (s *Server) setupApply(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		n, present := countItems(items)
-		if err := setupAudit(ctx, tx, r, p, "avvio.model.apply", map[string]any{"model": m.Key, "new": n, "present": present}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "setup.model.apply", map[string]any{"model": m.Key, "new": n, "present": present}); err != nil {
 			return nil, err
 		}
 		return &setupPreview{Key: m.Key, Available: true, Items: items, New: n, Present: present, Applied: true}, nil

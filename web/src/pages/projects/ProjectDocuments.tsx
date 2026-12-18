@@ -28,7 +28,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   // Un documento del piano si mostra una volta sola, con lo stato del piano: qui restano le pagine
   // che il piano non conosce. La query è quella della scheda del piano, che sta sopra.
   const plan = useQuery({
-    queryKey: ["pianodoc", "project", refKey],
+    queryKey: ["docplan", "project", refKey],
     queryFn: () => plandocApi.forProject(refKey),
     retry: false,
   });

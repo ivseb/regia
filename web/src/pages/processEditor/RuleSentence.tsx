@@ -140,7 +140,7 @@ export function RuleSentence({
     else if (v === "review") setOn(formatEvent({ kind: "review", review: "*" }));
     else if (v === "at") setOn(formatEvent({ kind: "at", date: meta.dates?.[0]?.key ?? "scadenza", offset: -7 }));
     else if (v === "every:week") setOn("every:week:1");
-    else if (v === "linked") setOn(formatEvent({ kind: "linked", mode: "meaning", value: "esecuzione" }));
+    else if (v === "linked") setOn(formatEvent({ kind: "linked", mode: "meaning", value: "execution" }));
     else setOn(v);
   };
   const facts = ev.kind === "change" ? [...meta.facts, ...changeFacts(t, rule.on, meta.facts, names)] : meta.facts;
@@ -323,7 +323,7 @@ function LinkedDetails({ ev, setOn }: { ev: Extract<RuleEvent, { kind: "linked" 
   const t = useT();
   const set = (mode: "phase" | "meaning" | "category", value: string) =>
     setOn(formatEvent({ kind: "linked", mode, value }));
-  const first = { meaning: "esecuzione", category: "done", phase: "" } as const;
+  const first = { meaning: "execution", category: "done", phase: "" } as const;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Select
@@ -704,7 +704,7 @@ function SentenceActionRow({
   const kind = action.kind as SentenceAction;
   // «Cambia fase agli elementi collegati»: la fase si indica per significato o per nome; la scelta resta anche col nome ancora vuoto.
   const [linkedByName, setLinkedByName] = useState(
-    () => !!action.params?.phase && !action.params.phase.startsWith("significato:"),
+    () => !!action.params?.phase && !action.params.phase.startsWith("meaning:"),
   );
   const withKey = (k: string, v: unknown) => {
     const n: Record<string, unknown> = { ...action };
@@ -1031,7 +1031,7 @@ function SentenceActionRow({
               value={linkedByName ? "phase" : "meaning"}
               onChange={(e) => {
                 setLinkedByName(e.target.value === "phase");
-                setParams({ phase: e.target.value === "meaning" ? "significato:esecuzione" : "" });
+                setParams({ phase: e.target.value === "meaning" ? "meaning:execution" : "" });
               }}
             >
               <option value="meaning">{t("rules.modo.significato")}</option>
@@ -1041,8 +1041,8 @@ function SentenceActionRow({
               <Select
                 aria-label={t("rules.modo.significato")}
                 className="field w-auto min-w-0"
-                value={p.phase?.slice(12) ?? ""}
-                onChange={(e) => setParams({ phase: `significato:${e.target.value}` })}
+                value={p.phase?.slice(8) ?? ""}
+                onChange={(e) => setParams({ phase: `meaning:${e.target.value}` })}
               >
                 {!p.phase && <option value="">{t("settings.regole.choose")}</option>}
                 {Object.entries(MEANING_NAME).map(([k, name]) => (

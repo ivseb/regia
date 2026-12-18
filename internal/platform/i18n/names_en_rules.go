@@ -6,10 +6,10 @@ func init() {
 	for it, en := range map[string]string{
 		"Cambia fase agli elementi collegati": "Change phase of the linked elements",
 		"Porta gli elementi collegati (il progetto di una richiesta, la richiesta d'origine di un progetto) in una fase, indicata per nome " +
-			"o per significato (significato:esecuzione). Chi non può fare quel passaggio è saltato, e la cronologia lo dice.": "Moves the linked elements (a request's project, a project's origin request) to a phase, given by name " +
-			"or by meaning (significato:esecuzione). Those that cannot make that step are skipped, and the history says so.",
-		"Fase di arrivo (nome, o significato:<chiave>)": "Target phase (name, or significato:<key>)",
-		"Crea il progetto dalla richiesta":              "Create the project from the request",
+			"o per significato (meaning:execution). Chi non può fare quel passaggio è saltato, e la cronologia lo dice.": "Moves the linked elements (a request's project, a project's origin request) to a phase, given by name " +
+			"or by meaning (meaning:execution). Those that cannot make that step are skipped, and the history says so.",
+		"Fase di arrivo (nome, o meaning:<key>)": "Target phase (name, or meaning:<key>)",
+		"Crea il progetto dalla richiesta":       "Create the project from the request",
 		"Sulla richiesta: la fa diventare un progetto, con i dati, i ruoli e gli impatti come per la creazione a mano. " +
 			"Se la richiesta ha già un progetto, o non è ancora approvata, non fa nulla.": "On the request: turns it into a project, with its data, roles and impacts as in manual creation. " +
 			"If the request already has a project, or is not yet approved, it does nothing.",

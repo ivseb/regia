@@ -45,7 +45,7 @@ func TestBudgetInConditions(t *testing.T) {
 	}
 	b := e.fin.do("POST", "/api/v1/finance/budgets", map[string]any{"element": key, "fiscal_year_id": fy,
 		"lines": []map[string]any{{"cost_category_id": cats["CONS"], "amount_cents": 3_500_000}}}, http.StatusCreated)
-	g := gateOf(t, e.dm, key, "Approvazione", "budget_approvato")
+	g := gateOf(t, e.dm, key, "Approvazione", "approved_budget")
 	if g == nil || g["passed"] != false || g["remedy"].(map[string]any)["kind"] != "budget" {
 		t.Fatalf("controllo del budget con la proposta in bozza: %v", g)
 	}
@@ -82,7 +82,7 @@ func TestBudgetInConditions(t *testing.T) {
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
 	decideFirst(t, e.sponsor, "Budget 2026 · v1")
-	if g := gateOf(t, e.dm, key, "Approvazione", "budget_approvato"); g == nil || g["passed"] != true {
+	if g := gateOf(t, e.dm, key, "Approvazione", "approved_budget"); g == nil || g["passed"] != true {
 		t.Fatalf("controllo del budget approvato: %v\n%v\n%v", g, e.dm.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["budget"], e.fin.do("GET", "/api/v1/finance/budgets/"+b["id"].(string), nil, http.StatusOK)["status"])
 	}
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
@@ -98,7 +98,7 @@ func TestBudgetInConditions(t *testing.T) {
 
 	// Una richiesta senza budget: nel modo predefinito non chiede l'approvazione, e il blocco porta al budget.
 	key2, id2 := e.request("Sportello digitale", 1_000_000)
-	if g := gateOf(t, e.dm, key2, "Approvazione", "budget_approvato"); g == nil || g["passed"] != false || g["remedy"].(map[string]any)["kind"] != "budget" {
+	if g := gateOf(t, e.dm, key2, "Approvazione", "approved_budget"); g == nil || g["passed"] != false || g["remedy"].(map[string]any)["kind"] != "budget" {
 		t.Fatalf("controllo senza budget: %v", g)
 	}
 	e.dm.do("POST", "/api/v1/elements/"+id2+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
@@ -115,7 +115,7 @@ func TestBudgetInConditions(t *testing.T) {
 	if got := e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "soft"}, http.StatusOK); got["mode"] != "soft" {
 		t.Fatalf("controllo morbido: %v", got)
 	}
-	if g := gateOf(t, e.dm, key2, "Approvazione", "budget_approvato"); g == nil || g["passed"] != true {
+	if g := gateOf(t, e.dm, key2, "Approvazione", "approved_budget"); g == nil || g["passed"] != true {
 		t.Fatalf("controllo morbido senza budget: %v", g)
 	}
 	key3, id3 := e.request("Firma remota", 1_000_000)
@@ -129,7 +129,7 @@ func TestBudgetInConditions(t *testing.T) {
 
 	// Chi preferisce l'altro modello lo spegne: anche con il budget in bozza la richiesta passa.
 	e.admin.do("POST", "/api/v1/elements/"+key+"/budget-check", map[string]any{"mode": "off"}, http.StatusOK)
-	if g := gateOf(t, e.dm, key3, "Approvazione", "budget_approvato"); g != nil {
+	if g := gateOf(t, e.dm, key3, "Approvazione", "approved_budget"); g != nil {
 		t.Fatalf("controllo spento ma ancora presente: %v", g)
 	}
 	e.dm.do("POST", "/api/v1/elements/"+id3+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
@@ -144,7 +144,7 @@ func TestBudgetInConditions(t *testing.T) {
 	if s := state(t, e.dm, key2); s != "Pianificazione" {
 		t.Fatalf("richiesta senza budget dopo l'approvazione: %q", s)
 	}
-	w := gateOf(t, e.pmo, key2, "In esecuzione", "budget_avvio")
+	w := gateOf(t, e.pmo, key2, "In esecuzione", "start_budget")
 	if w == nil || w["passed"] != true || w["warning"] != true || w["remedy"] == nil {
 		t.Fatalf("conferma del budget all'avvio: %v", w)
 	}

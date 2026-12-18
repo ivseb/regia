@@ -221,16 +221,16 @@ func TestGoBack(t *testing.T) {
 		t.Fatalf("sul processo di prima «Riprendi» va in Triage: %v", tr)
 	}
 	// Il demand manager vede la proposta ma non la applica: sa a chi chiederla.
-	if p := proposal(dm, ok, "riprendi_da_dove_era"); p == nil || p["can_enable"] != false || p["ready"] != false {
+	if p := proposal(dm, ok, "resume_where_left"); p == nil || p["can_enable"] != false || p["ready"] != false {
 		t.Fatalf("proposta per il demand manager: %v", p)
 	}
-	dm.do("POST", "/api/v1/elements/"+ok+"/process-proposals/riprendi_da_dove_era", nil, http.StatusForbidden)
+	dm.do("POST", "/api/v1/elements/"+ok+"/process-proposals/resume_where_left", nil, http.StatusForbidden)
 	// Le proposte che servono solo a chi configura non si mostrano agli altri.
-	if p := proposal(dm, rk, "ritiro_su_richiesta"); p != nil {
+	if p := proposal(dm, rk, "withdraw_on_request"); p != nil {
 		t.Fatalf("il processo in vigore ha già il ritiro su richiesta: %v", p)
 	}
 	n := versions()
-	res := admin.do("POST", "/api/v1/elements/"+ok+"/process-proposals/riprendi_da_dove_era", nil, http.StatusOK)
+	res := admin.do("POST", "/api/v1/elements/"+ok+"/process-proposals/resume_where_left", nil, http.StatusOK)
 	if versions() != n+1 || res["moved"].(float64) < 1 {
 		t.Fatalf("la proposta pubblica una versione e sposta le richieste sospese: %v (versioni %d → %d)", res, n, versions())
 	}
@@ -241,7 +241,7 @@ func TestGoBack(t *testing.T) {
 		t.Fatalf("applicata, la proposta non serve più: %v", ps)
 	}
 	if err := d.Owner.QueryRow(ctx, `select exists (select 1 from audit_log where action = 'process.proposal.apply'
-		and payload->>'proposal' = 'riprendi_da_dove_era' and payload->>'element' = $1)`, ok).Scan(&audited); err != nil || !audited {
+		and payload->>'proposal' = 'resume_where_left' and payload->>'element' = $1)`, ok).Scan(&audited); err != nil || !audited {
 		t.Fatalf("manca l'audit della proposta (%v)", err)
 	}
 

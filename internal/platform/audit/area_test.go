@@ -33,8 +33,12 @@ func TestEveryActionHasArea(t *testing.T) {
 func TestAreaOf(t *testing.T) {
 	casi := []struct{ azione, entity, area string }{
 		{"process.publish", "process", AreaProcesses},
-		{"avvio.process.restore", "", AreaProcesses},
-		{"avvio.catalog.verify", "", AreaOrganizzazione},
+		{"setup.process.restore", "", AreaProcesses},
+		{"setup.catalog.verify", "", AreaOrganizzazione},
+		// Righe scritte prima dei codici inglesi: restano nella loro area.
+		{"avvio.step.guida", "", AreaOrganizzazione},
+		{"pianodoc.recalc", "", AreaProjects},
+		{"azione_pronta.norma", "", AreaGRC},
 		{"approval.policy.update", "approval_policy", AreaApprovals},
 		{"tenant.security.update", "tenant", AreaSecurity},
 		{"tenant.modules.update", "tenant", AreaOrganizzazione},

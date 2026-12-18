@@ -989,8 +989,7 @@ function PhasePanel({
   const fromName = byName && !takenBy.has(byName) ? byName : undefined;
   const effective = p.meaning || fromName;
   const meaningName = (k: string) => (MEANING_NAME[k] ? t(MEANING_NAME[k]) : k);
-  const meaningHint =
-    effective && MEANING_HELP[effective] ? t(MEANING_HELP[effective]) : t("settings.significato.aiuto");
+  const meaningHint = effective && MEANING_HELP[effective] ? t(MEANING_HELP[effective]) : t("settings.meaning.help");
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
@@ -1047,7 +1046,7 @@ function PhasePanel({
           </Select>
         </Field>
         {meanings.length > 0 && !p.off_path && (
-          <Field label={t("settings.significato.label")} hint={meaningHint}>
+          <Field label={t("settings.meaning.label")} hint={meaningHint}>
             <Select
               className="field"
               value={p.meaning ?? ""}
@@ -1060,8 +1059,8 @@ function PhasePanel({
             >
               <option value="">
                 {fromName
-                  ? t("settings.significato.dalNome", { name: meaningName(fromName) })
-                  : t("settings.significato.nessuno")}
+                  ? t("settings.meaning.fromName", { name: meaningName(fromName) })
+                  : t("settings.meaning.none")}
               </option>
               {meanings.map((x) => (
                 <option key={x.key} value={x.key} disabled={x.key !== p.meaning && takenBy.has(x.key)}>

@@ -547,8 +547,8 @@ export function describe(
       });
     case "computed_revert":
       return t("summary.calculated.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
-    // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variant.go).
-    case "pianodoc":
+    // Piano documentale e scelta del processo da un campo (modules/docplan, engine/variant.go).
+    case "docplan":
       return t(`docplan.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
     case "process":
       if (field === "variant")

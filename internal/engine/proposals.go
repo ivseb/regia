@@ -22,18 +22,18 @@ import (
 
 // Chiavi delle proposte (i testi sono dell'interfaccia).
 const (
-	ProposalResumeBack   = "riprendi_da_dove_era"
-	ProposalConfirmStart = "conferma_avvio"
-	ProposalWithdrawAsk  = "ritiro_su_richiesta"
-	ProposalReopenInc    = "riapri_incidente"
-	ProposalCancelInc    = "annulla_in_gestione"
-	ProposalReopenSprint = "riapri_sprint"
-	ProposalRestoreDraft = "ripristina_bozza"
+	ProposalResumeBack   = "resume_where_left"
+	ProposalConfirmStart = "confirm_start"
+	ProposalWithdrawAsk  = "withdraw_on_request"
+	ProposalReopenInc    = "reopen_incident"
+	ProposalCancelInc    = "cancel_in_progress"
+	ProposalReopenSprint = "reopen_sprint"
+	ProposalRestoreDraft = "restore_draft"
 	// ProposalCancelSprint: uno sprint avviato per errore si annulla.
-	ProposalCancelSprint = "annulla_sprint_attivo"
+	ProposalCancelSprint = "cancel_active_sprint"
 	// ProposalStartNoBudget: l'avvio del progetto nato da zero, senza richieste né budget, non avvisa
 	// più «budget non approvato»: il controllo vale solo per chi un budget ce l'ha.
-	ProposalStartNoBudget = "avvio_senza_budget"
+	ProposalStartNoBudget = "start_without_budget"
 )
 
 // ProcessProposal è una proposta per il processo dell'elemento.
@@ -83,7 +83,7 @@ var processPatches = []processPatch{
 	{key: ProposalResumeBack, process: "project_standard", phases: []string{"Sospeso"}, from: "Sospeso", label: "Riprendi il lavoro", kind: "back"},
 	{key: ProposalConfirmStart, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione", kind: "confirm"},
 	{key: ProposalStartNoBudget, process: "project_standard", phases: []string{"In pianificazione"}, adminOnly: true, from: "In pianificazione", label: "Avvia l'esecuzione",
-		kind: "gate", gate: "budget_avvio", oldCond: "approved_budget: >0"},
+		kind: "gate", gate: "start_budget", oldCond: "approved_budget: >0"},
 	{key: ProposalReopenInc, process: "incident_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri l'incidente", kind: "add"},
 	{key: ProposalCancelInc, process: "incident_standard", phases: []string{"In gestione"}, adminOnly: true, from: "In gestione", label: "Annulla", kind: "extend"},
 	{key: ProposalReopenSprint, process: "sprint_standard", phases: []string{"Chiuso"}, from: "Chiuso", label: "Riapri lo sprint", kind: "add"},
