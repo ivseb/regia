@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/setup"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/tenant"
@@ -37,22 +38,9 @@ type avvioProcess struct {
 	Model string `json:"model"`
 }
 
-type avvioCatalog struct {
-	Key        string     `json:"key"`
-	Name       string     `json:"name"`
-	Starter    string     `json:"starter"`
-	Unverified bool       `json:"unverified"`
-	VerifiedAt *time.Time `json:"verified_at"`
-	VerifiedBy *string    `json:"verified_by"`
-	// Model: il modello che ha portato il catalogo, se il registro lo dice (A4); vuoto = non si sa.
-	Model string `json:"model"`
-}
+type avvioCatalog = setup.StarterCatalog
 
-type avvioAppliedModel struct {
-	Key       string    `json:"key"`
-	AppliedAt time.Time `json:"applied_at"`
-	AppliedBy *string   `json:"applied_by"`
-}
+type avvioAppliedModel = setup.AppliedModel
 
 type avvioBodyRow struct {
 	Key  string `json:"key"`
@@ -91,14 +79,7 @@ func defKey(w *engine.Workflow) string {
 // con le integrazioni dei moduli (gate delle valutazioni e dei requisiti, regole) già dentro: è ciò a
 // cui si torna, non il file nudo. 0 = nessuna versione pubblicata.
 func baseline(ctx context.Context, tx pgx.Tx, processKey string) (int, error) {
-	var n *int
-	err := tx.QueryRow(ctx, `select max(v.number) from process_versions v join process_definitions d on d.id = v.process_id
-		where d.key = $1 and v.status <> 'draft'
-		  and v.created_at = (select min(x.created_at) from process_versions x where x.process_id = d.id)`, processKey).Scan(&n)
-	if err != nil || n == nil {
-		return 0, err
-	}
-	return *n, nil
+	return setup.ProcessBaselineVersion(ctx, tx, processKey)
 }
 
 // originalOf è la definizione di partenza di un processo (nil se non c'è una versione di riferimento).
@@ -132,12 +113,8 @@ func (s *Server) avvioApplied(w http.ResponseWriter, r *http.Request, p *auth.Pr
 
 func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*avvioApplied, error) {
 	out := &avvioApplied{Models: []avvioAppliedModel{}, Processes: []avvioProcess{}, Catalogs: []avvioCatalog{}, Bodies: []avvioBodyRow{}}
-	rows, err := tx.Query(ctx, `select a.key, a.applied_at, m.display_name from setup_applied_models a
-		left join members m on m.tenant_id = a.tenant_id and m.id = a.applied_by where a.kind = 'model' order by a.applied_at`)
-	if err != nil {
-		return nil, err
-	}
-	if out.Models, err = pgx.CollectRows(rows, pgx.RowToStructByPos[avvioAppliedModel]); err != nil {
+	var err error
+	if out.Models, err = setup.AppliedModels(ctx, tx); err != nil {
 		return nil, err
 	}
 	if out.Models == nil {
@@ -148,36 +125,15 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if err != nil {
 		return nil, err
 	}
-	restored := map[string]time.Time{}
-	rr, err := tx.Query(ctx, `select key, restored_at from setup_applied_models where kind = 'process' and restored_at is not null`)
+	restored, err := setup.RestoredProcesses(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	for rr.Next() {
-		var k string
-		var at time.Time
-		if err := rr.Scan(&k, &at); err != nil {
-			rr.Close()
-			return nil, err
-		}
-		restored[k] = at
-	}
-	rr.Close()
 	// A4: da quale modello viene ogni processo, dove il registro lo sa. Le righe «ripristino» non dicono da dove viene.
-	carried := map[string]string{}
-	pr, err := tx.Query(ctx, `select key, model from setup_applied_models where kind = 'process' and model not in ('restore', 'check')`)
+	carried, err := setup.ProcessModels(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	for pr.Next() {
-		var k, m string
-		if err := pr.Scan(&k, &m); err != nil {
-			pr.Close()
-			return nil, err
-		}
-		carried[k] = m
-	}
-	pr.Close()
 	for _, st := range cat.Starters {
 		info, err := s.eng.GetProcess(ctx, tx, actor, st.Key)
 		if errors.Is(err, engine.ErrNotFound) {
@@ -208,16 +164,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		out.Processes = append(out.Processes, row)
 	}
 
-	crows, err := tx.Query(ctx, `select f.key, f.name, f.starter, (a.verified_at is null), a.verified_at, vm.display_name,
-		       case when a.model in ('check', 'restore') then '' else coalesce(a.model, '') end
-		from frameworks f
-		left join setup_applied_models a on a.kind = 'catalog' and a.key = f.key
-		left join members vm on vm.tenant_id = a.tenant_id and vm.id = a.verified_by
-		where f.owner_tenant_id = app_tenant() and f.starter is not null order by f.name`)
-	if err != nil {
-		return nil, err
-	}
-	if out.Catalogs, err = pgx.CollectRows(crows, pgx.RowToStructByPos[avvioCatalog]); err != nil {
+	if out.Catalogs, err = setup.StarterCatalogs(ctx, tx); err != nil {
 		return nil, err
 	}
 	if out.Catalogs == nil {
@@ -226,9 +173,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 
 	for _, m := range avvioCatalogo {
 		for _, b := range m.Bodies {
-			var key, name, model string
-			err := tx.QueryRow(ctx, `select a.key, coalesce((select g.name from governance_bodies g where g.name = any($2) limit 1), a.key), a.model
-				from setup_applied_models a where a.kind = 'body' and a.key = $1 and a.model = $3`, b.Key, []string{b.It, b.En}, m.Key).Scan(&key, &name, &model)
+			key, name, model, err := setup.AppliedBody(ctx, tx, b.Key, []string{b.It, b.En}, m.Key)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
@@ -323,9 +268,7 @@ func (s *Server) avvioRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			}
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `insert into setup_applied_models (tenant_id, model, kind, key, applied_by, restored_by, restored_at)
-			values (app_tenant(), 'restore', 'process', $1, $2, $2, now())
-			on conflict (tenant_id, kind, key) do update set restored_by = excluded.restored_by, restored_at = now()`, key, p.MemberID); err != nil {
+		if err := setup.RecordProcessRestore(ctx, tx, key, p.MemberID); err != nil {
 			return nil, err
 		}
 		lang, err := i18n.TenantLang(ctx, tx)
@@ -347,16 +290,14 @@ func (s *Server) avvioVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioApplied, error) {
 		ctx := r.Context()
 		key := r.PathValue("key")
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from frameworks where owner_tenant_id = app_tenant() and key = $1 and starter is not null)`, key).Scan(&ok); err != nil {
+		ok, err := setup.StarterFrameworkExists(ctx, tx, key)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			return nil, engine.ErrNotFound
 		}
-		if _, err := tx.Exec(ctx, `insert into setup_applied_models (tenant_id, model, kind, key, applied_by, unverified, verified_by, verified_at)
-			values (app_tenant(), 'check', 'catalog', $1, $2, false, $2, now())
-			on conflict (tenant_id, kind, key) do update set unverified = false, verified_by = excluded.verified_by, verified_at = now()`, key, p.MemberID); err != nil {
+		if err := setup.RecordCatalogVerified(ctx, tx, key, p.MemberID); err != nil {
 			return nil, err
 		}
 		if err := avvioAudit(ctx, tx, r, p, "avvio.catalog.verify", map[string]any{"catalog": key}); err != nil {
