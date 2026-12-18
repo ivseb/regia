@@ -306,10 +306,10 @@ function HookForm({
 
 /** Dati comuni a ogni elemento, per il filtro quando non si sceglie un tipo. */
 const BASE_FACTS = (): FactInfo[] => [
-  { key: "tipo", name: tr("casa.webhooks.factType"), kind: "text", source: "base" },
-  { key: "stato", name: tr("casa.webhooks.factState"), kind: "text", source: "base" },
-  { key: "categoria", name: tr("casa.webhooks.factCategory"), kind: "text", source: "base" },
-  { key: "spazio", name: tr("casa.webhooks.factSpace"), kind: "text", source: "base" },
+  { key: "type", name: tr("casa.webhooks.factType"), kind: "text", source: "base" },
+  { key: "state", name: tr("casa.webhooks.factState"), kind: "text", source: "base" },
+  { key: "category", name: tr("casa.webhooks.factCategory"), kind: "text", source: "base" },
+  { key: "space", name: tr("casa.webhooks.factSpace"), kind: "text", source: "base" },
 ];
 
 function HookPanel({

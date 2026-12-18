@@ -140,14 +140,14 @@ test("lo spazio grande carica un ramo e trova anche l’ultimo documento", async
 });
 
 test("l’anteprima delle condizioni usa lo stesso campione per codice e criticità", async ({ page }) => {
-  for (const condition of ["", "criticita: alta, critica", "codice: SC-500"]) {
+  for (const condition of ["", "criticality: alta, critica", "code: SC-500"]) {
     const t = Date.now();
     const r = await call(page.request, "POST", "/api/v1/requirement-config/preview", {
       condition,
       scope: "application",
     });
     expect(r.items.length).toBe(200);
-    if (condition.startsWith("codice")) expect(r.items[0].code).toBe("SC-500");
+    if (condition.startsWith("code")) expect(r.items[0].code).toBe("SC-500");
     console.log("ANTEPRIMA", condition, Date.now() - t, "ms");
   }
 });

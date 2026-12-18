@@ -21,6 +21,7 @@ import {
   actionFits,
   actionTypeKey,
   changeFacts,
+  factOfChangeField,
   eventPhrase,
   fieldName,
   formatEvent,
@@ -667,7 +668,7 @@ function TemplateField({
         )}
         {changed && (
           <optgroup label={t("settings.regole.valoriPrima")}>
-            <option value={`prima.${changed}`}>
+            <option value={`before.${factOfChangeField(changed)}`}>
               {t("settings.regole.evento.prima", { name: fieldName(t, changed, { fields }) })}
             </option>
           </optgroup>

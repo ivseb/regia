@@ -36,12 +36,12 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
   await form
     .getByRole("textbox", { name: /come testo/ })
     .first()
-    .fill("stima_max: >1000");
+    .fill("estimate_max: >1000");
   await form.getByLabel("Prima di entrare serve un controllo da superare").check();
   const gate = form.getByTestId("passo-gate");
   await gate.getByLabel("Nome del controllo").fill("Stima presente");
   await gate.getByRole("button", { name: "Scrivi come testo" }).click();
-  await gate.getByRole("textbox", { name: /come testo/ }).fill("stima_max: presente");
+  await gate.getByRole("textbox", { name: /come testo/ }).fill("estimate_max: presente");
   await gate.getByLabel("Messaggio quando non è superato").fill("Serve una stima.");
   await form.getByRole("button", { name: "Aggiungi il passo" }).click();
 
@@ -76,10 +76,10 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
   const d = await salvata();
   expect(d.phases.map((x: { name: string }) => x.name)).toContain("Collaudo utente");
   const entra = d.transitions.find((t: { to: string }) => t.to === "Collaudo utente");
-  expect(entra.when).toBe("stima_max: >1000");
+  expect(entra.when).toBe("estimate_max: >1000");
   expect(entra.roles?.length).toBe(1);
   expect(entra.gates?.length).toBe(1);
-  expect(d.gates.find((g: { name: string }) => g.name === "Stima presente").condition).toBe("stima_max: presente");
+  expect(d.gates.find((g: { name: string }) => g.name === "Stima presente").condition).toBe("estimate_max: presente");
 });
 
 test("diagramma: adatta, zoom e centra sulla fase selezionata", async ({ page }) => {

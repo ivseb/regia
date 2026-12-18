@@ -625,7 +625,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
               {s.when
                 ? phrase(s.when, {
                     ...Object.fromEntries(
-                      s.criteria.map((c) => [`criterio.${c.key}`, tr("casa.risk.criterionMet", { name: c.name })]),
+                      s.criteria.map((c) => [`criterion.${c.key}`, tr("casa.risk.criterionMet", { name: c.name })]),
                     ),
                     criteri_secondari: tr("casa.risk.secondaryCount"),
                     ...names,
@@ -695,7 +695,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                   y.criteria.push({
                     key: `criterio_${y.criteria.length + 1}`,
                     name: t("settings.risk.newCriterion"),
-                    condition: "clienti_coinvolti: >=1000",
+                    condition: "affected_customers: >=1000",
                   }),
                 )
               }
@@ -785,12 +785,12 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
 function outcomeFacts(criteria: Criterion[], base: FactInfo[]): FactInfo[] {
   return [
     ...criteria.map((c): FactInfo => ({
-      key: `criterio.${c.key}`,
+      key: `criterion.${c.key}`,
       name: tr("casa.risk.criterionMet", { name: c.name }),
       kind: "bool",
       source: "modulo",
     })),
-    { key: "criteri_secondari", name: tr("casa.risk.secondaryCount"), kind: "number", source: "modulo" },
+    { key: "secondary_criteria", name: tr("casa.risk.secondaryCount"), kind: "number", source: "modulo" },
     ...base,
   ];
 }

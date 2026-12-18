@@ -10,7 +10,7 @@ export default {
   "rules.cond.altroDato": "L'altro dato",
   "rules.cond.aiuto":
     "Per confrontare due dati dello stesso elemento, per esempio la stima massima con il budget approvato, scegli «un altro dato». Se uno dei due manca, la condizione non è vera.",
-  "rules.cond.badRef": "«{value}» non è un dato: un altro dato si scrive tra graffe, per esempio {budget_approvato}",
+  "rules.cond.badRef": "«{value}» non è un dato: un altro dato si scrive tra graffe, per esempio {approved_budget}",
   "rules.evento.gruppo": "Un elemento collegato",
   "rules.evento.scelta": "un elemento collegato entra in una fase…",
   "rules.evento.modo": "Come indicare la fase dell'elemento collegato",

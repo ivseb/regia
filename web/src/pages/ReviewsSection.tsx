@@ -61,33 +61,29 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
       <ErrorNote error={list.error} />
       {data && (
         <p className="m-0 flex flex-wrap gap-x-3 text-[12.5px] text-muted tabular">
-          <span>{t("work.reviewssection.total", { n: n("valutazioni") })}</span>
-          <span>{t("work.reviewssection.open", { n: n("valutazioni_aperte") })}</span>
-          {n("valutazioni_obbligatorie_aperte") > 0 && (
+          <span>{t("work.reviewssection.total", { n: n("assessments") })}</span>
+          <span>{t("work.reviewssection.open", { n: n("open_assessments") })}</span>
+          {n("open_mandatory_assessments") > 0 && (
             <span className="text-fg">
-              {t("work.reviewssection.mandatoryOpen", { n: n("valutazioni_obbligatorie_aperte") })}
+              {t("work.reviewssection.mandatoryOpen", { n: n("open_mandatory_assessments") })}
             </span>
           )}
-          {n("valutazioni_in_ritardo") > 0 && (
+          {n("late_assessments") > 0 && (
             <span className="font-semibold text-danger">
-              {t("work.reviewssection.late", { n: n("valutazioni_in_ritardo") })}
+              {t("work.reviewssection.late", { n: n("late_assessments") })}
             </span>
           )}
-          {n("valutazioni_non_favorevoli") > 0 && (
+          {n("unfavorable_assessments") > 0 && (
             <span className="font-semibold text-danger">
-              {t("work.reviewssection.unfavorable", { n: n("valutazioni_non_favorevoli") })}
+              {t("work.reviewssection.unfavorable", { n: n("unfavorable_assessments") })}
             </span>
           )}
-          {n("prescrizioni") > 0 && <span>{t("work.reviewssection.prescriptions", { n: n("prescrizioni") })}</span>}
-          {isProject && n("valutazioni_progetto_obbligatorie_aperte") > 0 && (
-            <span>
-              {t("assessments.progetto.section.projectOpen", { n: n("valutazioni_progetto_obbligatorie_aperte") })}
-            </span>
+          {n("directives") > 0 && <span>{t("work.reviewssection.prescriptions", { n: n("directives") })}</span>}
+          {isProject && n("open_mandatory_project_assessments") > 0 && (
+            <span>{t("assessments.progetto.section.projectOpen", { n: n("open_mandatory_project_assessments") })}</span>
           )}
-          {isProject && n("valutazioni_work_package_obbligatorie_aperte") > 0 && (
-            <span>
-              {t("assessments.progetto.section.wpOpen", { n: n("valutazioni_work_package_obbligatorie_aperte") })}
-            </span>
+          {isProject && n("open_mandatory_work_package_assessments") > 0 && (
+            <span>{t("assessments.progetto.section.wpOpen", { n: n("open_mandatory_work_package_assessments") })}</span>
           )}
         </p>
       )}

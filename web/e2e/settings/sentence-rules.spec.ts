@@ -37,7 +37,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
   await frase
     .getByRole("textbox", { name: /come testo/ })
     .first()
-    .fill("criticita_max: alta");
+    .fill("max_criticality: alta");
   await scegli(frase.getByLabel("Aggiungi un'azione…"), "Apri una valutazione");
   await scegli(frase.getByLabel("Tipo di valutazione"), "Security review");
 
@@ -54,7 +54,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
   // Si aspetta la bozza con la regola completa: sotto carico il salvataggio arriva dopo il clic.
   await expect
     .poll(async () => ((await bozzaOCorrente(page, key)).rules as { when?: string }[]).at(-1)?.when, { timeout: 15000 })
-    .toBe("criticita_max: alta");
+    .toBe("max_criticality: alta");
   const regole = (await bozzaOCorrente(page, key)).rules as {
     on: string;
     when?: string;
@@ -62,7 +62,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
   }[];
   const mia = regole.at(-1)!;
   expect(mia.on).toBe("enter:Valutazione");
-  expect(mia.when).toBe("criticita_max: alta");
+  expect(mia.when).toBe("max_criticality: alta");
   expect(mia.actions).toEqual([{ kind: "open_review", ref: "security_review" }]);
 
   // Pubblicata, compare in «Quando si apre» del tipo, con il link alla regola.

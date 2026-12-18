@@ -79,7 +79,7 @@ export default {
   "waivers.classi.f.name": "Name",
   "waivers.classi.f.key": "Key",
   "waivers.classi.f.keyHint":
-    'Lowercase letters, digits and underscores; use it in "Who approves" as classe_deroga. It cannot be changed later.',
+    'Lowercase letters, digits and underscores; use it in "Who approves" as waiver_class. It cannot be changed later.',
   "waivers.classi.f.appliesTo": "Applies to",
   "waivers.classi.f.condition": "When it applies",
   "waivers.classi.f.always": "always",
@@ -93,11 +93,11 @@ export default {
   "waivers.classi.f.ratify": "Ratify in session",
   "waivers.classi.f.ratifyHint": "A decision taken outside a session comes back to a session to be ratified.",
   "waivers.classi.f.archive": "Archive the class",
-  "waivers.fact.tipo": "Waiver type",
-  "waivers.fact.gravita": "Severity",
-  "waivers.fact.livello_rischio": "Risk level",
-  "waivers.fact.criticita": "Application criticality",
-  "waivers.fact.rinnovo": "Renewal number",
+  "waivers.fact.type": "Waiver type",
+  "waivers.fact.severity": "Severity",
+  "waivers.fact.risk_level": "Risk level",
+  "waivers.fact.criticality": "Application criticality",
+  "waivers.fact.renewal": "Renewal number",
 
   "waivers.ratifica.setting": "Ratify in session the decisions taken outside a session",
   "waivers.ratifica.settingHint":

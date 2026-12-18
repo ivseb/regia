@@ -1913,9 +1913,9 @@ function RulesTab() {
 
 /** Dati dell'entità legale nelle condizioni di applicabilità (nome, codice, tipo). */
 const LEGAL_ENTITY_FACTS = (): FactInfo[] => [
-  { key: "nome", name: tr("casa.grc.factName"), kind: "text", source: "base" },
-  { key: "codice", name: tr("casa.grc.factCode"), kind: "text", source: "base" },
-  { key: "tipo", name: tr("casa.grc.factKind"), kind: "text", source: "base" },
+  { key: "name", name: tr("casa.grc.factName"), kind: "text", source: "base" },
+  { key: "code", name: tr("casa.grc.factCode"), kind: "text", source: "base" },
+  { key: "type", name: tr("casa.grc.factKind"), kind: "text", source: "base" },
 ];
 
 function RuleCard({

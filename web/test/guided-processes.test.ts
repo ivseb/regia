@@ -40,7 +40,7 @@ const def = () =>
       { from: ["Approvazione"], to: "Chiusa", system: true },
       { from: ["*"], to: "Sospesa", label: "Sospendi" },
     ],
-    gates: [{ key: "stima", name: "Stima", condition: "stima_max: presente" }],
+    gates: [{ key: "stima", name: "Stima", condition: "estimate_max: presente" }],
   });
 
 test("aggiungere un passo: fase, passaggio con ruoli e condizione, gate e rilancio verso la fase che seguiva", () => {
@@ -50,7 +50,7 @@ test("aggiungere un passo: fase, passaggio con ruoli e condizione, gate e rilanc
     name: "Collaudo",
     roles: ["pmo"],
     when: "stima_max: >1000",
-    gate: { name: "Collaudo fatto", condition: "stima_max: presente", message: "Manca la stima" },
+    gate: { name: "Collaudo fatto", condition: "estimate_max: presente", message: "Manca la stima" },
   });
   assert.equal(name, "Collaudo");
   assert.deepEqual(
@@ -62,7 +62,7 @@ test("aggiungere un passo: fase, passaggio con ruoli e condizione, gate e rilanc
   assert.deepEqual(entering.roles, ["pmo"]);
   assert.equal(entering.when, "stima_max: >1000");
   assert.deepEqual(entering.gates, ["collaudo_fatto"]);
-  assert.ok(d.gates!.some((g) => g.key === "collaudo_fatto" && g.condition === "stima_max: presente"));
+  assert.ok(d.gates!.some((g) => g.key === "collaudo_fatto" && g.condition === "estimate_max: presente"));
   // Il vecchio passaggio Valutazione → Approvazione (con gate e approvazione) ora parte dal passo nuovo.
   assert.ok(!d.transitions.some((t) => t.to === "Approvazione" && t.from.includes("Valutazione")));
   const out = d.transitions.find((t) => t.to === "Approvazione" && t.from.includes("Collaudo"))!;
@@ -85,12 +85,12 @@ test("aggiungere un passo: nome già usato e senza fase successiva", () => {
 test("priorità a parità: chi vale per tutto, chi ha la stessa condizione, chi forse", () => {
   const others = [
     { key: "a", name: "Standard", type: "bug", priority: 100, applies_when: "", archived: false },
-    { key: "b", name: "Critico", type: "bug", priority: 100, applies_when: "gravita: alta", archived: false },
+    { key: "b", name: "Critico", type: "bug", priority: 100, applies_when: "severity: alta", archived: false },
     { key: "c", name: "Vecchio", type: "bug", priority: 100, applies_when: "", archived: true },
     { key: "d", name: "Altro tipo", type: "task", priority: 100, applies_when: "", archived: false },
     { key: "e", name: "Diversa", type: "bug", priority: 90, applies_when: "", archived: false },
   ];
-  assert.deepEqual(priorityTies(others, { key: "me", type: "bug", priority: 100, when: "gravita: alta" }), [
+  assert.deepEqual(priorityTies(others, { key: "me", type: "bug", priority: 100, when: "severity: alta" }), [
     { name: "Standard", kind: "all" },
     { name: "Critico", kind: "same" },
   ]);

@@ -15,38 +15,38 @@ import { tr } from "../i18n/core";
 import type { FactInfo } from "../api";
 
 const FACT_KEYS = [
-  "vuln_critiche_scadute",
-  "vuln_scadute",
-  "gate_superati_90g",
-  "gate_falliti_90g",
-  "rilasci_approvati_90g",
-  "rilasci_senza_sbom",
-  "giorni_riesame_accessi",
-  "evidenze_valide",
-  "evidenze_scadute",
+  "vuln_critical_overdue",
+  "vuln_overdue",
+  "gates_passed_90d",
+  "gates_failed_90d",
+  "releases_approved_90d",
+  "releases_without_sbom",
+  "access_review_days",
+  "valid_evidence",
+  "expired_evidence",
 ] as const;
 type FactKey = (typeof FACT_KEYS)[number];
 
 export const factName = (k: string): string => {
   switch (k as FactKey) {
-    case "vuln_critiche_scadute":
-      return tr("governance.controlli.fact_vuln_critiche_scadute");
-    case "vuln_scadute":
-      return tr("governance.controlli.fact_vuln_scadute");
-    case "gate_superati_90g":
-      return tr("governance.controlli.fact_gate_superati_90g");
-    case "gate_falliti_90g":
-      return tr("governance.controlli.fact_gate_falliti_90g");
-    case "rilasci_approvati_90g":
-      return tr("governance.controlli.fact_rilasci_approvati_90g");
-    case "rilasci_senza_sbom":
-      return tr("governance.controlli.fact_rilasci_senza_sbom");
-    case "giorni_riesame_accessi":
-      return tr("governance.controlli.fact_giorni_riesame_accessi");
-    case "evidenze_valide":
-      return tr("governance.controlli.fact_evidenze_valide");
-    case "evidenze_scadute":
-      return tr("governance.controlli.fact_evidenze_scadute");
+    case "vuln_critical_overdue":
+      return tr("governance.controlli.fact_vuln_critical_overdue");
+    case "vuln_overdue":
+      return tr("governance.controlli.fact_vuln_overdue");
+    case "gates_passed_90d":
+      return tr("governance.controlli.fact_gates_passed_90d");
+    case "gates_failed_90d":
+      return tr("governance.controlli.fact_gates_failed_90d");
+    case "releases_approved_90d":
+      return tr("governance.controlli.fact_releases_approved_90d");
+    case "releases_without_sbom":
+      return tr("governance.controlli.fact_releases_without_sbom");
+    case "access_review_days":
+      return tr("governance.controlli.fact_access_review_days");
+    case "valid_evidence":
+      return tr("governance.controlli.fact_valid_evidence");
+    case "expired_evidence":
+      return tr("governance.controlli.fact_expired_evidence");
   }
   return k;
 };

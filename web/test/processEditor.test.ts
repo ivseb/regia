@@ -47,7 +47,7 @@ const def = () =>
       { from: ["*"], to: "Sospesa", label: "Sospendi" },
       { from: ["Sospesa"], to: "Valutazione", label: "Riprendi" },
     ],
-    gates: [{ key: "stima", name: "Stima", condition: "stima_max: presente" }],
+    gates: [{ key: "stima", name: "Stima", condition: "estimate_max: presente" }],
     rules: [
       {
         key: "comp",
@@ -60,16 +60,16 @@ const def = () =>
 
 test("le condizioni semplici diventano righe e tornano uguali", () => {
   for (const src of [
-    "stima_max: >50000",
+    "estimate_max: >50000",
     "driver: normativo, strategico",
     "-driver: operativo",
-    "ruolo.sponsor: presente",
-    "ruolo.sponsor: assente",
-    "obbligatoria: sì",
-    'unita: "Area Clienti"',
-    "driver: normativo oppure obbligatoria: sì",
-    "stima_max: >=10000 stima_max: <250000",
-    "scadenza_normativa: <2027-01-01",
+    "role.sponsor: presente",
+    "role.sponsor: assente",
+    "mandatory: sì",
+    'unit: "Area Clienti"',
+    "driver: normativo oppure mandatory: sì",
+    "estimate_max: >=10000 estimate_max: <250000",
+    "regulatory_deadline: <2027-01-01",
   ]) {
     const m = toModel(src);
     assert.ok(m, src);
@@ -79,13 +79,13 @@ test("le condizioni semplici diventano righe e tornano uguali", () => {
   assert.equal(toModel("driver: normativo oppure")?.rows, undefined);
   // "tutte" dentro "almeno una": non è esprimibile con le righe, resta testo.
   assert.equal(toModel("a: 1 b: 2 oppure c: 3"), null);
-  assert.equal(toModel("-stima_max: >10"), null);
+  assert.equal(toModel("-estimate_max: >10"), null);
 });
 
 test("il testo generato mette tra virgolette i valori con spazi o parole riservate", () => {
   assert.equal(
-    fromModel({ join: "all", rows: [{ fact: "unita", op: "is", values: ["Area Clienti", "IT"] }] }),
-    'unita: "Area Clienti", IT',
+    fromModel({ join: "all", rows: [{ fact: "unit", op: "is", values: ["Area Clienti", "IT"] }] }),
+    'unit: "Area Clienti", IT',
   );
   assert.equal(
     fromModel({ join: "all", rows: [{ fact: "nota", op: "is", values: ["presente"] }] }),
@@ -102,22 +102,22 @@ test("il testo generato mette tra virgolette i valori con spazi o parole riserva
     "y: assente",
   );
   assert.equal(
-    fromModel({ join: "all", rows: [{ fact: "stima_max", op: "le", values: ["50 000"] }] }),
-    "stima_max: <=50000",
+    fromModel({ join: "all", rows: [{ fact: "estimate_max", op: "le", values: ["50 000"] }] }),
+    "estimate_max: <=50000",
   );
 });
 
 test("gli errori di sintassi sono quelli del motore", () => {
-  assert.equal(conditionError("stima_max: >50000 driver: normativo"), null);
+  assert.equal(conditionError("estimate_max: >50000 driver: normativo"), null);
   for (const bad of [
-    "stima_max",
-    "stima_max:",
-    "oppure stato: X",
-    "stato: X oppure",
-    'stato: "aperta',
-    "stima_max: >abc",
+    "estimate_max",
+    "estimate_max:",
+    "oppure state: X",
+    "state: X oppure",
+    'state: "aperta',
+    "estimate_max: >abc",
     "non",
-    "stato: X Y",
+    "state: X Y",
   ]) {
     assert.ok(conditionError(bad), bad);
   }
@@ -161,7 +161,7 @@ test("differenze leggibili", () => {
   const after = def();
   after.phases.splice(3, 0, { name: "Pianificazione", category: "in_progress" });
   after.transitions[1].gates = ["stima", "sponsor"];
-  after.gates!.push({ key: "sponsor", name: "Sponsor indicato", condition: "ruolo.sponsor: presente" });
+  after.gates!.push({ key: "sponsor", name: "Sponsor indicato", condition: "role.sponsor: presente" });
   after.transitions[0].roles = ["requester", "sponsor"];
   renamePhase(after, "Sospesa", "In attesa");
   const diff = describeDiff(before, after, { role: (k) => (k === "sponsor" ? "Sponsor" : k) });
@@ -216,27 +216,24 @@ test("disposizione del diagramma", () => {
 });
 
 test("la condizione si legge in parole, senza chiavi nude", () => {
+  assert.equal(describeCondition("open_mandatory_assessments: >0"), "Open mandatory assessments maggiore di 0");
   assert.equal(
-    describeCondition("valutazioni_obbligatorie_aperte: >0"),
-    "Valutazioni obbligatorie aperte maggiore di 0",
-  );
-  assert.equal(
-    describeCondition("classificazione_dati: personali, particolari", {
-      classificazione_dati: "Classificazione dei dati",
+    describeCondition("data_classification: personali, particolari", {
+      data_classification: "Classificazione dei dati",
     }),
     "Classificazione dei dati è personali, particolari",
   );
   assert.equal(
-    describeCondition("-figli_aperti: presente stima_max: <10000"),
-    "Figli aperti è assente e Stima max minore di 10000",
+    describeCondition("-open_children: presente estimate_max: <10000"),
+    "Open children è assente e Estimate max minore di 10000",
   );
   assert.equal(
     describeCondition("driver: normativo oppure driver: rischio"),
     "Driver è normativo oppure Driver è rischio",
   );
   assert.equal(
-    describeCondition("-valutazioni_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0"),
-    "Valutazioni obbligatorie aperte non maggiore di 0 e Valutazioni non favorevoli non maggiore di 0",
+    describeCondition("-open_mandatory_assessments: >0 -unfavorable_assessments: >0"),
+    "Open mandatory assessments non maggiore di 0 e Unfavorable assessments non maggiore di 0",
   );
   assert.equal(describeCondition(""), "");
 });
@@ -244,24 +241,21 @@ test("la condizione si legge in parole, senza chiavi nude", () => {
 test("la condizione si legge in parole anche in inglese", async () => {
   await setLang("en", false);
   try {
+    assert.equal(describeCondition("open_mandatory_assessments: >0"), "Open mandatory assessments is greater than 0");
     assert.equal(
-      describeCondition("valutazioni_obbligatorie_aperte: >0"),
-      "Valutazioni obbligatorie aperte is greater than 0",
-    );
-    assert.equal(
-      describeCondition("-figli_aperti: presente stima_max: <10000"),
-      "Figli aperti is absent and Stima max is less than 10000",
+      describeCondition("-open_children: presente estimate_max: <10000"),
+      "Open children is absent and Estimate max is less than 10000",
     );
     assert.equal(
       describeCondition("driver: normativo oppure driver: rischio"),
       "Driver is normativo or Driver is rischio",
     );
     assert.equal(
-      describeCondition("-valutazioni_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0"),
-      "Valutazioni obbligatorie aperte is not greater than 0 and Valutazioni non favorevoli is not greater than 0",
+      describeCondition("-open_mandatory_assessments: >0 -unfavorable_assessments: >0"),
+      "Open mandatory assessments is not greater than 0 and Unfavorable assessments is not greater than 0",
     );
     assert.equal(describeCondition("mfa: sì"), "Mfa is yes");
-    assert.equal(conditionError("stima_max: >"), 'stima_max: missing value after ">"');
+    assert.equal(conditionError("estimate_max: >"), 'estimate_max: missing value after ">"');
   } finally {
     await setLang("it", false);
   }

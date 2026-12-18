@@ -10,18 +10,18 @@ import { conditionError } from "../src/pages/processEditor/model.ts";
 
 test("ogni condizione a righe semplici torna uguale dopo testo → gruppi → testo", () => {
   for (const src of [
-    "stima_max: >50000",
+    "estimate_max: >50000",
     "driver: normativo, strategico",
     "-driver: operativo",
-    "ruolo.sponsor: presente",
-    "ruolo.sponsor: assente",
-    "obbligatoria: sì",
-    'unita: "Area Clienti"',
-    "driver: normativo oppure obbligatoria: sì",
-    "stima_max: >=10000 stima_max: <250000",
-    "scadenza_normativa: <2027-01-01",
+    "role.sponsor: presente",
+    "role.sponsor: assente",
+    "mandatory: sì",
+    'unit: "Area Clienti"',
+    "driver: normativo oppure mandatory: sì",
+    "estimate_max: >=10000 estimate_max: <250000",
+    "regulatory_deadline: <2027-01-01",
     // «e» dentro «oppure»: prima non si esprimeva con le righe, ora sono due gruppi.
-    "funzione_critica: sì criticita: alta, critica oppure esposto_internet: sì",
+    "critical_function: sì criticality: alta, critica oppure esposto_internet: sì",
     "a: 1 b: 2 oppure c: 3 d: 4 oppure e: assente",
   ]) {
     const g = toGroups(src);
@@ -46,7 +46,7 @@ test("la condizione vuota è un solo gruppo vuoto", () => {
 });
 
 test("una condizione che le righe non esprimono resta testo (null) e non si perde", () => {
-  assert.equal(toGroups("-stima_max: >10"), null);
+  assert.equal(toGroups("-estimate_max: >10"), null);
   assert.equal(toGroups("driver normativo"), null);
   assert.equal(toGroups("x: >5, presente"), null);
 });
@@ -69,20 +69,20 @@ test("righe incomplete e gruppi vuoti non finiscono nel testo", () => {
 });
 
 test("valori con spazi o parole riservate si virgolettano e tornano uguali", () => {
-  const src = 'unita: "Area Clienti", IT oppure nota: "presente"';
+  const src = 'unit: "Area Clienti", IT oppure nota: "presente"';
   const g = toGroups(src)!;
   assert.equal(fromGroups(g), src);
   assert.deepEqual(g[0][0].values, ["Area Clienti", "IT"]);
 });
 
 test("la frase in parole usa i nomi dei dati e «e» / «oppure»", () => {
-  const names = { funzione_critica: "Funzione critica", criticita: "Criticità" };
+  const names = { critical_function: "Funzione critica", criticality: "Criticità" };
   assert.equal(
-    phrase("funzione_critica: sì criticita: alta, critica", names),
+    phrase("critical_function: sì criticality: alta, critica", names),
     "Funzione critica è sì e Criticità è alta, critica",
   );
   assert.equal(
-    phrase("funzione_critica: sì oppure criticita: alta", names),
+    phrase("critical_function: sì oppure criticality: alta", names),
     "Funzione critica è sì oppure Criticità è alta",
   );
   assert.equal(phrase("", names), "");

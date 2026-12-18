@@ -29,7 +29,7 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
         "GET",
         "/api/v1/types/business_request/locks",
       )
-    ).items.find((i) => i.key === "stima_max")!.until;
+    ).items.find((i) => i.key === "estimate_max")!.until;
   const until = (await lockOf()) === "Triage" ? "Valutazione" : "Triage";
 
   await page.goto("/settings/sandbox");
@@ -67,7 +67,7 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(page.getByRole("status").filter({ hasText: /Pubblicata la v\d+/ })).toBeVisible();
-  await call(page.request, "PUT", "/api/v1/types/business_request/locks/stima_max", { until });
+  await call(page.request, "PUT", "/api/v1/types/business_request/locks/estimate_max", { until });
 
   // Il principale non è ancora cambiato (si guarda dall'API della prova stessa tramite il confronto).
   await page.getByTestId("prova-barra").getByRole("link", { name: "Promuovi nel principale" }).click();

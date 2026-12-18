@@ -16,22 +16,22 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 /** I dati su cui una classe sceglie (deadlines.Case.Facts). */
 const facts = (): FactInfo[] => [
   {
-    key: "tipo",
-    name: tr("waivers.fact.tipo"),
+    key: "type",
+    name: tr("waivers.fact.type"),
     kind: "text",
     values: ["requirement", "vulnerability", "remediation_plan"],
     source: "base",
   },
   {
-    key: "gravita",
-    name: tr("waivers.fact.gravita"),
+    key: "severity",
+    name: tr("waivers.fact.severity"),
     kind: "text",
     values: ["low", "medium", "high", "critical"],
     source: "base",
   },
-  { key: "livello_rischio", name: tr("waivers.fact.livello_rischio"), kind: "text", source: "base" },
-  { key: "criticita", name: tr("waivers.fact.criticita"), kind: "text", source: "base" },
-  { key: "rinnovo", name: tr("waivers.fact.rinnovo"), kind: "number", source: "base" },
+  { key: "risk_level", name: tr("waivers.fact.risk_level"), kind: "text", source: "base" },
+  { key: "criticality", name: tr("waivers.fact.criticality"), kind: "text", source: "base" },
+  { key: "renewal", name: tr("waivers.fact.renewal"), kind: "number", source: "base" },
 ];
 
 const blank = (): WaiverClassInput => ({

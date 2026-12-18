@@ -185,12 +185,12 @@ test("analisi: domande irraggiungibili, condizioni in avanti, sezioni vuote", ()
 
 test("fatti per il costruttore: solo le domande che vengono prima", () => {
   const d = def();
-  const f = factsBefore(d, [{ key: "criticita", name: "Criticità", kind: "text", source: "base" }], {
+  const f = factsBefore(d, [{ key: "criticality", name: "Criticità", kind: "text", source: "base" }], {
     question: "controlli",
   });
   assert.deepEqual(
     f.map((x) => x.key),
-    ["mfa", "cifratura", "maturita", "criticita"],
+    ["mfa", "cifratura", "maturita", "criticality"],
   );
   assert.equal(f[0].kind, "bool");
   assert.deepEqual(f[1].values, ["nessuna", "riposo", "totale"]);
@@ -259,10 +259,10 @@ test("fatti usati e tabella dei punteggi", () => {
     key: "q9",
     label: "Q9",
     type: "text",
-    visible_when: "criticita: alta mfa: no",
-    prefill: "classificazione_dati",
+    visible_when: "criticality: alta mfa: no",
+    prefill: "data_classification",
   });
-  assert.deepEqual(usedFacts(d), ["classificazione_dati", "criticita"]);
+  assert.deepEqual(usedFacts(d), ["criticality", "data_classification"]);
   const t = scoreTable(d);
   assert.equal(t.length, 5);
   assert.ok(Math.abs(t.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);

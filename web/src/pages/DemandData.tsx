@@ -195,21 +195,21 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
   const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
   const rows: [string, string, FieldLock | undefined][] = [
-    [t("work.elementsections.requestingUnit"), d.requesting_unit ?? "—", lk("unita")],
+    [t("work.elementsections.requestingUnit"), d.requesting_unit ?? "—", lk("unit")],
     [t("work.elementsections.driver"), d.driver ? driverName(d.driver) : "—", lk("driver")],
-    [t("requestData.mandatory"), d.is_mandatory ? t("requestData.yes") : t("requestData.no"), lk("obbligatoria")],
-    [t("requestData.deadline"), date(d.regulatory_deadline), lk("scadenza_normativa")],
-    [t("work.elementsections.desiredDate"), date(d.desired_date), lk("data_desiderata")],
+    [t("requestData.mandatory"), d.is_mandatory ? t("requestData.yes") : t("requestData.no"), lk("mandatory")],
+    [t("requestData.deadline"), date(d.regulatory_deadline), lk("regulatory_deadline")],
+    [t("work.elementsections.desiredDate"), date(d.desired_date), lk("desired_date")],
     [t("requestData.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("periodo")],
     [
       t("work.elementsections.estimate"),
       euroRange(d.estimate_low_cents, d.estimate_high_cents),
-      lk("stima_min", "stima_max"),
+      lk("estimate_min", "estimate_max"),
     ],
     [
       t("work.elementsections.effort"),
       d.estimate_effort_days != null ? t("work.elementsections.personDays", { count: d.estimate_effort_days }) : "—",
-      lk("giornate"),
+      lk("person_days"),
     ],
   ];
   if (approved != null) rows.push([t("requestData.approved"), euro(approved), undefined]);

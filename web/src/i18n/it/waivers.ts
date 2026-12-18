@@ -79,7 +79,7 @@ export default {
   "waivers.classi.f.name": "Nome",
   "waivers.classi.f.key": "Chiave",
   "waivers.classi.f.keyHint":
-    "Lettere minuscole, cifre e trattini bassi; la usi in «Chi approva» come classe_deroga. Non si cambia dopo.",
+    "Lettere minuscole, cifre e trattini bassi; la usi in «Chi approva» come waiver_class. Non si cambia dopo.",
   "waivers.classi.f.appliesTo": "Si applica a",
   "waivers.classi.f.condition": "Quando vale",
   "waivers.classi.f.always": "sempre",
@@ -93,11 +93,11 @@ export default {
   "waivers.classi.f.ratify": "Ratifica in seduta",
   "waivers.classi.f.ratifyHint": "Una decisione presa fuori seduta torna in seduta per essere ratificata.",
   "waivers.classi.f.archive": "Archivia la classe",
-  "waivers.fact.tipo": "Tipo di deroga",
-  "waivers.fact.gravita": "Gravità",
-  "waivers.fact.livello_rischio": "Livello di rischio",
-  "waivers.fact.criticita": "Criticità dell'applicazione",
-  "waivers.fact.rinnovo": "Numero del rinnovo",
+  "waivers.fact.type": "Tipo di deroga",
+  "waivers.fact.severity": "Gravità",
+  "waivers.fact.risk_level": "Livello di rischio",
+  "waivers.fact.criticality": "Criticità dell'applicazione",
+  "waivers.fact.renewal": "Numero del rinnovo",
 
   "waivers.ratifica.setting": "Ratifica in seduta delle decisioni prese fuori seduta",
   "waivers.ratifica.settingHint":

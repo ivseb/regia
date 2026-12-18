@@ -1025,10 +1025,7 @@ export function layout(d: Definition): Layout {
 
 /** Nome leggibile di un fatto che l'elenco dei dati non descrive: la chiave senza trattini bassi. */
 export function humanFact(key: string): string {
-  const k = key
-    .replace(/^ruolo\./, "ruolo ")
-    .replaceAll("_", " ")
-    .replaceAll(".", " ");
+  const k = key.replaceAll("_", " ").replaceAll(".", " ");
   return k.charAt(0).toUpperCase() + k.slice(1);
 }
 

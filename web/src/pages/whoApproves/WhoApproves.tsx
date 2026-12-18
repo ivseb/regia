@@ -364,15 +364,15 @@ function PolicyCard({
     if (area !== "project_gate") return standard;
     return [
       {
-        key: "fase_piano",
+        key: "plan_phase",
         kind: "text",
         name: t("projects.governance.phase"),
         source: "modulo",
         values: planPhaseNames,
         openValues: true,
       },
-      { key: "change_autorizzato", kind: "bool", name: t("projects.governance.authorized"), source: "modulo" },
-      ...standard.filter((f) => !["fase_piano", "change_autorizzato"].includes(f.key)),
+      { key: "change_authorized", kind: "bool", name: t("projects.governance.authorized"), source: "modulo" },
+      ...standard.filter((f) => !["plan_phase", "change_authorized"].includes(f.key)),
     ];
   }, [factType, typeFacts.facts, common.facts, area, t]);
   const factNames = useMemo(

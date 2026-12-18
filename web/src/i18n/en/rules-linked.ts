@@ -10,7 +10,7 @@ export default {
   "rules.cond.altroDato": "The other datum",
   "rules.cond.aiuto":
     'To compare two data of the same element, for example the maximum estimate with the approved budget, choose "another datum". If either is missing, the condition is not true.',
-  "rules.cond.badRef": '"{value}" is not a datum: another datum is written in braces, for example {budget_approvato}',
+  "rules.cond.badRef": '"{value}" is not a datum: another datum is written in braces, for example {approved_budget}',
   "rules.evento.gruppo": "A linked element",
   "rules.evento.scelta": "a linked element enters a phase…",
   "rules.evento.modo": "How to indicate the linked element's phase",

@@ -237,19 +237,25 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
   return ev.raw.trim() || t("settings.regole.chi.nessuno");
 }
 
+/** Fatto che porta il valore di un campo degli eventi «change:»: il campo «titolo» è il fatto «title». */
+export function factOfChangeField(field: string): string {
+  return field === "titolo" ? "title" : field;
+}
+
 /**
  * Fatti in più per la condizione di un evento «change:<campo>»: il valore precedente
- * (prima.<campo>) e, se manca, il campo stesso (il valore nuovo).
+ * (before.<fatto>) e, se manca, il fatto stesso (il valore nuovo).
  */
 export function changeFacts(t: T, on: string, facts: FactInfo[], names: Names = {}): FactInfo[] {
   const ev = parseEvent(on);
   if (ev.kind !== "change") return [];
-  const base = facts.find((f) => f.key === ev.field);
+  const key = factOfChangeField(ev.field);
+  const base = facts.find((f) => f.key === key);
   const name = base?.name ?? fieldName(t, ev.field, names);
   const out: FactInfo[] = [];
-  if (!base) out.push({ key: ev.field, name, kind: "text", source: ev.field === "titolo" ? "base" : "campo" });
+  if (!base) out.push({ key, name, kind: "text", source: ev.field === "titolo" ? "base" : "campo" });
   out.push({
-    key: `prima.${ev.field}`,
+    key: `before.${key}`,
     name: t("settings.regole.evento.prima", { name }),
     kind: base?.kind ?? "text",
     values: base?.values,
@@ -380,8 +386,8 @@ export function ruleSentence(
   if (ev.kind === "change")
     facts = {
       ...facts,
-      [`prima.${ev.field}`]: t("settings.regole.evento.prima", {
-        name: facts?.[ev.field] ?? fieldName(t, ev.field, names),
+      [`before.${factOfChangeField(ev.field)}`]: t("settings.regole.evento.prima", {
+        name: facts?.[factOfChangeField(ev.field)] ?? fieldName(t, ev.field, names),
       }),
     };
   const when = r.when?.trim() ? describeCondition(r.when, facts) : "";

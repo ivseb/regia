@@ -172,7 +172,7 @@ test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre val
   const base = [{ when: {}, steps: [step("sponsor")] }];
   const first = addPhaseRule(base, "Analisi tecnica");
   const second = addPhaseRule(first, "Deployment");
-  assert.equal(first[0].when.if, 'fase_piano: "Analisi tecnica"');
+  assert.equal(first[0].when.if, 'plan_phase: "Analisi tecnica"');
   second[0].steps[0].approvers[0].role = "operations_manager";
   assert.deepEqual(base[0].steps, [step("sponsor")]);
   assert.equal(changeOrder(second, 1, -1)[0].when.if, first[0].when.if);
@@ -184,7 +184,7 @@ test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre val
 test("la verifica indipendente resta sul suo passo anche dopo copia e riordino", () => {
   const rules: Rule[] = [
     {
-      when: { if: "fase_piano: Sviluppo" },
+      when: { if: "plan_phase: Sviluppo" },
       steps: [step("realizzazione"), { approvers: [{ group: "controllo" }], mode: "any", independent: true }],
     },
     { when: {}, steps: [step("sponsor")] },
