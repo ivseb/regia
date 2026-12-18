@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // «Proponi al comitato». Chi segue la richiesta (demand manager, PMO,
@@ -172,7 +173,7 @@ func (s *Service) Propose(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	var id string
 	err = tx.QueryRow(ctx, `insert into meeting_proposals (tenant_id, element_id, body_id, proposed_by, ask)
-		values (app_tenant(), $1, $2, $3::uuid, $4) returning id::text`, el.ID, bodyID, nullable(actor.MemberID), ask).Scan(&id)
+		values (app_tenant(), $1, $2, $3::uuid, $4) returning id::text`, el.ID, bodyID, sqlval.Nullable(actor.MemberID), ask).Scan(&id)
 	if err != nil {
 		if strings.Contains(err.Error(), "meeting_proposals_open_uq") {
 			return nil, engine.InvalidParams("validation.governance.proposal_open", "body_id", map[string]any{"body": name},
@@ -259,7 +260,7 @@ func (s *Service) AddProposal(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update meeting_proposals set status = 'added', meeting_id = $2, resolved_by = $3::uuid, resolved_at = now() where id = $1`,
-		id, meetingID, nullable(actor.MemberID)); err != nil {
+		id, meetingID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if p.proposedBy != nil {
@@ -293,7 +294,7 @@ func (s *Service) DeclineProposal(ctx context.Context, tx pgx.Tx, actor engine.A
 		return engine.TooLong("note", 2000, "motivazione troppo lunga")
 	}
 	if _, err := tx.Exec(ctx, `update meeting_proposals set status = 'declined', resolved_by = $2::uuid, resolved_at = now(), resolved_note = $3 where id = $1`,
-		id, nullable(actor.MemberID), note); err != nil {
+		id, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return err
 	}
 	if p.proposedBy != nil {
@@ -332,7 +333,7 @@ func (s *Service) WithdrawProposal(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, engine.InvalidCode("validation.governance.proposal_closed", "id", "la proposta è già stata trattata")
 	}
 	if _, err := tx.Exec(ctx, `update meeting_proposals set status = 'withdrawn', resolved_by = $2::uuid, resolved_at = now() where id = $1`,
-		id, nullable(actor.MemberID)); err != nil {
+		id, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	decider := secretary

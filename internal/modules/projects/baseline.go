@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // Baseline del piano.
@@ -115,7 +116,7 @@ func writeBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID
 	if err := tx.QueryRow(ctx, `insert into plan_baselines (tenant_id, project_id, number, note, change_request_id, start_date, end_date,
 		currency, approved_cents, forecast_cents, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10) returning id::text`,
-		projectID, number, strings.TrimSpace(note), nullable(crID), sn.Start, sn.End, cur, approved, forecast, nullable(actor.MemberID)).Scan(&id); err != nil {
+		projectID, number, strings.TrimSpace(note), sqlval.Nullable(crID), sn.Start, sn.End, cur, approved, forecast, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return "", 0, err
 	}
 	for _, it := range sn.Items {
@@ -353,7 +354,7 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	b.Start, b.End = dateStr(start), dateStr(end)
 	r := s.reader(actor)
 	if crID != nil && crKey != nil {
-		ref := &Ref{ID: *crID, Key: *crKey, Title: deref(crTitle)}
+		ref := &Ref{ID: *crID, Key: *crKey, Title: sqlval.Deref(crTitle)}
 		if ok, err := r.can(ctx, tx, *crID); err != nil {
 			return nil, err
 		} else if !ok {

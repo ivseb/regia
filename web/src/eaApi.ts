@@ -1,10 +1,9 @@
 // Client dell'architettura enterprise (passo 20):
 // capability, dipendenze tipizzate, grafo e analisi d'impatto, ciclo di vita,
 // razionalizzazione, diagrammi, import ed export del catalogo esteso.
-import { call } from "./api";
+import { call, q } from "./api";
 import { tr } from "./i18n/core";
 
-const q = encodeURIComponent;
 const B = "/architecture";
 
 export type Crit = "low" | "medium" | "high" | "critical";

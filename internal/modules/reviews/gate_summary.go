@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 func init() {
@@ -180,7 +181,7 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		it := engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/assessments/" + r.Key}
 		if d, err := s.disputeOf(ctx, tx, r); err != nil {
 			return nil, err
-		} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && deref(r.OutcomePolarity) == "negative") {
+		} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && sqlval.Deref(r.OutcomePolarity) == "negative") {
 			// Disaccordo sull'esito: la valutazione aspetta la decisione del livello sopra.
 			a, err := s.disputeActors(ctx, tx, r)
 			if err != nil {

@@ -1,4 +1,4 @@
-package api
+package todo
 
 import (
 	"context"
@@ -6,18 +6,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/engine"
 	"regia/internal/engine/notify"
 )
 
-// «Ti hanno chiesto un aggiornamento»: il PMO o lo sponsor chiede al PM di
-// aggiornare lo status report (report/ask_update.go) e la richiesta arriva come notifica.
-// Qui diventa una voce della sezione «Progetti» del «Da fare» del PM, con la nota e il pulsante
-// «Scrivi lo status report»; sparisce quando sull'elemento si invia uno status report dopo la richiesta.
-// Si guardano le richieste degli ultimi 60 giorni: le più vecchie restano nelle notifiche.
-
-func (s *Server) todoUpdateAsks(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
-	if actor.MemberID == "" {
+// UpdateAsks legge gli aggiornamenti dello status report chiesti al membro (PMO o sponsor) negli ultimi 60 giorni
+// e non ancora soddisfatti da uno status report inviato dopo la richiesta; le più vecchie restano nelle notifiche.
+func UpdateAsks(ctx context.Context, tx pgx.Tx, memberID string) ([]Item, error) {
+	if memberID == "" {
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `
@@ -31,18 +26,18 @@ func (s *Server) todoUpdateAsks(ctx context.Context, tx pgx.Tx, actor engine.Act
 		where n.member_id = $1 and n.kind = $2 and n.payload->>'event' = 'update_requested'
 		  and n.created_at > now() - interval '60 days'
 		  and not exists (select 1 from status_reports r where r.tenant_id = e.tenant_id and r.element_id = e.id and r.submitted_at >= n.created_at)
-		order by e.id, n.created_at desc`, actor.MemberID, notify.KindReport)
+		order by e.id, n.created_at desc`, memberID, notify.KindReport)
 	if err != nil {
 		return nil, err
 	}
-	var out []todoItem
+	var out []Item
 	var (
 		id, key, title, by, quote string
 		at                        time.Time
 	)
 	_, err = pgx.ForEachRow(rows, []any{&id, &key, &title, &by, &quote, &at}, func() error {
 		since := at
-		out = append(out, todoItem{Kind: "update_asked", ID: id, Key: key, Title: title, By: by, Note: quote, Since: &since})
+		out = append(out, Item{Kind: "update_asked", ID: id, Key: key, Title: title, By: by, Note: quote, Since: &since})
 		return nil
 	})
 	return out, err

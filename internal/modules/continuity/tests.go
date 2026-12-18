@@ -16,6 +16,7 @@ import (
 	"regia/internal/modules/grc"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // TestBrief è un test in un elenco.
@@ -386,7 +387,7 @@ func (s *Service) UpdateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2,
-		due_at = coalesce((select planned_on from ext_resilience_test where element_id = $1), due_at) where id = $1`, el.ID, nullable(actor.MemberID)); err != nil {
+		due_at = coalesce((select planned_on from ext_resilience_test where element_id = $1), due_at) where id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.test.update", EntityType: ResTestType, EntityID: el.ID,
@@ -544,7 +545,7 @@ func (s *Service) TestsPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 		}
 		slices.SortFunc(r.Tests, func(a, b TestBrief) int {
-			return strings.Compare(deref(firstNonNil(a.ExecutedOn, a.PlannedOn)), deref(firstNonNil(b.ExecutedOn, b.PlannedOn)))
+			return strings.Compare(sqlval.Deref(firstNonNil(a.ExecutedOn, a.PlannedOn)), sqlval.Deref(firstNonNil(b.ExecutedOn, b.PlannedOn)))
 		})
 		r.PlannedInYear = len(r.Tests) > 0
 		if last := m.lastDone(sub.ID); last != nil {

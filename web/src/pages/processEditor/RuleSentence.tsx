@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { processEditorApi, type Definition, type ProcessMeta, type Rule, type RuleAction } from "../../api";
-import { casaApi, useDebounced } from "../../casaApi";
+import { casaApi } from "../../casaApi";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { requirementsApi } from "../../requirementsApi";
 import { reviewsApi } from "../../reviewsApi";
@@ -32,6 +32,7 @@ import {
   type RuleRefs,
   type SentenceAction,
 } from "./rulePhrases";
+import { useDebounced } from "../../lib/useDebounced";
 
 // Regole a frase: «Quando [evento] solo se [condizione] allora
 // [azioni]». Il formato salvato è quello di sempre (Rule: on, when, actions): qui cambia solo il

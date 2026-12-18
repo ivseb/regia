@@ -1,10 +1,8 @@
 // API della conformità (passo 20): cataloghi normativi, controlli,
 // applicabilità, evidenze, cruscotto e pacchetto per l'audit. Modulo a parte, caricato con
 // le pagine della conformità, così il bundle iniziale non cresce.
-import { call } from "./api";
+import { call, q } from "./api";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 export type CoverageStatus = "covered" | "partial" | "no_evidence" | "no_control" | "not_applicable";
 export type EvidenceStatus = "valid" | "expiring" | "expired" | "draft" | "rejected" | "revoked";

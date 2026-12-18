@@ -2,9 +2,7 @@
 // vista 360 dell'applicazione. Una sola richiesta per scheda: il server compone i numeri con le stesse
 // funzioni delle pagine che li mostrano per esteso. Un blocco che manca (null) non è leggibile dalla
 // persona o appartiene a un modulo spento.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 /** Cosa manca o richiede un'azione: il testo lo sceglie il client dal `kind`. */
 export type SummaryAction = {

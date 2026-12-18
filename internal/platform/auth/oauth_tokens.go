@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Token OAuth del server MCP (oauth.go): scambio del codice, rinnovo con rotazione, revoca
@@ -63,7 +64,7 @@ func (s *Service) tokenTenant(ctx context.Context, h []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return deref(tenant), nil
+	return sqlval.Deref(tenant), nil
 }
 
 // oauthGrantRow è un consenso con il suo client, letto nel tenant per emettere token.
@@ -432,7 +433,7 @@ func listGrants(ctx context.Context, tx pgx.Tx, memberID string) ([]OAuthGrant, 
 		join oauth_clients c on c.id = g.client_id
 		join members m on m.tenant_id = g.tenant_id and m.id = g.member_id
 		where g.revoked_at is null and g.expires_at > now() and ($1::uuid is null or g.member_id = $1)
-		order by coalesce(g.last_used_at, g.created_at) desc limit 500`, nilIfEmpty(memberID))
+		order by coalesce(g.last_used_at, g.created_at) desc limit 500`, sqlval.Nullable(memberID))
 	if err != nil {
 		return nil, err
 	}
@@ -450,13 +451,6 @@ func listGrants(ctx context.Context, tx pgx.Tx, memberID string) ([]OAuthGrant, 
 		out = append(out, g)
 	}
 	return out, rows.Err()
-}
-
-func nilIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // ListOAuthGrants sono le app collegate della persona nell'organizzazione attiva.

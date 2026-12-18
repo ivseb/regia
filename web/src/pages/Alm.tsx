@@ -38,6 +38,7 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
+import { useDebounced } from "../lib/useDebounced";
 
 export type AlmTab = "integrations" | "units" | "testset" | "syncs";
 export const ALM_TABS: AlmTab[] = ["integrations", "units", "testset", "syncs"];
@@ -210,15 +211,6 @@ function SyncTag({ status }: { status: SyncStatus | null }) {
 
 const mono = (s: string) => <span className="font-mono text-[12px]">{s}</span>;
 const projectName = (p: ALMProject) => `${p.domain} / ${p.project}`;
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const h = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(h);
-  }, [v, ms]);
-  return d;
-}
 
 // ---------------------------------------------------------------------
 // Integrazioni

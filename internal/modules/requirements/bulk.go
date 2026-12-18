@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Azioni in blocco sui requisiti di una richiesta, di un impatto, di un progetto o di un work package:
@@ -138,9 +139,9 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	case ProjectType:
 		where, args = "x.project_id = $1", []any{el.ID}
 	case ImpactType:
-		where, args, scope = "x.request_id = $1 and x.project_id is null", []any{deref(el.ParentID)}, el.ID
+		where, args, scope = "x.request_id = $1 and x.project_id is null", []any{sqlval.Deref(el.ParentID)}, el.ID
 	case WorkPackageType:
-		where, args, scope = "x.project_id = $1", []any{deref(el.ParentID)}, el.ID
+		where, args, scope = "x.project_id = $1", []any{sqlval.Deref(el.ParentID)}, el.ID
 	default:
 		return nil, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
 	}
@@ -293,7 +294,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 			if !in.DryRun {
 				tag, err := tx.Exec(ctx, `update applicability set progress = 'to_verify', implemented_by = $3, implemented_at = now(), implementation_note = $4, updated_at = now()
-					where requirement_element_id = $1 and target_element_id = $2 and progress = 'open'`, r.ReqID, r.ImpactID, nullable(actor.MemberID), in.Note)
+					where requirement_element_id = $1 and target_element_id = $2 and progress = 'open'`, r.ReqID, r.ImpactID, sqlval.Nullable(actor.MemberID), in.Note)
 				if err != nil {
 					return nil, err
 				}

@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Triage riusabile: «ci riguarda?» prima di correggere.
@@ -262,7 +263,7 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into vuln_statements (tenant_id, id, number, cve, package, application_id, status, justification, note, until, created_by, created_at)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, number, cve, nullable(pkg), nullable(appID), status, nullable(just), note, until, nullable(actor.MemberID), s.now()); err != nil {
+		id, number, cve, sqlval.NullableTrim(pkg), sqlval.NullableTrim(appID), status, sqlval.NullableTrim(just), note, until, sqlval.NullableTrim(actor.MemberID), s.now()); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
 			return nil, engine.InvalidCode("validation.devsecops.vex_duplicate", "cve", "c'è già una dichiarazione in vigore per questa CVE con lo stesso pacchetto e la stessa applicazione: revocala prima")
@@ -317,7 +318,7 @@ func (s *Service) RevokeStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, engine.InvalidCode("validation.devsecops.vex_revoked", "id", "la dichiarazione è già stata ritirata")
 	}
 	if _, err := tx.Exec(ctx, "update vuln_statements set revoked_at = $2, revoked_by = $3, revoke_note = $4 where id::text = $1",
-		id, s.now(), nullable(actor.MemberID), note); err != nil {
+		id, s.now(), sqlval.NullableTrim(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	applied, ended, err := s.applyStatements(ctx, tx)

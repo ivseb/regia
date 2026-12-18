@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/collab"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Commenti in linea: si seleziona una frase della pagina e si apre un thread. Il thread
@@ -216,7 +217,7 @@ func (s *Service) CreateThread(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into kb_threads (tenant_id, id, page_id, quote, prefix, suffix, pos, nth, anchored_version, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, el.ID, quote, prefix, suffix, pos, nth, k.version, nullable(actor.MemberID)); err != nil {
+		id, el.ID, quote, prefix, suffix, pos, nth, k.version, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	cid := db.NewID()
@@ -252,7 +253,7 @@ func mentionIDs(ms []collab.Mention) []string {
 func insertThreadComment(ctx context.Context, tx pgx.Tx, id, threadID string, actor engine.Actor, body string, mentions []collab.Mention) error {
 	raw, _ := json.Marshal(mentions)
 	_, err := tx.Exec(ctx, `insert into kb_thread_comments (tenant_id, id, thread_id, author_id, body, mentions)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, id, threadID, nullable(actor.MemberID), body, raw)
+		values (app_tenant(), $1, $2, $3, $4, $5)`, id, threadID, sqlval.Nullable(actor.MemberID), body, raw)
 	return err
 }
 
@@ -351,7 +352,7 @@ func (s *Service) SetThreadStatus(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	if t.status != want {
 		if resolve {
-			_, err = tx.Exec(ctx, `update kb_threads set status = 'resolved', resolved_by = $2, resolved_at = now() where id = $1`, t.id, nullable(actor.MemberID))
+			_, err = tx.Exec(ctx, `update kb_threads set status = 'resolved', resolved_by = $2, resolved_at = now() where id = $1`, t.id, sqlval.Nullable(actor.MemberID))
 		} else {
 			_, err = tx.Exec(ctx, `update kb_threads set status = 'open', resolved_by = null, resolved_at = null where id = $1`, t.id)
 		}

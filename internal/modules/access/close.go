@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Close chiude la campagna: le voci non decise si mantengono o si revocano secondo la regola
@@ -40,7 +41,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	auto := map[string]int{}
 	if len(pending) > 0 {
 		if _, err := tx.Exec(ctx, `update access_review_items set decision = $2, auto_decided = true, decided_by = $3, decided_at = now()
-			where id = any($1::uuid[])`, pending, c.Undecided, nullable(a.MemberID)); err != nil {
+			where id = any($1::uuid[])`, pending, c.Undecided, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		if c.Undecided == "revoke" {
@@ -60,7 +61,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 			}
 		}
 	}
-	if _, err := tx.Exec(ctx, `update access_campaigns set status = 'closed', closed_by = $2, closed_at = now() where id = $1`, c.ID, nullable(a.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update access_campaigns set status = 'closed', closed_by = $2, closed_at = now() where id = $1`, c.ID, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := s.recordEvidence(ctx, tx, a, c); err != nil {

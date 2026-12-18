@@ -1,4 +1,4 @@
-package api
+package sandbox
 
 import (
 	"context"
@@ -28,7 +28,7 @@ type copySpec struct {
 	where string // filtro sulle righe da copiare («true» = tutte)
 }
 
-var provaTables = []copySpec{
+var copyTables = []copySpec{
 	{"option_sets", "true"},
 	{"options", "true"},
 	{"workflows", "true"},
@@ -65,15 +65,15 @@ var provaTables = []copySpec{
 	{"tenant_appearance", "true"},
 }
 
-// provaAppend: tabelle di versioni pubblicate immutabili (non si cancellano): la copia aggiunge una
+// appendOnlyTables: tabelle di versioni pubblicate immutabili (non si cancellano): la copia aggiunge una
 // versione nuova se il contenuto differisce, e la pulizia toglie solo le bozze.
-var provaAppend = map[string]bool{"questionnaire_templates": true, "requirement_catalogs": true}
+var appendOnlyTables = map[string]bool{"questionnaire_templates": true, "requirement_catalogs": true}
 
 // sampleLimit: quanti elementi per tipo entrano nel campione.
 const sampleLimit = 6
 
-// bindTo lega la transazione a un tenant: da qui in poi la RLS mostra solo i suoi dati.
-func bindTo(ctx context.Context, tx pgx.Tx, tenantID string) error {
+// BindTo lega la transazione a un tenant: da qui in poi la RLS mostra solo i suoi dati.
+func BindTo(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	_, err := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true)", tenantID)
 	return err
 }
@@ -99,10 +99,10 @@ func writeRows(ctx context.Context, tx pgx.Tx, table, rows string, skipExisting 
 	return err
 }
 
-// remapper sostituisce gli id (tenant, persone, gruppi) nel testo JSON delle righe.
-type remapper map[string]string
+// Remapper sostituisce gli id (tenant, persone, gruppi) nel testo JSON delle righe.
+type Remapper map[string]string
 
-func (m remapper) apply(rows string) string {
+func (m Remapper) apply(rows string) string {
 	if len(m) == 0 {
 		return rows
 	}
@@ -114,15 +114,15 @@ func (m remapper) apply(rows string) string {
 }
 
 // copyTable porta le righe di una tabella da un tenant all'altro.
-func copyTable(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, remap remapper, skipExisting bool) error {
-	if err := bindTo(ctx, tx, from); err != nil {
+func copyTable(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, remap Remapper, skipExisting bool) error {
+	if err := BindTo(ctx, tx, from); err != nil {
 		return err
 	}
 	rows, err := readRows(ctx, tx, spec.table, spec.where)
 	if err != nil {
 		return fmt.Errorf("lettura di %s: %w", spec.table, err)
 	}
-	if err := bindTo(ctx, tx, to); err != nil {
+	if err := BindTo(ctx, tx, to); err != nil {
 		return err
 	}
 	if err := writeRows(ctx, tx, spec.table, remap.apply(rows), skipExisting); err != nil {
@@ -133,9 +133,9 @@ func copyTable(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, r
 
 // copyRemap prepara le sostituzioni da principale a prova: tenant, persone → l'amministratore della
 // prova, gruppo «tutti i membri» → quello della prova.
-func copyRemap(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember string) (remapper, error) {
-	remap := remapper{mainID: sbxID}
-	if err := bindTo(ctx, tx, mainID); err != nil {
+func copyRemap(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember string) (Remapper, error) {
+	remap := Remapper{mainID: sbxID}
+	if err := BindTo(ctx, tx, mainID); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, "select id from members")
@@ -153,7 +153,7 @@ func copyRemap(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember str
 	if err := tx.QueryRow(ctx, "select id from groups where system_kind = 'all_members'").Scan(&mainAll); err != nil {
 		return nil, err
 	}
-	if err := bindTo(ctx, tx, sbxID); err != nil {
+	if err := BindTo(ctx, tx, sbxID); err != nil {
 		return nil, err
 	}
 	if err := tx.QueryRow(ctx, "select id from groups where system_kind = 'all_members'").Scan(&sbxAll); err != nil {
@@ -163,15 +163,15 @@ func copyRemap(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember str
 	return remap, nil
 }
 
-// copyConfig copia la configurazione del principale nella prova (vuota o appena svuotata).
-func copyConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember string, withSample bool) error {
+// CopyConfig copia la configurazione del principale nella prova (vuota o appena svuotata).
+func CopyConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember string, withSample bool) error {
 	remap, err := copyRemap(ctx, tx, mainID, sbxID, sbxAdminMember)
 	if err != nil {
 		return err
 	}
-	for _, spec := range provaTables {
+	for _, spec := range copyTables {
 		var err error
-		if provaAppend[spec.table] {
+		if appendOnlyTables[spec.table] {
 			err = copyAppendOnly(ctx, tx, mainID, sbxID, spec, remap)
 		} else {
 			err = copyTable(ctx, tx, mainID, sbxID, spec, remap, false)
@@ -185,14 +185,14 @@ func copyConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 			return err
 		}
 	}
-	return bindTo(ctx, tx, sbxID)
+	return BindTo(ctx, tx, sbxID)
 }
 
 // copySample porta nella prova un campione anonimizzato di elementi: solo i tipi senza estensione
 // di dominio (le tabelle dei moduli non si copiano), titoli generici, nessun testo, nessun valore di
 // campo, nessuna persona; stati e spazi sono quelli veri. Si rinumerano per spazio.
-func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember string, remap remapper) error {
-	if err := bindTo(ctx, tx, mainID); err != nil {
+func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember string, remap Remapper) error {
+	if err := BindTo(ctx, tx, mainID); err != nil {
 		return err
 	}
 	var raw []byte
@@ -219,7 +219,7 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 		return err
 	}
 	if len(rows) == 0 {
-		return bindTo(ctx, tx, sbxID)
+		return BindTo(ctx, tx, sbxID)
 	}
 	// «tname» e «rk» sono colonne d'appoggio della query: non esistono nella tabella. La chiave
 	// (ref) la riassegna il database con la numerazione della prova.
@@ -232,7 +232,7 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 	if err != nil {
 		return err
 	}
-	if err := bindTo(ctx, tx, sbxID); err != nil {
+	if err := BindTo(ctx, tx, sbxID); err != nil {
 		return err
 	}
 	if err := writeRows(ctx, tx, "elements", remap.apply(string(out)), false); err != nil {
@@ -245,9 +245,9 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 	return err
 }
 
-// clearConfig svuota la prova dalla configurazione e dagli elementi, per ricopiarla.
-func clearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
-	if err := bindTo(ctx, tx, sbxID); err != nil {
+// ClearConfig svuota la prova dalla configurazione e dagli elementi, per ricopiarla.
+func ClearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
+	if err := BindTo(ctx, tx, sbxID); err != nil {
 		return err
 	}
 	// Prima gli elementi (e quel che ne dipende), poi la configurazione in ordine inverso.
@@ -258,13 +258,13 @@ func clearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
 	if _, err := tx.Exec(ctx, "delete from element_ref_counters"); err != nil {
 		return fmt.Errorf("pulizia dei contatori delle chiavi: %w", err)
 	}
-	for i := len(provaTables) - 1; i >= 0; i-- {
-		spec := provaTables[i]
+	for i := len(copyTables) - 1; i >= 0; i-- {
+		spec := copyTables[i]
 		if spec.table == "process_versions" {
 			continue // le versioni pubblicate non si cancellano: spariscono con il loro processo (cascata)
 		}
 		where := spec.where
-		if provaAppend[spec.table] {
+		if appendOnlyTables[spec.table] {
 			where = "status = 'draft'"
 		}
 		if _, err := tx.Exec(ctx, fmt.Sprintf("delete from %s where %s", spec.table, where)); err != nil {
@@ -277,8 +277,8 @@ func clearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
 // copyAppendOnly porta le versioni pubblicate di una tabella immutabile: se la prova ha già un contenuto
 // uguale non fa niente; altrimenti supera la versione pubblicata della prova e ne aggiunge una nuova (il
 // numero di versione della prova è suo: il confronto guarda il contenuto, non il numero).
-func copyAppendOnly(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, remap remapper) error {
-	if err := bindTo(ctx, tx, from); err != nil {
+func copyAppendOnly(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, remap Remapper) error {
+	if err := BindTo(ctx, tx, from); err != nil {
 		return err
 	}
 	raw, err := readRows(ctx, tx, spec.table, spec.where)
@@ -289,7 +289,7 @@ func copyAppendOnly(ctx context.Context, tx pgx.Tx, from, to string, spec copySp
 	if err := json.Unmarshal([]byte(remap.apply(raw)), &rows); err != nil {
 		return err
 	}
-	if err := bindTo(ctx, tx, to); err != nil {
+	if err := BindTo(ctx, tx, to); err != nil {
 		return err
 	}
 	for _, r := range rows {

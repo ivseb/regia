@@ -1,8 +1,6 @@
 // Client della revisione degli accessi (docs/sviluppo/revisione-accessi.md): scadenze, campagne su
 // Regia e sulle applicazioni del catalogo, conti delle applicazioni. Rispecchia internal/api/access.go.
-import { ApiError, call } from "./api";
-
-const q = encodeURIComponent;
+import { ApiError, call, q, queryString } from "./api";
 
 export type Person = { id: string; name: string };
 export type CampaignKind = "regia" | "applications";
@@ -190,11 +188,6 @@ export type Expiring = {
   expired: boolean;
 };
 
-const qs = (f: Record<string, string | undefined>) => {
-  const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "");
-  return p.length ? `?${p.map(([k, v]) => `${k}=${q(String(v))}`).join("&")}` : "";
-};
-
 /** Carica il CSV dei conti in multipart (campo «file»). */
 async function uploadAccounts(app: string, file: File, mode: "full" | "delta"): Promise<ImportResult> {
   const form = new FormData();
@@ -231,7 +224,7 @@ export const accessApi = {
   launch: (ref: string | number) => call<Campaign>("POST", `${B}/${q(String(ref))}/launch`),
   close: (ref: string | number) => call<Campaign>("POST", `${B}/${q(String(ref))}/close`),
   items: (ref: string | number, f: ItemFilter = {}) =>
-    call<{ items: Item[] }>("GET", `${B}/${q(String(ref))}/items${qs(f)}`),
+    call<{ items: Item[] }>("GET", `${B}/${q(String(ref))}/items${queryString(f)}`),
   mine: () => call<{ items: Item[] }>("GET", `${B}/mine`),
   decide: (ref: string | number, ids: string[], decision: "keep" | "revoke", note: string) =>
     call<Result>("POST", `${B}/${q(String(ref))}/decide`, { ids, decision, note }),
@@ -245,7 +238,7 @@ export const accessApi = {
   groups: () => call<{ items: { id: string; name: string }[] }>("GET", "/groups"),
   applications: () => call<{ items: AppSummary[]; can_import: boolean }>("GET", "/access/applications"),
   accounts: (app: string, status: "active" | "removed" | "all" = "active") =>
-    call<AccountsView>("GET", `/access/applications/${q(app)}/accounts${qs({ status })}`),
+    call<AccountsView>("GET", `/access/applications/${q(app)}/accounts${queryString({ status })}`),
   history: (app: string) => call<{ items: AccountEvent[] }>("GET", `/access/applications/${q(app)}/history`),
   importCSV: uploadAccounts,
 

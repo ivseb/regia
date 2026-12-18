@@ -1,8 +1,6 @@
 // Collegamento delle app con OAuth al server MCP (internal/api/oauth.go): pagina del consenso,
 // «App collegate» della persona e dell'organizzazione, impostazioni dell'istanza.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type OAuthOrg = {
   tenant_id: string;

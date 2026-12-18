@@ -1,6 +1,6 @@
 // API della Vista DPO: registro dei trattamenti, DPIA,
 // violazioni dei dati personali e flussi di dati. Modulo a parte, caricato con la pagina che lo usa.
-import { call } from "./api";
+import { call, q } from "./api";
 
 export type AppRef = {
   id: string;
@@ -172,7 +172,6 @@ export type Home = {
   unlinked: AppRef[];
 };
 
-const q = encodeURIComponent;
 const base = "/privacy";
 
 export const privacyApi = {

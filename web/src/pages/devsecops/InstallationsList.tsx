@@ -14,12 +14,12 @@ import {
   nomeAmbiente,
 } from "../../environments";
 import { api } from "../../api";
-import { useDebounced } from "../../casaApi";
 import { tr } from "../../i18n/core";
 import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { day } from "../vulnerabilities/parts";
 import { Dettagli, ESPOSIZIONI, esposizioneText, useRicarica } from "./Installations";
+import { useDebounced } from "../../lib/useDebounced";
 
 export function InstallationsList() {
   const [typed, setTyped] = useState("");

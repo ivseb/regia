@@ -133,10 +133,3 @@ func elevated(a engine.Actor) engine.Actor {
 	a.Permissions = append(slices.Clone(a.Permissions), rbac.ElementRead, rbac.ElementWrite)
 	return a
 }
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}

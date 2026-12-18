@@ -1,9 +1,7 @@
 // Client del modulo Knowledge (passo 19): spazi di documentazione,
 // pagine ad albero, versioni e confronto, blocco di modifica, template, documenti controllati,
 // ricerca nello spazio, documenti collegati agli elementi.
-import { ApiError, call, type ApprovalRequest, type Mention, type State, type TransitionView } from "./api";
-
-const q = encodeURIComponent;
+import { ApiError, call, type ApprovalRequest, type Mention, type State, type TransitionView, q } from "./api";
 
 export type Rights = { read: boolean; write: boolean; manage: boolean };
 export type Space = {

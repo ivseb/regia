@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Policy è il contenuto di approval_policies.rules.
@@ -334,7 +335,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
 	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version, title, controlled_version)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3), $8,$9)`,
-		reqID, nullable(el.ID), nullable(policyID), stage, subject, amount, nullable(actor.MemberID), looseTitle(el), version); err != nil {
+		reqID, sqlval.Nullable(el.ID), sqlval.Nullable(policyID), stage, subject, amount, sqlval.Nullable(actor.MemberID), looseTitle(el), version); err != nil {
 		return "", false, err
 	}
 	for i, st := range rule.Steps {
@@ -392,7 +393,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
 				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode, review_exclusions) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[])`,
-				db.NewID(), reqID, i+1, nullable(a.Member), bodyID, nullable(a.Role), groupID, stepMode(st), st.excluded); err != nil {
+				db.NewID(), reqID, i+1, sqlval.Nullable(a.Member), bodyID, sqlval.Nullable(a.Role), groupID, stepMode(st), st.excluded); err != nil {
 				return "", false, err
 			}
 		}
@@ -442,7 +443,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return "", false, err
 		}
 	}
-	payload := map[string]any{"element_id": nullable(el.ID), "stage": stage, "amount_cents": amount}
+	payload := map[string]any{"element_id": sqlval.Nullable(el.ID), "stage": stage, "amount_cents": amount}
 	if subject != "stage_gate" {
 		payload["subject"] = subject
 	}
@@ -881,7 +882,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		}
 	}
 	if _, err := tx.Exec(ctx, `update approval_steps set decision = $2, comment = $3, conditions = $4, decided_by = $5, decided_at = now(), meeting_id = $6
-		where id = $1`, stepID, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID, nullable(in.MeetingID)); err != nil {
+		where id = $1`, stepID, in.Decision, sqlval.Nullable(in.Comment), sqlval.Nullable(in.Conditions), actor.MemberID, sqlval.Nullable(in.MeetingID)); err != nil {
 		return err
 	}
 	if err := writeConditions(ctx, tx, actor, reqID, stepID, requestedBy, conds); err != nil {
@@ -1296,13 +1297,6 @@ func (s *Service) assignedInbox(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out = []InboxItem{}
 	}
 	return out, nil
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // withoutPrepared toglie dalla casella i passi che l'attore non può decidere perché ha preparato ciò che si

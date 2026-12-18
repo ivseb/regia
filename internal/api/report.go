@@ -378,8 +378,7 @@ func (s *Server) submitPortalDraft(w http.ResponseWriter, r *http.Request, p *au
 		// Il testo finale può differire dalla proposta. La guida conserva la versione
 		// condivisa, senza esporre eventuali campi o modifiche riservate del portale.
 		if err == nil && el.TypeKey == demand.TypeKey {
-			_, err = tx.Exec(r.Context(), `update guided_drafts set published_id=$1,portal_id=null,
-    revision=revision+1,updated_at=now() where portal_id=$2 and owner_id=$3`, el.ID, r.PathValue("id"), p.MemberID)
+			err = report.MarkGuidedDraftPublished(r.Context(), tx, el.ID, r.PathValue("id"), p.MemberID)
 		}
 		return err
 	})

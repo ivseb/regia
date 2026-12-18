@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/setup"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
@@ -50,7 +51,8 @@ func (p launchPlan) valid() bool {
 
 func loadLaunch(ctx context.Context, tx pgx.Tx) (launchDraft, error) {
 	d := launchDraft{Plan: launchPlan{Sector: "general", Size: "small", Level: "basic", Access: "local", Modules: []string{"demand"}}}
-	err := tx.QueryRow(ctx, "select revision,plan,updated_at from setup_guide").Scan(&d.Revision, &d.Plan, &d.Updated)
+	var err error
+	d.Revision, d.Updated, err = setup.ReadGuide(ctx, tx, &d.Plan)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, nil
 	}
@@ -85,14 +87,11 @@ func (s *Server) launchGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	tenantJSON(s, w, r, p, !write, 200, func(tx pgx.Tx) (any, error) {
 		if write {
-			tag, err := tx.Exec(ctx, `insert into setup_guide(tenant_id,plan)
- select app_tenant(),$1::jsonb where $2::int=0 or exists(select from setup_guide where revision=$2)
- on conflict(tenant_id) do update set plan=excluded.plan,revision=setup_guide.revision+1,updated_at=now()
- where setup_guide.revision=$2`, d.Plan, d.Revision)
+			n, err := setup.SaveGuide(ctx, tx, d.Plan, d.Revision)
 			if err != nil {
 				return nil, err
 			}
-			if tag.RowsAffected() != 1 {
+			if n != 1 {
 				return nil, staleGuide()
 			}
 			if err := avvioAudit(ctx, tx, r, p, "avvio.step.guida", map[string]any{"step": d.Plan.Step, "modules": d.Plan.Modules, "revision": d.Revision + 1}); err != nil {

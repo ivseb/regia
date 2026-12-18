@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Timesheet nel motore delle approvazioni.
@@ -168,7 +169,7 @@ func (s *Service) closeTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // applyDecision scrive l'esito sulla settimana inviata, lo registra e avvisa la persona.
 func (s *Service) applyDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, member, week, status, comment string) error {
 	tag, err := tx.Exec(ctx, `update timesheets set status = $4, decided_by = $3, decided_at = now(), comment = $5
-		where member_id::text = $1 and week_start = $2::date and status = 'submitted'`, member, week, actor.MemberID, status, nullable(comment))
+		where member_id::text = $1 and week_start = $2::date and status = 'submitted'`, member, week, actor.MemberID, status, sqlval.Nullable(comment))
 	if err != nil {
 		return err
 	}

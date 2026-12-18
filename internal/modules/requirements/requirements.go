@@ -27,6 +27,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -175,20 +176,6 @@ func reader(memberID string) engine.Actor {
 	return engine.Actor{MemberID: memberID, Permissions: []string{"element.read"}}
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
 func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
@@ -209,7 +196,7 @@ func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role
 	}
 	tag, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
 		select app_tenant(), $1, r.id, $3, $4 from stakeholder_roles r where r.key = $2 on conflict do nothing`,
-		elementID, role, nullable(memberID), nullable(groupID))
+		elementID, role, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
@@ -270,13 +257,13 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		// Non applicabile: tutte le celle escono dalla matrice, con la motivazione del passaggio.
 		if _, err := tx.Exec(ctx, `update applicability set status = 'not_applicable', decided_by = $2, decided_at = now(), updated_at = now(),
 			justification = coalesce((select nullif(a.added->>'comment', '') from activities a where a.element_id = $1 and a.kind = 'state' order by a.id desc limit 1), justification)
-			where requirement_element_id = $1`, el.ID, nullable(actor.MemberID)); err != nil {
+			where requirement_element_id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return "", err
 		}
 	case prev == StageNotApplicable:
 		// Riaperto: le celle tornano applicabili e da realizzare.
 		if _, err := tx.Exec(ctx, `update applicability set status = 'applicable', progress = case when progress = 'verified' then progress else 'open' end,
-			decided_by = $2, decided_at = now(), updated_at = now() where requirement_element_id = $1`, el.ID, nullable(actor.MemberID)); err != nil {
+			decided_by = $2, decided_at = now(), updated_at = now() where requirement_element_id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return "", err
 		}
 	}
@@ -600,10 +587,10 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		catalog_key, catalog_version, catalog_item_key, baseline_key, category, verification_method, verification_check, verification_criterion,
 		verifier_team_id, verifier_role, rule_key)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
-		el.ID, reqID, impID, projID, wpID, scope, in.Origin, nullable(in.ReviewID), nullable(in.PrescriptionID),
-		nullable(in.CatalogKey), nullableInt(in.CatalogVersion), nullable(in.CatalogItemKey), nullable(in.BaselineKey),
-		strings.TrimSpace(in.Category), in.Method, nullable(in.Check), strings.TrimSpace(in.Criterion),
-		nullable(in.VerifierTeamID), nullable(in.VerifierRole), nullable(in.RuleKey)); err != nil {
+		el.ID, reqID, impID, projID, wpID, scope, in.Origin, sqlval.Nullable(in.ReviewID), sqlval.Nullable(in.PrescriptionID),
+		sqlval.Nullable(in.CatalogKey), nullableInt(in.CatalogVersion), sqlval.Nullable(in.CatalogItemKey), sqlval.Nullable(in.BaselineKey),
+		strings.TrimSpace(in.Category), in.Method, sqlval.Nullable(in.Check), strings.TrimSpace(in.Criterion),
+		sqlval.Nullable(in.VerifierTeamID), sqlval.Nullable(in.VerifierRole), sqlval.Nullable(in.RuleKey)); err != nil {
 		return nil, err
 	}
 	// Celle: l'impatto o il work package del requisito, oppure ogni impatto attivo della richiesta o
@@ -699,7 +686,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	if in.ReviewID != "" {
 		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 			select app_tenant(), gen_random_uuid(), t.id, $1, $2, $3 from relation_types t where t.key = $4 on conflict do nothing`,
-			el.ID, in.ReviewID, nullable(actor.MemberID), RelOrigin); err != nil {
+			el.ID, in.ReviewID, sqlval.Nullable(actor.MemberID), RelOrigin); err != nil {
 			return nil, err
 		}
 	}
@@ -752,7 +739,7 @@ func addCell(ctx context.Context, tx pgx.Tx, requirementID, requestID, projectID
 	_, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, project_id, target_element_id, status, progress)
 		select app_tenant(), $1, $2, $3, $4, $5, case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
 		from ext_requirement r where r.element_id = $2
-		on conflict do nothing`, db.NewID(), requirementID, nullable(requestID), nullable(projectID), targetID)
+		on conflict do nothing`, db.NewID(), requirementID, sqlval.Nullable(requestID), sqlval.Nullable(projectID), targetID)
 	return err
 }
 

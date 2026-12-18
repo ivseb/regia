@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Configurazione del modulo: matrici di rischio, impostazioni (preavvisi e colonne del
@@ -249,11 +250,11 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if id == "" {
 		id = db.NewID()
 		_, err = tx.Exec(ctx, `insert into risk_matrices (tenant_id, id, key, name, description, is_default, appetite_score, likelihood_levels, impact_levels, score_bands, updated_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, m.Key, m.Name, m.Description, m.Default, m.Appetite, l, im, b, nullable(actor.MemberID))
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, m.Key, m.Name, m.Description, m.Default, m.Appetite, l, im, b, sqlval.NullableTrim(actor.MemberID))
 	} else {
 		_, err = tx.Exec(ctx, `update risk_matrices set name = $2, description = $3, is_default = $4, appetite_score = $5, likelihood_levels = $6,
 			impact_levels = $7, score_bands = $8, updated_by = $9, updated_at = now() where id = $1`,
-			id, m.Name, m.Description, m.Default, m.Appetite, l, im, b, nullable(actor.MemberID))
+			id, m.Name, m.Description, m.Default, m.Appetite, l, im, b, sqlval.NullableTrim(actor.MemberID))
 	}
 	if err != nil {
 		return nil, err
@@ -335,7 +336,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		on conflict (tenant_id) do update set register_columns = excluded.register_columns, contract_notice_days = excluded.contract_notice_days,
 		  review_notice_days = excluded.review_notice_days, notification_warning_hours = excluded.notification_warning_hours,
 		  updated_by = excluded.updated_by, updated_at = now()`,
-		raw, in.ContractNoticeDays, in.ReviewNoticeDays, in.NotificationWarningHours, nullable(actor.MemberID)); err != nil {
+		raw, in.ContractNoticeDays, in.ReviewNoticeDays, in.NotificationWarningHours, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "risk_settings.update", "risk_settings", "", map[string]any{"columns": len(cols),
@@ -662,7 +663,7 @@ func (s *Service) SaveScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		  description = excluded.description, active = excluded.active, ordinal = excluded.ordinal, definition = excluded.definition,
 		  updated_by = excluded.updated_by, updated_at = now()
 		returning id::text`, db.NewID(), sc.Key, sc.Name, sc.OutcomeName, sc.Reference, sc.Description, sc.Active, sc.Ordinal, def,
-		nullable(actor.MemberID)).Scan(&id)
+		sqlval.NullableTrim(actor.MemberID)).Scan(&id)
 	if err != nil {
 		return nil, err
 	}

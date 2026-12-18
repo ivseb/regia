@@ -1,4 +1,3 @@
-import { useDebounced } from "../../casaApi";
 import { Pages, usePages } from "../../components/Pages";
 // Dipendenze tra applicazioni e tipi di relazione configurabili: elenco con attributi (protocollo, criticità, dati scambiati e classificazione),
 // creazione con i soli tipi ammessi, configurazione dei tipi, import ed export.
@@ -16,6 +15,7 @@ import { SettingsPointer } from "./SettingsPointer";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { useTypeNames } from "../../typesApi";
+import { useDebounced } from "../../lib/useDebounced";
 
 // Etichette lette al momento dell'uso, nella lingua corrente.
 const DIRECTIONS = {

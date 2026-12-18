@@ -17,6 +17,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Cataloghi di requisiti: voci con testo, categoria e criterio di
@@ -432,14 +433,14 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, d
 		name = key
 	}
 	tag, err := tx.Exec(ctx, `update requirement_catalogs set definition = $2, name = $3, description = $4, notes = $5, created_by = $6, created_at = now()
-		where key = $1 and status = 'draft'`, key, def, name, d.Description, notes, nullable(actor.MemberID))
+		where key = $1 and status = 'draft'`, key, def, name, d.Description, notes, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		if _, err := tx.Exec(ctx, `insert into requirement_catalogs (tenant_id, id, key, version, status, name, description, definition, notes, created_by)
 			values (app_tenant(), $1, $2, (select coalesce(max(version), 0) + 1 from requirement_catalogs where key = $2), 'draft', $3, $4, $5, $6, $7)`,
-			db.NewID(), key, name, d.Description, def, notes, nullable(actor.MemberID)); err != nil {
+			db.NewID(), key, name, d.Description, def, notes, sqlval.Nullable(actor.MemberID)); err != nil {
 			return err
 		}
 	}
@@ -498,7 +499,7 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 		}
 	}
 	if _, err := tx.Exec(ctx, "update requirement_catalogs set status = 'published', published_by = $2, published_at = now() where id = $1",
-		id, nullable(actor.MemberID)); err != nil {
+		id, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "requirement_catalog.publish", "requirement_catalog", id, map[string]any{"key": key, "version": version}); err != nil {
@@ -656,7 +657,7 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			units = append(units, subject{req: el, imp: imp})
 		}
 	case ImpactType:
-		req, err := s.eng.Get(ctx, tx, sys, deref(el.ParentID))
+		req, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
 		if err != nil {
 			return nil, err
 		}
@@ -686,7 +687,7 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			units = append(units, subject{proj: el, req: origin, wp: wp})
 		}
 	case WorkPackageType:
-		proj, err := s.eng.Get(ctx, tx, sys, deref(el.ParentID))
+		proj, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
 		if err != nil {
 			return nil, err
 		}
@@ -815,7 +816,7 @@ func (s *Service) ApplyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	req := el
 	if el.TypeKey == ImpactType || el.TypeKey == WorkPackageType {
-		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), deref(el.ParentID)); err != nil {
+		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), sqlval.Deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 	}

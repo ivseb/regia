@@ -19,6 +19,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Import CSV delle voci di costo (demand.md §10): profili di mappatura salvati, prova senza
@@ -232,7 +233,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if id == "" {
 		id, action = db.NewID(), "import_profile.create"
 		_, err = tx.Exec(ctx, `insert into import_profiles (tenant_id, id, name, target, mapping, created_by) values (app_tenant(), $1, $2, $3, $4, $5)`,
-			id, in.Name, target, raw, nullable(actor.MemberID))
+			id, in.Name, target, raw, sqlval.Nullable(actor.MemberID))
 	} else {
 		var tag interface{ RowsAffected() int64 }
 		tag, err = tx.Exec(ctx, `update import_profiles set name = $2, mapping = $3, updated_at = now() where id::text = $1`, id, in.Name, raw)
@@ -801,8 +802,8 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if _, err := tx.Exec(ctx, `insert into import_runs (tenant_id, id, profile_id, target, file_name, file_sha256, status, rows_total, rows_ok, rows_error,
 		rows_duplicate, errors, preview, dry_run, mapping, created_by)
 		values (app_tenant(), $1, $2, $13, $3, $4, 'preview', $5, $6, $7, $8, $9, $10, true, $11, $12)`,
-		id, nullable(profileID), name, fileSHA(in.CSV), a.total, len(a.rows)-a.duplicates, a.errorRows(), a.duplicates,
-		errsJSON, prevJSON, mapJSON, nullable(actor.MemberID), target); err != nil {
+		id, sqlval.Nullable(profileID), name, fileSHA(in.CSV), a.total, len(a.rows)-a.duplicates, a.errorRows(), a.duplicates,
+		errsJSON, prevJSON, mapJSON, sqlval.Nullable(actor.MemberID), target); err != nil {
 		return nil, err
 	}
 	return s.run(ctx, tx, id)
@@ -940,7 +941,7 @@ func insertCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID strin
 		from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::date[], $6::text[], $7::bigint[], $8::text[], $9::bigint[],
 		            $10::text[], $11::bool[], $12::text[], $13::text[]) as t(e, c, u, r, d, k, a, cur, b, x, cap, de, su)
 		on conflict (tenant_id, source, source_ref) where source_ref is not null and source <> 'work_log' do nothing`,
-		elems, cats, units, refs, dates, kinds, amounts, curs, bases, rates, caps, descs, sups, runID, nullable(actor.MemberID))
+		elems, cats, units, refs, dates, kinds, amounts, curs, bases, rates, caps, descs, sups, runID, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return 0, err
 	}

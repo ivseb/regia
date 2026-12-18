@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Chiusura con le parole chiave: «fixes HL-12» in un commit del branch predefinito (o nel
@@ -109,7 +110,7 @@ func (s *Service) SaveReleaseSettings(ctx context.Context, tx pgx.Tx, actor engi
 	if _, err := tx.Exec(ctx, `insert into devsecops_release_settings (tenant_id, close_on_keywords, cert_sections, updated_by, updated_at)
 		values (app_tenant(), $1, $2, $3, now())
 		on conflict (tenant_id) do update set close_on_keywords = excluded.close_on_keywords, cert_sections = excluded.cert_sections,
-		updated_by = excluded.updated_by, updated_at = now()`, in.CloseOnKeywords, sections, nullable(actor.MemberID)); err != nil {
+		updated_by = excluded.updated_by, updated_at = now()`, in.CloseOnKeywords, sections, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if in.Spaces != nil {

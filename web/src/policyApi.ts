@@ -1,9 +1,7 @@
 import { historyQuery, type WindowParams } from "./components/HistoryPages";
 // API della politica della pipeline, dell'aderenza e dell'adozione guidata (DevSecOps). Modulo a parte, caricato con le pagine che lo usano.
-import { ApiError, call } from "./api";
+import { ApiError, call, q } from "./api";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 export type Mode = "off" | "warn" | "block";
 export const MODES: Mode[] = ["off", "warn", "block"];

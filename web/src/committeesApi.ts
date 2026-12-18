@@ -1,9 +1,7 @@
 // Comitati: seduta modificabile e annullata con la motivazione
 //, correzione e rettifica delle decisioni, condizioni delle approvazioni come voci.
 // Server: internal/api/committees.go, internal/modules/governance/corrections.go, internal/engine/approval/conditions.go.
-import { call, type AgendaItem, type MeetingDetail } from "./api";
-
-const q = encodeURIComponent;
+import { call, type AgendaItem, type MeetingDetail, q } from "./api";
 
 /** Correzione prima del verbale («correction») o rettifica dopo («rectification»). */
 export type Correction = {

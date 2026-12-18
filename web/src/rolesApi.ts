@@ -1,8 +1,6 @@
 // Client dell'editor dei ruoli (internal/api/stakeholders.go): chi ha
 // quale ruolo su un elemento, chi lo può cambiare, e la creazione del progetto con il PM scelto.
-import { call, type Element } from "./api";
-
-const q = encodeURIComponent;
+import { call, type Element, q } from "./api";
 
 /** Chi ha un ruolo: una persona o un gruppo. */
 export type RoleHolder = { member_id: string | null; group_id: string | null; name: string };

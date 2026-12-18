@@ -21,6 +21,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Il requisito: vista, creazione manuale, modifica del criterio, celle (pronta per la
@@ -455,7 +456,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			if sub.imp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
 				return nil, err
 			}
-			if sub.imp.TypeKey != ImpactType || deref(sub.imp.ParentID) != req.ID {
+			if sub.imp.TypeKey != ImpactType || sqlval.Deref(sub.imp.ParentID) != req.ID {
 				return nil, engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
 			}
 		} else if in.Scope != "" && in.Scope != "project" {
@@ -463,7 +464,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		}
 	case ImpactType:
 		sub.imp = el
-		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 		sub.req = req
@@ -482,7 +483,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			if sub.wp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
 				return nil, err
 			}
-			if sub.wp.TypeKey != WorkPackageType || deref(sub.wp.ParentID) != el.ID {
+			if sub.wp.TypeKey != WorkPackageType || sqlval.Deref(sub.wp.ParentID) != el.ID {
 				return nil, engine.InvalidCode("validation.requirements.wp_not_of_project", "impact", "il work package non è di questo progetto")
 			}
 		} else if in.Scope != "" && in.Scope != "project" {
@@ -490,7 +491,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		}
 	case WorkPackageType:
 		sub.wp = el
-		if req, err = s.eng.Get(ctx, tx, sys, deref(el.ParentID)); err != nil {
+		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
 			return nil, err
 		}
 		sub.proj = req
@@ -570,11 +571,11 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	scopeNow := ""
 	if in.Scope != nil && *in.Scope != "" {
 		var err error
-		if scopeNow, err = s.changeScope(ctx, tx, actor, el, info, *in.Scope, deref(in.Impact)); err != nil {
+		if scopeNow, err = s.changeScope(ctx, tx, actor, el, info, *in.Scope, sqlval.Deref(in.Impact)); err != nil {
 			return nil, err
 		}
 	}
-	ci := CreateInput{Method: info.Method, Check: deref(info.Check), Criterion: info.Criterion, VerifierTeam: deref(info.VerifierTeamK), VerifierRole: deref(info.VerifierRole)}
+	ci := CreateInput{Method: info.Method, Check: sqlval.Deref(info.Check), Criterion: info.Criterion, VerifierTeam: sqlval.Deref(info.VerifierTeamK), VerifierRole: sqlval.Deref(info.VerifierRole)}
 	set := func(dst *string, v *string) {
 		if v != nil {
 			*dst = strings.TrimSpace(*v)
@@ -599,7 +600,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	set(&category, in.Category)
 	if _, err := tx.Exec(ctx, `update ext_requirement set category = $2, verification_method = $3, verification_check = $4, verification_criterion = $5,
 		verifier_team_id = $6, verifier_role = $7 where element_id = $1`,
-		el.ID, category, ci.Method, nullable(ci.Check), ci.Criterion, nullable(teamID), nullable(ci.VerifierRole)); err != nil {
+		el.ID, category, ci.Method, sqlval.Nullable(ci.Check), ci.Criterion, sqlval.Nullable(teamID), sqlval.Nullable(ci.VerifierRole)); err != nil {
 		return nil, err
 	}
 	// Chi verifica cambia: si riassegna il ruolo.
@@ -620,7 +621,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			if err := tx.QueryRow(ctx, "select coalesce(work_package_id, impact_id)::text from ext_requirement where element_id = $1", el.ID).Scan(&impID); err != nil {
 				return nil, err
 			}
-			hs, err := holdersOf(ctx, tx, []string{ci.VerifierRole}, deref(impID), cmp.Or(info.RequestID, deref(info.ProjectID)))
+			hs, err := holdersOf(ctx, tx, []string{ci.VerifierRole}, sqlval.Deref(impID), cmp.Or(info.RequestID, sqlval.Deref(info.ProjectID)))
 			if err != nil {
 				return nil, err
 			}
@@ -670,12 +671,12 @@ func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err != nil {
 			return "", err
 		}
-		if imp.TypeKey != ImpactType || deref(imp.ParentID) != info.RequestID {
+		if imp.TypeKey != ImpactType || sqlval.Deref(imp.ParentID) != info.RequestID {
 			return "", engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
 		}
 		impID = imp.ID
 	}
-	if (scope == "project" && cur == nil) || (scope == "application" && deref(cur) == impID) {
+	if (scope == "project" && cur == nil) || (scope == "application" && sqlval.Deref(cur) == impID) {
 		return "", nil
 	}
 	newParent := info.RequestID
@@ -719,7 +720,7 @@ func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		on conflict do nothing`, el.ID, info.RequestID); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, "update ext_requirement set scope = $2, impact_id = $3::uuid where element_id = $1", el.ID, scope, nullable(impID)); err != nil {
+	if _, err := tx.Exec(ctx, "update ext_requirement set scope = $2, impact_id = $3::uuid where element_id = $1", el.ID, scope, sqlval.Nullable(impID)); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
 			return "", engine.InvalidCode("validation.requirements.scope_duplicate", "scope", "c'è già lo stesso requisito di catalogo sul nuovo ambito")
@@ -795,7 +796,7 @@ func (s *Service) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref,
 		return nil, engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
 	}
 	if _, err := tx.Exec(ctx, `update applicability set progress = 'to_verify', implemented_by = $3, implemented_at = now(), implementation_note = $4, updated_at = now()
-		where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, nullable(actor.MemberID), note); err != nil {
+		where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, sqlval.Nullable(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "ready", map[string]any{"impact": c.ImpactKey, "note": note}, nil); err != nil {
@@ -932,12 +933,12 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if _, err := tx.Exec(ctx, `insert into requirement_verifications (tenant_id, id, requirement_id, impact_id, outcome, method, note, links,
 		attachment_ids, evidence_element_id, verified_by, verified_at, signature)
 		values (app_tenant(), $1, $2, $3, $4, 'manual', $5, $6, $7::uuid[], $8, $9, $10, $11)`,
-		id, el.ID, c.ImpactID, in.Outcome, in.Note, links, attIDs, nullable(evidenceID), nullable(actor.MemberID), at, signature); err != nil {
+		id, el.ID, c.ImpactID, in.Outcome, in.Note, links, attIDs, sqlval.Nullable(evidenceID), sqlval.Nullable(actor.MemberID), at, signature); err != nil {
 		return nil, err
 	}
 	if in.Outcome == "verified" {
 		_, err = tx.Exec(ctx, `update applicability set progress = 'verified', verified_by = $3, verified_at = $4, last_verification_id = $5, updated_at = now()
-			where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, nullable(actor.MemberID), at, id)
+			where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, sqlval.Nullable(actor.MemberID), at, id)
 	} else {
 		_, err = tx.Exec(ctx, `update applicability set progress = 'open', last_verification_id = $3, updated_at = now()
 			where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, id)
@@ -956,7 +957,7 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err := s.syncPhase(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
-	members := []string{deref(c.ImplementedByID)}
+	members := []string{sqlval.Deref(c.ImplementedByID)}
 	if err := s.notifyRole(ctx, tx, actor, el.ID, RoleOwner, map[string]any{"event": in.Outcome, "impact": c.ImpactKey}, members...); err != nil {
 		return nil, err
 	}

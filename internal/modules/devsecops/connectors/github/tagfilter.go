@@ -10,7 +10,9 @@ import (
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Schema dei tag dei rilasci (pilota home lab, difetto 5). Alla scoperta, per i repository che
@@ -187,18 +189,18 @@ func saveRepoProfile(ctx context.Context, tx pgx.Tx, a Actor, t TagFilterTarget,
 		}
 		res.ProfileID, res.ProfileName, res.ProfileVersion = cur.ID, cur.Name, v
 	} else {
-		name := truncate("Rilasci di "+t.IntegrationName, 120)
+		name := clip.Runes("Rilasci di "+t.IntegrationName, 120)
 		key, err := uniqueKey(ctx, tx, slugify(name))
 		if err != nil {
 			return nil, err
 		}
 		id := db.NewID()
 		if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, current_version, created_by)
-			values (app_tenant(), $1, $2, $3, $4, 1, $5)`, id, key, name, "Creato dalle scelte fatte sui repository: quali tag valgono come rilascio.", nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, 1, $5)`, id, key, name, "Creato dalle scelte fatte sui repository: quali tag valgono come rilascio.", sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-			values (app_tenant(), $1, 1, $2, $3, $4)`, id, next.Canonical(), note, nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, 1, $2, $3, $4)`, id, next.Canonical(), note, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `update integrations set config = jsonb_set(config, '{profile_id}', to_jsonb($2::text)), updated_at = now() where id = $1`,

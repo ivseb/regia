@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 var timeNames = map[string]string{"tolerate": "tollerare", "invest": "investire", "migrate": "migrare", "eliminate": "eliminare"}
@@ -60,7 +61,7 @@ func (s *Service) SetTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		n.ID, r, strings.TrimSpace(in.Note)); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "field", "time_rating", nullable(r), old); err != nil {
+	if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "field", "time_rating", sqlval.NullableTrim(r), old); err != nil {
 		return err
 	}
 	return s.auditEA(ctx, tx, actor, "application.time", AppType, n.ID, map[string]any{"time_rating": r})

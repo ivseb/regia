@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Correzioni giudicate.
@@ -175,7 +176,7 @@ func (s *Service) SaveFixPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 	raw, _ := json.Marshal(in)
 	if _, err := tx.Exec(ctx, `insert into fix_policy (tenant_id, policy, updated_by, updated_at) values (app_tenant(), $1, $2, $3)
 		on conflict (tenant_id) do update set policy = excluded.policy, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		raw, nullable(actor.MemberID), s.now()); err != nil {
+		raw, sqlval.NullableTrim(actor.MemberID), s.now()); err != nil {
 		return nil, 0, err
 	}
 	rows, err := tx.Query(ctx, "select id::text from fix_attempts where status in ('proposed','ready','merged','released')")
@@ -348,7 +349,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into fix_attempts (tenant_id, id, number, service_id, application_element_id, ref, status, first_at, updated_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $7)`, id, number, ref2.ID, nullable(ref2.AppID), ref, status, at); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $7)`, id, number, ref2.ID, sqlval.NullableTrim(ref2.AppID), ref, status, at); err != nil {
 			return nil, err
 		}
 	}
@@ -358,7 +359,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		code_files = $16, code_lines = $17, fixed = $18, remaining = $19, overrides = coalesce($20::text[], overrides),
 		updated_at = greatest(updated_at, $21), released_at = case when $5 = 'released' then coalesce(released_at, $21) else released_at end
 		where id = $1`,
-		id, nullable(ref2.AppID), clip(in.BaseVersion, 200), clip(in.Version, 200), status, clip(in.Engine, 120), nullable(cleanURL(in.URL)), clip(in.Branch, 300),
+		id, sqlval.NullableTrim(ref2.AppID), clip(in.BaseVersion, 200), clip(in.Version, 200), status, clip(in.Engine, 120), sqlval.NullableTrim(cleanURL(in.URL)), clip(in.Branch, 300),
 		clip(in.Summary, 4000), strategy, checksRaw, tbi, tai, cb, ca, codeFiles, codeLines, fixed, remaining, overrides, at); err != nil {
 		return nil, err
 	}

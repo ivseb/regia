@@ -134,41 +134,15 @@ func (s *Server) kbAudience(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.engineError(w, r, engine.ErrForbidden)
 		return
 	}
-	type option struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		Members int    `json:"members,omitempty"`
-	}
 	kbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
 		out := map[string]any{}
-		rows, err := tx.Query(r.Context(), `select g.id::text, g.name, (select count(*) from group_effective_members(g.id))::int
-			from groups g order by g.name limit 500`)
+		groups, err := knowledge.AudienceGroups(r.Context(), tx)
 		if err != nil {
 			return nil, err
 		}
-		groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[option])
-		if err != nil {
-			return nil, err
-		}
-		rows, err = tx.Query(r.Context(), `select r.id::text, r.name from roles r order by r.name limit 200`)
-		if err != nil {
-			return nil, err
-		}
-		roles := []option{}
-		for rows.Next() {
-			var o option
-			if err := rows.Scan(&o.ID, &o.Name); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			roles = append(roles, o)
-		}
-		rows.Close()
-		if groups == nil {
-			groups = []option{}
-		}
+		roles, err := knowledge.AudienceRoles(r.Context(), tx)
 		out["groups"], out["roles"] = groups, roles
-		return out, rows.Err()
+		return out, err
 	})
 }
 

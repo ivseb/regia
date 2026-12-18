@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Ciò che deve ancora succedere: le versioni candidate o approvate non ancora uscite e le installazioni
@@ -64,8 +65,8 @@ func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.A
 			planned_for = coalesce(excluded.planned_for, release_candidates.planned_for), at = excluded.at, received_at = now()
 		where release_candidates.at <= excluded.at
 		returning id::text, (xmax = 0)`,
-		ref.ID, version, r.State, clip(r.Commit, 80), nullable(changeID), nullable(clip(r.ApprovedBy, 200)), approvedAt(r.ApprovedAt, r.State, at),
-		nullable(cleanURL(r.PullRequest)), nullable(cleanURL(r.ReleaseURL)), raw, r.PlannedFor, at.UTC()).Scan(&rc.ID, &rc.Created)
+		ref.ID, version, r.State, clip(r.Commit, 80), sqlval.NullableTrim(changeID), sqlval.NullableTrim(clip(r.ApprovedBy, 200)), approvedAt(r.ApprovedAt, r.State, at),
+		sqlval.NullableTrim(cleanURL(r.PullRequest)), sqlval.NullableTrim(cleanURL(r.ReleaseURL)), raw, r.PlannedFor, at.UTC()).Scan(&rc.ID, &rc.Created)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil
 	}
@@ -75,7 +76,7 @@ func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.A
 	rc.Changed = true
 	rc.Summary = fmt.Sprintf("%s %s: %s", ref.Name, version, map[string]string{"candidate": "candidata", "approved": "approvata", "withdrawn": "ritirata"}[r.State])
 	return rc, auditEvent(ctx, tx, actor, "devsecops.release_candidate", "release_candidate", rc.ID,
-		map[string]any{"service": ref.ID, "version": version, "state": r.State, "change": nullable(changeID)})
+		map[string]any{"service": ref.ID, "version": version, "state": r.State, "change": sqlval.NullableTrim(changeID)})
 }
 
 func approvedAt(given *time.Time, state string, at time.Time) *time.Time {
@@ -109,10 +110,10 @@ func (s *Service) publishCandidate(ctx context.Context, tx pgx.Tx, serviceID str
 		r.Commit = commit
 	}
 	if r.ApprovedBy == "" && r.ApprovedAt == nil {
-		r.ApprovedBy, r.ApprovedAt = deref(by), at
+		r.ApprovedBy, r.ApprovedAt = sqlval.Deref(by), at
 	}
 	if r.PullRequest == "" {
-		r.PullRequest = deref(pull)
+		r.PullRequest = sqlval.Deref(pull)
 	}
 	if r.PlannedFor == nil {
 		r.PlannedFor = planned
@@ -163,8 +164,8 @@ func (s *Service) waitDeployment(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			change_id = excluded.change_id, requested_by = excluded.requested_by, approved_by = excluded.approved_by, approved_at = excluded.approved_at,
 			note = excluded.note, at = excluded.at, received_at = now()
 		where deployments_waiting.at <= excluded.at
-		returning id::text, (xmax = 0)`, ref.ID, envID, version, source, extRef, nullable(changeID), nullable(clip(d.RequestedBy, 200)),
-		nullable(clip(d.ApprovedBy, 200)), d.ApprovedAt, clip(strings.TrimSpace(d.Note), 300), at.UTC()).Scan(&rc.ID, &rc.Created)
+		returning id::text, (xmax = 0)`, ref.ID, envID, version, source, extRef, sqlval.NullableTrim(changeID), sqlval.NullableTrim(clip(d.RequestedBy, 200)),
+		sqlval.NullableTrim(clip(d.ApprovedBy, 200)), d.ApprovedAt, clip(strings.TrimSpace(d.Note), 300), at.UTC()).Scan(&rc.ID, &rc.Created)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil
 	}

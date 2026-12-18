@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/deadlines"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Eccezioni sulle vulnerabilità (accettazione del rischio). Chi corregge motiva, indica fino
@@ -408,7 +409,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		if _, err := tx.Exec(ctx, `insert into vuln_exceptions (tenant_id, id, number, application_id, reason, compensating, until, risk_score, risk_element_id,
 			requested_by, requested_at, kind, waiver_class_id) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-			excID, number, appID, reason, clip(in.Compensating, 4000), until, score, nullable(riskID), nullable(actor.MemberID), s.now(), kind, classID); err != nil {
+			excID, number, appID, reason, clip(in.Compensating, 4000), until, score, sqlval.NullableTrim(riskID), sqlval.NullableTrim(actor.MemberID), s.now(), kind, classID); err != nil {
 			return nil, err
 		}
 		if err := insertSteps(ctx, tx, excID, steps); err != nil {
@@ -445,7 +446,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 			select app_tenant(), f.id, $2, $3::uuid, 'exception_requested', f.stage, f.stage, $4 from findings f where f.id = any($1::uuid[])`,
-			fids, s.now(), nullable(actor.MemberID), "EV-"+fmt.Sprint(number)+": "+clip(reason, 300)); err != nil {
+			fids, s.now(), sqlval.NullableTrim(actor.MemberID), "EV-"+fmt.Sprint(number)+": "+clip(reason, 300)); err != nil {
 			return nil, err
 		}
 		if riskID != "" {
@@ -474,7 +475,7 @@ func (s *Service) exceptionsByID(ctx context.Context, tx pgx.Tx, ids []string) (
 func linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, appID string) error {
 	_, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 		select app_tenant(), gen_random_uuid(), rt.id, $1, $2, $3::uuid from relation_types rt where rt.key = 'risk_of'
-		on conflict do nothing`, riskID, appID, nullable(actor.MemberID))
+		on conflict do nothing`, riskID, appID, sqlval.NullableTrim(actor.MemberID))
 	return err
 }
 
@@ -501,7 +502,7 @@ func (s *Service) SetExceptionRisk(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update vuln_exceptions set risk_element_id = $2 where id = $1", id, nullable(riskID)); err != nil {
+	if _, err := tx.Exec(ctx, "update vuln_exceptions set risk_element_id = $2 where id = $1", id, sqlval.NullableTrim(riskID)); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_exception_risk", "vuln_exception", id, map[string]any{"risk": riskID}); err != nil {
@@ -570,7 +571,7 @@ func (s *Service) endException(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		        from old where f.id = old.id returning f.id, old.stage as from_stage, f.stage as to_stage, old.svc),
 		ev as (insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		       select app_tenant(), id, $2, $3::uuid, $4, from_stage, to_stage, $5 from upd)
-		select distinct svc from upd where svc is not null`, id, s.now(), nullable(actor.MemberID), kind, note)
+		select distinct svc from upd where svc is not null`, id, s.now(), sqlval.NullableTrim(actor.MemberID), kind, note)
 	if err != nil {
 		return err
 	}
@@ -628,7 +629,7 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			        from old where f.id = old.id returning f.id, old.stage as from_stage)
 			insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 			select app_tenant(), id, $2, $3::uuid, 'exception_approved', from_stage, 'exception', $4 from upd`,
-			id, s.now(), nullable(actor.MemberID), key+" fino al "+until.Format(time.DateOnly)); err != nil {
+			id, s.now(), sqlval.NullableTrim(actor.MemberID), key+" fino al "+until.Format(time.DateOnly)); err != nil {
 			return err
 		}
 		if err := auditEvent(ctx, tx, actor, "devsecops.vuln_exception_approved", "vuln_exception", id, map[string]any{"number": number}); err != nil {
@@ -643,7 +644,7 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			with upd as (update findings set exception_id = null where exception_id = $1 returning id, stage)
 			insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 			select app_tenant(), id, $2, $3::uuid, 'exception_rejected', stage, stage, $4 from upd`,
-			id, s.now(), nullable(actor.MemberID), clip(key+": "+comment, 500)); err != nil {
+			id, s.now(), sqlval.NullableTrim(actor.MemberID), clip(key+": "+comment, 500)); err != nil {
 			return err
 		}
 		if err := auditEvent(ctx, tx, actor, "devsecops.vuln_exception_rejected", "vuln_exception", id, map[string]any{"number": number, "outcome": outcome}); err != nil {

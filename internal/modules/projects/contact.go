@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Contatto del fornitore. Il selettore proponeva solo le persone già
@@ -94,7 +95,7 @@ func (s *Service) LinkInvitedContact(ctx context.Context, tx pgx.Tx, actor engin
 		rows, err := tx.Query(ctx, `select m.id::text from members m where m.status = 'active' and ($1::uuid is null or m.id <> $1::uuid) and exists (
 			select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null and r.permissions && array['*', 'tenant.admin']
-			  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`, nullable(actor.MemberID))
+			  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`, sqlval.Nullable(actor.MemberID))
 		if err != nil {
 			return nil, err
 		}

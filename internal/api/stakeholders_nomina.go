@@ -27,32 +27,6 @@ func rolesWithIn(caps map[string]engine.RoleCaps, capability string) []string {
 	return out
 }
 
-// isTeamLeadOf: l'attore è il responsabile (lead_id) del team dell'elemento: work package o impatto.
-func isTeamLeadOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
-	if !engine.IsUUID(actor.MemberID) {
-		return false, nil
-	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (
-		select 1 from teams t where t.lead_id = $2::uuid and t.id in (
-			select team_id from ext_work_package where element_id = $1
-			union all select team_id from ext_impact where element_id = $1))`, el.ID, actor.MemberID).Scan(&ok)
-	return ok, err
-}
-
-// isBodyPerson: l'attore presiede o fa parte di un organo (non archiviato) di quel tipo.
-func isBodyPerson(ctx context.Context, tx pgx.Tx, actor engine.Actor, kind string) (bool, error) {
-	if !engine.IsUUID(actor.MemberID) {
-		return false, nil
-	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (
-		select 1 from governance_bodies b where b.kind = $1 and not b.archived
-		  and (b.chair_id = $2::uuid or exists (select 1 from governance_body_members m
-		       where m.tenant_id = b.tenant_id and m.body_id = b.id and m.member_id = $2::uuid)))`, kind, actor.MemberID).Scan(&ok)
-	return ok, err
-}
-
 // appointerFlags dice, per ogni ruolo che dichiara chi lo nomina, se l'attore è tra i nominatori.
 func appointerFlags(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, caps map[string]engine.RoleCaps) (map[string]bool, error) {
 	out := map[string]bool{}
@@ -69,7 +43,7 @@ func appointerFlags(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engi
 				ok = engine.ActsAsAdmin(actor)
 			case by == "team_lead":
 				if lead == nil {
-					v, e := isTeamLeadOf(ctx, tx, actor, el)
+					v, e := engine.IsTeamLeadOf(ctx, tx, actor, el)
 					if e != nil {
 						return nil, e
 					}
@@ -77,7 +51,7 @@ func appointerFlags(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engi
 				}
 				ok = *lead
 			case strings.HasPrefix(by, "body:"):
-				ok, err = isBodyPerson(ctx, tx, actor, strings.TrimPrefix(by, "body:"))
+				ok, err = engine.IsBodyPerson(ctx, tx, actor, strings.TrimPrefix(by, "body:"))
 			default:
 				ok, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{by})
 			}

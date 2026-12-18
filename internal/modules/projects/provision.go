@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/work"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // types sono i tipi del modulo, tutti nello spazio PRJ. «Work package» e «SAL» sono i nomi di
@@ -66,7 +67,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		spaceID = db.NewID()
 		err = exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, 'Progetti', 'portfolio', $3)`,
-			spaceID, SpaceKey, nullable(adminMemberID))
+			spaceID, SpaceKey, sqlval.Nullable(adminMemberID))
 	}
 	if err != nil {
 		return err

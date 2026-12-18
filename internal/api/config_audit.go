@@ -42,15 +42,6 @@ var areaPermissions = map[string]string{
 	audit.AreaContenuti:      "",
 }
 
-// Entità di un oggetto di config_owners: tabella e colonna con cui si ritrovano gli id che
-// il registro ha in entity_id (la chiave dell'oggetto sta nel payload, `key` o `entry`).
-var objectIDQueries = map[string]string{
-	engine.KindProcess:        "select id::text from process_definitions where key = $1 or id::text = $1",
-	engine.KindReviewTemplate: "select id::text from questionnaire_templates where key = $1",
-	engine.KindReviewType:     "select id::text from review_types where key = $1",
-	engine.KindReqCatalog:     "select id::text from requirement_catalogs where key = $1",
-}
-
 type configAuditItem struct {
 	auditEntry
 	Area      string  `json:"area"`
@@ -87,22 +78,6 @@ func configAuditAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, area
 	}
 	perm := areaPermissions[area]
 	return perm != "" && actor.Has(perm), nil
-}
-
-// configObjectIDs: gli id con cui il registro conosce l'oggetto (la chiave sola non basta).
-func configObjectIDs(ctx context.Context, tx pgx.Tx, kind, key string) ([]string, error) {
-	if q, ok := objectIDQueries[kind]; ok {
-		rows, err := tx.Query(ctx, q, key)
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, pgx.RowTo[string])
-	}
-	// Politiche di approvazione e organi di governance: la chiave è l'id.
-	if (kind == engine.KindApprovalPolicy || kind == engine.KindGovernanceBody) && engine.IsUUID(key) {
-		return []string{key}, nil
-	}
-	return nil, nil
 }
 
 func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -165,7 +140,7 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		}
 		var ids, keyArg any
 		if kind != "" {
-			list, err := configObjectIDs(ctx, tx, kind, key)
+			list, err := engine.ConfigObjectEntityIDs(ctx, tx, kind, key)
 			if err != nil {
 				return nil, err
 			}
@@ -174,12 +149,7 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			}
 			keyArg = key
 		}
-		rows, err := tx.Query(ctx, "select * from audit_search_area(null, $1, null, null, null, null, null, null, $2, $3::uuid[], $4)",
-			limit, prefissi, ids, keyArg)
-		if err != nil {
-			return nil, err
-		}
-		entries, err := pgx.CollectRows(rows, pgx.RowToStructByPos[auditEntry])
+		entries, err := audit.AreaEntries(ctx, tx, limit, prefissi, ids, keyArg)
 		if err != nil {
 			return nil, err
 		}

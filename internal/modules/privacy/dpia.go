@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ElRef è un elemento collegato alla DPIA: un rischio del registro rischi o un controllo GRC.
@@ -245,7 +246,7 @@ func (s *Service) SaveDPIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, t
 	case errors.Is(err, pgx.ErrNoRows):
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into privacy_dpias (tenant_id, id, treatment_id, created_by) values (app_tenant(), $1, $2, $3)`,
-			id, treatmentID, nullable(actor.MemberID)); err != nil {
+			id, treatmentID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	case err != nil:
@@ -254,7 +255,7 @@ func (s *Service) SaveDPIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, t
 		return nil, engine.InvalidCode("validation.privacy.dpia_approved", "status", "la DPIA è approvata: riaprila per modificarla")
 	}
 	if _, err := tx.Exec(ctx, `update privacy_dpias set description = $2, necessity = $3, risk_assessment = $4, dpo_opinion = $5, review_id = $6, updated_at = now()
-		where id = $1`, id, in.Description, in.Necessity, in.RiskAssessment, in.DPOOpinion, nullable(in.ReviewID)); err != nil {
+		where id = $1`, id, in.Description, in.Necessity, in.RiskAssessment, in.DPOOpinion, sqlval.Nullable(in.ReviewID)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `delete from privacy_dpia_risks where dpia_id = $1`, id); err != nil {
@@ -320,7 +321,7 @@ func (s *Service) TransitionDPIA(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if opinion == "" {
 			return nil, engine.InvalidCode("validation.privacy.dpia_opinion_required", "status", "per approvarla serve il parere del DPO")
 		}
-		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'approved', approved_at = now(), approved_by = $2, updated_at = now() where id = $1`, id, nullable(actor.MemberID))
+		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'approved', approved_at = now(), approved_by = $2, updated_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID))
 	case status == "in_review" && to == "draft":
 		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'draft', updated_at = now() where id = $1`, id)
 	case status == "approved" && to == "in_review":

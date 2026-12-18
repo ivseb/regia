@@ -1,6 +1,6 @@
 // API dello spazio dell'auditor: incarichi, campioni, richieste di evidenza,
 // commenti e rilievi. L'auditor scrive solo queste cose; il resto della conformità è in lettura.
-import { call } from "./api";
+import { call, q } from "./api";
 
 export type Brief = { id: string; key: string; title: string };
 
@@ -147,7 +147,6 @@ export type ControlAudit = {
   can: { audit: boolean; respond: boolean };
 };
 
-const q = encodeURIComponent;
 const B = "/grc/audit";
 
 export const auditApi = {

@@ -1,8 +1,6 @@
 // API dell'AI. Rispecchia internal/api/ai.go.
-import { ApiError, call } from "./api";
+import { ApiError, call, q } from "./api";
 import { fmtCurrency } from "./i18n/format";
-
-const q = encodeURIComponent;
 
 export type TierKey = "fast" | "deep";
 /** Ragionamento configurato (vuoto = automatico), internal/ai/model.go. */

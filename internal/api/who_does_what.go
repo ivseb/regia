@@ -4,11 +4,11 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/responsibilities"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
@@ -30,90 +30,19 @@ func (s *Server) chiFaCosaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/who-can", can(rbac.ElementRead, s.chiPuo))
 }
 
-// dutyHolder è una persona attiva con i permessi che ha di suo (senza «*»).
-type dutyHolder struct {
-	ID    string
-	Name  string
-	Perms []string
-	Admin bool
-}
+// Le persone, i ruoli e i responsabili di progetto sono letti dal modulo.
+type (
+	dutyHolder = responsibilities.DutyHolder
+	dutyRole   = responsibilities.DutyRole
+)
 
-// loadDutyHolders legge le persone attive con i loro permessi propri, già espansi.
-func loadDutyHolders(ctx context.Context, tx pgx.Tx) ([]dutyHolder, error) {
-	rules, err := rbac.Governance(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `
-		select m.id::text, m.display_name,
-		  coalesce((select array_agg(distinct p) from (
-		    select unnest(r.permissions) p from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		    where ra.space_id is null and not (r.permissions && array['*']) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id)))
-		    union all
-		    select 'area:' || co.area from config_owners co
-		    where co.kind = '' and (co.member_id = m.id or co.group_id in (select member_groups(m.id)))) x), '{}'),
-		  exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		    where ra.space_id is null and r.permissions && array['*', 'tenant.admin'] and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
-		from members m
-		where m.status = 'active' and m.member_type <> 'supplier'
-		order by lower(m.display_name)`)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (dutyHolder, error) {
-		var h dutyHolder
-		var raw []string
-		err := r.Scan(&h.ID, &h.Name, &raw, &h.Admin)
-		perms := make([]string, 0, len(raw))
-		for _, p := range raw {
-			if area, ok := strings.CutPrefix(p, "area:"); ok {
-				p = auth.AreaPermission(area)
-			}
-			if p != "" {
-				perms = append(perms, p)
-			}
-		}
-		h.Perms = rules.Permissions(perms)
-		return h, err
-	})
-	return out, err
-}
+var loadDutyHolders = responsibilities.LoadDutyHolders
 
-// dutyRole è un ruolo dell'organizzazione che permette un'azione (mai quello con «*»).
-type dutyRole struct {
-	ID   string `json:"id"`
-	Key  string `json:"key,omitempty"`
-	Name string `json:"name"`
-}
-
-type roleWithPerms struct {
-	dutyRole
-	perms []string
-}
-
-func loadRolesWithPerms(ctx context.Context, tx pgx.Tx) ([]roleWithPerms, error) {
-	rules, err := rbac.Governance(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `select id::text, coalesce(key, ''), name, permissions from roles
-		where not (permissions && array['*']) order by (key is null), name`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roleWithPerms, error) {
-		var x roleWithPerms
-		err := r.Scan(&x.ID, &x.Key, &x.Name, &x.perms)
-		x.perms = rules.Permissions(x.perms)
-		return x, err
-	})
-}
-
-func rolesFor(d rbac.Duty, roles []roleWithPerms) []dutyRole {
+func rolesFor(d rbac.Duty, roles []responsibilities.RoleWithPerms) []dutyRole {
 	out := []dutyRole{}
 	for _, r := range roles {
-		if d.Covers(r.perms) {
-			out = append(out, r.dutyRole)
+		if d.Covers(r.Perms) {
+			out = append(out, r.DutyRole)
 		}
 	}
 	return out
@@ -157,7 +86,7 @@ func dutiesCoverage(ctx context.Context, tx pgx.Tx, off map[string]bool) ([]duty
 
 // dutiesCoverageOf: come dutiesCoverage, con le persone già lette.
 func dutiesCoverageOf(ctx context.Context, tx pgx.Tx, off map[string]bool, people []dutyHolder) ([]dutyCoverage, error) {
-	roles, err := loadRolesWithPerms(ctx, tx)
+	roles, err := responsibilities.LoadRolesWithPerms(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -204,46 +133,13 @@ func (s *Server) chiFaCosa(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		out := map[string]any{"items": items, "blocking_gaps": blockingGaps(items)}
 		// «Guidare un progetto» non è un permesso ma un ruolo sull'oggetto: lo si mostra solo col modulo acceso.
 		if !off["projects"] {
-			pm, err := projectManagers(r.Context(), tx)
+			pm, err := responsibilities.ProjectManagers(r.Context(), tx)
 			if err != nil {
 				return nil, err
 			}
 			out["project_managers"] = pm
 		}
 		return out, nil
-	})
-}
-
-// projectManager è una persona attiva che guida almeno un progetto aperto.
-type projectManager struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Projects int    `json:"projects"`
-}
-
-// projectManagers: chi ha il ruolo project_manager su progetti aperti (non chiusi né annullati, non
-// bozze), di persona o con un gruppo, con quanti progetti guida. Il ruolo si dà sul progetto, non
-// nell'organizzazione: per questo non sta in rbac.Duties.
-func projectManagers(ctx context.Context, tx pgx.Tx) ([]projectManager, error) {
-	rows, err := tx.Query(ctx, `
-		select m.id::text, m.display_name, count(distinct e.id)
-		from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and not e.is_draft
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join members m on m.tenant_id = sh.tenant_id and m.status = 'active' and m.member_type <> 'supplier'
-		  and (m.id = sh.member_id or sh.group_id in (select member_groups(m.id)))
-		where coalesce(o.category, '') not in ('done', 'cancelled')
-		group by m.id, m.display_name
-		order by lower(m.display_name)`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (projectManager, error) {
-		var x projectManager
-		err := r.Scan(&x.ID, &x.Name, &x.Projects)
-		return x, err
 	})
 }
 
@@ -268,7 +164,7 @@ func (s *Server) chiPuo(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		if err != nil {
 			return nil, err
 		}
-		roles, err := loadRolesWithPerms(r.Context(), tx)
+		roles, err := responsibilities.LoadRolesWithPerms(r.Context(), tx)
 		if err != nil {
 			return nil, err
 		}

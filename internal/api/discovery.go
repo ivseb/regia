@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"regia/internal/ai"
@@ -39,21 +38,7 @@ type discoveryRequest struct {
 	Project      string            `json:"project"`
 	Mapping      map[string]string `json:"mapping"`
 }
-type discoveryHead struct {
-	ID       string    `json:"id"`
-	Title    string    `json:"title"`
-	Goal     string    `json:"goal"`
-	Access   string    `json:"access"`
-	Rev      int       `json:"rev"`
-	Archived bool      `json:"archived"`
-	Changed  time.Time `json:"changed"`
-	Unread   bool      `json:"unread"`
-}
-type discoveryPerson struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Access string `json:"access"`
-}
+type discoveryHead = dsc.Head
 type discoveryEnv struct {
 	ctx     context.Context
 	p       *auth.Principal
@@ -90,7 +75,7 @@ func (s *Server) discoveryTx(e *discoveryEnv, read bool, fn func(pgx.Tx) error) 
 		if e.off["discovery"] {
 			return engine.ErrNotFound
 		}
-		if _, err = tx.Exec(e.ctx, `select set_config('regia.discovery_override',$1,true)`, e.session); err != nil {
+		if err = dsc.SetOverrideSession(e.ctx, tx, e.session); err != nil {
 			return err
 		}
 		return fn(tx)
@@ -160,45 +145,26 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 	writeJSON(w, 200, out)
 }
 
-const discoveryRole = `case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
- when d.owner_id=app_member() then 'owner'
- else coalesce((select access from discovery_members where discovery_id=d.id and member_id=app_member()),'') end`
-
 func (e *discoveryEnv) load(tx pgx.Tx, id string, lock bool) (h discoveryHead, err error) {
-	q := `select d.id::text,d.title,d.goal,` + discoveryRole + `,d.rev,d.archived,d.changed,coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev from discoveries d where d.id=$1 and discovery_visible(d.id)`
-	if lock {
-		q += " for update"
-	}
-	err = tx.QueryRow(e.ctx, q, id).Scan(&h.ID, &h.Title, &h.Goal, &h.Access, &h.Rev, &h.Archived, &h.Changed, &h.Unread)
+	h, err = dsc.LoadHead(e.ctx, tx, id, lock)
 	if err == nil && h.Access == "" {
 		err = engine.ErrNotFound
 	}
 	return
 }
 func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
-	var create bool
-	var repos []string
-	err := tx.QueryRow(e.ctx, `select exists(select from discovery_config where app_member()=any(creators)),coalesce((select repositories from discovery_config),'{}')`).Scan(&create, &repos)
+	create, repos, err := dsc.CreatorsAndRepositories(e.ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(e.ctx, `select id::text,title,left(goal,200),`+discoveryRole+`,rev,archived,changed,coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev from discoveries d where discovery_visible(id) and position(lower($1) in lower(title))>0 order by archived,changed desc,id limit 51 offset $2`, strings.TrimSpace(q), offset)
-	if err != nil {
-		return nil, err
-	}
-	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[discoveryHead])
+	items, err := dsc.ListHeads(e.ctx, tx, strings.TrimSpace(q), offset)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]any{"items": items, "create": e.admin || create, "admin": e.admin}
 	if e.admin {
 		out["repositories"] = repos
-		rows, err = tx.Query(e.ctx, `select id::text,display_name,'creator' from members where id=any((select creators from discovery_config)::uuid[]) order by display_name`)
-		if err != nil {
-			return nil, err
-		}
-		out["creators"], err = pgx.CollectRows(rows, pgx.RowToStructByPos[discoveryPerson])
+		out["creators"], err = dsc.ListCreators(e.ctx, tx)
 	}
 	return out, err
 }
@@ -209,8 +175,8 @@ func (e *discoveryEnv) member(tx pgx.Tx, id string) error {
 	if !engine.IsUUID(id) {
 		return engine.ErrNotFound
 	}
-	var ok bool
-	if err := tx.QueryRow(e.ctx, `select exists(select from members where id=$1 and status='active' and member_type='standard')`, id).Scan(&ok); err != nil {
+	ok, err := dsc.IsActiveStandardMember(e.ctx, tx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -226,7 +192,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 		if !dsc.Valid(in.Title, 160) || !dsc.Valid(in.Text, 2400) {
 			return nil, engine.InvalidValue("title", "Indica titolo e obiettivo.")
 		}
-		err = tx.QueryRow(e.ctx, `insert into discoveries(owner_id,title,goal) select app_member(),$1,$2 where $3 or exists(select from discovery_config where app_member()=any(creators)) returning id::text`, strings.TrimSpace(in.Title), strings.TrimSpace(in.Text), e.admin).Scan(&id)
+		id, err = dsc.CreateSpace(e.ctx, tx, strings.TrimSpace(in.Title), strings.TrimSpace(in.Text), e.admin)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrForbidden
 		}
@@ -234,7 +200,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 		if !e.admin {
 			return nil, engine.ErrForbidden
 		}
-		if _, err = tx.Exec(e.ctx, `insert into discovery_config default values on conflict do nothing`); err != nil {
+		if err = dsc.EnsureConfig(e.ctx, tx); err != nil {
 			return nil, err
 		}
 		if in.Action == "settings" {
@@ -252,7 +218,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 			if in.Repositories == nil {
 				in.Repositories = []string{}
 			}
-			_, err = tx.Exec(e.ctx, `update discovery_config set repositories=$1`, in.Repositories)
+			err = dsc.SetRepositories(e.ctx, tx, in.Repositories)
 		} else {
 			if !engine.IsUUID(in.Member) {
 				return nil, engine.ErrNotFound
@@ -262,7 +228,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 					return nil, err
 				}
 			}
-			_, err = tx.Exec(e.ctx, `update discovery_config set creators=case when $2 then array_append(array_remove(creators,$1::uuid),$1) else array_remove(creators,$1) end`, in.Member, in.Action == "grant")
+			err = dsc.SetCreator(e.ctx, tx, in.Member, in.Action == "grant")
 		}
 	default:
 		return nil, engine.ErrForbidden
@@ -276,9 +242,7 @@ func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {
 	if !e.admin || e.session == "" || !dsc.Valid(reason, 500) || len(strings.TrimSpace(reason)) < 10 {
 		return nil, engine.ErrForbidden
 	}
-	_, err := tx.Exec(e.ctx, `insert into discovery_overrides(discovery_id,member_id,session_hash,reason,expires)
- select id,app_member(),$2,$3,now()+interval '15 min' from discoveries where id=$1
- on conflict(tenant_id,discovery_id,member_id,session_hash) do update set reason=excluded.reason,expires=excluded.expires`, id, e.session, reason)
+	err := dsc.UpsertOverride(e.ctx, tx, id, e.session, reason)
 	if err != nil {
 		return nil, err
 	}
@@ -288,26 +252,15 @@ func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {
 	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "override", map[string]any{"reason": reason, "minutes": 15})
 }
 
-const recordQuery = `select n.id::text,n.kind,n.version,m.display_name,n.added,n.content from discovery_notes n join members m on m.id=n.author_id where n.discovery_id=$1 `
-const sourceQuery = `select s.id::text,s.version,m.display_name,s.title,s.kind,s.private,s.added,s.author_id=app_member(),s.body from discovery_sources s join members m on m.id=s.author_id where s.discovery_id=$1 `
-
 func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
 	if !engine.IsUUID(entry) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(e.ctx, sourceQuery+`and s.id=$2 order by s.version desc limit 10`, id, entry)
+	sources, err := dsc.SourceVersions(e.ctx, tx, id, entry)
 	if err != nil {
 		return nil, err
 	}
-	sources, err := pgx.CollectRows(rows, pgx.RowToStructByPos[dsc.Source])
-	if err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(e.ctx, recordQuery+`and n.id=$2 order by n.version desc limit 50`, id, entry)
-	if err != nil {
-		return nil, err
-	}
-	records, err := pgx.CollectRows(rows, pgx.RowToStructByPos[dsc.Record])
+	records, err := dsc.RecordVersions(e.ctx, tx, id, entry)
 	if err != nil {
 		return nil, err
 	}
@@ -317,34 +270,22 @@ func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
 	return map[string]any{"records": records, "sources": sources}, nil
 }
 func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any, error) {
-	rows, err := tx.Query(e.ctx, `select member_id::text,display_name,access from (select owner_id member_id,'owner' access from discoveries where id=$1 union all select member_id,access from discovery_members where discovery_id=$1) a join members m on m.id=a.member_id order by access='owner' desc,display_name`, h.ID)
+	people, err := dsc.ListPeople(e.ctx, tx, h.ID)
 	if err != nil {
 		return nil, err
 	}
-	people, err := pgx.CollectRows(rows, pgx.RowToStructByPos[discoveryPerson])
-	if err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(e.ctx, `select distinct on(s.id) s.id::text,s.version,m.display_name,s.title,s.kind,s.private,s.added,s.author_id=app_member(),'' from discovery_sources s join members m on m.id=s.author_id where discovery_id=$1 order by s.id,s.version desc`, h.ID)
-	if err != nil {
-		return nil, err
-	}
-	sources, err := pgx.CollectRows(rows, pgx.RowToStructByPos[dsc.Source])
+	sources, err := dsc.LatestSources(e.ctx, tx, h.ID)
 	if err != nil {
 		return nil, err
 	}
 	slices.SortFunc(sources, func(a, b dsc.Source) int { return b.At.Compare(a.At) })
-	rows, err = tx.Query(e.ctx, `select distinct on(n.id) n.id::text,n.kind,n.version,m.display_name,n.added,n.content from discovery_notes n join members m on m.id=n.author_id where discovery_id=$1 order by n.id,n.version desc`, h.ID)
-	if err != nil {
-		return nil, err
-	}
-	notes, err := pgx.CollectRows(rows, pgx.RowToStructByPos[dsc.Record])
+	notes, err := dsc.LatestRecords(e.ctx, tx, h.ID)
 	if err != nil {
 		return nil, err
 	}
 	slices.SortFunc(notes, func(a, b dsc.Record) int { return b.At.Compare(a.At) })
-	var repos []string
-	if err = tx.QueryRow(e.ctx, `select coalesce((select repositories from discovery_config),'{}')`).Scan(&repos); err != nil {
+	repos, err := dsc.ConfiguredRepositories(e.ctx, tx)
+	if err != nil {
 		return nil, err
 	}
 	if !e.admin || s.gh == nil || e.off["devsecops"] {

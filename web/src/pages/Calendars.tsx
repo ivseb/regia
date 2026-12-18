@@ -2,7 +2,7 @@
 // giorni speciali (santo patrono, chiusure, festività, giorni lavorati), calendari per sede, team
 // o persona, e l'anteprima del mese. Modifica → anteprima → salva con il componente comune
 // «Bozza»; ogni salvataggio finisce nel registro di audit con la versione prima e dopo.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../select";
 import { PageHeader } from "../shell";
@@ -24,6 +24,7 @@ import {
   type MonthDay,
   type SpecialDay,
 } from "../calendarsApi";
+import { useDebounced } from "../lib/useDebounced";
 
 /** Nomi dei giorni della settimana abbreviati, dal lunedì (1) alla domenica (7). */
 const weekdayNames = (style: "short" | "long" = "short") =>
@@ -550,15 +551,6 @@ function shiftMonth(m: string, by: number): string {
   const [y, mo] = m.split("-").map(Number);
   const d = new Date(Date.UTC(y!, mo! - 1 + by, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const id = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(id);
-  }, [v, ms]);
-  return d;
 }
 
 function reasonText(d: MonthDay): string {

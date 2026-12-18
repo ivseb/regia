@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../api";
+import { call, q } from "../api";
 import { ruoliApi } from "../rolesApi";
 import { EntitySelect } from "../select";
 import { ErrorNote, Loading } from "../ui";
@@ -32,7 +32,6 @@ export type HandoverItem = {
 };
 export type Handover = { member: string; items: HandoverItem[] };
 
-const q = encodeURIComponent;
 export const handoverApi = {
   get: (id: string) => call<Handover>("GET", `/admin/members/${q(id)}/handover`),
   apply: (id: string, to: string, reason: string) =>

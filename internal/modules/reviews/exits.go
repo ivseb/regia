@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Campi di uscita: alla conclusione di una valutazione l'esito (o il punteggio, o una risposta)
@@ -352,7 +353,7 @@ func (s *Service) writeOutputs(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		for _, t := range []struct {
 			id   string
 			outs []OutputField
-		}{{r.RequestID, forMain}, {deref(r.ImpactID), forSub}} {
+		}{{r.RequestID, forMain}, {sqlval.Deref(r.ImpactID), forSub}} {
 			if t.id == "" || len(t.outs) == 0 {
 				continue
 			}

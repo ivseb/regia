@@ -12,10 +12,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/portfolio"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
+
+// closeValue chiude la verifica del beneficio quando l'approvazione si conclude (registrata in server.go).
+var closeValue = portfolio.CloseValue
 
 type outcomeInput struct {
 	Action     string   `json:"action"`
@@ -32,8 +36,6 @@ type outcomeInput struct {
 	Evidence   string   `json:"evidence"`
 	Decision   string   `json:"decision"`
 }
-
-const sponsorSQL = `exists(select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id where sh.tenant_id=e.tenant_id and sh.element_id=e.id and sr.key='sponsor' and (sh.member_id=$1 or sh.group_id in (select member_groups($1::uuid))))`
 
 func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
@@ -55,13 +57,11 @@ func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Princip
 			return nil, engine.ErrNotFound
 		}
 		if write {
-			if _, err = tx.Exec(ctx, `select id from elements where id=$1 for update`, el.ID); err != nil {
+			if err = portfolio.LockRequest(ctx, tx, el.ID); err != nil {
 				return nil, err
 			}
 		}
-		var sponsor bool
-		var production *string
-		err = tx.QueryRow(ctx, `select `+sponsorSQL+`,(select first_day::text from first_production where request_id=e.id) from elements e where e.id=$2`, a.MemberID, el.ID).Scan(&sponsor, &production)
+		sponsor, production, err := portfolio.SponsorAndProduction(ctx, tx, a.MemberID, el.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -75,13 +75,7 @@ func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Princip
 				return nil, err
 			}
 		}
-		var plan []byte
-		err = tx.QueryRow(ctx, `select (select jsonb_build_object('metric',v.metric,'unit',v.unit,'owner',v.owner_id,'owner_name',m.display_name,'baseline',v.baseline,'target',v.target,'source',v.source,'start',coalesce(v.start_on,$2::date),'origin',v.origin,'revision',v.revision,
- 'steps',(select jsonb_agg(jsonb_build_object('day',c.n,'due',coalesce(v.start_on,$2::date)+c.n,'ready',coalesce(v.start_on,$2::date)+c.n<=current_date,
- 'approval_id',o.approval_id,'mine',o.author_id=$3,'actual',o.actual,'evidence',o.evidence,'decision',o.decision,'author',u.display_name,'created',o.created_at,'decider',d.display_name,'decided',o.decided_at) order by c.n)
- from (values(30),(60),(90)) c(n) left join value_observations o on o.tenant_id=v.tenant_id and o.request_id=v.request_id and o.checkpoint=c.n
- left join members u on u.tenant_id=v.tenant_id and u.id=o.author_id left join members d on d.tenant_id=v.tenant_id and d.id=o.decided_by))
- from value_plans v join members m on m.tenant_id=v.tenant_id and m.id=v.owner_id where request_id=$1)`, el.ID, production, a.MemberID).Scan(&plan)
+		plan, err := portfolio.ValuePlanJSON(ctx, tx, el.ID, production, a.MemberID)
 		if err != nil {
 			return nil, err
 		}
@@ -123,29 +117,26 @@ func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 			start = &in.Start
 			origin = "manual"
 		}
-		tag, err := tx.Exec(ctx, `insert into value_plans(tenant_id,request_id,metric,unit,source,baseline,target,owner_id,start_on,origin)
- select app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9 from members where id=$7 and status='active' and ($10::int=0 or exists(select 1 from value_plans where request_id=$1 and revision=$10))
- on conflict(tenant_id,request_id) do update set metric=excluded.metric,unit=excluded.unit,source=excluded.source,baseline=excluded.baseline,target=excluded.target,owner_id=excluded.owner_id,start_on=excluded.start_on,origin=excluded.origin,revision=value_plans.revision+1
- where value_plans.revision=$10 and not exists(select 1 from value_observations where request_id=$1)`, id, in.Metric, in.Unit, in.Source, in.Baseline, in.Target, in.Owner, start, origin, in.Revision)
+		changed, err := portfolio.SaveValuePlan(ctx, tx, id, portfolio.ValuePlan{Metric: in.Metric, Unit: in.Unit, Source: in.Source,
+			Baseline: in.Baseline, Target: in.Target, Owner: in.Owner, Start: start, Origin: origin, Revision: in.Revision})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() != 1 {
+		if changed != 1 {
 			return engine.Invalid("revision", "piano aggiornato o già misurato, verifica anche il responsabile")
 		}
 	case "measure":
 		if in.Checkpoint != 30 && in.Checkpoint != 60 && in.Checkpoint != 90 || in.Actual == nil || strings.TrimSpace(in.Evidence) == "" {
 			return engine.Invalid("actual", "indica risultato e riscontro")
 		}
-		tag, err := tx.Exec(ctx, `insert into value_observations(tenant_id,request_id,checkpoint,actual,evidence,author_id)
- select tenant_id,request_id,$2,$3,$4,$5 from value_plans where request_id=$1 and (owner_id=$5 or $6) and revision=$7 and coalesce(start_on,$8::date)+$2::int<=current_date on conflict do nothing`, id, in.Checkpoint, in.Actual, in.Evidence, a.MemberID, admin, in.Revision, prod)
+		recorded, err := portfolio.RecordObservation(ctx, tx, id, in.Checkpoint, in.Actual, in.Evidence, a.MemberID, admin, in.Revision, prod)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() != 1 {
+		if recorded != 1 {
 			return engine.Invalid("actual", "verifica non disponibile per questo responsabile, data o revisione")
 		}
-		if _, err = tx.Exec(ctx, `update value_plans set start_on=coalesce(start_on,$2::date) where request_id=$1`, id, prod); err != nil {
+		if err = portfolio.StartValuePlanAt(ctx, tx, id, prod); err != nil {
 			return err
 		}
 		if formal {
@@ -162,7 +153,7 @@ func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 				if e != nil {
 					return e
 				}
-				if _, e = tx.Exec(ctx, "update value_observations set approval_id=$3 where request_id=$1 and checkpoint=$2", id, in.Checkpoint, req); e != nil {
+				if e = portfolio.LinkObservationApproval(ctx, tx, id, in.Checkpoint, req); e != nil {
 					return e
 				}
 			} else if !engine.ActsAsAdmin(a) {
@@ -176,9 +167,8 @@ func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 		if strings.TrimSpace(in.Decision) == "" {
 			return engine.Required("decision", "indica la decisione")
 		}
-		var personal, managed bool
-		if err := tx.QueryRow(ctx, `select exists(select 1 from value_observations where request_id=$1 and checkpoint=$2 and author_id=$3),
- exists(select 1 from value_observations where request_id=$1 and checkpoint=$2 and approval_id is not null)`, id, in.Checkpoint, a.MemberID).Scan(&personal, &managed); err != nil {
+		personal, managed, err := portfolio.ObservationState(ctx, tx, id, in.Checkpoint, a.MemberID)
+		if err != nil {
 			return err
 		}
 		if managed {
@@ -192,11 +182,11 @@ func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 				return e
 			}
 		}
-		tag, err := tx.Exec(ctx, `update value_observations set decision=$3,decided_by=$4,decided_at=now() where request_id=$1 and checkpoint=$2 and decided_at is null`, id, in.Checkpoint, in.Decision, a.MemberID)
+		decided, err := portfolio.DecideObservation(ctx, tx, id, in.Checkpoint, in.Decision, a.MemberID)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() != 1 {
+		if decided != 1 {
 			return engine.Invalid("decision", "misurazione non trovata o già valutata")
 		}
 	default:
@@ -212,32 +202,11 @@ func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.P
 		if !a.Has(rbac.ElementRead) {
 			return nil, engine.ErrForbidden
 		}
-		rows, err := tx.Query(ctx, `select e.id::text,e.ref,v.metric,n.day, (coalesce(v.start_on,f.first_day)+n.day)::text,o.actual is not null
- from value_plans v join elements e on e.id=v.request_id and e.tenant_id=v.tenant_id and e.deleted_at is null
- cross join (values(30),(60),(90)) n(day)
- left join first_production f on f.request_id=v.request_id and f.tenant_id=v.tenant_id and v.start_on is null
- left join value_observations o on o.tenant_id=v.tenant_id and o.request_id=v.request_id and o.checkpoint=n.day
- where coalesce(v.start_on,f.first_day)+n.day<=current_date and ((o.actual is null and v.owner_id=$1) or (o.actual is not null and o.decision='' and `+sponsorSQL+`)) order by 5,e.ref`, a.MemberID)
+		items, err := portfolio.MyCheckpoints(ctx, tx, a.MemberID)
 		if err != nil {
 			return nil, err
 		}
-		type reminder struct {
-			ID     string `json:"-"`
-			Key    string `json:"key"`
-			Metric string `json:"metric"`
-			Day    int    `json:"day"`
-			Due    string `json:"due"`
-			Review bool   `json:"review"`
-		}
-		items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (reminder, error) {
-			var v reminder
-			err := row.Scan(&v.ID, &v.Key, &v.Metric, &v.Day, &v.Due, &v.Review)
-			return v, err
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := []reminder{}
+		out := []portfolio.CheckpointReminder{}
 		for _, it := range items {
 			ok, err := s.eng.CanRead(ctx, tx, a, it.ID)
 			if err != nil {
@@ -249,14 +218,4 @@ func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		return map[string]any{"items": out}, nil
 	})
-}
-
-func closeValue(ctx context.Context, tx pgx.Tx, a engine.Actor, req, outcome, comment string) error {
-	var id string
-	var day int
-	err := tx.QueryRow(ctx, `update value_observations set decision=$2,decided_by=$3,decided_at=now() where approval_id=$1 and decided_at is null returning request_id::text,checkpoint`, req, strings.TrimSpace(outcome+" "+comment), a.MemberID).Scan(&id, &day)
-	if err != nil {
-		return err
-	}
-	return audit.Append(ctx, tx, audit.Event{Action: "portfolio.value.decide", EntityType: "element", EntityID: id, ActorMemberID: a.MemberID, ActorAccountID: a.AccountID, IP: a.IP, Payload: map[string]any{"checkpoint": day, "request_id": req, "outcome": outcome}})
 }

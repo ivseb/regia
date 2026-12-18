@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -33,41 +32,7 @@ type sumBudget struct {
 	// Pending: accanto a un budget approvato, la proposta in preparazione (bozza o inviata), per
 	// esempio quella dell'esercizio successivo. La vista breve mostra l'importo approvato
 	// (approved_cents) e, a parte, «in preparazione per il 2027: X»: non più la bozza come approvata.
-	Pending *sumPending `json:"pending,omitempty"`
-}
-
-// sumPending è una proposta di budget non ancora approvata.
-type sumPending struct {
-	TotalCents int64  `json:"total_cents"`
-	Year       string `json:"year"`  // nome dell'esercizio
-	State      string `json:"state"` // bozza | inviato
-}
-
-// pendingBudget legge la proposta più recente in bozza o inviata (dell'elemento, poi delle richieste
-// d'origine di un progetto), nil se non c'è.
-func pendingBudget(ctx context.Context, tx pgx.Tx, elementID string) (*sumPending, error) {
-	var p sumPending
-	var status string
-	err := tx.QueryRow(ctx, `with els as (
-			select $1::uuid as id
-			union
-			select pr.request_id from project_requests pr where pr.project_id = $1
-		)
-		select coalesce(fy.name, ''), b.status, coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
-		from budgets b left join fiscal_years fy on fy.tenant_id = b.tenant_id and fy.id = b.fiscal_year_id
-		where b.element_id in (select id from els) and b.kind <> 'forecast' and b.status in ('draft', 'submitted')
-		order by (b.element_id = $1) desc, b.version desc, b.created_at desc limit 1`, elementID).Scan(&p.Year, &status, &p.TotalCents)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	p.State = demand.BudgetDraft
-	if status == "submitted" {
-		p.State = demand.BudgetSubmitted
-	}
-	return &p, nil
+	Pending *demand.PendingBudget `json:"pending,omitempty"`
 }
 
 func (s *Server) schedaBudgetRoutes(mux *http.ServeMux) {
@@ -102,10 +67,7 @@ func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return err
 	}
 	b := &sumBudget{BudgetState: st}
-	var total int64
-	err = tx.QueryRow(ctx, `select coalesce(sum(l.amount_cents), 0) from budget_lines l where l.budget_id = (
-		select b.id from budgets b where b.element_id = $1 and b.kind <> 'forecast' and b.status <> 'superseded'
-		order by b.version desc, b.created_at desc limit 1)`, el.ID).Scan(&total)
+	total, err := demand.LatestBudgetTotal(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
@@ -113,7 +75,7 @@ func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		b.TotalCents = &total
 	}
 	if st.Approved {
-		if b.Pending, err = pendingBudget(ctx, tx, el.ID); err != nil {
+		if b.Pending, err = demand.PendingBudgetOf(ctx, tx, el.ID); err != nil {
 			return err
 		}
 	}

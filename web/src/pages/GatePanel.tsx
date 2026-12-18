@@ -23,7 +23,7 @@ import { ChangeRequestLink } from "./ChangeRequestLink";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { loc } from "../i18n/format";
+import { fmtDateTime } from "../i18n/format";
 import { Markdown } from "../markdown";
 import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
 import { Registrata } from "./ReleaseGate";
@@ -264,16 +264,6 @@ export function ReasonList({
       })}
     </ul>
   );
-}
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString(loc(), {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 // ---------------------------------------------------------------------
@@ -649,7 +639,7 @@ function Prova({ cell, onClose }: { cell: GateCell; onClose: () => void }) {
           <p className="m-0 text-[12px] text-muted">
             {tr("gate.prova.risultato", {
               version: o.version || asked.change || "—",
-              when: asked.at ? when(asked.at) : tr("gate.prova.adesso"),
+              when: asked.at ? fmtDateTime(asked.at) : tr("gate.prova.adesso"),
             })}
           </p>
           <Verdict o={o} />
@@ -815,7 +805,7 @@ export function DecisionRow({
             <span className="font-mono text-[12px] text-muted"> · {d.request.key}</span>
           </Link>
         )}
-        <span className="text-[12px] text-muted" title={when(d.at)}>
+        <span className="text-[12px] text-muted" title={fmtDateTime(d.at)}>
           {d.actor} · {ago(d.at)}
         </span>
         <button
@@ -993,7 +983,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
               <span className="text-[12px] text-muted">
                 {o.requested_by} · {ago(o.requested_at)}
                 {o.expires_at && o.status === "approved"
-                  ? tr("governance.gatepanel.fino_al", { when: when(o.expires_at) })
+                  ? tr("governance.gatepanel.fino_al", { when: fmtDateTime(o.expires_at) })
                   : ""}
               </span>
               {canRevoke && (o.status === "pending" || o.status === "approved") && (

@@ -1,7 +1,7 @@
 // Client della continuità operativa (docs/sviluppo/continuita.md): BIA per capability, RTO/RPO
 // richiesti contro dichiarati, incoerenze sul grafo, piani e test di resilienza. Tipi e funzioni
 // pure stanno in continuityModel.ts e si riesportano da qui.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 import type {
   ApplicationContinuity,
   BiaInput,
@@ -23,20 +23,14 @@ import type {
 
 export * from "./continuityModel";
 
-const q = encodeURIComponent;
 const B = "/continuity";
-
-const qs = (f: Record<string, string | number | undefined>) => {
-  const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "");
-  return p.length ? `?${p.map(([k, v]) => `${k}=${q(String(v))}`).join("&")}` : "";
-};
 
 export const continuityApi = {
   settings: () => call<Settings>("GET", `${B}/settings`),
   saveSettings: (version: number, config: Config) => call<Settings>("PUT", `${B}/settings`, { version, config }),
   settingsVersions: () => call<{ items: SettingsVersion[] }>("GET", `${B}/settings/versions`),
   setup: () => call<{ ready: true }>("POST", `${B}/setup`),
-  overview: (f: OverviewFilter = {}) => call<Overview>("GET", `${B}/overview${qs(f)}`),
+  overview: (f: OverviewFilter = {}) => call<Overview>("GET", `${B}/overview${queryString(f)}`),
 
   biaList: () => call<{ items: BiaListItem[]; can: Can }>("GET", `${B}/bia`),
   startBia: (capability: string) => call<BiaView>("POST", `${B}/bia`, { capability }),

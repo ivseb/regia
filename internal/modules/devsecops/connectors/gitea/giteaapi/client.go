@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/platform/clip"
 )
 
 // PageSize è il numero di elementi chiesti per pagina (il massimo di Gitea è 50 di
@@ -315,7 +316,7 @@ func apiError(status int, path string, body []byte) error {
 	_ = json.Unmarshal(body, &g)
 	detail := ""
 	if g.Message != "" {
-		detail = ": " + truncate(g.Message, 200)
+		detail = ": " + clip.Runes(g.Message, 200)
 	}
 	var msg string
 	switch status {
@@ -329,14 +330,6 @@ func apiError(status int, path string, body []byte) error {
 		msg = fmt.Sprintf("Gitea ha risposto %d su %s%s", status, path, detail)
 	}
 	return &Error{Status: status, Path: path, Msg: msg}
-}
-
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }
 
 func networkError(err error) error {

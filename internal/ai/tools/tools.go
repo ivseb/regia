@@ -31,7 +31,9 @@ import (
 	"regia/internal/modules/finance"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/work"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Nomi degli strumenti.
@@ -168,14 +170,6 @@ func Data(origin, content string) string {
 	return "<dati origine=\"" + origin + "\">\n" + content + "\n</dati>"
 }
 
-func clip(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	r := []rune(s)
-	return string(r[:n]) + "…"
-}
-
 func decode(in json.RawMessage, v any) error {
 	if err := json.Unmarshal(in, v); err != nil {
 		return bad("input non valido: %v", err)
@@ -218,7 +212,7 @@ func list(ctx context.Context, s *Services, tx pgx.Tx, env Env, q string, limit 
 	for _, el := range page.Items {
 		r := ref(el)
 		res.Refs = append(res.Refs, r)
-		fmt.Fprintf(&b, "%s · %s · %s · %s\n", r.Key, el.TypeName, el.State, clip(el.Title, 200))
+		fmt.Fprintf(&b, "%s · %s · %s · %s\n", r.Key, el.TypeName, el.State, clip.Ellipsis(el.Title, 200))
 	}
 	if len(page.Items) == 0 {
 		b.WriteString("nessun elemento trovato\n")
@@ -275,7 +269,7 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 	res := &Result{Refs: []Ref{r}}
 	var b strings.Builder
 	fmt.Fprintf(&b, "chiave: %s\ntipo: %s\nstato: %s\ntitolo: %s\n", r.Key, el.TypeName, el.State, el.Title)
-	if n := memberName(ctx, tx, deref(el.AssigneeID)); n != "" {
+	if n := memberName(ctx, tx, sqlval.Deref(el.AssigneeID)); n != "" {
 		fmt.Fprintf(&b, "assegnatario: %s\n", n)
 	}
 	if role := managerRole(s, el); role != "" {
@@ -288,14 +282,14 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 	}
 	if len(el.Fields) > 0 {
 		fj, _ := json.Marshal(el.Fields)
-		fmt.Fprintf(&b, "campi: %s\n", clip(string(fj), 2000))
+		fmt.Fprintf(&b, "campi: %s\n", clip.Ellipsis(string(fj), 2000))
 	}
 	if strings.TrimSpace(el.BodyText) != "" {
-		fmt.Fprintf(&b, "descrizione:\n%s\n", clip(el.BodyText, 6000))
+		fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Ellipsis(el.BodyText, 6000))
 	}
 	if links, err := s.Engine.ElementLinks(ctx, tx, env.Actor, el); err == nil {
 		if links.Parent != nil {
-			fmt.Fprintf(&b, "genitore: %s %s\n", links.Parent.Key, clip(links.Parent.Title, 200))
+			fmt.Fprintf(&b, "genitore: %s %s\n", links.Parent.Key, clip.Ellipsis(links.Parent.Title, 200))
 			res.Refs = append(res.Refs, Ref{ID: links.Parent.ID, Key: links.Parent.Key, Title: links.Parent.Title, Type: links.Parent.Type})
 		}
 		for i, c := range links.Children {
@@ -303,14 +297,14 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 				fmt.Fprintf(&b, "(altri %d figli)\n", len(links.Children)-20)
 				break
 			}
-			fmt.Fprintf(&b, "figlio: %s %s (%s)\n", c.Key, clip(c.Title, 200), c.State)
+			fmt.Fprintf(&b, "figlio: %s %s (%s)\n", c.Key, clip.Ellipsis(c.Title, 200), c.State)
 			res.Refs = append(res.Refs, Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: c.Type})
 		}
 		for i, c := range links.Relations {
 			if i >= 20 {
 				break
 			}
-			fmt.Fprintf(&b, "relazione: %s %s %s\n", c.Relation, c.Key, clip(c.Title, 200))
+			fmt.Fprintf(&b, "relazione: %s %s %s\n", c.Relation, c.Key, clip.Ellipsis(c.Title, 200))
 			res.Refs = append(res.Refs, Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: c.Type})
 		}
 	} else if !errors.Is(err, engine.ErrForbidden) {
@@ -322,7 +316,7 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 				cs = cs[len(cs)-5:]
 			}
 			for _, c := range cs {
-				fmt.Fprintf(&b, "commento di %s del %s: %s\n", c.AuthorName, c.CreatedAt.Format("2006-01-02"), clip(c.Body, 500))
+				fmt.Fprintf(&b, "commento di %s del %s: %s\n", c.AuthorName, c.CreatedAt.Format("2006-01-02"), clip.Ellipsis(c.Body, 500))
 			}
 		} else if !errors.Is(err, engine.ErrForbidden) {
 			return nil, err
@@ -486,7 +480,7 @@ func prepareComment(ctx context.Context, s *Services, tx pgx.Tx, env Env, in jso
 	}
 	x.Element = el.ID
 	return &Result{Refs: []Ref{ref(el)}, Input: normalized(x),
-		Summary: fmt.Sprintf("Commentare %s: «%s»", ref(el).Key, clip(x.Text, 300))}, nil
+		Summary: fmt.Sprintf("Commentare %s: «%s»", ref(el).Key, clip.Ellipsis(x.Text, 300))}, nil
 }
 
 func applyComment(ctx context.Context, s *Services, env Env, in json.RawMessage) (*Result, error) {
@@ -643,7 +637,7 @@ func prepareWiki(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 	if x.Page != "" {
 		p, err := wiki.FindByTitle(ctx, tx, env.Actor.MemberID, x.Page)
 		if errors.Is(err, wiki.ErrNotFound) {
-			return nil, bad("nella wiki non c'è una pagina «%s»: chiama wiki senza input per l'elenco", clip(x.Page, 120))
+			return nil, bad("nella wiki non c'è una pagina «%s»: chiama wiki senza input per l'elenco", clip.Ellipsis(x.Page, 120))
 		}
 		if err != nil {
 			return nil, err

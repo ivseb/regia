@@ -7,12 +7,12 @@ import {
   type MeetingInput,
   type MeetingSummary,
   type MeetingStatus,
+  q,
 } from "./api";
 import { comitatiApi, cleanConditions, type ConditionInput, type MeetingMore } from "./committeesApi";
 
 export const CabContext = createContext(false);
 const root = "/devsecops/cab";
-const q = encodeURIComponent;
 const meeting = (id: string) => `${root}/meetings/${q(id)}`;
 
 // Stessi comandi della seduta. Il percorso dedicato limita l'accesso a CAB

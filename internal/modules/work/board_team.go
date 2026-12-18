@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Board per team: colonne proprie di ogni
@@ -371,7 +372,7 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	raw, _ := json.Marshal(in)
 	if _, err := tx.Exec(ctx, `insert into board_drafts (tenant_id, space_id, settings, updated_by) values (app_tenant(), $1, $2, $3)
 		on conflict (tenant_id, space_id) do update set settings = excluded.settings, updated_by = excluded.updated_by, updated_at = now()`,
-		sp.ID, raw, nullable(actor.MemberID)); err != nil {
+		sp.ID, raw, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	return s.BoardConfigOf(ctx, tx, actor, spaceKey)

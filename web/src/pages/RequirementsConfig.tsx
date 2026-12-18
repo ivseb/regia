@@ -25,10 +25,11 @@ import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { conditionError } from "./processEditor/model";
-import { useDebounced, type CondCount } from "../casaApi";
+import { type CondCount } from "../casaApi";
 import { CatalogEditor } from "./configEditors/CatalogEditor";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { LatestChanges } from "../casa/LatestChanges";
+import { useDebounced } from "../lib/useDebounced";
 
 export type RequirementsConfigTab = "catalogs" | "waivers";
 

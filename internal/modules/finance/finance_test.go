@@ -93,9 +93,6 @@ func TestMonthBounds(t *testing.T) {
 }
 
 func TestNullableHelpers(t *testing.T) {
-	if nullable("") != nil || nullable("x") != "x" {
-		t.Error("nullable: la stringa vuota diventa nil, le altre restano")
-	}
 	empty, full := "", "y"
 	if nullablePtr(nil) != nil || nullablePtr(&empty) != nil || nullablePtr(&full) != "y" {
 		t.Error("nullablePtr: nil e vuoto diventano nil, il resto resta")

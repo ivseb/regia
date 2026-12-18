@@ -1,7 +1,7 @@
 // Client dell'API. Sarà sostituito dal client generato da OpenAPI; i tipi rispecchiano le risposte del backend.
 import { oidcApi, readMe } from "./authApi";
-import { ApiError, call } from "./http";
-export { ApiError, call } from "./http";
+import { ApiError, call, q } from "./http";
+export { ApiError, call, q, queryString } from "./http";
 import type { QDefinition, QEvaluation } from "./condition";
 import type { FieldView } from "./fieldsApi";
 import type { Confidentiality } from "./confidentialityApi";
@@ -590,8 +590,6 @@ export interface ChangeEffects {
   documents?: string[];
   phases?: string[];
 }
-
-const q = encodeURIComponent;
 
 export const api = {
   me: readMe,

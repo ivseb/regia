@@ -19,6 +19,7 @@ import (
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Passi della procedura guidata: caricamento (Upload) o connessione (Connect), mappatura
@@ -112,7 +113,7 @@ func (s *Service) createRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if _, err := tx.Exec(ctx, `insert into import_runs (tenant_id, id, target, source, file_name, file_sha256, status, rows_total, analysis, mapping, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		id, Target, source, name, sha, status, total, analysis, mapping, nullable(actor.MemberID)); err != nil {
+		id, Target, source, name, sha, status, total, analysis, mapping, sqlval.Nullable(actor.MemberID)); err != nil {
 		return "", err
 	}
 	if ds != nil {

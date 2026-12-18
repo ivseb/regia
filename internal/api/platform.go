@@ -204,7 +204,9 @@ func (s *Server) inviteFirstAdmin(r *http.Request, p *auth.Principal, out tenant
 	ctx := r.Context()
 	var roleID string
 	if err := s.db.InTenant(ctx, out.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select id from roles where key = 'tenant_admin'").Scan(&roleID)
+		var err error
+		roleID, err = tenant.AdminRoleID(ctx, tx)
+		return err
 	}); err != nil {
 		return nil, err
 	}

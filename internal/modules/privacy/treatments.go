@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // AppRef è un'applicazione del catalogo con ciò che dichiara sui dati (campo «Dati»).
@@ -318,9 +319,9 @@ func (s *Service) CreateTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	_, err := tx.Exec(ctx, `insert into privacy_treatments (tenant_id, id, name, purpose, legal_basis, legal_basis_note, data_subjects, data_categories,
 		special_categories, large_scale, profiling, high_risk, recipients, transfers_extra_eu, transfer_details, retention, owner_id, status, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-		id, in.Name, in.Purpose, nullable(in.LegalBasis), in.LegalBasisNote, in.DataSubjects, in.DataCategories,
+		id, in.Name, in.Purpose, sqlval.Nullable(in.LegalBasis), in.LegalBasisNote, in.DataSubjects, in.DataCategories,
 		in.SpecialCategories, in.LargeScale, in.Profiling, in.HighRisk, in.Recipients, in.TransfersExtraEU, in.TransferDetails, in.Retention,
-		nullable(in.OwnerID), in.Status, nullable(actor.MemberID))
+		sqlval.Nullable(in.OwnerID), in.Status, sqlval.Nullable(actor.MemberID))
 	if isDuplicate(err) {
 		return nil, engine.Duplicate("name", "esiste già un trattamento con questo nome")
 	}
@@ -350,9 +351,9 @@ func (s *Service) UpdateTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	_, err := tx.Exec(ctx, `update privacy_treatments set name = $2, purpose = $3, legal_basis = $4, legal_basis_note = $5, data_subjects = $6,
 		data_categories = $7, special_categories = $8, large_scale = $9, profiling = $10, high_risk = $11, recipients = $12,
 		transfers_extra_eu = $13, transfer_details = $14, retention = $15, owner_id = $16, status = $17, updated_at = now() where id = $1`,
-		id, in.Name, in.Purpose, nullable(in.LegalBasis), in.LegalBasisNote, in.DataSubjects, in.DataCategories,
+		id, in.Name, in.Purpose, sqlval.Nullable(in.LegalBasis), in.LegalBasisNote, in.DataSubjects, in.DataCategories,
 		in.SpecialCategories, in.LargeScale, in.Profiling, in.HighRisk, in.Recipients, in.TransfersExtraEU, in.TransferDetails, in.Retention,
-		nullable(in.OwnerID), in.Status)
+		sqlval.Nullable(in.OwnerID), in.Status)
 	if isDuplicate(err) {
 		return nil, engine.Duplicate("name", "esiste già un trattamento con questo nome")
 	}

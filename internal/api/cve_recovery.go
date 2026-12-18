@@ -17,14 +17,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-type recoveryReceipt struct {
-	ID       string    `json:"id"`
-	Event    string    `json:"event_id"`
-	At       time.Time `json:"occurred_at"`
-	Received time.Time `json:"received_at"`
-	Attempts int       `json:"attempts"`
-	Result   string    `json:"result_id"`
-}
+type recoveryReceipt = devsecops.CVEReceipt
 type recoverySource struct {
 	ServiceID string `json:"service_id"`
 	Source    string `json:"source"`
@@ -52,13 +45,9 @@ type gapStatus struct {
 }
 
 func inspectGap(ctx context.Context, tx pgx.Tx, id string, lock bool) (*gapStatus, error) {
-	var g gapStatus
-	var saved []byte
-	q := "select started_at,resumed_at,checked_at,coalesce(checked_by::text,''),coalesce(evidence,''), reconciliation from cve_interruptions where id::text=$1 and resumed_at is not null"
-	if lock {
-		q += " for update"
-	}
-	err := tx.QueryRow(ctx, q, id).Scan(&g.Started, &g.Resumed, &g.Checked, &g.CheckedBy, &g.Evidence, &saved)
+	head, err := devsecops.LoadCVEGap(ctx, tx, id, lock)
+	g := gapStatus{Started: head.Started, Resumed: head.Resumed, Checked: head.Checked, CheckedBy: head.CheckedBy, Evidence: head.Evidence}
+	saved := head.Saved
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidValue("id", "intervallo non disponibile o sospensione in corso")
 	}
@@ -72,24 +61,16 @@ func inspectGap(ctx context.Context, tx pgx.Tx, id string, lock bool) (*gapStatu
 		}
 		return &g, err
 	}
-	rows, err := tx.Query(ctx, `with sources as (
-    select distinct service_id,source,kind from cve_receipts where received_at<$1 or (received_at>=$2 and occurred_at>=$1 and occurred_at<$2)
- ) select f.service_id::text,coalesce(s.name,f.service_id::text),f.source,f.kind,
- coalesce(jsonb_agg(jsonb_build_object('id',r.id,'event_id',r.event_id,'occurred_at',r.occurred_at,'received_at',r.received_at,'attempts',r.attempts,'result_id',r.result_id) order by r.event_id) filter(where r.id is not null),'[]')
- from sources f left join services s on s.id=f.service_id left join cve_receipts r on r.service_id=f.service_id and r.source=f.source and r.kind=f.kind and r.received_at>=$2 and r.occurred_at>=$1 and r.occurred_at<$2
- group by f.service_id,s.name,f.source,f.kind order by s.name,f.source,f.kind`, g.Started, g.Resumed)
+	sources, err := devsecops.CVEGapSources(ctx, tx, g.Started, g.Resumed)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
+	for _, src := range sources {
 		var f sourceRecovery
-		if err := rows.Scan(&f.ServiceID, &f.Name, &f.Source, &f.Kind, &f.Receipts); err != nil {
-			return nil, err
-		}
+		f.ServiceID, f.Name, f.Source, f.Kind, f.Receipts = src.ServiceID, src.Name, src.Source, src.Kind, src.Receipts
 		g.Sources = append(g.Sources, f)
 	}
-	return &g, rows.Err()
+	return &g, nil
 }
 func (s *Server) getCVEGap(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return inspectGap(r.Context(), tx, r.PathValue("id"), false) })
@@ -155,11 +136,8 @@ func recordReceipt(ctx context.Context, tx pgx.Tx, rc *devsecops.Receipt) (*push
 	if len(m.Event) > 200 || len(m.Source) > 120 || strings.ContainsAny(m.Event+m.Source, "\r\n\t") {
 		return nil, engine.InvalidValue("receipt", "fonte o identificativo non valido")
 	}
-	err := tx.QueryRow(ctx, `insert into cve_receipts(tenant_id,service_id,source,kind,event_id,occurred_at,result_id,sha256)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7)
- on conflict (tenant_id,service_id,source,kind,event_id) do update set attempts=cve_receipts.attempts+1,last_received_at=now()
- where cve_receipts.sha256=excluded.sha256 and cve_receipts.occurred_at is not distinct from excluded.occurred_at
- returning id::text,received_at,attempts`, rc.ServiceID, m.Source, rc.Kind, m.Event, m.At, rc.ID, m.hash).Scan(&m.ID, &m.Received, &m.Attempts)
+	var err error
+	m.ID, m.Received, m.Attempts, err = devsecops.RecordCVEReceipt(ctx, tx, rc.ServiceID, m.Source, rc.Kind, m.Event, m.At, rc.ID, m.hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidValue("event_id", "evento già ricevuto con contenuto diverso")
 	}
@@ -219,7 +197,7 @@ func (s *Server) checkCVEGap(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			g.Sources[i].recoveryManifest = m
 			count += len(m.Expected)
 		}
-		if _, err := tx.Exec(ctx, `update cve_interruptions set checked_at=now(),checked_by=$2,evidence=$3,reconciliation=$4 where id::text=$1`, id, p.MemberID, note, g.Sources); err != nil {
+		if err := devsecops.CloseCVEGap(ctx, tx, id, p.MemberID, note, g.Sources); err != nil {
 			return nil, err
 		}
 		return nil, audit.Append(ctx, tx, audit.Event{Action: "tenant.cve_reconciled", EntityType: "cve_interruption", EntityID: id, ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: clientIP(r), Payload: map[string]any{"evidence": note, "sources": len(g.Sources), "receipts": count}})
@@ -227,18 +205,7 @@ func (s *Server) checkCVEGap(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 func (s *Server) cveRecoveryHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		rows, err := tx.Query(r.Context(), `select id::text,started_at,resumed_at,checked_at from cve_interruptions where checked_at is not null order by checked_at desc limit 25`)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		type history struct {
-			ID      string    `json:"id"`
-			Started time.Time `json:"started_at"`
-			Resumed time.Time `json:"resumed_at"`
-			Checked time.Time `json:"checked_at"`
-		}
-		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[history])
+		list, err := devsecops.CVEGapHistory(r.Context(), tx)
 		return map[string]any{"items": list}, err
 	})
 }

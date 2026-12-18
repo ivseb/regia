@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Valutazione del gate di rilascio. Una chiamata della pipeline (o l'anteprima dell'editor)
@@ -1297,8 +1298,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if _, err := tx.Exec(ctx, `insert into gate_decisions (tenant_id, id, application_element_id, request_element_id, service_id, environment, version, commit,
 		change_number, outcome, raw_outcome, mode, overridden, override_id, reasons, digest, actor_member_id,artifact_digest,override_scope)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,$17,$18)`,
-		id, g.appID, nullable(reqID), svc, g.env, nullable(g.in.Version), nullable(g.in.Commit), nullable(normChange(g.in.Change)),
-		out.Result, out.RawResult, out.Mode, out.Overridden, overrideID, reasons, digest, nullable(actor.MemberID), nullable(g.in.Digest), nullable(g.overrideScope)); err != nil {
+		id, g.appID, sqlval.NullableTrim(reqID), svc, g.env, sqlval.NullableTrim(g.in.Version), sqlval.NullableTrim(g.in.Commit), sqlval.NullableTrim(normChange(g.in.Change)),
+		out.Result, out.RawResult, out.Mode, out.Overridden, overrideID, reasons, digest, sqlval.NullableTrim(actor.MemberID), sqlval.NullableTrim(g.in.Digest), sqlval.NullableTrim(g.overrideScope)); err != nil {
 		return nil, err
 	}
 	out.DecisionID = id

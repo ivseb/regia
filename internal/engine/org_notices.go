@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Avvisi dell'organizzazione (docs/sviluppo/avvisi-organizzazione.md): regole del tipo «quando una
@@ -514,7 +515,7 @@ func (s *Service) CreateOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	var id string
 	if err := tx.QueryRow(ctx, `insert into org_notification_rules (tenant_id, process_id, event, stage, when_expr, recipients, email, message, enabled, created_by, updated_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $9::uuid) returning id::text`,
-		pid, in.Event, in.Stage, in.When, in.Recipients, in.Email, in.Message, enabled, nullable(actor.MemberID)).Scan(&id); err != nil {
+		pid, in.Event, in.Stage, in.When, in.Recipients, in.Email, in.Message, enabled, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	r, err := getOrgRule(ctx, tx, id)
@@ -563,7 +564,7 @@ func (s *Service) UpdateOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, id 
 	}
 	if _, err := tx.Exec(ctx, `update org_notification_rules set event = $2, stage = $3, when_expr = $4, recipients = $5, email = $6,
 		message = $7, enabled = $8, updated_by = $9::uuid, updated_at = now() where id = $1`,
-		id, in.Event, in.Stage, in.When, in.Recipients, in.Email, in.Message, enabled, nullable(actor.MemberID)); err != nil {
+		id, in.Event, in.Stage, in.When, in.Recipients, in.Email, in.Message, enabled, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	after, err := getOrgRule(ctx, tx, id)

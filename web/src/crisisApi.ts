@@ -1,8 +1,6 @@
 // API della vista di crisi dell'incidente e del «dal problema all'azione». Modulo a parte, caricato con le pagine che lo usano.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { IncidentEvent, IncidentView, Notification, Ref } from "./riskApi";
-
-const q = encodeURIComponent;
 
 export type CrisisRelease = {
   version: string;

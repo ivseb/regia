@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 type CapabilityApp struct {
@@ -179,14 +180,14 @@ func (s *Service) createCapability(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := in.validate(); err != nil {
 		return "", err
 	}
-	parent := deref(in.ParentID)
+	parent := sqlval.Deref(in.ParentID)
 	if parent != "" {
 		if err := checkParent(ctx, tx, "", parent); err != nil {
 			return "", err
 		}
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: CapabilityType, Title: *in.Name,
-		BodyText: deref(in.Description), ParentID: parent, DeferStart: true})
+		BodyText: sqlval.Deref(in.Description), ParentID: parent, DeferStart: true})
 	if err != nil {
 		return "", err
 	}
@@ -195,7 +196,7 @@ func (s *Service) createCapability(ctx context.Context, tx pgx.Tx, actor engine.
 		pos = *in.Position
 	} else if err := tx.QueryRow(ctx, `select coalesce(max(c.position) + 10, 0) from ext_capability c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.parent_id is not distinct from $1::uuid and e.id <> $2`, nullable(parent), el.ID).Scan(&pos); err != nil {
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.parent_id is not distinct from $1::uuid and e.id <> $2`, sqlval.NullableTrim(parent), el.ID).Scan(&pos); err != nil {
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_capability (tenant_id, element_id, position) values (app_tenant(), $1, $2)`, el.ID, pos); err != nil {
@@ -221,7 +222,7 @@ func writeCapability(ctx context.Context, tx pgx.Tx, id string, in CapabilityInp
 		position = coalesce($6, position),
 		owner_unit_id = case when $7 then $8::uuid else owner_unit_id end
 		where element_id = $1`,
-		id, in.Code != nil, code, in.Criticality != nil, deref(in.Criticality), in.Position, in.OwnerUnitID != nil, nullable(deref(in.OwnerUnitID)))
+		id, in.Code != nil, code, in.Criticality != nil, sqlval.Deref(in.Criticality), in.Position, in.OwnerUnitID != nil, sqlval.NullableTrim(sqlval.Deref(in.OwnerUnitID)))
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ext_capability_code_uq"):
@@ -302,17 +303,17 @@ func (s *Service) UpdateCapability(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	if in.ParentID != nil {
 		parent := strings.TrimSpace(*in.ParentID)
-		if parent != deref(el.ParentID) {
+		if parent != sqlval.Deref(el.ParentID) {
 			if parent != "" {
 				if err := checkParent(ctx, tx, n.ID, parent); err != nil {
 					return nil, err
 				}
 			}
 			if _, err := tx.Exec(ctx, `update elements set parent_id = $2, version = version + 1, updated_at = now(), updated_by = $3 where id = $1`,
-				n.ID, nullable(parent), nullable(actor.MemberID)); err != nil {
+				n.ID, sqlval.NullableTrim(parent), sqlval.NullableTrim(actor.MemberID)); err != nil {
 				return nil, err
 			}
-			if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "work", "parent", map[string]any{"parent": nullable(parent)},
+			if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "work", "parent", map[string]any{"parent": sqlval.NullableTrim(parent)},
 				map[string]any{"parent": el.ParentID}); err != nil {
 				return nil, err
 			}

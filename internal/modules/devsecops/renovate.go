@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Renovate governato.
@@ -203,7 +204,7 @@ func (s *Service) SaveRenovatePolicy(ctx context.Context, tx pgx.Tx, actor engin
 	raw, _ := json.Marshal(in)
 	if _, err := tx.Exec(ctx, `insert into renovate_policy (tenant_id, policy, updated_by, updated_at) values (app_tenant(), $1, $2, $3)
 		on conflict (tenant_id) do update set policy = excluded.policy, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		raw, nullable(actor.MemberID), s.now()); err != nil {
+		raw, sqlval.NullableTrim(actor.MemberID), s.now()); err != nil {
 		return nil, err
 	}
 	auto := map[string]string{}
@@ -801,7 +802,7 @@ func (s *Service) saveRepoConfig(ctx context.Context, tx pgx.Tx, serviceID, path
 // RecordRenovateProposal registra la pull request aperta dal connettore.
 func (s *Service) RecordRenovateProposal(ctx context.Context, tx pgx.Tx, actor engine.Actor, serviceID, repository, path, branch string, number int, url string) error {
 	if _, err := tx.Exec(ctx, `insert into renovate_proposals (tenant_id, service_id, repository, path, branch, pr_number, pr_url, created_by, created_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, serviceID, repository, path, branch, number, nullable(url), nullable(actor.MemberID), s.now()); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, serviceID, repository, path, branch, number, sqlval.NullableTrim(url), sqlval.NullableTrim(actor.MemberID), s.now()); err != nil {
 		return err
 	}
 	return auditEvent(ctx, tx, actor, "devsecops.renovate_pr", "service", serviceID, map[string]any{"repository": repository, "path": path,
@@ -979,7 +980,7 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			on conflict (tenant_id, service_id, ref) do update set engine = excluded.engine, title = excluded.title, url = excluded.url,
 			  update_type = excluded.update_type, state = excluded.state, packages = excluded.packages, override = excluded.override, automerge = excluded.automerge,
 			  opened_at = least(dependency_updates.opened_at, excluded.opened_at), seen_at = excluded.seen_at, impact = excluded.impact, closed_at = null`,
-			ref.ID, u.ref, engineName, u.title, nullable(u.url), u.kind, raw, u.override, u.automerge, u.opened, at, u.state, u.impact); err != nil {
+			ref.ID, u.ref, engineName, u.title, sqlval.NullableTrim(u.url), u.kind, raw, u.override, u.automerge, u.opened, at, u.state, u.impact); err != nil {
 			return nil, err
 		}
 		refs = append(refs, u.ref)

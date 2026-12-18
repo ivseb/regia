@@ -12,7 +12,9 @@ import (
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/servicenow/snapi"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // I servizi della CMDB stanno in connector_repositories, la tabella generica dei
@@ -83,10 +85,10 @@ func scanServices(rows pgx.Rows) ([]svcRow, error) {
 		_ = json.Unmarshal(cur, &r.cur)
 		r.Code = r.cur.Code
 		if aID != nil {
-			r.Application = &ghconn.AppRef{ID: *aID, Key: deref(aKey), Name: deref(aName), Code: deref(aCode)}
+			r.Application = &ghconn.AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
 		}
 		if gID != nil && r.Status == "suggested" {
-			r.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: deref(gKey), Name: deref(gName), Code: deref(gCode)}, Reason: deref(reason)}
+			r.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
 			if score != nil {
 				r.Suggestion.Score = float64(*score)
 			}
@@ -199,7 +201,7 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 		if class == "" {
 			class = it.Config.ServiceClass
 		}
-		found = append(found, cmdbItem{sysID: truncate(id, 64), name: truncate(name, 200), class: truncate(class, 80), code: truncate(strings.TrimSpace(r[it.Config.CodeField]), 100)})
+		found = append(found, cmdbItem{sysID: clip.Runes(id, 64), name: clip.Runes(name, 200), class: clip.Runes(class, 80), code: clip.Runes(strings.TrimSpace(r[it.Config.CodeField]), 100)})
 		return false, nil
 	})
 	if err != nil {
@@ -347,7 +349,7 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 			return nil, invalid("application_id", "applicazione inesistente")
 		}
 		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2,
-			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, serviceID, appID, nullable(a.MemberID)); err != nil {
+			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, serviceID, appID, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 	case "ignored":
@@ -369,12 +371,12 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 	// Gli incidenti e le change già letti seguono l'associazione: senza applicazione escono
 	// dalle metriche, con un'altra applicazione passano a quella.
 	for _, t := range []string{"servicenow_incidents", "servicenow_changes"} {
-		if _, err := tx.Exec(ctx, "update "+t+" set application_element_id = $2, updated_at = now() where repository_id = $1", serviceID, nullable(appID)); err != nil {
+		if _, err := tx.Exec(ctx, "update "+t+" set application_element_id = $2, updated_at = now() where repository_id = $1", serviceID, sqlval.Nullable(appID)); err != nil {
 			return nil, err
 		}
 	}
 	if err := audited(ctx, tx, a, "devsecops.servicenow.service_map", "integration", integrationID,
-		map[string]any{"service": cur.Name, "sys_id": cur.SysID, "status": in.Status, "application": nullable(appID)}); err != nil {
+		map[string]any{"service": cur.Name, "sys_id": cur.SysID, "status": in.Status, "application": sqlval.Nullable(appID)}); err != nil {
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, selectService+" and r.id = $1", serviceID)

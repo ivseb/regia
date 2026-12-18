@@ -1,12 +1,10 @@
 import type { WindowParams } from "./components/HistoryPages";
 // API delle campagne con ricette e di Renovate governato (DevSecOps, passo 5;
 // internal/api/devsecops_campaign.go). Le regole pure stanno in vulnCampaign.ts.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 
 /** Un pacchetto bloccato da una correzione in corso (GET /devsecops/fix-locks, FixLock nel server). */
 export type FixLockLike = { package: string; service: string; fix: string; status: string; url: string | null };
-
-const q = encodeURIComponent;
 
 export type Recipe = {
   id: string;
@@ -221,15 +219,7 @@ export type RenovateServiceView = {
   can_propose: boolean;
 };
 
-function qs(f: Record<string, string | number | boolean | undefined>): string {
-  const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) {
-    if (v === undefined || v === "" || v === false) continue;
-    p.set(k, v === true ? "1" : String(v));
-  }
-  const s = p.toString();
-  return s ? `?${s}` : "";
-}
+const qs = (f: Parameters<typeof queryString>[0]) => queryString(f, "1");
 
 export const campaignApi = {
   campaigns: (status: "open" | "closed" | "all" = "open", cve = "", page?: WindowParams) =>

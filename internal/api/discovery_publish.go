@@ -26,29 +26,14 @@ type discoveryLink struct {
 	Locked       bool                `json:"locked"`
 	Decisions    []discoveryDecision `json:"decisions,omitempty"`
 }
-type discoveryDecision struct {
-	Version  int    `json:"version"`
-	Decision string `json:"decision"`
-	Matches  bool   `json:"matches"`
-	Open     bool   `json:"open"`
-}
-type publication struct {
-	ID          string
-	Version     int
-	Request     string
-	Fingerprint string
-}
+type discoveryDecision = dsc.LinkDecision
 
 func (s *Server) discoveryLinks(tx pgx.Tx, e *discoveryEnv, id string) ([]discoveryLink, error) {
 	out := []discoveryLink{}
 	if e.off["demand"] {
 		return out, nil
 	}
-	rows, err := tx.Query(e.ctx, `select distinct on(candidate_id) candidate_id::text,version,request_id::text,fingerprint from discovery_publications where discovery_id=$1 order by candidate_id,version desc`, id)
-	if err != nil {
-		return nil, err
-	}
-	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[publication])
+	items, err := dsc.LatestPublications(e.ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -65,19 +50,14 @@ func (s *Server) discoveryLinks(tx pgx.Tx, e *discoveryEnv, id string) ([]discov
 		link.Confidential = req.Confidential
 		link.State = req.State
 		link.Changed = item.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText)
-		rows, err = tx.Query(e.ctx, `select coalesce(g.version,0),a.status,coalesce(g.unchanged,false),exists(select from approval_conditions c where c.request_id=a.id and c.tenant_id=a.tenant_id and c.status='open') from approval_requests a left join discovery_gates g on g.tenant_id=a.tenant_id and g.approval_id=a.id where a.element_id=$1 and a.subject='stage_gate' order by a.requested_at desc,a.id desc limit 25`, req.ID)
-		if err != nil {
-			return nil, err
-		}
-		link.Decisions, err = pgx.CollectRows(rows, pgx.RowToStructByPos[discoveryDecision])
+		link.Decisions, err = dsc.RequestDecisions(e.ctx, tx, req.ID)
 		if err != nil {
 			return nil, err
 		}
 		if len(link.Decisions) > 0 {
 			link.Decision = link.Decisions[0].Decision
 		}
-		var pid string
-		err = tx.QueryRow(e.ctx, `select project_id::text from project_requests where request_id=$1`, req.ID).Scan(&pid)
+		pid, err := dsc.ProjectIDOfRequest(e.ctx, tx, req.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
@@ -93,7 +73,7 @@ func (s *Server) discoveryLinks(tx pgx.Tx, e *discoveryEnv, id string) ([]discov
 			p, x := s.eng.Get(e.ctx, tx, e.actor, pid)
 			if x == nil {
 				link.Project = p.Key
-				if err = tx.QueryRow(e.ctx, `select exists(select from discovery_transfers where request_id=$1 and project_id=$2)`, req.ID, pid).Scan(&link.Transferred); err != nil {
+				if link.Transferred, err = dsc.TransferExists(e.ctx, tx, req.ID, pid); err != nil {
 					return nil, err
 				}
 			} else if !errors.Is(x, engine.ErrForbidden) && !errors.Is(x, engine.ErrNotFound) {
@@ -108,11 +88,7 @@ func candidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, id string, version i
 	if !engine.IsUUID(id) {
 		return dsc.Record{}, engine.ErrNotFound
 	}
-	rows, err := tx.Query(e.ctx, recordQuery+`and n.kind='candidate' and n.id=$2 and ($3::int=0 or n.version=$3) order by n.version desc limit 1`, h.ID, id, version)
-	if err != nil {
-		return dsc.Record{}, err
-	}
-	return pgx.CollectOneRow(rows, pgx.RowToStructByPos[dsc.Record])
+	return dsc.CandidateRecord(e.ctx, tx, h.ID, id, version)
 }
 func (s *Server) publishDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) ([]string, error) {
 	if !e.actor.Has("element.write") || len(in.Selected) == 0 || len(in.Selected) > 20 {
@@ -135,8 +111,7 @@ func (s *Server) publishDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		if !dsc.Valid(text, 18000) {
 			return nil, engine.InvalidValue("text", "Riduci il testo della proposta.")
 		}
-		var prev publication
-		err = tx.QueryRow(ctx, `select version,request_id::text,fingerprint from discovery_publications where discovery_id=$1 and candidate_id=$2 order by version desc limit 1`, h.ID, id).Scan(&prev.Version, &prev.Request, &prev.Fingerprint)
+		prev, err := dsc.LastPublication(ctx, tx, h.ID, id)
 		var req *engine.Element
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -164,7 +139,7 @@ func (s *Server) publishDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		case err != nil:
 			return nil, err
 		default:
-			if _, err = tx.Exec(ctx, `select id from elements where id=$1 for update`, prev.Request); err != nil {
+			if err = dsc.LockElement(ctx, tx, prev.Request); err != nil {
 				return nil, err
 			}
 			req, err = s.eng.Get(ctx, tx, e.actor, prev.Request)
@@ -175,8 +150,7 @@ func (s *Server) publishDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 				keys = append(keys, req.Key)
 				continue
 			}
-			var blocked bool
-			err = tx.QueryRow(ctx, `select exists(select from project_requests where request_id=$1) or coalesce((select status not in('deferred','cancelled') from approval_requests where element_id=$1 and subject='stage_gate' order by requested_at desc,id desc limit 1),false)`, req.ID).Scan(&blocked)
+			blocked, err := dsc.RequestBlocked(ctx, tx, req.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -188,7 +162,7 @@ func (s *Server) publishDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 				return nil, err
 			}
 		}
-		if _, err = tx.Exec(ctx, `insert into discovery_publications(discovery_id,candidate_id,version,request_id,request_version,fingerprint) values($1,$2,$3,$4,$5,$6)`, h.ID, id, item.Version, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText)); err != nil {
+		if err = dsc.InsertPublication(ctx, tx, h.ID, id, item.Version, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText)); err != nil {
 			return nil, err
 		}
 		keys = append(keys, req.Key)
@@ -321,14 +295,14 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 	if link.Project == "" || in.Project != link.Project {
 		return "", engine.ErrConflict
 	}
-	if _, err = tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('project-brief:'||app_tenant()::text,0))`); err != nil {
+	if err = dsc.LockProjectBriefs(ctx, tx); err != nil {
 		return "", err
 	}
 	p, err := s.eng.Get(ctx, tx, e.actor, link.Project)
 	if err != nil {
 		return "", err
 	}
-	if _, err = tx.Exec(ctx, `select id from elements where id in($1,$2) order by id for update`, req.ID, p.ID); err != nil {
+	if err = dsc.LockElements(ctx, tx, req.ID, p.ID); err != nil {
 		return "", err
 	}
 	plan, err := s.discoveryPreview(tx, e, h, in)
@@ -390,8 +364,7 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 	if ident.signature == nil {
 		ident.signature = []int64{}
 	}
-	var known string
-	err = tx.QueryRow(ctx, `select project_id::text from project_briefs where digest=$1 or extract_digest=$2 order by revision desc limit 1`, ident.digest, ident.extract).Scan(&known)
+	known, err := dsc.BriefOwner(ctx, tx, ident.digest, ident.extract)
 	if err == nil && known != p.ID {
 		return "", engine.ErrConflict
 	}
@@ -400,11 +373,11 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 		if x != nil {
 			return "", x
 		}
-		_, err = tx.Exec(ctx, `insert into project_briefs(tenant_id,project_id,revision,digest,extract_digest,signature,content,created_by) values(app_tenant(),$1,$2,$3,$4,$5,$6,app_member())`, p.ID, plan.Revision+1, ident.digest, ident.extract, ident.signature, data)
+		err = dsc.InsertBrief(ctx, tx, p.ID, plan.Revision+1, ident.digest, ident.extract, ident.signature, data)
 	}
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `insert into discovery_transfers(request_id,project_id,version,mapping) values($1,$2,$3,$4)`, req.ID, p.ID, link.Version, in.Mapping)
+	err = dsc.InsertTransfer(ctx, tx, req.ID, p.ID, link.Version, in.Mapping)
 	return p.Key, err
 }

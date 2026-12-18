@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Ciclo di vita delle vulnerabilità. Gli stadi:
@@ -58,7 +59,7 @@ func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []strin
 		left join ext_application a on a.tenant_id = f.tenant_id and a.element_id = f.application_element_id
 		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where f.id = any($1::uuid[]) and ($2 = 'false_positive' or f.severity = 'critical')
-		  and t.lead_id is distinct from $3::uuid`, ids, action, nullable(actor.MemberID))
+		  and t.lead_id is distinct from $3::uuid`, ids, action, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +243,7 @@ func (s *Service) transition(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		upd as (update findings f set stage = $3, `+set+` from old where f.id = old.id returning f.id, old.stage as from_stage)
 		insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		select app_tenant(), id, $4, $5::uuid, $6, from_stage, $3, $7 from upd`,
-		ids, from, to, s.now(), nullable(actor.MemberID), kind, note)
+		ids, from, to, s.now(), sqlval.NullableTrim(actor.MemberID), kind, note)
 	if err != nil {
 		return 0, err
 	}
@@ -285,7 +286,7 @@ func (s *Service) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids
 		  from old where f.id = old.id returning f.id, old.stage as from_stage, f.stage as to_stage)
 		insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		select app_tenant(), id, $4, $5::uuid, 'assign', from_stage, to_stage, $6 from upd`,
-		ids, team, assignee, s.now(), nullable(actor.MemberID), note)
+		ids, team, assignee, s.now(), sqlval.NullableTrim(actor.MemberID), note)
 	if err != nil {
 		return 0, err
 	}

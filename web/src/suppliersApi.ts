@@ -2,11 +2,9 @@
 // Gestione (Configurazione → Fornitori e affidamenti), riga «Affidata a…» della scheda
 // dell'applicazione e portale del fornitore (/supplier). Il portale chiama solo le API che il
 // server lascia passare alle persone dei fornitori: /supplier-portal, notifiche e profilo.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { OneTimeLink } from "./adminApi";
 import type { BulkResult, Detail, Item } from "./vulnApi";
-
-const q = encodeURIComponent;
 
 export type Supplier = {
   id: string;

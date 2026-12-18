@@ -24,8 +24,9 @@ import {
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { humanFact } from "../processEditor/model";
 import { phrase } from "../../casa/groups";
-import { useDebounced, useTypeFacts } from "../../casaApi";
+import { useTypeFacts } from "../../casaApi";
 import { fmtDateTime } from "../../i18n/format";
+import { useDebounced } from "../../lib/useDebounced";
 
 const emptyRow = (): PlanRow => ({
   key: "",

@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/demand"
 	"regia/internal/platform/auth"
 )
 
@@ -65,38 +66,17 @@ func (s *Server) awaitedEstimates(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, coalesce(ap.title, ''), coalesce(t.name, ''),
-			coalesce(ref.id::text, tl.id::text, ''), coalesce(ref.display_name, tl.display_name, ''),
-			exists (select 1 from notifications n where n.element_id = e.id and n.kind = $2 and n.payload->>'event' = $3
-				and n.created_at > now() - make_interval(secs => $4))
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
-			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		left join members tl on tl.tenant_id = t.tenant_id and tl.id = t.lead_id and tl.status = 'active'
-		left join lateral (select m.id, m.display_name from stakeholders sh
-			join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'team_lead'
-			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id and m.status = 'active'
-			where sh.element_id = e.id order by sh.created_at limit 1) ref on true
-		where x.request_id = $1 and x.estimate_effort_days is null and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by e.number`, el.ID, notify.KindReferent, estimateNudgeEvent, estimateNudgeAgain.Seconds())
+	rows, err := demand.AwaitedImpacts(ctx, tx, el.ID, notify.KindReferent, estimateNudgeEvent, estimateNudgeAgain.Seconds())
 	if err != nil {
 		return nil, err
 	}
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (awaitedEstimate, error) {
-		var a awaitedEstimate
-		err := r.Scan(&a.id, &a.Key, &a.Application, &a.Team, &a.memberID, &a.Who, &a.Nudged)
+	items := make([]awaitedEstimate, 0, len(rows))
+	for _, x := range rows {
+		a := awaitedEstimate{Key: x.Key, Application: x.Application, Team: x.Team, Who: x.Who, Nudged: x.Nudged, id: x.ID, memberID: x.MemberID}
 		a.CanNudge = a.memberID != "" && a.memberID != actor.MemberID && actor.MemberID != ""
-		return a, err
-	})
-	if items == nil {
-		items = []awaitedEstimate{}
+		items = append(items, a)
 	}
-	return items, err
+	return items, nil
 }
 
 func (s *Server) nudgeEstimate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

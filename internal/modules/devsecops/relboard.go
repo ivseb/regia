@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Rilasci e certificazioni: un rilascio raccoglie i componenti che escono insieme, cioè con lo stesso
@@ -180,7 +181,7 @@ func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*r
 			return nil, err
 		}
 		if key != nil {
-			c.request = &Ref{Key: *key, Title: deref(title), State: state}
+			c.request = &Ref{Key: *key, Title: sqlval.Deref(title), State: state}
 		}
 		out[c.id] = c
 	}
@@ -474,7 +475,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		}
 	}
 	for _, p := range ps {
-		c := p.b.component(p.v, tests[key+"|"+deref(p.b.AppID)+"|"+p.v.Version])
+		c := p.b.component(p.v, tests[key+"|"+sqlval.Deref(p.b.AppID)+"|"+p.v.Version])
 		c.Planned = planned[c.ServiceID]
 		g.Components = append(g.Components, c)
 		if c.After == nil || c.Before == nil {
@@ -677,7 +678,7 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	// Con un filtro restano i rilasci che toccano ciò che si guarda.
 	if fl.Application != "" || fl.Team != "" || fl.Mine || fl.Q != "" {
 		out.Groups = slices.DeleteFunc(out.Groups, func(g RelGroup) bool {
-			return len(g.Components) == 0 && !slices.ContainsFunc(g.Expected, func(e RelExpected) bool { return fl.Application != "" && deref(e.AppRef) == fl.Application })
+			return len(g.Components) == 0 && !slices.ContainsFunc(g.Expected, func(e RelExpected) bool { return fl.Application != "" && sqlval.Deref(e.AppRef) == fl.Application })
 		})
 	}
 	if out.Plans, err = s.loadPlans(ctx, tx, "p.status = 'planned' order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
@@ -692,12 +693,12 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if p.Asset != nil {
 			return true
 		}
-		if fl.Application != "" && deref(p.ApplicationKey) != fl.Application && deref(p.ApplicationID) != fl.Application {
+		if fl.Application != "" && sqlval.Deref(p.ApplicationKey) != fl.Application && sqlval.Deref(p.ApplicationID) != fl.Application {
 			return true
 		}
 		return slices.ContainsFunc(out.Groups, func(g RelGroup) bool {
 			return p.Change != nil && g.ChangeID == p.Change.ID || slices.ContainsFunc(g.Components, func(c RelComponent) bool {
-				return strings.EqualFold(c.To, p.Version) && deref(c.AppRef) == deref(p.ApplicationKey) && p.ApplicationKey != nil
+				return strings.EqualFold(c.To, p.Version) && sqlval.Deref(c.AppRef) == sqlval.Deref(p.ApplicationKey) && p.ApplicationKey != nil
 			})
 		})
 	})
@@ -774,9 +775,9 @@ func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string
 				if p.Change == nil || p.Change.Number != c.Change {
 					continue
 				}
-				name := deref(p.Application)
+				name := sqlval.Deref(p.Application)
 				if name == "" {
-					name = deref(p.Space)
+					name = sqlval.Deref(p.Space)
 				}
 				c.Components = append(c.Components, CertedItem{Service: name, Version: p.Version, Planned: true})
 			}

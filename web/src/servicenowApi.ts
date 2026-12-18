@@ -1,11 +1,10 @@
 // API del connettore ServiceNow (DevSecOps, sola lettura). Rispecchia internal/api/devsecops_servicenow.go.
 // Regia legge incidenti P1-P2 e change request dei servizi CMDB associati alle applicazioni:
 // non scrive mai su ServiceNow.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 import type { SyncStatus } from "./githubApi";
 import type { IncidentInput, IncidentView } from "./riskApi";
 
-const q = encodeURIComponent;
 const S = "/devsecops/servicenow";
 
 export type SNAuth = "basic" | "oauth";
@@ -204,12 +203,6 @@ export type SNIncidentFilter = {
   limit?: number;
 };
 
-function query(f: Record<string, string | number | boolean | undefined>): string {
-  const s = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "" && v !== false) s.set(k, String(v));
-  return s.size ? `?${s}` : "";
-}
-
 export const servicenowApi = {
   list: () => call<SNIntegrationList>("GET", `${S}/integrations`),
   create: (i: SNIntegrationInput) => call<{ id: string }>("POST", `${S}/integrations`, i),
@@ -228,9 +221,9 @@ export const servicenowApi = {
   discover: (id: string) => call<SNDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync?full=${full}`),
   runs: (id: string) => call<{ items: SNRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),
-  incidents: (f: SNIncidentFilter = {}) => call<{ items: SNIncident[] }>("GET", `${S}/incidents${query(f)}`),
+  incidents: (f: SNIncidentFilter = {}) => call<{ items: SNIncident[] }>("GET", `${S}/incidents${queryString(f)}`),
   changes: (f: { application?: string; integration?: string; limit?: number } = {}) =>
-    call<{ items: SNChange[] }>("GET", `${S}/changes${query(f)}`),
+    call<{ items: SNChange[] }>("GET", `${S}/changes${queryString(f)}`),
   proposal: (id: string) => call<SNProposal>("GET", `${S}/incidents/${q(id)}/proposal`),
   /** Crea l'incidente di Regia dalla proposta e lo collega all'incidente di ServiceNow. */
   promote: (id: string, in_: IncidentInput) => call<IncidentView>("POST", `${S}/incidents/${q(id)}/promote`, in_),

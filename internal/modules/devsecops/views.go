@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Viste per l'interfaccia: pannello dell'asset o dell'applicazione, panoramica del
@@ -916,7 +917,7 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 		if a.CriticalFunction != b.CriticalFunction {
 			return a.CriticalFunction
 		}
-		ca, cb := critOrder[deref(a.Criticality)], critOrder[deref(b.Criticality)]
+		ca, cb := critOrder[sqlval.Deref(a.Criticality)], critOrder[sqlval.Deref(b.Criticality)]
 		if ca != cb {
 			return ca > cb
 		}
@@ -929,11 +930,4 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 		list = list[:300]
 	}
 	return list, nil
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }

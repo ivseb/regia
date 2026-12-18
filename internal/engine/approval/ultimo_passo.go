@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // DecidingLastStep dice a chi vuole decidere il passo stepID se può farlo (direttamente, da sostituto, d'ufficio
@@ -38,7 +39,7 @@ func (s *Service) DecidingLastStep(ctx context.Context, tx pgx.Tx, actor engine.
 		// Presidente o segretario dell'organo a cui è assegnato il passo: registrano la decisione in seduta.
 		if err := tx.QueryRow(ctx, `select exists (select 1 from approval_steps st
 			join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			where st.id = $1 and $2::uuid in (b.chair_id, b.secretary_id))`, stepID, nullable(actor.MemberID)).Scan(&ok); err != nil {
+			where st.id = $1 and $2::uuid in (b.chair_id, b.secretary_id))`, stepID, sqlval.Nullable(actor.MemberID)).Scan(&ok); err != nil {
 			return "", "", false, err
 		}
 		if !ok {

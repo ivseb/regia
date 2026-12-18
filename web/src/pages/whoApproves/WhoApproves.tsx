@@ -63,6 +63,7 @@ import {
   type Fmt,
   type Level,
 } from "./model";
+import { useDebounced } from "../../lib/useDebounced";
 
 /** Gli iter che nascono alla prima modifica (internal/engine/approval/policies.go, creatableStages). */
 const CREATABLE = ["@risk_acceptance", "@exception", "@vuln_exception", "@gate_override"];
@@ -621,15 +622,6 @@ function PolicyCard({
       {edit && <Advanced rules={draft.rules} fmt={fmt} onChange={setRules} />}
     </section>
   );
-}
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const h = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(h);
-  }, [v, ms]);
-  return d;
 }
 
 /** «Lo gestisce: Finanza e PMO, gruppo Finanza» e, per chi non può modificare, la sola lettura. */

@@ -18,6 +18,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Service è il modulo; usa il motore per i fatti delle richieste (valori proposti).
@@ -351,7 +352,7 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if tag.RowsAffected() == 0 {
 		if _, err := tx.Exec(ctx, `insert into scorecards (tenant_id, id, key, version, status, type_id, name, description, method, scorer_roles, criteria, notes, created_by)
 			values (app_tenant(), $1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11)`,
-			db.NewID(), key, maxVersion+1, typeID, def.Name, def.Description, def.Method, def.ScorerRoles, criteria, notes, nullable(actor.MemberID)); err != nil {
+			db.NewID(), key, maxVersion+1, typeID, def.Name, def.Description, def.Method, def.ScorerRoles, criteria, notes, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}
@@ -408,7 +409,7 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update scorecards set status = 'published', published_by = $2, published_at = now() where id = $1", id, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update scorecards set status = 'published', published_by = $2, published_at = now() where id = $1", id, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "scorecard.publish", EntityType: "scorecard", EntityID: id, ActorAccountID: actor.AccountID,
@@ -692,7 +693,7 @@ func (s *Service) Score(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	r := &Result{ID: db.NewID(), Version: v.Version, VersionID: v.ID, Values: in.Values, Total: total, Comment: in.Comment}
 	if err := tx.QueryRow(ctx, `insert into scorecard_results (tenant_id, id, element_id, scorecard_id, values, total, comment, scored_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning scored_at`,
-		r.ID, el.ID, v.ID, raw, total, in.Comment, nullable(actor.MemberID)).Scan(&r.ScoredAt); err != nil {
+		r.ID, el.ID, v.ID, raw, total, in.Comment, sqlval.Nullable(actor.MemberID)).Scan(&r.ScoredAt); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `update ext_demand set score = $2, score_scorecard_id = $3, scored_at = $4 where element_id = $1`,
@@ -713,11 +714,4 @@ func (s *Service) Score(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	return r, audit.Append(ctx, tx, audit.Event{Action: "scorecard.score", EntityType: "business_request", EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
 		Payload: map[string]any{"result_id": r.ID, "scorecard_id": v.ID, "version": v.Version, "total": total}})
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

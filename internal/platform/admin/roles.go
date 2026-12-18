@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Ruoli di tenant. Quelli di sistema (key valorizzata) non si modificano né si
@@ -253,7 +254,7 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null
 			and member_id is not distinct from $2::uuid and group_id is not distinct from $3::uuid)`,
-			roleID, nullable(memberID), nullable(groupID)).Scan(&exists); err != nil {
+			roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)).Scan(&exists); err != nil {
 			return err
 		}
 		if exists {
@@ -279,13 +280,13 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 			}
 		}
 		if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id, group_id) values (app_tenant(), $1, $2, $3, $4)",
-			id, roleID, nullable(memberID), nullable(groupID)); err != nil {
+			id, roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)); err != nil {
 			if isFK(err) {
 				return invalid("role_id", "ruolo, membro o gruppo inesistente")
 			}
 			return err
 		}
-		return a.audit(ctx, tx, "role.assign", "role", roleID, map[string]any{"assignment": id, "member": nullable(memberID), "group": nullable(groupID)})
+		return a.audit(ctx, tx, "role.assign", "role", roleID, map[string]any{"assignment": id, "member": sqlval.NullableTrim(memberID), "group": sqlval.NullableTrim(groupID)})
 	})
 	return id, err
 }

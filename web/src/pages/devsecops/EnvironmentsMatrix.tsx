@@ -21,6 +21,7 @@ import { tr } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
 import { useNarrow } from "../timeline";
 import { SEV_MARK, day } from "../vulnerabilities/parts";
+import { daysSince } from "../../lib/dates";
 
 /**
  * Nota in più per una cella, dai dati di chi usa la matrice (per esempio lo stato dell'ultimo
@@ -38,11 +39,6 @@ type Props = {
 };
 
 const sameEnv = (a: string | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
-
-/** Giorni interi da una data a oggi (0 = oggi). */
-function daysSince(iso: string): number {
-  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
-}
 
 function EnvName({ e }: { e: EnvColumn }) {
   return (

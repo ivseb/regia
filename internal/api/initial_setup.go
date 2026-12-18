@@ -31,9 +31,7 @@ type InitialSetup struct {
 }
 
 func emptyInstance(ctx context.Context, d *db.DB) (bool, error) {
-	var empty bool
-	err := d.Owner.QueryRow(ctx, "select not exists(select from tenants) and not exists(select from accounts)").Scan(&empty)
-	return empty, err
+	return tenant.IsInstanceEmpty(ctx, d.Owner)
 }
 
 func PrepareInitialSetup(ctx context.Context, d *db.DB, dir string) (*InitialSetup, error) {

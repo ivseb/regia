@@ -1,8 +1,6 @@
 // API di Persone e accessi, Registro di audit, MFA, link monouso e webhook (piano, passo 15).
 // Rispecchia internal/api/admin.go, mfa.go, webhooks.go.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 type AccessDecision = { allowed: boolean; reason: string; detail?: string };
 type ObjectAccess = {

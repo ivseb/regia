@@ -13,6 +13,7 @@ import (
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -162,7 +163,7 @@ func parseGraphAnswer(text string) (query, expl string) {
 		expl = strings.TrimSpace(m[1])
 	}
 	query = strings.TrimSpace(strings.Trim(strings.TrimSpace(query), "`«»"))
-	return clipRunes(query, 1000), clipRunes(expl, 500)
+	return clip.Runes(query, 1000), clip.Runes(expl, 500)
 }
 
 // checkQuery prova la query con il motore e i permessi della persona (una riga basta).

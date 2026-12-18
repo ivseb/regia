@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Tipi di elemento configurabili per tenant: nome, plurale, descrizione, icona, colore, portale,
@@ -227,7 +228,7 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor Actor, key st
 		if len([]rune(p)) > 80 {
 			return nil, TooLong("plural_name", 80, "massimo 80 caratteri")
 		}
-		if err := set("plural_name", nullable(p), "plural_name"); err != nil {
+		if err := set("plural_name", sqlval.Nullable(p), "plural_name"); err != nil {
 			return nil, err
 		}
 	}
@@ -244,7 +245,7 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor Actor, key st
 		if *in.Icon != "" && !typeIconRe.MatchString(*in.Icon) {
 			return nil, InvalidValue("icon", "icona non valida")
 		}
-		if err := set("icon", nullable(*in.Icon), "icon"); err != nil {
+		if err := set("icon", sqlval.Nullable(*in.Icon), "icon"); err != nil {
 			return nil, err
 		}
 	}
@@ -252,7 +253,7 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor Actor, key st
 		if !validColor(*in.Color) {
 			return nil, InvalidValue("color", "colore non ammesso: scegli uno della palette")
 		}
-		if err := set("color", nullable(*in.Color), "color"); err != nil {
+		if err := set("color", sqlval.Nullable(*in.Color), "color"); err != nil {
 			return nil, err
 		}
 	}
@@ -367,7 +368,7 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into element_types (tenant_id, id, key, name, plural_name, description, module, icon, color, is_system)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, false)`,
-		id, in.Key, in.Name, nullable(strings.TrimSpace(in.PluralName)), strings.TrimSpace(in.Description), in.Module, nullable(in.Icon), nullable(in.Color)); err != nil {
+		id, in.Key, in.Name, sqlval.Nullable(strings.TrimSpace(in.PluralName)), strings.TrimSpace(in.Description), in.Module, sqlval.Nullable(in.Icon), sqlval.Nullable(in.Color)); err != nil {
 		return nil, err
 	}
 	copied := map[string]any{"type": in.Key, "module": in.Module}

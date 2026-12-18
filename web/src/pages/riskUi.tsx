@@ -6,7 +6,7 @@ import type { Band, Cell, Matrix, Ref, Score, Tone } from "../riskApi";
 import { tr } from "../i18n/core";
 import { CriticalFunctionLabel } from "../CriticalFunctionLabel";
 import { useNorme } from "../regulations";
-import { loc } from "../i18n/format";
+import { fmtDateTime } from "../i18n/format";
 import { moneyExact } from "../money";
 
 /** Colore del tono del tema (le fasce non hanno colori propri: decide il tema attivo). */
@@ -286,16 +286,7 @@ export function Countdown({ due, done }: { due: string | null; done?: boolean })
   );
 }
 
-export function dateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString(loc(), {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+export const dateTime = (iso: string | null | undefined): string => fmtDateTime(iso);
 
 /** Valore di <input type="datetime-local"> da una data ISO, nell'ora locale. */
 export function toLocalInput(iso: string | null | undefined): string {

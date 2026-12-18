@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------
@@ -709,7 +710,7 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 		if errors.Is(err, pgx.ErrNoRows) {
 			id = db.NewID()
 			if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, kind, name, created_by) values (app_tenant(), $1, $2, 'root', $3, $4)`,
-				id, next.ID, "Plafond "+next.Name, nullable(a.MemberID)); err != nil {
+				id, next.ID, "Plafond "+next.Name, sqlval.Nullable(a.MemberID)); err != nil {
 				return "", err
 			}
 		} else if err != nil {
@@ -734,7 +735,7 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 		// La nota si copia dal database: quella letta nel nodo è vuota se l'elemento è riservato per chi chiude.
 		if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce((select o.note from budget_allocations o where o.id::text = $11), ''), $12)`,
-			id, next.ID, parent, src.Kind, src.OrgUnitID, src.ElementID, src.Nature, src.FundingSourceID, src.CostCategoryID, src.EndPolicy, src.ID, nullable(a.MemberID)); err != nil {
+			id, next.ID, parent, src.Kind, src.OrgUnitID, src.ElementID, src.Nature, src.FundingSourceID, src.CostCategoryID, src.EndPolicy, src.ID, sqlval.Nullable(a.MemberID)); err != nil {
 			return "", err
 		}
 	} else if err != nil {
@@ -808,7 +809,7 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 	closureID := db.NewID()
 	summary, _ := json.Marshal(map[string]any{"return_cents": pv.ReturnCents, "carry_cents": pv.CarryCents, "lapse_cents": pv.LapseCents, "lines": pv.Lines})
 	if _, err := tx.Exec(ctx, `insert into budget_closures (tenant_id, id, period_id, next_period_id, summary, created_by) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		closureID, periodID, pv.NextPeriodID, summary, nullable(a.MemberID)); err != nil {
+		closureID, periodID, pv.NextPeriodID, summary, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	batch := db.NewID()
@@ -842,7 +843,7 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 	if err := s.verify(ctx, tx, touched...); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update budget_periods set status = 'closed', closed_at = now(), closed_by = $2 where id = $1", periodID, nullable(a.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update budget_periods set status = 'closed', closed_at = now(), closed_by = $2 where id = $1", periodID, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := s.syncEnvelope(ctx, tx, p.FiscalYearID); err != nil {
@@ -966,7 +967,7 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 	if err := s.verify(ctx, tx, touched...); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update budget_closures set status = 'undone', undone_by = $2, undone_at = now() where id = $1", cid, nullable(a.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update budget_closures set status = 'undone', undone_by = $2, undone_at = now() where id = $1", cid, sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, "update budget_periods set status = 'open', closed_at = null, closed_by = null where id = $1", periodID); err != nil {
@@ -1058,20 +1059,13 @@ func (s *Service) allocTransfers(ctx context.Context, tx pgx.Tx, periodID string
 		var from, to *string
 		err := r.Scan(&t.ID, &t.PeriodID, &t.FromID, &t.ToID, &from, &to, &t.AmountCents, &t.Reason, &t.Status, &t.ApprovalKind, &t.ApproverID,
 			&t.ApprovalID, &t.ApprovalElement, &t.CreatedBy, &t.CreatedAt, &t.DecidedAt, &t.DecisionNote)
-		t.From, t.To = deref(from), deref(to)
+		t.From, t.To = sqlval.Deref(from), sqlval.Deref(to)
 		return t, err
 	})
 	if out == nil {
 		out = []AllocTransfer{}
 	}
 	return out, err
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 type AllocTransferInput struct {
@@ -1257,7 +1251,7 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 	}
 	if _, err := tx.Exec(ctx, `insert into allocation_transfers (tenant_id, id, period_id, from_allocation_id, to_allocation_id, amount_cents, reason, approval_kind, approver_member_id, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, periodID, from.ID, to.ID, in.AmountCents, in.Reason, kind, nullable(approver), nullable(a.MemberID)); err != nil {
+		id, periodID, from.ID, to.ID, in.AmountCents, in.Reason, kind, sqlval.Nullable(approver), sqlval.Nullable(a.MemberID)); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"from": from.ID, "to": to.ID, "amount_cents": in.AmountCents, "approval_kind": kind}
@@ -1389,7 +1383,7 @@ func (s *Service) applyAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Ac
 					break
 				}
 				if err := s.addMove(ctx, tx, a, periodID, move{alloc: n.ID, counterpart: toID, kind: MoveTransfer, amount: -amount, batch: batch, transfer: id,
-					approval: deref(reqID), reason: "Trasferimento verso " + to.Label}); err != nil {
+					approval: sqlval.Deref(reqID), reason: "Trasferimento verso " + to.Label}); err != nil {
 					return err
 				}
 				touched = append(touched, n.ID)
@@ -1403,7 +1397,7 @@ func (s *Service) applyAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Ac
 					break
 				}
 				if err := s.addMove(ctx, tx, a, periodID, move{alloc: n.ID, counterpart: fromID, kind: MoveTransfer, amount: amount, batch: batch, transfer: id,
-					approval: deref(reqID), reason: "Trasferimento da " + from.Label}); err != nil {
+					approval: sqlval.Deref(reqID), reason: "Trasferimento da " + from.Label}); err != nil {
 					return err
 				}
 				touched = append(touched, n.ID)
@@ -1413,7 +1407,7 @@ func (s *Service) applyAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Ac
 			}
 		}
 		if _, err := tx.Exec(ctx, `update allocation_transfers set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1`,
-			id, newStatus, nullable(a.MemberID), nullable(note)); err != nil {
+			id, newStatus, sqlval.Nullable(a.MemberID), sqlval.Nullable(note)); err != nil {
 			return err
 		}
 		return s.aud(ctx, tx, a, "budget.alloc_transfer."+newStatus, "allocation_transfer", id, map[string]any{"outcome": outcome})

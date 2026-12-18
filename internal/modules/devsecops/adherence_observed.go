@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Cosa fanno oggi le pipeline, anche senza una politica (/devsecops/adherence): per ogni servizio
@@ -255,7 +256,7 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	var detail *string
 	if _, err := pgx.ForEachRow(rows, []any{&id, &a.At, &a.Version, &detail}, func() error {
 		x := a
-		x.Detail = deref(detail)
+		x.Detail = sqlval.Deref(detail)
 		svc(id).Vuln = &x
 		return nil
 	}); err != nil {

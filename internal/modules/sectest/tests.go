@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Ref è un elemento citato.
@@ -328,7 +329,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if _, err := tx.Exec(ctx, `insert into ext_security_test (tenant_id, element_id, kind, project_element_id, application_ids, versions, scope, cost_band, provider,
 			external_ref, window_from, window_to, created_by)
 		values (app_tenant(), $1, $2, $3, $4::uuid[], $5, $6, $7, $8, $9, $10, $11, $12)`,
-		el.ID, in.Kind, nullable(projectID), apps, vraw, in.Scope, in.CostBand, in.Provider, nullable(in.ExternalRef), from, to, nullable(actor.MemberID)); err != nil {
+		el.ID, in.Kind, sqlval.Nullable(projectID), apps, vraw, in.Scope, in.CostBand, in.Provider, sqlval.Nullable(in.ExternalRef), from, to, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, duplicateRef(err)
 	}
 	if to != nil {
@@ -512,7 +513,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	if _, err := tx.Exec(ctx, `update ext_security_test set kind = $2, scope = $3, cost_band = $4, provider = $5, external_ref = $6, versions = $7,
 			application_ids = $8::uuid[], project_element_id = $9, window_from = $10, window_to = $11, outcome = $12, concluded_at = $13, report_url = $14
-		where element_id = $1`, el.ID, cur.kind, cur.scope, cur.cost, cur.provider, nullable(ext), cur.versions, cur.apps, cur.project, cur.from, cur.to,
+		where element_id = $1`, el.ID, cur.kind, cur.scope, cur.cost, cur.provider, sqlval.Nullable(ext), cur.versions, cur.apps, cur.project, cur.from, cur.to,
 		cur.outcome, cur.concluded, cur.report); err != nil {
 		return nil, duplicateRef(err)
 	}

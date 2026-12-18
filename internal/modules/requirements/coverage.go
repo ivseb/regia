@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Copertura dei requisiti: le celle della matrice (requisito × impatto) con lo stato
@@ -467,7 +468,7 @@ func (s *Service) MatrixScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	case RequestType, ProjectType:
 		req = el
 	case ImpactType, WorkPackageType:
-		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), deref(el.ParentID)); err != nil {
+		if req, err = s.eng.Get(ctx, tx, reader(actor.MemberID), sqlval.Deref(el.ParentID)); err != nil {
 			return nil, nil, err
 		}
 	default:
@@ -790,7 +791,7 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		req, err := s.eng.Get(ctx, tx, sys, deref(imp.ParentID))
+		req, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(imp.ParentID))
 		if err != nil {
 			return nil, err
 		}
@@ -810,7 +811,7 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		proj, err := s.eng.Get(ctx, tx, sys, deref(wp.ParentID))
+		proj, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(wp.ParentID))
 		if err != nil {
 			return nil, err
 		}

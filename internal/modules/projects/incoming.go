@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/work"
+	"regia/internal/platform/sqlval"
 )
 
 // «In arrivo dai progetti»: il team vede il lavoro che i progetti
@@ -125,7 +126,7 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		it.Start, it.End = dateStr(start), dateStr(end)
 		if wpID != nil && wpKey != nil {
-			it.WorkPackage = &Ref{ID: *wpID, Key: *wpKey, Title: deref(wpTitle)}
+			it.WorkPackage = &Ref{ID: *wpID, Key: *wpKey, Title: sqlval.Deref(wpTitle)}
 		}
 		it.Proposed = it.Kind == TypeWorkPackage && it.StateCategory == "todo"
 		it.Epics = []Ref{}
@@ -156,7 +157,7 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				it.WorkPackage.Title = ""
 			}
 		}
-		if it.Kind == TypeWorkPackage && deref(it.Mode) == ModeAgile {
+		if it.Kind == TypeWorkPackage && sqlval.Deref(it.Mode) == ModeAgile {
 			ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
 			if err != nil {
 				return nil, err

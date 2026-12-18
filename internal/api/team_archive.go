@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 )
@@ -19,10 +20,7 @@ import (
 //	POST /api/v1/teams/{id}/archive          {archived: true|false}
 
 // ArchivedTeam è un team archiviato.
-type ArchivedTeam struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
+type ArchivedTeam = architecture.ArchivedTeam
 
 func (s *Server) teamArchiveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/teams/archived", inTenant(s.archivedTeams))
@@ -36,11 +34,7 @@ func (s *Server) archivedTeams(w http.ResponseWriter, r *http.Request, p *auth.P
 		if !canEditTeams(actorOf(r, p)) {
 			return nil, engine.ErrForbidden
 		}
-		rows, err := tx.Query(r.Context(), `select id::text, name from teams where archived order by lower(name)`)
-		if err != nil {
-			return nil, err
-		}
-		items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ArchivedTeam])
+		items, err := architecture.ArchivedTeams(r.Context(), tx)
 		if items == nil {
 			items = []ArchivedTeam{}
 		}
@@ -63,9 +57,8 @@ func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if !engine.IsUUID(id) {
 			return nil, engine.ErrNotFound
 		}
-		var name string
-		var archived bool
-		if err := tx.QueryRow(ctx, `select name, archived from teams where id = $1 for update`, id).Scan(&name, &archived); err != nil {
+		name, archived, err := architecture.LockTeam(ctx, tx, id)
+		if err != nil {
 			if err == pgx.ErrNoRows {
 				return nil, engine.ErrNotFound
 			}
@@ -75,9 +68,8 @@ func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			return nil, nil
 		}
 		if in.Archived {
-			var apps int
-			if err := tx.QueryRow(ctx, `select count(*) from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-				where a.owner_team_id = $1 and e.deleted_at is null`, id).Scan(&apps); err != nil {
+			apps, err := architecture.ApplicationsOwnedByTeam(ctx, tx, id)
+			if err != nil {
 				return nil, err
 			}
 			if apps > 0 {
@@ -85,7 +77,7 @@ func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, p *auth.Pri
 					"il team possiede %d applicazioni: passale prima a un altro team", apps)
 			}
 		}
-		if _, err := tx.Exec(ctx, `update teams set archived = $2 where id = $1`, id, in.Archived); err != nil {
+		if err := architecture.SetTeamArchived(ctx, tx, id, in.Archived); err != nil {
 			return nil, err
 		}
 		action := "team.archive"

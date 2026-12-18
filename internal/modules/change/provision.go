@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 //go:embed starter/*.json
@@ -91,7 +92,7 @@ func (s *Service) prepare(ctx context.Context, tx pgx.Tx, adminMemberID string) 
 	if errors.Is(err, pgx.ErrNoRows) {
 		spaceID = db.NewID()
 		err = exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, 'Change', 'service', $3)`,
-			spaceID, SpaceKey, nullable(adminMemberID))
+			spaceID, SpaceKey, sqlval.Nullable(adminMemberID))
 	}
 	if err != nil {
 		return err
@@ -240,11 +241,4 @@ func savepoint(ctx context.Context, tx pgx.Tx, fn func(pgx.Tx) error) error {
 // prossimo.
 func logFailure(what string, err error) {
 	slog.Default().Warn("change: "+what, "err", err)
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

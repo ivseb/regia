@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Activity è una voce della storia di un elemento.
@@ -30,7 +31,7 @@ type Activity struct {
 func addActivity(ctx context.Context, tx pgx.Tx, elementID, actorID, kind, field string, added, removed any) error {
 	_, err := tx.Exec(ctx, `insert into activities (tenant_id, element_id, actor_id, kind, field_key, added, removed)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6)`,
-		elementID, nullable(actorID), kind, nullable(field), jsonOrNil(added), jsonOrNil(removed))
+		elementID, sqlval.Nullable(actorID), kind, sqlval.Nullable(field), jsonOrNil(added), jsonOrNil(removed))
 	return err
 }
 

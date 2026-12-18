@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Rettifiche: un SAL o un deliverable accettati per errore non si
@@ -71,7 +72,7 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `update ext_progress_claim set status = 'rejected', revoked_by = $2, revoked_at = now(), revoke_note = $3
-		where element_id = $1 and status = 'accepted'`, el.ID, nullable(actor.MemberID), note)
+		where element_id = $1 and status = 'accepted'`, el.ID, sqlval.Nullable(actor.MemberID), note)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +98,7 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		v = *p
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_plan_progress (tenant_id, element_id, percent, note, member_id)
-		values (app_tenant(), $1, $2, $3, $4)`, wpID, v, "SAL "+strconv.Itoa(number)+" annullato", nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4)`, wpID, v, "SAL "+strconv.Itoa(number)+" annullato", sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "claim_revoked", map[string]any{"number": number, "note": note}, nil); err != nil {
@@ -127,7 +128,7 @@ func (s *Service) RevokeDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `update ext_deliverable set status = 'rejected', revoked_by = $2, revoked_at = now(), revoke_note = $3
-		where element_id = $1 and status = 'accepted'`, el.ID, nullable(actor.MemberID), note)
+		where element_id = $1 and status = 'accepted'`, el.ID, sqlval.Nullable(actor.MemberID), note)
 	if err != nil {
 		return nil, err
 	}

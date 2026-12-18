@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/reviews"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 )
@@ -118,15 +120,7 @@ type pcApproval struct {
 	CanNudge bool `json:"can_nudge"`
 }
 
-type pcImpact struct {
-	Key           string `json:"key"`
-	Title         string `json:"title"`
-	Application   string `json:"application"`
-	Team          string `json:"team"`
-	State         string `json:"state"`
-	StateCategory string `json:"state_category"`
-	Current       bool   `json:"current,omitempty"`
-}
+type pcImpact = demand.PathImpact
 
 // pcNext è un passaggio possibile dalla fase attuale e ciò che lo sblocca.
 type pcNext struct {
@@ -325,29 +319,8 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 	}
 
 	// Impatti per team.
-	impactSQL := `select e.id::text, e.ref, e.title, coalesce(ap.title, ''), coalesce(t.name, ''), coalesce(o.name, ''), coalesce(o.category, '')
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id`
-	if el.TypeKey == "business_request" {
-		// Nell'ordine di priorità delle aree, se è stato dato (architecture/impacts_order.go).
-		impactSQL += ` where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by impact_priority(x.element_id) nulls last, e.number`
-	} else {
-		impactSQL += ` where x.element_id = $1`
-	}
-	if rows, err := tx.Query(ctx, impactSQL, el.ID); err == nil {
-		if list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (pcImpact, error) {
-			var id string
-			var v pcImpact
-			err := r.Scan(&id, &v.Key, &v.Title, &v.Application, &v.Team, &v.State, &v.StateCategory)
-			v.Current = id == el.ID
-			return v, err
-		}); err == nil {
-			out.Impacts = list
-		}
+	if list, err := demand.PathImpacts(ctx, tx, el.ID, el.TypeKey == "business_request"); err == nil {
+		out.Impacts = list
 	}
 
 	// Lavoro: richiesta → impatti → epic → story (la stessa funzione della scheda «Piano»).
@@ -464,8 +437,8 @@ func (s *Server) loadPcWorkflow(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if el.ProcessVersionID == nil {
 		return nil
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select definition from process_versions where id = $1`, *el.ProcessVersionID).Scan(&raw); err != nil {
+	raw, err := engine.ProcessVersionDefinition(ctx, tx, *el.ProcessVersionID)
+	if err != nil {
 		return nil
 	}
 	w := &engine.Workflow{}
@@ -616,8 +589,7 @@ func (s *Server) nameTriggers(ctx context.Context, tx pgx.Tx, ts []pcTrigger) {
 		if ts[i].Kind != "open_review" || ts[i].Ref == "" {
 			continue
 		}
-		var name string
-		if err := tx.QueryRow(ctx, `select name from review_types where key = $1`, ts[i].Ref).Scan(&name); err == nil {
+		if name, err := reviews.TypeNameByKey(ctx, tx, ts[i].Ref); err == nil {
 			ts[i].RefName = name
 		}
 	}
@@ -671,13 +643,7 @@ func (s *Server) waitsProject(ctx context.Context, tx pgx.Tx, el *engine.Element
 // openProjectOf: il primo progetto nato dalla richiesta che non è né chiuso né annullato (nil se non c'è): è lui
 // che la richiesta aspetta.
 func (s *Server) openProjectOf(ctx context.Context, tx pgx.Tx, requestID string) (*engine.Element, error) {
-	rows, err := tx.Query(ctx, `select pr.project_id::text from project_requests pr
-		join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
-		where pr.request_id = $1 order by pr.created_at`, requestID)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projects.ProjectIDsOfRequest(ctx, tx, requestID)
 	if err != nil {
 		return nil, err
 	}

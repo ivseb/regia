@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/setup"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
@@ -83,11 +84,6 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		off = map[string]bool{}
 	}
-	one := func(sql string) (int, error) {
-		var n int
-		err := tx.QueryRow(ctx, sql).Scan(&n)
-		return n, err
-	}
 	av, err := s.computeAvvio(ctx, tx, tenantID)
 	if err != nil {
 		return nil, err
@@ -95,15 +91,15 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	out := &percorsoState{Tappe: []percorsoTappa{}, Model: av.Model, Closed: av.Closed}
 
 	// 1. Organizzazione e persone.
-	people, err := one(`select count(*) from members where status in ('active','invited') and member_type = 'standard'`)
+	people, err := setup.StandardMembers(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	invited, err := one(`select count(*) from invitations`)
+	invited, err := setup.Invitations(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	units, err := one(`select count(*) from org_units`)
+	units, err := setup.OrgUnits(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -122,16 +118,15 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	out.Tappe = append(out.Tappe, t1)
 
 	// 2. Team.
-	teams, err := one(`select count(*) from teams where not archived`)
+	teams, err := setup.ActiveTeams(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	noMembers, err := one(`select count(*) from teams t where not archived and not exists
-		(select 1 from team_members m where m.team_id = t.id)`)
+	noMembers, err := setup.TeamsWithoutMembers(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	noSpace, err := one(`select count(*) from teams where not archived and delivery_space_id is null`)
+	noSpace, err := setup.TeamsWithoutSpace(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -167,11 +162,11 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 
 	// 3. Tipi di richiesta e processi.
 	published := len(mp.Processes)
-	custom, err := one(`select count(*) from process_versions where status = 'published' and number > 1`)
+	custom, err := setup.PublishedVersionsAfterFirst(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	types, err := one(`select count(*) from element_types`)
+	types, err := setup.ElementTypes(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -187,28 +182,23 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	out.Tappe = append(out.Tappe, t3)
 
 	// 4. Valutazioni e approvazioni.
-	rteams, err := one(`select count(*) from review_teams where not archived`)
+	rteams, err := setup.ActiveReviewTeams(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	rtypes, err := one(`select count(*) from review_types where not archived`)
+	rtypes, err := setup.ActiveReviewTypes(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	policies, err := one(`select count(*) from approval_policies where active and stage not like '@%'`)
+	policies, err := setup.ActivePolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	emptyTeams, err := one(`select count(*) from review_teams t where not archived and not exists
-		(select 1 from group_members g where g.group_id = t.group_id)`)
+	emptyTeams, err := setup.ReviewTeamsWithoutMembers(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select key from review_types where not archived and scope in ('request', 'impact')`)
-	if err != nil {
-		return nil, err
-	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	keys, err := setup.RequestReviewTypeKeys(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -231,18 +221,18 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	out.Tappe = append(out.Tappe, t4)
 
 	// 5. Spazi di lavoro.
-	spaces, err := one(`select count(*) from spaces where not archived`)
+	spaces, err := setup.ActiveSpaces(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	// Due cose diverse, ognuna con la sua pagina: gli spazi di documentazione senza
 	// responsabile si sistemano in «Documenti»; gli spazi di consegna dei team prendono il referente del team,
 	// che si sceglie nella pagina dei team. Gli altri spazi (portafoglio, conformità…) nascono con un responsabile.
-	noLead, err := one(`select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null`)
+	noLead, err := setup.KnowledgeSpacesWithoutLead(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	noReferente, err := one(`select count(*) from teams where not archived and delivery_space_id is not null and lead_id is null`)
+	noReferente, err := setup.DeliveryTeamsWithoutLead(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +255,7 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 		t6.Modules = append(t6.Modules, percorsoModule{Key: m.Key, Name: m.Name, Enabled: e})
 	}
 	t6.Counts["enabled"], t6.Counts["total"] = on, len(t6.Modules)
-	configured, err := one(`select count(*) from tenant_modules`)
+	configured, err := setup.ModuleRows(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/setup"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
@@ -78,25 +79,18 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		off = map[string]bool{}
 	}
-	one := func(sql string) (int, error) {
-		var n int
-		err := tx.QueryRow(ctx, sql).Scan(&n)
-		return n, err
-	}
 	out := &avvioState{Steps: []avvioStep{}}
-	if err := tx.QueryRow(ctx, `select coalesce((select key from setup_applied_models where kind = 'model' order by applied_at desc limit 1), '')`).Scan(&out.Model); err != nil {
+	model, err := setup.LastAppliedModel(ctx, tx)
+	if err != nil {
 		return nil, err
 	}
+	out.Model = model
 	hasModel := out.Model != ""
 	add := func(key string, count int, done, notNeeded bool) {
 		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded})
 	}
 	// Passi con contenuti di partenza: fatti se qualcuno li ha riguardati o cambiati a mano, altrimenti «di partenza».
-	reviewedRows, err := tx.Query(ctx, `select step from setup_reviewed_steps`)
-	if err != nil {
-		return nil, err
-	}
-	reviewed, err := pgx.CollectRows(reviewedRows, pgx.RowTo[string])
+	reviewed, err := setup.ReviewedSteps(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -105,19 +99,19 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: (done && hasContent) || notNeeded, NotNeeded: notNeeded, Starter: hasContent && !done && !notNeeded})
 	}
 
-	n, err := one(`select count(*) from tenant_language`)
+	n, err := setup.LanguageRows(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	add("organization", n, n > 0, false)
 
-	n, err = one(`select count(*) from tenant_modules`)
+	n, err = setup.ModuleRows(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	add("modules", n, n > 0 || hasModel, false)
 
-	n, err = one(`select (select count(*) from members) + (select count(*) from invitations)`)
+	n, err = setup.MembersAndInvitations(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -133,19 +127,18 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		out.Steps[len(out.Steps)-1].Reason = "uncovered_roles"
 	}
 
-	n, err = one(`select count(*) from teams where not archived`)
+	n, err = setup.ActiveTeams(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	add("team", n, n > 0, false)
 
 	// Spazi di lavoro: fatto quando ce n'è almeno uno e ognuno ha un responsabile.
-	n, err = one(`select count(*) from spaces where not archived`)
+	n, err = setup.ActiveSpaces(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	noLead, err := one(`select (select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null)
-		+ (select count(*) from teams where not archived and delivery_space_id is not null and lead_id is null)`)
+	noLead, err := setup.SpacesWithoutLead(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -156,32 +149,30 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		out.Steps[len(out.Steps)-1].Done = false
 	}
 
-	n, err = one(`select count(*) from process_versions v join process_definitions d on d.id = v.process_id
-		join element_types t on t.id = d.type_id where t.key = 'business_request' and v.status = 'published' and v.number > 1`)
+	n, err = setup.AdaptedRequestProcesses(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	addStarter("process", n, n > 0 || hasModel, n > 0 && !hasModel, off["demand"])
 
 	// Valutazioni e approvazioni: i tipi di valutazione e le regole di approvazione.
-	n, err = one(`select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%')`)
+	n, err = setup.ReviewTypesAndPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	addStarter("assessments", n, n > 0 || hasModel, false, off["demand"])
 
-	n, err = one(`select count(*) from governance_bodies where not archived`)
+	n, err = setup.ActiveBodies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	more, err := one(`select count(*) from (select body_id from governance_body_members group by body_id having count(*) > 1) x`)
+	more, err := setup.BodiesWithSeveralMembers(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	addStarter("bodies", n, n > 0, more > 0, off["demand"])
 
-	n, err = one(`select count(distinct f.id) from frameworks f join framework_versions v on v.framework_id = f.id
-		where f.owner_tenant_id = app_tenant() and v.status = 'published'`)
+	n, err = setup.PublishedFrameworks(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -189,13 +180,13 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 
 	// Codice e vulnerabilità: fatto quando c'è un'integrazione attiva con GitHub, Gitea o GitLab
 	// (da lì «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca).
-	n, err = one(`select count(*) from integrations where active and kind in ('github', 'gitea', 'gitlab')`)
+	n, err = setup.CodeIntegrations(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	add("code", n, n > 0, off["devsecops"])
 
-	n, err = one(`select count(*) from elements e join element_types t on t.id = e.type_id where t.key = 'business_request'`)
+	n, err = setup.BusinessRequests(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +198,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 			out.Done++
 		}
 	}
-	err = tx.QueryRow(ctx, `select exists (select 1 from setup_state)`).Scan(&out.Closed)
+	out.Closed, err = setup.IsClosed(ctx, tx)
 	return out, err
 }
 
@@ -221,14 +212,7 @@ func (s *Server) avvioClose(closed bool) func(http.ResponseWriter, *http.Request
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioState, error) {
 			ctx := r.Context()
-			var err error
-			if closed {
-				_, err = tx.Exec(ctx, `insert into setup_state (tenant_id, closed_by) values (app_tenant(), $1)
-					on conflict (tenant_id) do update set closed_by = excluded.closed_by, closed_at = now()`, p.MemberID)
-			} else {
-				_, err = tx.Exec(ctx, `delete from setup_state`)
-			}
-			if err != nil {
+			if err := setup.SetClosed(ctx, tx, closed, p.MemberID); err != nil {
 				return nil, err
 			}
 			return s.computeAvvio(ctx, tx, p.TenantID)
@@ -253,14 +237,7 @@ func (s *Server) avvioReviewed(on bool) func(http.ResponseWriter, *http.Request,
 		}
 		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioState, error) {
 			ctx := r.Context()
-			var err error
-			if on {
-				_, err = tx.Exec(ctx, `insert into setup_reviewed_steps (tenant_id, step, reviewed_by) values (app_tenant(), $1, $2)
-					on conflict (tenant_id, step) do update set reviewed_by = excluded.reviewed_by, reviewed_at = now()`, step, p.MemberID)
-			} else {
-				_, err = tx.Exec(ctx, `delete from setup_reviewed_steps where step = $1`, step)
-			}
-			if err != nil {
+			if err := setup.SetStepReviewed(ctx, tx, step, p.MemberID, on); err != nil {
 				return nil, err
 			}
 			if err := avvioAudit(ctx, tx, r, p, "avvio.step.review", map[string]any{"step": step, "reviewed": on}); err != nil {

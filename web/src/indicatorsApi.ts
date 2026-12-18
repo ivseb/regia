@@ -1,8 +1,6 @@
 // Indicatori configurabili e monitoraggio per eccezione. Server: internal/api/indicators.go.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { AreaSignal, PortfolioProject, Signals } from "./projectsApi";
-
-const q = encodeURIComponent;
 
 export type IndStatus = "ok" | "warn" | "alert" | "nodata";
 export type IndAggregate = "ratio" | "count" | "avg" | "max";

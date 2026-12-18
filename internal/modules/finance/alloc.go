@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Stanziamenti a cascata: periodi, nodi dell'albero, registro dei movimenti
@@ -130,7 +131,7 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, tx pgx.Tx, a engine.
 			transfer_threshold_cents = excluded.transfer_threshold_cents, transfer_body_kind = excluded.transfer_body_kind,
 			free_allocation = excluded.free_allocation, warn_days = excluded.warn_days, approval_mode = excluded.approval_mode,
 			updated_by = excluded.updated_by, updated_at = now()`,
-		st.PeriodGranularity, st.EndPolicy, st.TransferThresholdCents, st.TransferBodyKind, st.FreeAllocation, st.WarnDays, nullable(a.MemberID), st.ApprovalMode); err != nil {
+		st.PeriodGranularity, st.EndPolicy, st.TransferThresholdCents, st.TransferBodyKind, st.FreeAllocation, st.WarnDays, sqlval.Nullable(a.MemberID), st.ApprovalMode); err != nil {
 		return st, err
 	}
 	return st, s.aud(ctx, tx, a, "budget.settings", "finance_settings", "", map[string]any{"period_granularity": st.PeriodGranularity,
@@ -861,8 +862,8 @@ func (s *Service) addMove(ctx context.Context, tx pgx.Tx, a engine.Actor, period
 	_, err := tx.Exec(ctx, `insert into budget_movements (tenant_id, id, period_id, allocation_id, kind, amount_cents, counterpart_id, batch_id,
 		closure_id, transfer_id, approval_request_id, reason, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		db.NewID(), periodID, m.alloc, m.kind, m.amount, nullable(m.counterpart), m.batch, nullable(m.closure), nullable(m.transfer),
-		nullable(m.approval), strings.TrimSpace(m.reason), nullable(a.MemberID))
+		db.NewID(), periodID, m.alloc, m.kind, m.amount, sqlval.Nullable(m.counterpart), m.batch, sqlval.Nullable(m.closure), sqlval.Nullable(m.transfer),
+		sqlval.Nullable(m.approval), strings.TrimSpace(m.reason), sqlval.Nullable(a.MemberID))
 	return err
 }
 
@@ -974,7 +975,7 @@ func (s *Service) EnsureRoot(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 	if errors.Is(err, pgx.ErrNoRows) {
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, kind, name, created_by)
-			values (app_tenant(), $1, $2, 'root', $3, $4)`, id, p.ID, "Plafond "+p.Name, nullable(a.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, 'root', $3, $4)`, id, p.ID, "Plafond "+p.Name, sqlval.Nullable(a.MemberID)); err != nil {
 			return nil, err
 		}
 		if err := s.aud(ctx, tx, a, "budget.root.create", "budget_allocation", id, map[string]any{"period_id": p.ID}); err != nil {
@@ -1115,7 +1116,7 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 	_, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		id, in.PeriodID, parent.ID, kind, unit, el, nullablePtr(in.Nature), nullablePtr(in.FundingSourceID), nullablePtr(in.CostCategoryID),
-		strings.TrimSpace(in.Note), nullable(a.MemberID))
+		strings.TrimSpace(in.Note), sqlval.Nullable(a.MemberID))
 	if err != nil {
 		if isUnique(err) {
 			return "", engine.Duplicate("org_unit_id", "esiste già un nodo per questo destinatario, natura e fonte nel periodo")
@@ -1601,7 +1602,7 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 		where (a.element_id::text = $1 or (a.kind = 'unit' and a.org_unit_id in (select id from chain)))
 		  and ($2 = '' or f.id::text = $2) and (a.id::text = $4 or (not a.archived and p.status <> 'closed'))
-		order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 0), p.start_date`, elementID, q.FiscalYear, q.BudgetID, deref(linked))
+		order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 0), p.start_date`, elementID, q.FiscalYear, q.BudgetID, sqlval.Deref(linked))
 	if err != nil {
 		return nil, err
 	}

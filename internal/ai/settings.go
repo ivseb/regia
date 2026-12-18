@@ -17,6 +17,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Livelli: le funzioni nominano un livello, non un modello.
@@ -210,8 +211,8 @@ func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 		return Settings{}, err
 	}
 	st.Saved = true
-	st.Fast = TierChoice{ProviderID: deref(fastP), Model: deref(fastM), Reasoning: fastR}
-	st.Deep = TierChoice{ProviderID: deref(deepP), Model: deref(deepM), Reasoning: deepR}
+	st.Fast = TierChoice{ProviderID: sqlval.Deref(fastP), Model: sqlval.Deref(fastM), Reasoning: fastR}
+	st.Deep = TierChoice{ProviderID: sqlval.Deref(deepP), Model: sqlval.Deref(deepM), Reasoning: deepR}
 	if len(routes) > 0 {
 		if err := json.Unmarshal(routes, &st.Routes); err != nil {
 			return Settings{}, err
@@ -221,20 +222,6 @@ func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 		st.Routes = map[string]Route{}
 	}
 	return st, nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // SettingsInput è il salvataggio delle impostazioni (sostituisce tutto).
@@ -339,7 +326,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			mcp_enabled = excluded.mcp_enabled, fast_reasoning = excluded.fast_reasoning, deep_reasoning = excluded.deep_reasoning,
 			submit_analysis = excluded.submit_analysis, updated_at = now()`,
 		in.Enabled, in.MaskPersonalData, in.MonthlyBudgetUSD, in.MonthlyTokenBudget, in.RetentionDays,
-		nullable(in.Fast.ProviderID), nullable(in.Fast.Model), nullable(in.Deep.ProviderID), nullable(in.Deep.Model), rj, in.MCPEnabled,
+		sqlval.Nullable(in.Fast.ProviderID), sqlval.Nullable(in.Fast.Model), sqlval.Nullable(in.Deep.ProviderID), sqlval.Nullable(in.Deep.Model), rj, in.MCPEnabled,
 		in.Fast.Reasoning, in.Deep.Reasoning, in.SubmitAnalysis); err != nil {
 		return Settings{}, err
 	}
@@ -575,8 +562,8 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if _, err := tx.Exec(ctx, `insert into ai_providers (tenant_id, id, kind, name, base_url, secret_enc, no_tools_models, price_input_usd, price_output_usd,
 			region, project_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, in.Kind, in.Name, nullable(in.BaseURL), sealed, in.NoToolsModels,
-		in.PriceInput, in.PriceOutput, nullable(in.Region), nullable(in.ProjectID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, in.Kind, in.Name, sqlval.Nullable(in.BaseURL), sealed, in.NoToolsModels,
+		in.PriceInput, in.PriceOutput, sqlval.Nullable(in.Region), sqlval.Nullable(in.ProjectID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "ai.provider.create", EntityType: "ai_provider", EntityID: id,
@@ -609,7 +596,7 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if _, err := tx.Exec(ctx, `update ai_providers set name = $2, base_url = $3, secret_enc = $4, no_tools_models = $5,
 		price_input_usd = $6, price_output_usd = $7, region = $8, project_id = $9,billing_error_at = case when secret_enc is distinct from $4 or base_url is distinct from $3 or project_id is distinct from $9 then null else billing_error_at end, updated_at = now() where id = $1`,
-		id, in.Name, nullable(in.BaseURL), sealed, in.NoToolsModels, in.PriceInput, in.PriceOutput, nullable(in.Region), nullable(in.ProjectID)); err != nil {
+		id, in.Name, sqlval.Nullable(in.BaseURL), sealed, in.NoToolsModels, in.PriceInput, in.PriceOutput, sqlval.Nullable(in.Region), sqlval.Nullable(in.ProjectID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "ai.provider.update", EntityType: "ai_provider", EntityID: id,

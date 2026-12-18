@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Attachment è un allegato da mostrare.
@@ -120,7 +121,7 @@ func (s *Service) SaveAttachment(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if _, err := tx.Exec(ctx, `insert into attachments (tenant_id, id, element_id, comment_id, author_id, name, mime_type,
 		size_bytes, sha256, storage_key, width, height)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, el.ID, nullable(commentID), actor.MemberID, name, b.Mime, b.Size, sum, "sha256/"+b.SHA256, b.Width, b.Height); err != nil {
+		id, el.ID, sqlval.Nullable(commentID), actor.MemberID, name, b.Mime, b.Size, sum, "sha256/"+b.SHA256, b.Width, b.Height); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "attachment", "added",
@@ -180,11 +181,4 @@ func (s *Service) RemoveAttachment(ctx context.Context, tx pgx.Tx, actor engine.
 	return audit.Append(ctx, tx, audit.Event{Action: "attachment.remove", EntityType: "attachment", EntityID: a.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
 		Payload: map[string]any{"element_id": a.ElementID, "sha256": a.SHA256}})
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/projects"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 func init() {
@@ -390,7 +391,7 @@ func (s *Service) setStatus(ctx context.Context, tx pgx.Tx, act engine.Actor, id
 			decided_at = case when $2 = 'accepted' then now() when $2 in ('pending', 'delivered') then null else decided_at end,
 			decision_note = case when $4 <> '' then $4 else decision_note end,
 			no_longer_required = case when $2 = 'cancelled' then $5 else no_longer_required end
-		where element_id = $1`, id, status, nullable(act.MemberID), note, noLonger); err != nil {
+		where element_id = $1`, id, status, sqlval.Nullable(act.MemberID), note, noLonger); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `update elements e set state_id = o.id, resolved_at = case when o.category in ('done', 'cancelled') then coalesce(e.resolved_at, now()) else null end

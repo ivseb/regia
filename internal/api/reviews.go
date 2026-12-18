@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/reviews"
+	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -91,12 +92,6 @@ func (s *Server) reviewInbox(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
-type groupView struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Members int    `json:"members"`
-}
-
 func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx, a := r.Context(), actorOf(r, p)
@@ -112,12 +107,7 @@ func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select g.id, g.name, (select count(*) from group_members gm where gm.group_id = g.id)::int
-			from groups g where g.system_kind is null order by g.name`)
-		if err != nil {
-			return nil, err
-		}
-		groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[groupView])
+		groups, err := admin.DirectGroupChoices(ctx, tx)
 		if err != nil {
 			return nil, err
 		}

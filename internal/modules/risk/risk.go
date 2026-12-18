@@ -29,6 +29,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -239,7 +240,7 @@ func ownOnly(actor engine.Actor, typeKey string, args *[]any) string {
 	if seesAll(actor, typeKey) {
 		return ""
 	}
-	*args = append(*args, nullable(actor.MemberID))
+	*args = append(*args, sqlval.NullableTrim(actor.MemberID))
 	return " and " + engine.InvolvedSQL("e.id", "$"+strconv.Itoa(len(*args))+"::uuid")
 }
 
@@ -255,20 +256,6 @@ func requireIncident(actor engine.Actor) error {
 		return engine.ErrForbidden
 	}
 	return nil
-}
-
-func nullable(s string) any {
-	if strings.TrimSpace(s) == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload map[string]any) error {
@@ -298,7 +285,7 @@ func (s *Service) resolveTyped(ctx context.Context, tx pgx.Tx, actor engine.Acto
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) (bool, error) {
 	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, nullable(actor.MemberID))
+		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return false, engine.ErrNotFound

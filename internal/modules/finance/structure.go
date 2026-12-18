@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------
@@ -96,7 +97,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		values (app_tenant(), $1, $2, $3, $4, $5, now())
 		on conflict (tenant_id) do update set labor_category_id = excluded.labor_category_id, portfolio_fiscal_year_id = excluded.portfolio_fiscal_year_id,
 			portfolio_basis = excluded.portfolio_basis, alert_thresholds = excluded.alert_thresholds, updated_by = excluded.updated_by, updated_at = now()`,
-		st.LaborCategoryID, st.PortfolioFiscalYearID, st.PortfolioBasis, st.AlertThresholds, nullable(actor.MemberID)); err != nil {
+		st.LaborCategoryID, st.PortfolioFiscalYearID, st.PortfolioBasis, st.AlertThresholds, sqlval.Nullable(actor.MemberID)); err != nil {
 		return st, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "finance.settings", EntityType: "finance_settings", ActorAccountID: actor.AccountID,
@@ -167,7 +168,7 @@ func (s *Service) syncPortfolio(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if _, err := tx.Exec(ctx, `insert into portfolio_settings (tenant_id, budget_cents, updated_by, updated_at) values (app_tenant(), $1, $2, now())
 		on conflict (tenant_id) do update set budget_cents = excluded.budget_cents, updated_by = excluded.updated_by, updated_at = now()`,
-		budget, nullable(actor.MemberID)); err != nil {
+		budget, sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "finance.portfolio_sync", EntityType: "fiscal_year", EntityID: fyID,

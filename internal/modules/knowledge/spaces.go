@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Spazi di documentazione (spaces.kind = knowledge). Accesso:
@@ -78,7 +79,7 @@ func rightsOf(actor engine.Actor, restricted bool, perms []string, lead *string)
 	return Rights{Read: read, Write: write, Manage: manage}
 }
 
-func memberArg(actor engine.Actor) any { return nullable(actor.MemberID) }
+func memberArg(actor engine.Actor) any { return sqlval.Nullable(actor.MemberID) }
 
 // Spaces elenca gli spazi di documentazione che l'attore può leggere o amministrare.
 func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Space, error) {
@@ -193,7 +194,7 @@ func (s *Service) CreateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	id := db.NewID()
 	_, err := tx.Exec(ctx, `insert into spaces (tenant_id, id, key, name, kind, description, lead_id, settings)
 		values (app_tenant(), $1, $2, $3, 'knowledge', $4, $5, jsonb_build_object('access', $6::text))`,
-		id, key, strings.TrimSpace(*in.Name), desc, nullable(actor.MemberID), access)
+		id, key, strings.TrimSpace(*in.Name), desc, sqlval.Nullable(actor.MemberID), access)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return nil, engine.Duplicate("key", "la chiave %s è già usata da un altro spazio", key)
@@ -252,7 +253,7 @@ func (s *Service) UpdateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		settings = case when $4::text is null then settings else jsonb_set(settings, '{access}', to_jsonb($4::text)) end,
 		lead_id = case when $5::boolean then nullif($6, '')::uuid else lead_id end,
 		archived = coalesce($7, archived)
-		where id = $1`, sp.ID, name, in.Description, in.Access, in.LeadID != nil, deref(in.LeadID), in.Archived); err != nil {
+		where id = $1`, sp.ID, name, in.Description, in.Access, in.LeadID != nil, sqlval.Deref(in.LeadID), in.Archived); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{}
@@ -359,7 +360,7 @@ func (s *Service) Grant(ctx context.Context, tx pgx.Tx, actor engine.Actor, key 
 	if !exists {
 		id := db.NewID()
 		if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id, group_id, space_id)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, id, roleID, nullable(in.MemberID), nullable(in.GroupID), sp.ID); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5)`, id, roleID, sqlval.Nullable(in.MemberID), sqlval.Nullable(in.GroupID), sp.ID); err != nil {
 			return nil, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "kb.space.grant", EntityType: "space", EntityID: sp.ID,
@@ -393,11 +394,4 @@ func (s *Service) Revoke(ctx context.Context, tx pgx.Tx, actor engine.Actor, key
 		return nil, err
 	}
 	return s.Access(ctx, tx, actor, key)
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }

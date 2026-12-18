@@ -10,8 +10,10 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegare un lavoro che c'è e togliere un collegamento. Stesso permesso di CreateWork.
@@ -71,7 +73,7 @@ func (s *Service) LinkWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into problem_links (tenant_id, id, source_kind, source_ref, source_label, application_id, action, target_element_id, target_ref, target_label, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, 'work_item', $6, $7, $8, $9)`,
-		id, in.Kind, strings.TrimSpace(in.Ref), clip(sub.label, 300), nullable(sub.app), task.ID, task.Key, clip(task.Title, 500), nullable(actor.MemberID)); err != nil {
+		id, in.Kind, strings.TrimSpace(in.Ref), clip.TrimmedRunes(sub.label, 300), sqlval.NullableTrim(sub.app), task.ID, task.Key, clip.TrimmedRunes(task.Title, 500), sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "problem.work_link", EntityType: "element", EntityID: task.ID,

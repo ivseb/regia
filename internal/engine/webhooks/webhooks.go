@@ -19,6 +19,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/sqlval"
 )
 
 // Version è la versione del formato del payload (campo "version"). Cambia solo con
@@ -243,7 +244,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, string
 		}
 		if _, err := tx.Exec(ctx, `insert into webhooks (tenant_id, id, name, url, secret_enc, secret_hint, events, filter, active, created_by)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			id, in.Name, in.URL, sealed, secret[:10], in.Events, in.Filter, active, nullable(a.MemberID)); err != nil {
+			id, in.Name, in.URL, sealed, secret[:10], in.Events, in.Filter, active, sqlval.Nullable(a.MemberID)); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "webhook.create", id, map[string]any{"events": in.Events, "active": active, "filter": in.Filter != ""})
@@ -433,11 +434,4 @@ func validID(s string) bool {
 		}
 	}
 	return true
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Correzioni: elenco, dettaglio come linea del tempo, firme sul giallo e sul rosso, ritiro,
@@ -492,7 +493,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if eventNote != "" {
 		if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 			select app_tenant(), f.id, $2, $3::uuid, 'fix_decision', f.stage, f.stage, $4 from findings f
-			where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, d.ID, now, nullable(actor.MemberID), eventNote); err != nil {
+			where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, d.ID, now, sqlval.NullableTrim(actor.MemberID), eventNote); err != nil {
 			return nil, err
 		}
 	}
@@ -523,12 +524,12 @@ func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	now := s.now()
 	if _, err := tx.Exec(ctx, `update fix_attempts set status = 'withdrawn', withdrawn_at = $2, withdrawn_by = $3, withdraw_note = $4 where id = $1`,
-		d.ID, now, nullable(actor.MemberID), note); err != nil {
+		d.ID, now, sqlval.NullableTrim(actor.MemberID), note); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		select app_tenant(), f.id, $2, $3::uuid, 'fix_withdrawn', f.stage, f.stage, $4 from findings f
-		where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, d.ID, now, nullable(actor.MemberID), d.Code+": correzione ritirata ("+note+")"); err != nil {
+		where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, d.ID, now, sqlval.NullableTrim(actor.MemberID), d.Code+": correzione ritirata ("+note+")"); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.fix_withdraw", "fix_attempt", d.ID, map[string]any{"number": d.Number, "note": note, "status": d.Status}); err != nil {

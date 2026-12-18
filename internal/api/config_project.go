@@ -4,16 +4,17 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/docplan"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/report"
+	"regia/internal/modules/setup"
 	"regia/internal/platform/auth"
 )
 
@@ -179,11 +180,7 @@ func (s *Server) configProgetto(w http.ResponseWriter, r *http.Request, p *auth.
 
 // appliedModels: le chiavi dei modelli d'avvio applicati, in ordine di applicazione.
 func appliedModels(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `select key from setup_applied_models where kind = 'model' order by applied_at`)
-	if err != nil {
-		return nil, err
-	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	keys, err := setup.AppliedModelKeysByDate(ctx, tx)
 	if keys == nil {
 		keys = []string{}
 	}
@@ -248,21 +245,8 @@ func (s *Server) progettoBodies(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 
 // bodyOrigins: nome dell'organo → modello d'avvio che lo ha portato (dal registro delle applicazioni).
 func bodyOrigins(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `select key, model from setup_applied_models where kind = 'body'`)
+	byKey, err := setup.BodyModels(ctx, tx)
 	if err != nil {
-		return nil, err
-	}
-	byKey := map[string]string{}
-	for rows.Next() {
-		var k, m string
-		if err := rows.Scan(&k, &m); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		byKey[k] = m
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
@@ -340,22 +324,13 @@ func (s *Server) configContenuti(w http.ResponseWriter, r *http.Request, p *auth
 				}
 			}
 		}
-		rows, err := tx.Query(ctx, `select key, name from field_defs where not is_system order by lower(name)`)
+		fields, err := engine.CustomFieldNames(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
 		canFields := admin || a.Has("fields.admin")
-		for rows.Next() {
-			var k, n string
-			if err := rows.Scan(&k, &n); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			items = append(items, contenuto{Kind: "field", ID: k, Name: n, CanEdit: canFields, Owners: []string{}})
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
+		for _, f := range fields {
+			items = append(items, contenuto{Kind: "field", ID: f.Key, Name: f.Name, CanEdit: canFields, Owners: []string{}})
 		}
 		if s.gov != nil {
 			bodies, err := s.gov.Bodies(ctx, tx, a, false)
@@ -388,21 +363,12 @@ func (s *Server) configContenuti(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		// Gate di rilascio per ambiente: la pagina è di chi amministra DevSecOps.
 		if admin || a.Has("devsecops.admin") {
-			rows, err := tx.Query(ctx, `select id::text, environment from gate_policies order by environment`)
+			gates, err := devsecops.GateEnvironments(ctx, tx)
 			if err != nil {
 				return nil, err
 			}
-			for rows.Next() {
-				var id, env string
-				if err := rows.Scan(&id, &env); err != nil {
-					rows.Close()
-					return nil, err
-				}
-				items = append(items, contenuto{Kind: "gate", ID: id, Name: env, CanEdit: true, Owners: []string{}})
-			}
-			rows.Close()
-			if err := rows.Err(); err != nil {
-				return nil, err
+			for _, g := range gates {
+				items = append(items, contenuto{Kind: "gate", ID: g.ID, Name: g.Environment, CanEdit: true, Owners: []string{}})
 			}
 		}
 		return map[string]any{"items": items}, nil
@@ -411,22 +377,5 @@ func (s *Server) configContenuti(w http.ResponseWriter, r *http.Request, p *auth
 
 // ownersOf: i responsabili di un oggetto o di tutta l'area (config_owners), per nome.
 func ownersOf(ctx context.Context, tx pgx.Tx, area, kind, key string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(g.name, m.display_name)
-		from config_owners o
-		left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
-		left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
-		where o.area = $1 and ((o.kind = '' and o.key = '') or (o.kind = $2 and o.key = $3))
-		order by o.kind = '', lower(coalesce(g.name, m.display_name))`, area, kind, key)
-	if err != nil {
-		return nil, err
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	names = slices.DeleteFunc(names, func(n string) bool { return strings.TrimSpace(n) == "" })
-	if names == nil {
-		names = []string{}
-	}
-	return names, nil
+	return engine.ConfigOwnerLabels(ctx, tx, area, kind, key)
 }

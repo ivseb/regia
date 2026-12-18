@@ -12,6 +12,7 @@ import (
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/reviews"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -95,12 +96,12 @@ func sameValue(a, b any) bool { return jsonText(a) == jsonText(b) }
 // questionLine descrive una domanda al modello.
 func questionLine(q reviews.AIQuestion) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "- %s · %s · %s", q.Key, q.Type, clipRunes(q.Label, 400))
+	fmt.Fprintf(&b, "- %s · %s · %s", q.Key, q.Type, clip.Runes(q.Label, 400))
 	if q.Required {
 		b.WriteString(" [obbligatoria]")
 	}
 	if q.Help != "" {
-		fmt.Fprintf(&b, " · aiuto: %s", clipRunes(q.Help, 300))
+		fmt.Fprintf(&b, " · aiuto: %s", clip.Runes(q.Help, 300))
 	}
 	if len(q.Options) > 0 {
 		opts := make([]string, 0, len(q.Options))
@@ -176,7 +177,7 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		for _, p := range qc.Past {
 			kind, where := "answer", "stessa applicazione "+p.AppKey
 			if p.Similar != "" {
-				kind, where = "similar", fmt.Sprintf("applicazione simile %s «%s» (%s)", p.AppKey, clipRunes(p.AppTitle, 120), p.Similar)
+				kind, where = "similar", fmt.Sprintf("applicazione simile %s «%s» (%s)", p.AppKey, clip.Runes(p.AppTitle, 120), p.Similar)
 			}
 			out := ""
 			if p.Outcome != "" {
@@ -185,7 +186,7 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 			add(&qSource{src: reviews.AISource{Kind: kind, Key: p.ReviewKey, Title: p.ReviewTitle, Question: p.SourceQuestion, Detail: p.AppKey},
 				question: p.Question, value: p.Value,
 				text: fmt.Sprintf("risposta confermata · %s · valutazione %s «%s» conclusa il %s%s · per la domanda %s · valore: %s",
-					where, p.ReviewKey, clipRunes(p.ReviewTitle, 160), p.DecidedAt.Format(time.DateOnly), out, p.Question, clipRunes(jsonText(p.Value), 1500))})
+					where, p.ReviewKey, clip.Runes(p.ReviewTitle, 160), p.DecidedAt.Format(time.DateOnly), out, p.Question, clip.Runes(jsonText(p.Value), 1500))})
 		}
 		// Fatti del grafo.
 		for _, f := range qc.Facts {
@@ -193,9 +194,9 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 			for _, v := range f.Values {
 				vals = append(vals, fmt.Sprint(v))
 			}
-			v := clipRunes(strings.Join(vals, ", "), 400)
+			v := clip.Runes(strings.Join(vals, ", "), 400)
 			add(&qSource{src: reviews.AISource{Kind: "fact", Key: f.RefKey, Title: f.RefTitle, Detail: f.Name + ": " + v}, factKey: f.Key,
-				text: fmt.Sprintf("fatto del grafo · %s «%s» · %s (%s): %s", f.RefKey, clipRunes(f.RefTitle, 120), f.Name, f.Key, v)})
+				text: fmt.Sprintf("fatto del grafo · %s «%s» · %s (%s): %s", f.RefKey, clip.Runes(f.RefTitle, 120), f.Name, f.Key, v)})
 		}
 		// Pagine Knowledge collegate all'applicazione e alla richiesta.
 		if s.o.GRC.KB != nil {
@@ -216,11 +217,11 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 					seen[d.Key] = true
 					body := ""
 					if el, err := s.o.Tools.Engine.Get(ctx, tx, actor, d.Key); err == nil {
-						body = clipRunes(strings.TrimSpace(el.BodyText), qPageRunes)
+						body = clip.Runes(strings.TrimSpace(el.BodyText), qPageRunes)
 						qc.ElementIDs = append(qc.ElementIDs, el.ID)
 					}
 					add(&qSource{src: reviews.AISource{Kind: "page", Key: d.Key, Title: d.Title},
-						text: fmt.Sprintf("pagina Knowledge %s «%s»:\n  %s", d.Key, clipRunes(d.Title, 160), strings.ReplaceAll(body, "\n", "\n  "))})
+						text: fmt.Sprintf("pagina Knowledge %s «%s»:\n  %s", d.Key, clip.Runes(d.Title, 160), strings.ReplaceAll(body, "\n", "\n  "))})
 				}
 			}
 		}
@@ -237,7 +238,7 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 			left -= len(files)
 			for _, f := range files {
 				add(&qSource{src: reviews.AISource{Kind: "attachment", Key: ref, Detail: f.Name},
-					text: fmt.Sprintf("allegato «%s» di %s:\n  %s", clipRunes(f.Name, 120), ref, strings.ReplaceAll(f.Text, "\n", "\n  "))})
+					text: fmt.Sprintf("allegato «%s» di %s:\n  %s", clip.Runes(f.Name, 120), ref, strings.ReplaceAll(f.Text, "\n", "\n  "))})
 			}
 		}
 		return nil
@@ -321,7 +322,7 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 			if v != nil && len(cited) > 0 {
 				if nv, err := q.NormalizeValue(v); err == nil && nv != nil {
 					item.Value = nv
-					item.Reason = clipRunes(strings.TrimSpace(masker.Unmask(r.Reason)), 400)
+					item.Reason = clip.Runes(strings.TrimSpace(masker.Unmask(r.Reason)), 400)
 					item.Confidence = capConfidence(q, nv, normConfidence(r.Confidence), cited)
 					for _, x := range cited {
 						item.Sources = append(item.Sources, x.src)

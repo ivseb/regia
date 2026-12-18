@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // CreateInput è un change nuovo registrato in Regia (POST /api/v1/changes).
@@ -167,7 +168,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		v.Aliases = []string{}
 	}
 	if reqKey != nil {
-		v.Request = &devsecops.Ref{Key: *reqKey, Title: deref(reqTitle), State: deref(reqState)}
+		v.Request = &devsecops.Ref{Key: *reqKey, Title: sqlval.Deref(reqTitle), State: sqlval.Deref(reqState)}
 	}
 	if v.ChangeFile, err = devsecops.LoadChangeFile(ctx, tx, id); err != nil {
 		return nil, err
@@ -183,7 +184,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		var x ReleaseRef
 		var svc *string
 		err := r.Scan(&svc, &x.Version, &x.Environment, &x.Production, &x.Status, &x.At)
-		x.Service = deref(svc)
+		x.Service = sqlval.Deref(svc)
 		return x, err
 	}); err != nil {
 		return nil, err

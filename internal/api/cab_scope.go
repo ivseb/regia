@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/governance"
 )
 
@@ -45,16 +46,12 @@ func cabPath(r *http.Request) bool {
 func cabSubject(kind string) bool { return kind == "change" || kind == "change_model" }
 
 func requireCAB(ctx context.Context, tx pgx.Tx, id string, body bool) error {
-	var ok bool
-	q := `select exists(select 1 from meetings m join governance_bodies b on b.tenant_id=m.tenant_id and b.id=m.body_id
- where m.id::text=$1 and b.kind=any($2) and not exists(
- select 1 from meeting_items i join elements e on e.tenant_id=i.tenant_id and e.id=i.element_id
- join element_types t on t.tenant_id=e.tenant_id and t.id=e.type_id
- where i.meeting_id=m.id and t.key not in ('change','change_model')))`
+	check := devsecops.IsCABMeeting
 	if body {
-		q = `select exists(select 1 from governance_bodies where id::text=$1 and kind=any($2))`
+		check = devsecops.IsCABBody
 	}
-	if err := tx.QueryRow(ctx, q, id, cabKinds).Scan(&ok); err != nil {
+	ok, err := check(ctx, tx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {

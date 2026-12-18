@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Override del gate: una decisione fail si supera solo con una motivazione e l'approvazione
@@ -206,7 +207,7 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into gate_overrides (tenant_id, id, decision_id, application_element_id, request_element_id, environment, version, reason, hours, requested_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, decisionID, appID, reqID, env, nullable(version), reason, hours, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, decisionID, appID, reqID, env, sqlval.NullableTrim(version), reason, hours, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	rq, err := s.ap.OpenSubjectWith(ctx, tx, actor, app, gateOverrideSubject, gateOverrideStage, "Override del gate", approval.Facts{})

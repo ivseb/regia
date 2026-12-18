@@ -12,7 +12,9 @@ import (
 
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Casi di test dalla story (funzione «test_cases», livello approfondito, senza strumenti): Regia
@@ -139,11 +141,11 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		ids = append(ids, story.ID)
 		criteria, _ := story.Fields[FieldAcceptanceCriteria].(string)
 		fmt.Fprintf(&sb, "story: %s «%s» · fase: %s\n", story.Key, story.Title, story.State)
-		fmt.Fprintf(&sb, "descrizione:\n  %s\n", indent(clipRunes(strings.TrimSpace(story.BodyText), tcBodyRunes)))
+		fmt.Fprintf(&sb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(story.BodyText), tcBodyRunes)))
 		if strings.TrimSpace(criteria) == "" {
 			sb.WriteString("criteri di accettazione: nessuno\n")
 		} else {
-			fmt.Fprintf(&sb, "criteri di accettazione:\n  %s\n", indent(clipRunes(strings.TrimSpace(criteria), tcBodyRunes)))
+			fmt.Fprintf(&sb, "criteri di accettazione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(criteria), tcBodyRunes)))
 		}
 		var linked string
 		var more []string
@@ -169,7 +171,7 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 				eb.WriteString("  …\n")
 				break
 			}
-			fmt.Fprintf(&eb, "  %d. %s → %s\n", i+1, clipRunes(st.Action, 200), clipRunes(st.Expected, 200))
+			fmt.Fprintf(&eb, "  %d. %s → %s\n", i+1, clip.Runes(st.Action, 200), clip.Runes(st.Expected, 200))
 		}
 	}
 	user := tools.Data("story", masker.Mask(sb.String())) + "\n\n" + tools.Data("collegati", masker.Mask(lb.String())) + "\n\n" +
@@ -268,7 +270,7 @@ func (s *Service) storyLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			if el.TypeKey == "bug" {
 				what = "bug"
 			}
-			fmt.Fprintf(&lb, "- %s %s «%s» · fase: %s\n  %s\n", what, el.Key, el.Title, el.State, indent(clipRunes(strings.TrimSpace(el.BodyText), tcLinkedRunes)))
+			fmt.Fprintf(&lb, "- %s %s «%s» · fase: %s\n  %s\n", what, el.Key, el.Title, el.State, indent(clip.Runes(strings.TrimSpace(el.BodyText), tcLinkedRunes)))
 			linked++
 			ids = append(ids, el.ID)
 		}
@@ -300,14 +302,14 @@ func checkTestCases(raw []tcRaw, existing []string, m *Masker, max int) ([]TestC
 		seen[normTitle(t)] = true
 	}
 	for n, c := range raw {
-		p := TestCaseProposal{Title: clipRunes(strings.TrimSpace(m.Unmask(c.Title)), 500),
-			Preconditions: clipRunes(strings.TrimSpace(m.Unmask(c.Preconditions)), 4000),
-			Reason:        clipRunes(strings.TrimSpace(m.Unmask(c.Reason)), 1000),
+		p := TestCaseProposal{Title: clip.Runes(strings.TrimSpace(m.Unmask(c.Title)), 500),
+			Preconditions: clip.Runes(strings.TrimSpace(m.Unmask(c.Preconditions)), 4000),
+			Reason:        clip.Runes(strings.TrimSpace(m.Unmask(c.Reason)), 1000),
 			Confidence:    normTestConfidence(c.Confidence), Steps: []TestStep{}}
 		for _, st := range c.Steps {
-			step := TestStep{Action: clipRunes(strings.TrimSpace(m.Unmask(st.Action)), tcStepRunes),
-				Expected: clipRunes(strings.TrimSpace(m.Unmask(st.Expected)), tcStepRunes),
-				Data:     clipRunes(strings.TrimSpace(m.Unmask(st.Data)), tcStepRunes)}
+			step := TestStep{Action: clip.Runes(strings.TrimSpace(m.Unmask(st.Action)), tcStepRunes),
+				Expected: clip.Runes(strings.TrimSpace(m.Unmask(st.Expected)), tcStepRunes),
+				Data:     clip.Runes(strings.TrimSpace(m.Unmask(st.Data)), tcStepRunes)}
 			if step.Action != "" && len(p.Steps) < tcMaxSteps {
 				p.Steps = append(p.Steps, step)
 			}
@@ -403,7 +405,7 @@ func (s *Service) TestCasesDecided(ctx context.Context, tenantID string, actor e
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
 			if _, err := tx.Exec(ctx, `update test_case_ai_proposals set status = $2, case_id = $3, error = $4, decided_at = now()
-				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, nullable(d.CaseID), nullable(clipRunes(d.Error, 1000)), actor.MemberID); err != nil {
+				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, sqlval.Nullable(d.CaseID), sqlval.Nullable(clip.Runes(d.Error, 1000)), actor.MemberID); err != nil {
 				return err
 			}
 		}

@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Il rilascio di un asset (docs/rilasci.md, migrazione 0304): le applicazioni che lo compongono escono insieme,
@@ -164,7 +165,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 			  and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) where c.id = $1`, ar.change).Scan(&rk, &rt); err != nil {
 			return nil, err
 		}
-		out.Request, out.RequestTitle = deref(rk), deref(rt)
+		out.Request, out.RequestTitle = sqlval.Deref(rk), sqlval.Deref(rt)
 		if out.ChangeLocked, err = assetReleaseOut(ctx, tx, ar.id); err != nil {
 			return nil, err
 		}
@@ -200,7 +201,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 	for i := range out.Rows {
 		r := &out.Rows[i]
 		for _, b := range board {
-			if b.ID == r.ServiceID || r.ServiceID == "" && deref(b.AppID) == r.ApplicationID {
+			if b.ID == r.ServiceID || r.ServiceID == "" && sqlval.Deref(b.AppID) == r.ApplicationID {
 				r.Running, r.Proposed, _ = b.proposed(out.Environment)
 			}
 		}
@@ -216,7 +217,7 @@ func (p PlanView) unit() string {
 	if p.serviceID != nil {
 		return *p.serviceID
 	}
-	return deref(p.ApplicationID)
+	return sqlval.Deref(p.ApplicationID)
 }
 
 func loadAssetRelease(ctx context.Context, tx pgx.Tx, id string) (*assetRelease, error) {
@@ -271,7 +272,7 @@ func (s *Service) PlanAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	ar := assetRelease{id: db.NewID(), asset: assetID, change: changeID, number: number, env: env}
 	if _, err := tx.Exec(ctx, `insert into asset_releases (tenant_id, id, asset_id, change_id, environment, created_by) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		ar.id, assetID, changeID, env, nullable(actor.MemberID)); err != nil {
+		ar.id, assetID, changeID, env, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	return s.saveAssetRelease(ctx, tx, actor, ar, in, "devsecops.asset_release.create")
@@ -373,7 +374,7 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	wanted := map[string]string{}
 	for _, it := range in.Items {
 		i := slices.IndexFunc(rows, func(r AssetReleaseRow) bool {
-			app := r.ApplicationID == it.Application || strings.EqualFold(r.Key, it.Application) || it.Application != "" && strings.EqualFold(deref(r.Code), it.Application)
+			app := r.ApplicationID == it.Application || strings.EqualFold(r.Key, it.Application) || it.Application != "" && strings.EqualFold(sqlval.Deref(r.Code), it.Application)
 			return app && (r.ServiceID == it.Service || strings.EqualFold(r.Service, it.Service))
 		})
 		if i < 0 {
@@ -488,7 +489,7 @@ func (s *Service) CancelAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update asset_releases set cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1", id, nullable(actor.MemberID), reason); err != nil {
+	if _, err := tx.Exec(ctx, "update asset_releases set cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1", id, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
 		return err
 	}
 	return auditEvent(ctx, tx, actor, "devsecops.asset_release.cancel", "asset_release", id, map[string]any{"asset": ar.asset, "change": ar.number, "reason": reason, "plans": len(plans)})
@@ -603,7 +604,7 @@ func (p PlanView) covers(b *boardService) bool {
 func (p *relPlans) expected(change string, ps []relPart) (out []RelExpected, planned map[string]string) {
 	planned = map[string]string{}
 	for _, x := range p.open {
-		if deref(x.changeID) != change {
+		if sqlval.Deref(x.changeID) != change {
 			continue
 		}
 		arrived := false

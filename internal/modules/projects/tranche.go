@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Budget a tranche, a mano.
@@ -54,7 +55,7 @@ func TrancheSetting(ctx context.Context, tx pgx.Tx) (on, set bool, err error) {
 func writeTrancheSetting(ctx context.Context, tx pgx.Tx, memberID string, on bool) error {
 	_, err := tx.Exec(ctx, `insert into project_settings (tenant_id, budget_tranches, updated_by) values (app_tenant(), $1, $2)
 		on conflict (tenant_id) do update set budget_tranches = excluded.budget_tranches, updated_by = excluded.updated_by, updated_at = now()`,
-		on, nullable(memberID))
+		on, sqlval.Nullable(memberID))
 	return err
 }
 
@@ -246,7 +247,7 @@ func (s *Service) UnlockTranche(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into project_budget_tranches (tenant_id, project_id, amount_cents, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4) returning id::text`, proj.ID, in.AmountCents, note, nullable(actor.MemberID)).Scan(&id); err != nil {
+		values (app_tenant(), $1, $2, $3, $4) returning id::text`, proj.ID, in.AmountCents, note, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "projects.tranche", EntityType: "project", EntityID: proj.ID,

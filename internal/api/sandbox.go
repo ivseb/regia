@@ -6,13 +6,13 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/sandbox"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -45,73 +45,20 @@ var (
 	dbRW = db.TenantOpts{}
 )
 
-// provaEnv è la coppia principale/prova vista dal tenant attivo, con i permessi verificati su entrambi.
-type provaEnv struct {
-	Role           string // del tenant attivo: principale | prova
-	MainID, SbxID  string
-	MainName       string
-	SbxName        string
-	WithSample     bool
-	Baseline       map[string]string
-	Member         map[string]string       // tenant → membro di chi agisce
-	Actor          map[string]engine.Actor // tenant → attore con i permessi che ha lì
-	SbxAdminMember string
-}
-
-type provaLink struct {
-	Role        string
-	Linked      string
-	WithSample  bool
-	CreatedAt   time.Time
-	RefreshedAt time.Time
-	Baseline    map[string]string
-}
-
-func readLink(ctx context.Context, tx pgx.Tx) (*provaLink, error) {
-	l := &provaLink{}
-	err := tx.QueryRow(ctx, `select role, linked_tenant_id, with_sample, created_at, refreshed_at, baseline from sandbox_links`).
-		Scan(&l.Role, &l.Linked, &l.WithSample, &l.CreatedAt, &l.RefreshedAt, &l.Baseline)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if l.Baseline == nil {
-		l.Baseline = map[string]string{}
-	}
-	return l, err
-}
-
-// permsIn legge i permessi di un membro in un tenant (come auth.loadTenant).
-func permsIn(ctx context.Context, tx pgx.Tx, tenantID, memberID string) ([]string, error) {
-	if err := bindTo(ctx, tx, tenantID); err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `select distinct unnest(r.permissions) from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))`, memberID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
-func isAdmin(perms []string) bool {
-	return slices.Contains(perms, "*") || slices.Contains(perms, rbac.TenantAdmin)
-}
-
 // provaEnv risolve la coppia dal tenant attivo e verifica tenant.admin su entrambi. Lascia la
 // transazione legata al tenant attivo.
-func (s *Server) provaEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip netip.Addr) (*provaEnv, error) {
-	if err := bindTo(ctx, tx, p.TenantID); err != nil {
+func (s *Server) provaEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip netip.Addr) (*sandbox.Env, error) {
+	if err := sandbox.BindTo(ctx, tx, p.TenantID); err != nil {
 		return nil, err
 	}
-	link, err := readLink(ctx, tx)
+	link, err := sandbox.ReadLink(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	if link == nil {
 		return nil, engine.InvalidCode("validation.sandbox.not_linked", "sandbox", "non c'è nessun ambiente di prova collegato")
 	}
-	env := &provaEnv{Role: link.Role, Member: map[string]string{}, Actor: map[string]engine.Actor{}}
+	env := &sandbox.Env{Role: link.Role, Member: map[string]string{}, Actor: map[string]engine.Actor{}}
 	if link.Role == "main" {
 		env.MainID, env.SbxID = p.TenantID, link.Linked
 	} else {
@@ -135,32 +82,32 @@ func (s *Server) provaEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip 
 		if !found {
 			return nil, engine.ErrForbidden
 		}
-		perms, err := permsIn(ctx, tx, id, env.Member[id])
+		perms, err := sandbox.PermsIn(ctx, tx, id, env.Member[id])
 		if err != nil {
 			return nil, err
 		}
-		if !isAdmin(perms) {
+		if !sandbox.IsAdmin(perms) {
 			return nil, engine.ErrForbidden
 		}
 		env.Actor[id] = engine.Actor{AccountID: p.AccountID, MemberID: env.Member[id], Permissions: perms, IP: ip}
 	}
 	env.SbxAdminMember = env.Member[env.SbxID]
 	// La baseline sta nella riga della prova.
-	if err := bindTo(ctx, tx, env.SbxID); err != nil {
+	if err := sandbox.BindTo(ctx, tx, env.SbxID); err != nil {
 		return nil, err
 	}
-	sl, err := readLink(ctx, tx)
+	sl, err := sandbox.ReadLink(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	if sl != nil {
 		env.Baseline, env.WithSample = sl.Baseline, sl.WithSample
 	}
-	return env, bindTo(ctx, tx, p.TenantID)
+	return env, sandbox.BindTo(ctx, tx, p.TenantID)
 }
 
-func (s *Server) provaAudit(ctx context.Context, tx pgx.Tx, env *provaEnv, tenantID, action string, p *auth.Principal, ip netip.Addr, payload map[string]any) error {
-	if err := bindTo(ctx, tx, tenantID); err != nil {
+func (s *Server) provaAudit(ctx context.Context, tx pgx.Tx, env *sandbox.Env, tenantID, action string, p *auth.Principal, ip netip.Addr, payload map[string]any) error {
+	if err := sandbox.BindTo(ctx, tx, tenantID); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "sandbox", EntityID: tenantID, Payload: payload,
@@ -191,7 +138,7 @@ type provaPeer struct {
 func (s *Server) provaState(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*provaState, error) {
 		out := &provaState{Role: "none", CanManage: p.Can(rbac.TenantAdmin)}
-		l, err := readLink(r.Context(), tx)
+		l, err := sandbox.ReadLink(r.Context(), tx)
 		if err != nil || l == nil {
 			return out, err
 		}
@@ -229,7 +176,7 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	// Controlli preliminari, senza scrivere.
 	var lang, currency string
 	err := s.db.InTenant(ctx, p.TenantID, dbRO, func(tx pgx.Tx) error {
-		l, err := readLink(ctx, tx)
+		l, err := sandbox.ReadLink(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -239,14 +186,15 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if l != nil {
 			return engine.InvalidCode("validation.sandbox.exists", "sandbox", "esiste già un ambiente di prova collegato")
 		}
-		_ = tx.QueryRow(ctx, "select locale from tenant_language").Scan(&lang)
+		lang = sandbox.Locale(ctx, tx)
 		return nil
 	})
 	if err != nil {
 		s.engineError(w, r, err)
 		return
 	}
-	if err := s.db.Owner.QueryRow(ctx, "select base_currency from tenants where id = $1", p.TenantID).Scan(&currency); err != nil {
+	currency, err = sandbox.BaseCurrency(ctx, s.db.Owner, p.TenantID)
+	if err != nil {
 		s.internal(w, r, err)
 		return
 	}
@@ -266,22 +214,20 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	ip := clientIP(r)
 	err = s.db.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by)
-			values (app_tenant(), 'main', $1, $2, $3)`, created.TenantID, in.Sample, p.MemberID); err != nil {
+		if err := sandbox.InsertMainLink(ctx, tx, created.TenantID, in.Sample, p.MemberID); err != nil {
 			return err
 		}
-		if err := copyConfig(ctx, tx, p.TenantID, created.TenantID, created.AdminMemberID, in.Sample); err != nil {
+		if err := sandbox.CopyConfig(ctx, tx, p.TenantID, created.TenantID, created.AdminMemberID, in.Sample); err != nil {
 			return err
 		}
-		snap, err := snapshot(ctx, tx) // legato alla prova da copyConfig
+		snap, err := sandbox.Snapshot(ctx, tx) // legato alla prova da copyConfig
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by, baseline)
-			values (app_tenant(), 'sandbox', $1, $2, $3, $4)`, p.TenantID, in.Sample, created.AdminMemberID, baselineOf(snap)); err != nil {
+		if err := sandbox.InsertSandboxLink(ctx, tx, p.TenantID, in.Sample, created.AdminMemberID, baselineOf(snap)); err != nil {
 			return err
 		}
-		env := &provaEnv{Member: map[string]string{p.TenantID: p.MemberID, created.TenantID: created.AdminMemberID}}
+		env := &sandbox.Env{Member: map[string]string{p.TenantID: p.MemberID, created.TenantID: created.AdminMemberID}}
 		pl := map[string]any{"sandbox_tenant_id": created.TenantID, "sample": in.Sample, "objects": len(snap)}
 		if err := s.provaAudit(ctx, tx, env, created.TenantID, "sandbox.create", p, ip, map[string]any{"main_tenant_id": p.TenantID, "sample": in.Sample}); err != nil {
 			return err
@@ -290,14 +236,14 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 	if err != nil {
 		// Si toglie il tenant appena creato: senza collegamento non servirebbe a niente.
-		_, _ = s.db.Owner.Exec(context.WithoutCancel(ctx), "delete from tenants where id = $1", created.TenantID)
+		_ = sandbox.DeleteTenant(context.WithoutCancel(ctx), s.db.Owner, created.TenantID)
 		s.internal(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"tenant_id": created.TenantID, "slug": base + "-prova"})
 }
 
-func baselineOf(snap pSnap) map[string]string {
+func baselineOf(snap sandbox.Snap) map[string]string {
 	out := make(map[string]string, len(snap))
 	for k, o := range snap {
 		out[k] = o.Hash
@@ -314,23 +260,23 @@ func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.P
 		if err != nil {
 			return err
 		}
-		if err := clearConfig(ctx, tx, env.SbxID); err != nil {
+		if err := sandbox.ClearConfig(ctx, tx, env.SbxID); err != nil {
 			return err
 		}
-		if err := copyConfig(ctx, tx, env.MainID, env.SbxID, env.SbxAdminMember, env.WithSample); err != nil {
+		if err := sandbox.CopyConfig(ctx, tx, env.MainID, env.SbxID, env.SbxAdminMember, env.WithSample); err != nil {
 			return err
 		}
-		snap, err := snapshot(ctx, tx)
+		snap, err := sandbox.Snapshot(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update sandbox_links set baseline = $1, refreshed_at = now()", baselineOf(snap)); err != nil {
+		if err := sandbox.RefreshBaseline(ctx, tx, baselineOf(snap)); err != nil {
 			return err
 		}
-		if err := bindTo(ctx, tx, env.MainID); err != nil {
+		if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update sandbox_links set refreshed_at = now()"); err != nil {
+		if err := sandbox.TouchRefreshed(ctx, tx); err != nil {
 			return err
 		}
 		pl := map[string]any{"sandbox_tenant_id": env.SbxID, "objects": len(snap)}
@@ -341,7 +287,7 @@ func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.P
 			return err
 		}
 		out = map[string]any{"objects": len(snap)}
-		return bindTo(ctx, tx, p.TenantID)
+		return sandbox.BindTo(ctx, tx, p.TenantID)
 	})
 	if err != nil {
 		s.engineError(w, r, err)
@@ -355,28 +301,28 @@ func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.P
 // ---------------------------------------------------------------------
 
 type provaDiffOut struct {
-	MainName string      `json:"main_name"`
-	SbxName  string      `json:"sandbox_name"`
-	Items    []provaItem `json:"items"`
+	MainName string         `json:"main_name"`
+	SbxName  string         `json:"sandbox_name"`
+	Items    []sandbox.Item `json:"items"`
 }
 
 // diffNow calcola le differenze correnti (la transazione finisce legata al tenant attivo).
-func (s *Server) diffNow(ctx context.Context, tx pgx.Tx, env *provaEnv) ([]provaItem, pSnap, error) {
-	if err := bindTo(ctx, tx, env.MainID); err != nil {
+func (s *Server) diffNow(ctx context.Context, tx pgx.Tx, env *sandbox.Env) ([]sandbox.Item, sandbox.Snap, error) {
+	if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
 		return nil, nil, err
 	}
-	main, err := snapshot(ctx, tx)
+	main, err := sandbox.Snapshot(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := bindTo(ctx, tx, env.SbxID); err != nil {
+	if err := sandbox.BindTo(ctx, tx, env.SbxID); err != nil {
 		return nil, nil, err
 	}
-	sbx, err := snapshot(ctx, tx)
+	sbx, err := sandbox.Snapshot(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
-	return computeDiff(main, sbx, env.Baseline), sbx, nil
+	return sandbox.ComputeDiff(main, sbx, env.Baseline), sbx, nil
 }
 
 func (s *Server) provaDiff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -390,7 +336,7 @@ func (s *Server) provaDiff(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if err != nil {
 			return nil, err
 		}
-		if err := bindTo(ctx, tx, p.TenantID); err != nil {
+		if err := sandbox.BindTo(ctx, tx, p.TenantID); err != nil {
 			return nil, err
 		}
 		// I nomi dei dati bloccati nella lingua di chi guarda.
@@ -424,7 +370,7 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 	ctx := r.Context()
 	ip := clientIP(r)
-	var promoted []provaItem
+	var promoted []sandbox.Item
 	err := s.db.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
 		env, err := s.provaEnv(ctx, tx, p, ip)
 		if err != nil {
@@ -434,29 +380,29 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return err
 		}
-		byKey := map[string]provaItem{}
+		byKey := map[string]sandbox.Item{}
 		for _, it := range items {
-			byKey[snapKey(it.Kind, it.Key)] = it
+			byKey[sandbox.SnapKey(it.Kind, it.Key)] = it
 		}
-		picked := map[string]provaItem{}
+		picked := map[string]sandbox.Item{}
 		for _, pk := range in.Items {
-			it, ok := byKey[snapKey(pk.Kind, pk.Key)]
+			it, ok := byKey[sandbox.SnapKey(pk.Kind, pk.Key)]
 			if !ok {
 				return engine.InvalidCode("validation.sandbox.item_unknown", "items", "«%s» non è tra le differenze: ricarica il confronto", pk.Key)
 			}
-			picked[snapKey(pk.Kind, pk.Key)] = it
+			picked[sandbox.SnapKey(pk.Kind, pk.Key)] = it
 		}
-		pm := &promoter{s: s, env: env, sbx: sbx, actorMain: env.Actor[env.MainID], actorSbx: env.Actor[env.SbxID],
-			remap: remapper{env.SbxID: env.MainID, env.SbxAdminMember: env.Member[env.MainID]}}
-		for _, kind := range provaKinds {
+		pm := &sandbox.Promoter{Eng: s.eng, Env: env, Sbx: sbx, ActorMain: env.Actor[env.MainID], ActorSbx: env.Actor[env.SbxID],
+			Remap: sandbox.Remapper{env.SbxID: env.MainID, env.SbxAdminMember: env.Member[env.MainID]}}
+		for _, kind := range sandbox.Kinds {
 			for _, it := range items {
 				if it.Kind != kind {
 					continue
 				}
-				if _, ok := picked[snapKey(it.Kind, it.Key)]; !ok {
+				if _, ok := picked[sandbox.SnapKey(it.Kind, it.Key)]; !ok {
 					continue
 				}
-				if err := pm.apply(ctx, tx, it); err != nil {
+				if err := pm.Apply(ctx, tx, it); err != nil {
 					return err
 				}
 				promoted = append(promoted, it)
@@ -465,17 +411,17 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		// La baseline avanza per gli oggetti promossi: da ora il principale li ha uguali alla prova.
 		base := env.Baseline
 		for _, it := range promoted {
-			k := snapKey(it.Kind, it.Key)
+			k := sandbox.SnapKey(it.Kind, it.Key)
 			if o := sbx[k]; o != nil {
 				base[k] = o.Hash
 			} else {
 				delete(base, k)
 			}
 		}
-		if err := bindTo(ctx, tx, env.SbxID); err != nil {
+		if err := sandbox.BindTo(ctx, tx, env.SbxID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update sandbox_links set baseline = $1", base); err != nil {
+		if err := sandbox.SetBaseline(ctx, tx, base); err != nil {
 			return err
 		}
 		list := make([]map[string]string, 0, len(promoted))
@@ -484,12 +430,11 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			list = append(list, map[string]string{"kind": it.Kind, "key": it.Key, "name": it.Name, "change": it.Change})
 			summary[it.Change]++
 		}
-		if err := bindTo(ctx, tx, env.MainID); err != nil {
+		if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
 			return err
 		}
 		raw, _ := json.Marshal(list)
-		if _, err := tx.Exec(ctx, `insert into sandbox_promotions (tenant_id, sandbox_tenant_id, promoted_by, items, summary)
-			values (app_tenant(), $1, $2, $3, $4)`, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
+		if err := sandbox.InsertPromotion(ctx, tx, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
 			return err
 		}
 		if err := s.provaAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, map[string]any{"sandbox_tenant_id": env.SbxID, "items": list}); err != nil {
@@ -498,7 +443,7 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err := s.provaAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, map[string]any{"main_tenant_id": env.MainID, "items": list}); err != nil {
 			return err
 		}
-		return bindTo(ctx, tx, p.TenantID)
+		return sandbox.BindTo(ctx, tx, p.TenantID)
 	})
 	if err != nil {
 		s.engineError(w, r, err)
@@ -514,27 +459,13 @@ func (s *Server) provaHistory(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
-		if err := bindTo(ctx, tx, env.MainID); err != nil {
+		if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select h.id, h.promoted_at, coalesce(m.display_name, ''), h.items, h.summary
-			from sandbox_promotions h left join members m on m.tenant_id = h.tenant_id and m.id = h.promoted_by
-			order by h.promoted_at desc limit 50`)
+		items, err := sandbox.PromotionHistory(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
-		items := []map[string]any{}
-		for rows.Next() {
-			var id, by string
-			var at time.Time
-			var list, summary any
-			if err := rows.Scan(&id, &at, &by, &list, &summary); err != nil {
-				return nil, err
-			}
-			items = append(items, map[string]any{"id": id, "promoted_at": at, "promoted_by": by, "items": list, "summary": summary})
-		}
-		rows.Close()
-		return map[string]any{"items": items}, bindTo(ctx, tx, p.TenantID)
+		return map[string]any{"items": items}, sandbox.BindTo(ctx, tx, p.TenantID)
 	})
 }

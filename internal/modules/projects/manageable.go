@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
+	"regia/internal/platform/sqlval"
 )
 
 // Cose che nelle schede dei progetti si vedevano ma non si potevano gestire: togliere una richiesta dal
@@ -175,7 +176,7 @@ func (s *Service) UpdateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 		changed["milestone_id"] = *in.MilestoneID
 	}
 	if len(changed) > 0 {
-		if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, nullable(actor.MemberID)); err != nil {
+		if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_edited", map[string]any{"deliverable": el.Key}, nil); err != nil {

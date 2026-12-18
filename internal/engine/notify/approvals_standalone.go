@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // emitLooseApproval: l'avviso di un'approvazione che non riguarda un elemento (un trasferimento di stanziamento tra due
@@ -27,7 +28,7 @@ func emitLooseApproval(ctx context.Context, tx pgx.Tx, n Notice) ([]string, erro
 			union
 			select bm.member_id from unnest($3::uuid[]) b(id), lateral body_effective_members(b.id) bm where bm.voting
 		) c where c.member_id is distinct from $4::uuid and not (c.member_id = any($5::uuid[]))`,
-		ids(n.Members), ids(n.Groups), ids(n.Bodies), nullable(n.ActorID), ids(n.Exclude))
+		ids(n.Members), ids(n.Groups), ids(n.Bodies), sqlval.Nullable(n.ActorID), ids(n.Exclude))
 	if err != nil {
 		return nil, err
 	}

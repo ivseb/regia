@@ -8,6 +8,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/work"
+	"regia/internal/platform/admin"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 )
@@ -189,8 +190,8 @@ func (s *Server) watchersAdd(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if in.MemberID == "" {
 			return nil, engine.Required("member_id", "scegli una persona")
 		}
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, in.MemberID).Scan(&ok); err != nil {
+		ok, err := admin.ActiveMemberExists(ctx, tx, in.MemberID)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
@@ -222,8 +223,8 @@ func (s *Server) watchersRemove(w http.ResponseWriter, r *http.Request, p *auth.
 			return nil, err
 		}
 		member := r.PathValue("member")
-		var known bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1)`, member).Scan(&known); err != nil {
+		known, err := admin.MemberExists(ctx, tx, member)
+		if err != nil {
 			return nil, err
 		}
 		if !known {

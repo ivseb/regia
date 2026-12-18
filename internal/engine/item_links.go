@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegamenti generici tra elementi, dalla scheda: «collegato a», «blocca», «duplica», i tipi
@@ -238,7 +239,7 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relK
 		}
 	}
 	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, db.NewID(), a.id, src, dst, nullable(actor.MemberID))
+		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, db.NewID(), a.id, src, dst, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

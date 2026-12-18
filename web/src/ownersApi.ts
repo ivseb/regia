@@ -2,12 +2,10 @@
 // docs/sviluppo/responsabili-configurazione.md): chiamate e query. Tipi e regole pure sono in
 // ownersModel.ts (rilette qui sotto).
 import { useQuery } from "@tanstack/react-query";
-import { call } from "./api";
+import { call, q } from "./api";
 import type { ConfigArea, ConfigObject, ConfigOwner } from "./ownersModel";
 
 export * from "./ownersModel";
-
-const q = encodeURIComponent;
 
 export const responsabiliApi = {
   owners: (f: { area?: string; kind?: string; key?: string } = {}) => {

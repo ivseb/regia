@@ -1,7 +1,6 @@
 // Chiamate della casa della configurazione: dati e conteggio dal vivo del costruttore di condizioni.
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { call, type FactInfo } from "./api";
+import { call, type FactInfo, q } from "./api";
 
 export type CondCount = {
   ok: boolean;
@@ -12,8 +11,6 @@ export type CondCount = {
   truncated?: boolean;
   items: { key: string; title: string }[];
 };
-
-const q = encodeURIComponent;
 
 export const casaApi = {
   /** Dati usabili nelle condizioni sugli elementi di un tipo (stessi dell'editor dei processi). */
@@ -31,14 +28,4 @@ export function useTypeFacts(type: string | undefined): { facts: FactInfo[]; sam
     staleTime: 60_000,
   });
   return { facts: r.data?.facts ?? [], sample: r.data?.sample || undefined };
-}
-
-/** Il valore, ma solo dopo `ms` senza cambiamenti (per non chiamare il server a ogni tasto). */
-export function useDebounced<T>(value: T, ms = 400): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return v;
 }

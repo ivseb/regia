@@ -23,6 +23,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Migrazione da ALM/Quality Center con lo storico (migrazione 0128). Legge un progetto con
@@ -128,7 +129,7 @@ func scanImport(row pgx.Row) (ImportView, error) {
 		return v, err
 	}
 	if appID != nil {
-		v.Application = &Ref{ID: *appID, Key: deref(appKey), Title: deref(appTitle)}
+		v.Application = &Ref{ID: *appID, Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
 	}
 	v.Counts = map[string]int{}
 	_ = json.Unmarshal(opts, &v.Options)
@@ -386,7 +387,7 @@ func (s *Service) StartImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `insert into alm_imports (tenant_id, integration_id, domain, project, space_id, application_id, options, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning id`, in.Integration, dom, proj, sp.ID, app, opts, nullable(actor.MemberID)).Scan(&id); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning id`, in.Integration, dom, proj, sp.ID, app, opts, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.alm_import.start", EntityType: "alm_import", EntityID: id,
@@ -908,7 +909,7 @@ func (j *job) importDesignSteps(ctx context.Context) error {
 		}
 		if _, err := tx.Exec(ctx, `insert into test_case_versions (tenant_id, case_id, version, preconditions, steps, created_by)
 			values (app_tenant(), $1, $2, '', $3, $4) on conflict (tenant_id, case_id, version) do update set steps = excluded.steps`,
-			c.id, version, raw, nullable(j.member)); err != nil {
+			c.id, version, raw, sqlval.Nullable(j.member)); err != nil {
 			return err
 		}
 		j.counts["steps"] += len(steps)
@@ -1260,7 +1261,7 @@ func (j *job) importDefects(ctx context.Context) error {
 			if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
 				select distinct app_tenant(), rt.id, r.test_case_id, $2::uuid, $3::uuid from test_runs r, relation_types rt
 				where rt.key = $1 and r.test_set_id = any($4::uuid[]) and r.test_case_id is not null and r.status = 'failed'
-				on conflict do nothing`, RelVerifies, *elementID, nullable(j.member), uuids(sets)); err != nil {
+				on conflict do nothing`, RelVerifies, *elementID, sqlval.Nullable(j.member), uuids(sets)); err != nil {
 				return err
 			}
 		}

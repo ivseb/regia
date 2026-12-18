@@ -42,6 +42,7 @@ import (
 	"regia/internal/modules/devsecops/connectors/outbound"
 	"regia/internal/modules/devsecops/connectors/sonar/sonarapi"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
 )
@@ -217,7 +218,7 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 			continue
 		}
 		if !keyRe.MatchString(k) {
-			return c, prev, invalid("project_keys", fmt.Sprintf("chiave di progetto non valida: «%s» (lettere, cifre e - _ . :)", truncate(k, 60)))
+			return c, prev, invalid("project_keys", fmt.Sprintf("chiave di progetto non valida: «%s» (lettere, cifre e - _ . :)", clip.Runes(k, 60)))
 		}
 		seen[k] = true
 		c.ProjectKeys = append(c.ProjectKeys, k)
@@ -667,25 +668,4 @@ func validID(s string) bool {
 		}
 	}
 	return true
-}
-
-func truncate(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

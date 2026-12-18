@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Richieste da far avanzare («Da fare»): le fasi del processo in cui la
@@ -136,7 +137,7 @@ func (s *Service) AdvanceKind(ctx context.Context, tx pgx.Tx, el *Element) (stri
 	if err != nil {
 		return "", err
 	}
-	from, ok := findStateByID(fl.states, deref(el.StateID))
+	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
 	if !ok {
 		return "", nil
 	}
@@ -150,7 +151,7 @@ func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if err != nil {
 		return nil, err
 	}
-	from, ok := findStateByID(fl.states, deref(el.StateID))
+	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
 	if !ok {
 		return nil, nil
 	}

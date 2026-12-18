@@ -270,13 +270,6 @@ func lockRun(ctx context.Context, tx pgx.Tx, id string) (status, source string, 
 	return status, source, heartbeat, err
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 func jsonb(v any) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {

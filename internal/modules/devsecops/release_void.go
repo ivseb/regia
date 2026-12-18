@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Correggere un rilascio già uscito:
@@ -151,7 +152,7 @@ func (s *Service) VoidRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		_ = tx.QueryRow(ctx, `select number from changes where id = $1`, *rel.changeID).Scan(&number)
 	}
 	if _, err := tx.Exec(ctx, `update releases set withdrawn_at = now(), withdrawn_by = $2, withdrawn_reason = $3 where id = $1`,
-		rel.id, nullable(actor.MemberID), reason); err != nil {
+		rel.id, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `delete from deployments where release_id = $1 and source = 'release'`, rel.id); err != nil {
@@ -167,7 +168,7 @@ func (s *Service) VoidRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release.void", "release", rel.id,
-		map[string]any{"plan": deref(planID), "version": rel.version, "environment": rel.env, "change": number, "reason": reason}); err != nil {
+		map[string]any{"plan": sqlval.Deref(planID), "version": rel.version, "environment": rel.env, "change": number, "reason": reason}); err != nil {
 		return nil, err
 	}
 	if planID != nil {

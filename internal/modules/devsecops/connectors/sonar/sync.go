@@ -13,7 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/sonar/sonarapi"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Sincronizzazione: stesso schema degli altri connettori. Il job in-process (Run) è il
@@ -281,7 +283,7 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 			q, err := s.readProject(ctx, cl, it.Config, t.key)
 			if err != nil {
 				_ = s.o.DB.InTenant(context.WithoutCancel(ctx), c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-					_, err2 := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", t.id, truncate(err.Error(), 1000))
+					_, err2 := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", t.id, clip.Runes(err.Error(), 1000))
 					return err2
 				})
 				if stop(err) {
@@ -390,7 +392,7 @@ func pctOf(m map[string]string, k string) *float64 {
 }
 
 func ratingOf(m map[string]string, k string) any {
-	return nullable(sonarapi.Rating(m[k]))
+	return sqlval.Nullable(sonarapi.Rating(m[k]))
 }
 
 func saveQuality(ctx context.Context, tx pgx.Tx, integrationID, repoID string, q *reading) error {
@@ -408,11 +410,11 @@ func saveQuality(ctx context.Context, tx pgx.Tx, integrationID, repoID string, q
 		  security_rating = excluded.security_rating, maintainability_rating = excluded.maintainability_rating,
 		  security_review_rating = excluded.security_review_rating, lines_of_code = excluded.lines_of_code,
 		  analysis_at = excluded.analysis_at, url = excluded.url, read_at = now()`,
-		repoID, integrationID, truncate(q.key, 400), truncate(q.branch, 255), q.gate, conds,
+		repoID, integrationID, clip.Runes(q.key, 400), clip.Runes(q.branch, 255), q.gate, conds,
 		intOf(m, "bugs"), intOf(m, "vulnerabilities"), intOf(m, "security_hotspots"), intOf(m, "code_smells"),
 		pctOf(m, "coverage"), pctOf(m, "duplicated_lines_density"),
 		ratingOf(m, "reliability_rating"), ratingOf(m, "security_rating"), ratingOf(m, "sqale_rating"), ratingOf(m, "security_review_rating"),
-		intOf(m, "ncloc"), q.analysis, truncate(q.url, 1000)); err != nil {
+		intOf(m, "ncloc"), q.analysis, clip.Runes(q.url, 1000)); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, "update connector_repositories set last_synced_at = now(), last_error = null, updated_at = now() where id = $1", repoID)
@@ -423,7 +425,7 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 	statsJSON, _ := json.Marshal(st)
 	var errp *string
 	if errMsg != "" {
-		e := truncate(errMsg, 2000)
+		e := clip.Runes(errMsg, 2000)
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {

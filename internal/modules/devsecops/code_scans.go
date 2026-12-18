@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Rilievi del codice: segreti, errori nel codice e nella configurazione, licenze. Arrivano in SARIF (il
@@ -281,7 +282,7 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				on conflict (tenant_id, fingerprint) do update set severity = excluded.severity, last_seen = greatest(findings.last_seen, excluded.last_seen),
 					first_seen = least(findings.first_seen, excluded.first_seen), application_element_id = excluded.application_element_id,
 					package = excluded.package, summary = excluded.summary, details = findings.details || excluded.details, url = coalesce(excluded.url, findings.url)`,
-				r.fp, scanner, in.Category, r.Rule, r.Severity, nullable(ref.AppID), at, ref.ID, clip(title, 200), nullable(r.URL), nullable(r.Summary), details); err != nil {
+				r.fp, scanner, in.Category, r.Rule, r.Severity, sqlval.NullableTrim(ref.AppID), at, ref.ID, clip(title, 200), sqlval.NullableTrim(r.URL), sqlval.NullableTrim(r.Summary), details); err != nil {
 				return nil, err
 			}
 		}

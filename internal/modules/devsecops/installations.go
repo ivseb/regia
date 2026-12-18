@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Installazioni (migrazione 0301): un servizio in un ambiente, con indirizzo, esposizione e
@@ -263,7 +264,7 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 			}
 			action = "devsecops.installation.retire"
 			_, err = tx.Exec(ctx, "update installations set retired_at = $2, retired_by = $3, retired_note = $4, updated_at = now() where id::text = $1",
-				id, s.now(), nullable(actor.MemberID), reason)
+				id, s.now(), sqlval.NullableTrim(actor.MemberID), reason)
 		} else {
 			_, err = tx.Exec(ctx, "update installations set retired_at = null, retired_by = null, retired_note = '', updated_at = now() where id::text = $1", id)
 		}

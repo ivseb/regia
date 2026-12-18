@@ -26,6 +26,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 //go:embed starter/*.json starter/catalogs/*.json
@@ -120,13 +121,6 @@ func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
 }
 
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 // configured dice se il tenant ha il modulo (tipo "control"): il modulo è registrato sul
 // motore anche nei tenant non ancora configurati, dove non fa nulla.
 func configured(ctx context.Context, tx pgx.Tx) (bool, error) {
@@ -181,7 +175,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		on conflict (tenant_id) do update set expiry_notice_days = excluded.expiry_notice_days,
 		  default_validity_days = excluded.default_validity_days, process_types = excluded.process_types,
 		  updated_by = excluded.updated_by, updated_at = now()`,
-		in.ExpiryNoticeDays, in.DefaultValidityDays, in.ProcessTypes, nullable(actor.MemberID)); err != nil {
+		in.ExpiryNoticeDays, in.DefaultValidityDays, in.ProcessTypes, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.settings.update", "grc_settings", "", map[string]any{

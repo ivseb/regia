@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegamenti nel grafo: una pagina «documenta» richieste, applicazioni, asset e qualunque
@@ -35,7 +36,7 @@ func (s *Service) Link(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, 
 	}
 	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
 		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), RelDocuments, el.ID, t.ID, nullable(actor.MemberID))
+		on conflict do nothing`, db.NewID(), RelDocuments, el.ID, t.ID, sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}

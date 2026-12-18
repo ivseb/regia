@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -21,9 +21,7 @@ func cveFocus(ctx context.Context, tx pgx.Tx, p *auth.Principal) (bool, []string
 	if p.Can(rbac.TenantAdmin) || !p.Can(rbac.VulnRead) || p.MemberID == "" {
 		return false, nil, nil
 	}
-	var features []string
-	err := tx.QueryRow(ctx, `select features from cve_profiles
-   where group_id is null or group_id in (select member_groups($1))`, p.MemberID).Scan(&features)
+	features, err := devsecops.CVEProfileFeatures(ctx, tx, p.MemberID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil, nil
 	}
@@ -100,30 +98,17 @@ type cveScope struct {
 	Scope    string   `json:"scope"`
 	Group    string   `json:"group_id"`
 }
-type cveGap struct {
-	ID      string     `json:"id"`
-	Started time.Time  `json:"started_at"`
-	Resumed *time.Time `json:"resumed_at"`
-}
 
 func (s *Server) getCVEProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		scope := cveScope{Scope: "off"}
-		var open, unowned, services int
-		if err := tx.QueryRow(ctx, `select coalesce((select case when group_id is null then 'all' else 'group' end from cve_profiles),'off'),
-   coalesce((select group_id::text from cve_profiles),''),coalesce((select features from cve_profiles),array['inventory']::text[]),
-   (select count(*) from vuln_campaigns where status='open'),
-   (select count(*) from vuln_campaigns where status='open' and owner_id is null),
-   (select count(*) from services)`).Scan(&scope.Scope, &scope.Group, &scope.Features, &open, &unowned, &services); err != nil {
-			return nil, err
-		}
-		rows, err := tx.Query(ctx, `select id,started_at,resumed_at from cve_interruptions where checked_at is null order by started_at desc`)
+		sum, err := devsecops.LoadCVEProfileSummary(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		gaps, err := pgx.CollectRows(rows, pgx.RowToStructByPos[cveGap])
-		return map[string]any{"profile": scope, "open": open, "unowned": unowned, "services": services, "gaps": gaps}, err
+		scope := cveScope{Scope: sum.Scope, Group: sum.Group, Features: sum.Features}
+		gaps, err := devsecops.OpenCVEGaps(ctx, tx)
+		return map[string]any{"profile": scope, "open": sum.Open, "unowned": sum.Unowned, "services": sum.Services, "gaps": gaps}, err
 	})
 }
 
@@ -152,17 +137,15 @@ func (s *Server) setCVEProfile(w http.ResponseWriter, r *http.Request, p *auth.P
 	ctx := r.Context()
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if in.Scope == "off" {
-			if _, err := tx.Exec(ctx, "delete from cve_profiles where tenant_id=app_tenant()"); err != nil {
+			if err := devsecops.ClearCVEProfile(ctx, tx); err != nil {
 				return nil, err
 			}
 		} else {
-			res, err := tx.Exec(ctx, `insert into cve_profiles(tenant_id,group_id,features)
-    select app_tenant(),g.id,$2::text[] from (values($1::text)) as target(gid) left join groups g on g.id::text=target.gid and g.system_kind is null where target.gid='' or g.id is not null
-    on conflict(tenant_id) do update set group_id=excluded.group_id, features=excluded.features`, in.Group, in.Features)
+			written, err := devsecops.SetCVEProfile(ctx, tx, in.Group, in.Features)
 			if err != nil {
 				return nil, err
 			}
-			if res.RowsAffected() != 1 {
+			if written != 1 {
 				return nil, engine.InvalidValue("group_id", "gruppo non disponibile")
 			}
 		}

@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Ore lavorate (time tracking): inserimento rapido dalle card e dal dettaglio. Le ore vanno in
@@ -99,7 +100,7 @@ func (s *Service) LogTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, role_key, activity_type, text, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, 'work', $7, $3)`,
-		id, el.ID, actor.MemberID, day.Format(time.DateOnly), minutes, role, nullable(text)); err != nil {
+		id, el.ID, actor.MemberID, day.Format(time.DateOnly), minutes, role, sqlval.Nullable(text)); err != nil {
 		return "", err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "time",

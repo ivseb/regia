@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
+	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 )
 
@@ -50,12 +51,7 @@ func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		// Gruppi tra cui scegliere (con i membri effettivi di ciascuno, sottogruppi compresi).
-		rows, err := tx.Query(r.Context(), `select g.id, g.name, (select count(*) from group_effective_members(g.id))::int
-			from groups g where g.system_kind is null order by lower(g.name)`)
-		if err != nil {
-			return nil, err
-		}
-		groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[groupView])
+		groups, err := admin.EffectiveGroupChoices(r.Context(), tx)
 		kinds := governance.Kinds
 		if cabPath(r) {
 			items = slices.DeleteFunc(items, func(b governance.Body) bool { return !slices.Contains(cabKinds, b.Kind) })

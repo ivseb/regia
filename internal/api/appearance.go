@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/tenant"
 )
 
 // Aspetto dell'interfaccia: l'utente sceglie tema e font
@@ -83,7 +84,9 @@ func (s *Server) userAppearance(ctx context.Context, accountID string) (appearan
 	var a appearance
 	var raw []byte
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select coalesce(preferences->'appearance', '{}'::jsonb) from accounts where id = $1", accountID).Scan(&raw)
+		var err error
+		raw, err = tenant.AccountAppearance(ctx, tx, accountID)
+		return err
 	})
 	if err != nil {
 		return a, err
@@ -99,12 +102,11 @@ type tenantAppearance struct {
 }
 
 func readTenantAppearance(ctx context.Context, tx pgx.Tx) (tenantAppearance, error) {
-	var t tenantAppearance
-	err := tx.QueryRow(ctx, "select theme, font, updated_at, updated_by from tenant_appearance").
-		Scan(&t.Theme, &t.Font, &t.UpdatedAt, &t.UpdatedBy)
+	row, err := tenant.ReadAppearance(ctx, tx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return tenantAppearance{}, nil
 	}
+	t := tenantAppearance{appearance: appearance{Theme: row.Theme, Font: row.Font}, UpdatedAt: row.UpdatedAt, UpdatedBy: row.UpdatedBy}
 	return t, err
 }
 
@@ -197,10 +199,7 @@ func (s *Server) setPreferences(w http.ResponseWriter, r *http.Request, p *auth.
 		stored["font"] = *in.Appearance.Font
 	}
 	err := s.db.Global(r.Context(), func(tx pgx.Tx) error {
-		_, err := tx.Exec(r.Context(),
-			"update accounts set preferences = jsonb_set(preferences, '{appearance}', $2::jsonb), updated_at = now() where id = $1",
-			appearanceAccount(p), stored)
-		return err
+		return tenant.SetAccountAppearance(r.Context(), tx, appearanceAccount(p), stored)
 	})
 	if err != nil {
 		s.internal(w, r, err)
@@ -226,10 +225,7 @@ func (s *Server) setTenantAppearance(w http.ResponseWriter, r *http.Request, p *
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (tenantAppearance, error) {
 		ctx := r.Context()
-		if _, err := tx.Exec(ctx, `insert into tenant_appearance (tenant_id, theme, font, updated_by)
-			values (app_tenant(), $1, $2, $3)
-			on conflict (tenant_id) do update set theme = excluded.theme, font = excluded.font,
-			  updated_by = excluded.updated_by, updated_at = now()`, in.Theme, in.Font, p.MemberID); err != nil {
+		if err := tenant.SaveAppearance(ctx, tx, in.Theme, in.Font, p.MemberID); err != nil {
 			return tenantAppearance{}, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "tenant.appearance.update", EntityType: "tenant", EntityID: p.TenantID,

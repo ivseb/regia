@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Violazioni dei dati personali (art. 33 GDPR, da verificare): non una tabella, ma gli incidenti
@@ -278,7 +279,7 @@ func (s *Service) SetBreach(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if _, err := tx.Exec(ctx, `insert into privacy_incident_marks (tenant_id, incident_id, personal, note, marked_by)
 		values (app_tenant(), $1, $2, $3, $4)
 		on conflict (tenant_id, incident_id) do update set personal = excluded.personal, note = excluded.note, marked_by = excluded.marked_by, marked_at = now()`,
-		id, in.Personal, in.Note, nullable(actor.MemberID)); err != nil {
+		id, in.Personal, in.Note, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `delete from privacy_incident_treatments where incident_id = $1`, id); err != nil {
@@ -341,7 +342,7 @@ func (s *Service) NotifyBreach(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		values (app_tenant(), $1, true, $2, $3, $4, $5, $3)
 		on conflict (tenant_id, incident_id) do update set notified_at = excluded.notified_at, notified_by = excluded.notified_by,
 			not_required = excluded.not_required, not_required_reason = excluded.not_required_reason`,
-		id, at, nullable(actor.MemberID), in.NotRequired && !in.Clear, reason); err != nil {
+		id, at, sqlval.Nullable(actor.MemberID), in.NotRequired && !in.Clear, reason); err != nil {
 		return nil, err
 	}
 	if err := auditEv(ctx, tx, actor, "privacy.breach.notify", "incident", id, map[string]any{"not_required": in.NotRequired && !in.Clear, "cleared": in.Clear}); err != nil {

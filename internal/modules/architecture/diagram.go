@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 type DiagramNode struct {
@@ -321,7 +322,7 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into diagrams (tenant_id, id, space_id, name, kind, description, layout, created_by, updated_by)
 		select app_tenant(), $1, s.id, $2, $3, $4, $5, $6, $6 from spaces s where s.key = $7`,
-		id, *in.Name, *in.Kind, deref(in.Description), layout, nullable(actor.MemberID), SpaceKey); err != nil {
+		id, *in.Name, *in.Kind, sqlval.Deref(in.Description), layout, sqlval.NullableTrim(actor.MemberID), SpaceKey); err != nil {
 		return nil, err
 	}
 	if err := s.auditEA(ctx, tx, actor, "diagram.create", "diagram", id, map[string]any{"nodes": len(in.Layout.Nodes)}); err != nil {
@@ -373,7 +374,7 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	if _, err := tx.Exec(ctx, `update diagrams set name = coalesce($2, name), kind = coalesce($3, kind), description = coalesce($4, description),
 		layout = coalesce($5::jsonb, layout), version = version + 1, updated_by = $6, updated_at = now() where id = $1`,
-		id, in.Name, in.Kind, in.Description, layout, nullable(actor.MemberID)); err != nil {
+		id, in.Name, in.Kind, in.Description, layout, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := s.auditEA(ctx, tx, actor, "diagram.update", "diagram", id, nil); err != nil {

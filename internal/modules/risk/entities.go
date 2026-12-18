@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Entità del registro delle informazioni DORA (migrazione 0154): l'entità che tiene il registro e
@@ -263,18 +264,18 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := in.validate(id == ""); err != nil {
 		return nil, err
 	}
-	inc, err := parseDate("included_on", deref(in.IncludedOn))
+	inc, err := parseDate("included_on", sqlval.Deref(in.IncludedOn))
 	if err != nil {
 		return nil, err
 	}
-	exc, err := parseDate("excluded_on", deref(in.ExcludedOn))
+	exc, err := parseDate("excluded_on", sqlval.Deref(in.ExcludedOn))
 	if err != nil {
 		return nil, err
 	}
 	if id == "" {
 		id = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into ict_entities (tenant_id, id, lei, name, created_by) values (app_tenant(), $1, $2, $3, $4)`,
-			id, *in.LEI, *in.Name, nullable(actor.MemberID)); err != nil {
+			id, *in.LEI, *in.Name, sqlval.NullableTrim(actor.MemberID)); err != nil {
 			if strings.Contains(err.Error(), "ict_entities_lei_uq") {
 				return nil, engine.Duplicate("lei", "c'è già un'entità con questo LEI")
 			}
@@ -302,7 +303,7 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		included_on = case when $13 then $10::date else included_on end,
 		excluded_on = case when $14 then $11::date else excluded_on end,
 		notes = coalesce($12, notes), updated_at = now()
-		where id = $1`, id, deref(in.LEI), deref(in.Name), in.Country, in.EntityType, in.CompetentAuthority, in.RegisterHolder,
+		where id = $1`, id, sqlval.Deref(in.LEI), sqlval.Deref(in.Name), in.Country, in.EntityType, in.CompetentAuthority, in.RegisterHolder,
 		in.ParentLEI, in.ParentName, inc, exc, in.Notes, in.IncludedOn != nil, in.ExcludedOn != nil)
 	if err != nil {
 		switch {

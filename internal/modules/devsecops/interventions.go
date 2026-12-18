@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Interventi: le vulnerabilità viste da chi deve agire. Ogni vulnerabilità sta in un posto solo:
@@ -560,12 +561,12 @@ func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine
 		return err
 	}
 	for _, v := range items {
-		b := by[deref(v.ServiceID)]
+		b := by[sqlval.Deref(v.ServiceID)]
 		if b == nil {
 			continue
 		}
 		it := base(b, InterventionTodo, v.Category)
-		it.ID, it.Title, it.Package, it.File, it.Line, it.Count, it.MaxSeverity, it.DueAt, it.Overdue = v.ID, deref(v.Description), v.CVE, v.File, v.Line, 1, v.Severity, v.DueAt, v.Overdue
+		it.ID, it.Title, it.Package, it.File, it.Line, it.Count, it.MaxSeverity, it.DueAt, it.Overdue = v.ID, sqlval.Deref(v.Description), v.CVE, v.File, v.Line, 1, v.Severity, v.DueAt, v.Overdue
 		if it.Title == "" {
 			it.Title = v.CVE
 		}
@@ -615,19 +616,19 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 			return err
 		}
 		for _, v := range items {
-			b := by[deref(v.ServiceID)]
+			b := by[sqlval.Deref(v.ServiceID)]
 			if b == nil {
 				continue
 			}
-			code := deref(v.Statement)
+			code := sqlval.Deref(v.Statement)
 			if stage == "exception" {
-				code = deref(v.Exception)
+				code = sqlval.Deref(v.Exception)
 			}
-			id := b.ID + "|" + stage + "|" + code + "|" + deref(v.Package)
+			id := b.ID + "|" + stage + "|" + code + "|" + sqlval.Deref(v.Package)
 			i, ok := pos[id]
 			if !ok {
 				it := base(b, InterventionDecided, "decision")
-				it.ID, it.Package, it.Title, it.Decision, it.Until = id, deref(v.Package), stage, code, v.ExcUntil
+				it.ID, it.Package, it.Title, it.Decision, it.Until = id, sqlval.Deref(v.Package), stage, code, v.ExcUntil
 				i = len(out.Items)
 				pos[id] = i
 				out.Items = append(out.Items, it)

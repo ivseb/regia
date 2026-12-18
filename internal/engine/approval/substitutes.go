@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Sostituti per assenza (docs/sviluppo/sostituti.md): chi si assenta nomina un sostituto per un
@@ -336,7 +337,7 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 	var id string
 	if err := tx.QueryRow(ctx, `insert into delegations (tenant_id, from_member_id, to_member_id, scope, valid_from, valid_to, created_by, note)
 		values (app_tenant(), $1, $2, $3, greatest($4::timestamptz, now()), $5, $6, $7) returning id::text`,
-		fromMemberID, in.ToMemberID, in.Scope, day0, vt, nullable(actor.MemberID), nullable(in.Note)).Scan(&id); err != nil {
+		fromMemberID, in.ToMemberID, in.Scope, day0, vt, sqlval.Nullable(actor.MemberID), sqlval.Nullable(in.Note)).Scan(&id); err != nil {
 		return out, err
 	}
 	list, err := scanDelegations(ctx, tx, `d.id = $1`, id)

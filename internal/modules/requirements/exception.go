@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/deadlines"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Deroghe: un requisito che non si realizza per tempo si
@@ -126,7 +127,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		values (app_tenant(), $1, $2, $3, $5, $4)
 		on conflict (tenant_id) do update set risk_levels = excluded.risk_levels, max_exception_days = excluded.max_exception_days,
 		  expiry_notice_days = excluded.expiry_notice_days, owner_from = excluded.owner_from, updated_by = excluded.updated_by, updated_at = now()`,
-		raw, in.MaxExceptionDays, in.ExpiryNoticeDays, nullable(actor.MemberID), in.OwnerFrom); err != nil {
+		raw, in.MaxExceptionDays, in.ExpiryNoticeDays, sqlval.Nullable(actor.MemberID), in.OwnerFrom); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "requirement_settings.update", "requirement_settings", "", map[string]any{
@@ -526,8 +527,8 @@ func (s *Service) createException(ctx context.Context, tx pgx.Tx, actor engine.A
 	if _, err := tx.Exec(ctx, `insert into ext_exception (tenant_id, element_id, requirement_id, request_id, project_id, impact_ids, reason, risk_level, risk_score,
 		compensating, expires_on, requested_by, waiver_class_id, renewal_of, renewal_count)
 		values (app_tenant(), $1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		ex.ID, el.ID, nullable(info.RequestID), nullable(deref(info.ProjectID)), impacts, in.Reason, lvl.Key, lvl.Score, in.Compensating, exp, nullable(actor.MemberID),
-		classID, nullable(renewalOf), renewals); err != nil {
+		ex.ID, el.ID, sqlval.Nullable(info.RequestID), sqlval.Nullable(sqlval.Deref(info.ProjectID)), impacts, in.Reason, lvl.Key, lvl.Score, in.Compensating, exp, sqlval.Nullable(actor.MemberID),
+		classID, sqlval.Nullable(renewalOf), renewals); err != nil {
 		return nil, err
 	}
 	// Ruoli: chi chiede; responsabile e verificatori del requisito; lo sponsor della
@@ -535,7 +536,7 @@ func (s *Service) createException(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := setRole(ctx, tx, actor, ex.ID, RoleRequester, actor.MemberID, ""); err != nil {
 		return nil, err
 	}
-	for _, c := range []struct{ role, from string }{{RoleOwner, el.ID}, {RoleVerifier, el.ID}, {"sponsor", info.RequestID}, {"sponsor", deref(info.ProjectID)}} {
+	for _, c := range []struct{ role, from string }{{RoleOwner, el.ID}, {RoleVerifier, el.ID}, {"sponsor", info.RequestID}, {"sponsor", sqlval.Deref(info.ProjectID)}} {
 		hs, err := holdersOf(ctx, tx, []string{c.role}, c.from)
 		if err != nil {
 			return nil, err
@@ -645,7 +646,7 @@ func (s *Service) UpdateException(ctx context.Context, tx pgx.Tx, actor engine.A
 			*p.dst = *p.src
 		}
 	}
-	class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
 	if err != nil {
 		return nil, err
 	}
@@ -721,13 +722,13 @@ func (s *Service) ExceptionView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
 	if err != nil {
 		return nil, err
 	}
 	var renewedBy, renewalOf *string
 	if err := tx.QueryRow(ctx, `select (select e.ref from ext_exception n join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id
-		where n.renewal_of = $1 order by n.created_at desc limit 1), (select e.ref from elements e where e.id::text = $2)`, el.ID, deref(x.RenewalOf)).Scan(&renewedBy, &renewalOf); err != nil {
+		where n.renewal_of = $1 order by n.created_at desc limit 1), (select e.ref from elements e where e.id::text = $2)`, el.ID, sqlval.Deref(x.RenewalOf)).Scan(&renewedBy, &renewalOf); err != nil {
 		return nil, err
 	}
 	var maxR *int
@@ -801,7 +802,7 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 		var overlap bool
 		// Il rinnovo si sovrappone di proposito alla deroga che rinnova, che vale finché lui non è deciso.
 		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_exception where requirement_id = $1 and element_id <> $2 and impact_ids && $3::uuid[]
-			and element_id is distinct from $5::uuid and (stage = 'pending' or (stage = 'approved' and expires_on >= $4)))`, x.RequirementID, el.ID, x.ImpactIDs, s.today(), nullable(deref(x.RenewalOf))).Scan(&overlap); err != nil {
+			and element_id is distinct from $5::uuid and (stage = 'pending' or (stage = 'approved' and expires_on >= $4)))`, x.RequirementID, el.ID, x.ImpactIDs, s.today(), sqlval.Nullable(sqlval.Deref(x.RenewalOf))).Scan(&overlap); err != nil {
 			return "", err
 		}
 		if overlap {
@@ -811,7 +812,7 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 			return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
 		}
 		score := lvl.Score
-		class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+		class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
 		if err != nil {
 			return "", err
 		}
@@ -895,7 +896,7 @@ func (s *Service) notifyException(ctx context.Context, tx pgx.Tx, actor engine.A
 		roles = append(roles, RoleVerifier)
 	}
 	var members, groups []string
-	members = append(members, deref(x.RequestedBy))
+	members = append(members, sqlval.Deref(x.RequestedBy))
 	for _, r := range roles {
 		hs, err := holdersOf(ctx, tx, []string{r}, x.RequirementID)
 		if err != nil {
@@ -994,7 +995,7 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	class, err := deadlines.ClassByID(ctx, tx, deref(x.WaiverClassID))
+	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
 	if err != nil {
 		return nil, err
 	}

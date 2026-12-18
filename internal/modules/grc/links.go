@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegamenti tra i requisiti di progetto (modulo requirements, ext_requirement) e i
@@ -136,7 +137,7 @@ func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engi
 	for _, r := range refs {
 		fw, rr, _ := SplitRef(r)
 		if _, err := tx.Exec(ctx, `insert into grc_requirement_links (tenant_id, requirement_element_id, framework_key, ref, created_by)
-			values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, el.ID, fw, rr, nullable(actor.MemberID)); err != nil {
+			values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, el.ID, fw, rr, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, err
 		}
 	}

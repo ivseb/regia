@@ -11,7 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture"
 	"regia/internal/modules/continuity"
+	"regia/internal/modules/discovery"
+	"regia/internal/modules/risk"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
@@ -199,14 +202,8 @@ func (s *Server) modulesOff(ctx context.Context, tenantID string) (map[string]bo
 // offModules legge i moduli spenti: quelli con la riga «enabled = false» e quelli spenti di default
 // (defaultOff) che non hanno ancora una riga.
 func offModules(ctx context.Context, tx pgx.Tx) (map[string]bool, error) {
-	rows, err := tx.Query(ctx, "select module, enabled from tenant_modules")
+	stored, err := tenant.StoredModules(ctx, tx)
 	if err != nil {
-		return nil, err
-	}
-	stored := map[string]bool{}
-	var k string
-	var on bool
-	if _, err := pgx.ForEachRow(rows, []any{&k, &on}, func() error { stored[k] = on; return nil }); err != nil {
 		return nil, err
 	}
 	off := map[string]bool{}
@@ -260,11 +257,9 @@ func (s *Server) menuProfile(ctx context.Context, p *auth.Principal) string {
 	has := p.MemberType == "auditor"
 	if !has {
 		err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `select exists (
-				select 1 from role_assignments ra
-				join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-				where ra.space_id is null and r.key = 'auditor'
-				  and (ra.member_id = $1 or ra.group_id in (select member_groups($1))))`, p.MemberID).Scan(&has)
+			var err error
+			has, err = tenant.HasAuditorRole(ctx, tx, p.MemberID)
+			return err
 		})
 		if err != nil {
 			s.log.Warn("profilo di menu non disponibile", "errore", err, "request_id", requestID(ctx))
@@ -306,7 +301,7 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 			return err
 		}
 		if on["discovery"] && p.MemberID != "" && p.TokenID == "" {
-			if err = tx.QueryRow(ctx, `select $2 or exists(select from discovery_config where $1=any(creators)) or exists(select from discoveries where owner_id=$1) or exists(select from discovery_members where member_id=$1)`, p.MemberID, p.Can("tenant.admin")).Scan(&out.Active.Discovery); err != nil {
+			if out.Active.Discovery, err = discovery.HasAccess(ctx, tx, p.MemberID, p.Can("tenant.admin")); err != nil {
 				return err
 			}
 		}
@@ -315,32 +310,14 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 		}
 		// Solo per chi non legge i registri: agli altri la voce di menu c'è già.
 		if p.Can(rbac.ElementRead) && !(p.Can(rbac.RiskRead) && p.Can(rbac.IncidentRead)) && p.MemberID != "" {
-			err = tx.QueryRow(ctx, `select exists (
-				select 1 from elements e
-				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key in ('risk', 'incident')
-				where e.deleted_at is null and not e.is_draft
-				  and (e.reporter_id = $1 or e.assignee_id = $1 or e.created_by = $1
-				       or exists (select 1 from stakeholders sh where sh.element_id = e.id
-				                  and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))))
-				or exists (
-				select 1 from stakeholders sh
-				join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'project_manager'
-				join elements pj on pj.tenant_id = sh.tenant_id and pj.id = sh.element_id and pj.deleted_at is null
-				join element_types pt on pt.tenant_id = pj.tenant_id and pt.id = pj.type_id and pt.key = 'project'
-				join relations rel on rel.tenant_id = pj.tenant_id
-				     and (pj.id in (rel.source_id, rel.target_id)
-				          or exists (select 1 from project_requests pr where pr.tenant_id = pj.tenant_id and pr.project_id = pj.id
-				                     and pr.request_id in (rel.source_id, rel.target_id)))
-				join elements k on k.tenant_id = rel.tenant_id and k.id in (rel.source_id, rel.target_id) and k.deleted_at is null and not k.is_draft
-				join element_types kt on kt.tenant_id = k.tenant_id and kt.id = k.type_id and kt.key = 'risk'
-				where sh.member_id = $1 or sh.group_id in (select member_groups($1)))`, p.MemberID).Scan(&out.Active.OwnRisks)
+			out.Active.OwnRisks, err = risk.HasOwnRegisterItems(ctx, tx, p.MemberID)
 			if err != nil {
 				return err
 			}
 		}
 		// Il referente di un team segue le vulnerabilità del team anche senza leggerle tutte.
 		if p.Can(rbac.ElementRead) && !p.Can(rbac.VulnRead) && p.MemberID != "" {
-			err = tx.QueryRow(ctx, `select exists (select 1 from teams where lead_id = $1)`, p.MemberID).Scan(&out.Active.LeadsTeam)
+			out.Active.LeadsTeam, err = architecture.LeadsTeam(ctx, tx, p.MemberID)
 		}
 		return err
 	}); err != nil {
@@ -372,34 +349,16 @@ type moduleState struct {
 }
 
 func readModules(ctx context.Context, tx pgx.Tx) ([]moduleState, error) {
-	rows, err := tx.Query(ctx, "select module, enabled, updated_at, updated_by from tenant_modules")
+	stored, err := tenant.ModuleRows(ctx, tx)
 	if err != nil {
-		return nil, err
-	}
-	type row struct {
-		enabled bool
-		at      time.Time
-		by      *string
-	}
-	stored := map[string]row{}
-	for rows.Next() {
-		var k string
-		var v row
-		if err := rows.Scan(&k, &v.enabled, &v.at, &v.by); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		stored[k] = v
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	out := make([]moduleState, 0, len(moduleDefs))
 	for _, m := range moduleDefs {
 		st := moduleState{Module: m, Enabled: !m.defaultOff}
 		if v, ok := stored[m.Key]; ok {
-			at := v.at
-			st.Enabled, st.UpdatedAt, st.UpdatedBy = v.enabled, &at, v.by
+			at := v.At
+			st.Enabled, st.UpdatedAt, st.UpdatedBy = v.Enabled, &at, v.By
 		}
 		out = append(out, st)
 	}
@@ -435,10 +394,7 @@ func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
-			if _, err := tx.Exec(ctx, `insert into tenant_modules (tenant_id, module, enabled, updated_by)
-				values (app_tenant(), $1, $2, $3)
-				on conflict (tenant_id, module) do update set enabled = excluded.enabled,
-				  updated_by = excluded.updated_by, updated_at = now()`, k, in.Modules[k], p.MemberID); err != nil {
+			if err := tenant.SetModule(ctx, tx, k, in.Modules[k], p.MemberID); err != nil {
 				return nil, err
 			}
 		}

@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Regola unica: chi amministra l'organizzazione può tutto, «d'ufficio».
@@ -88,7 +89,7 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 	if b.Once && b.ElementID != "" {
 		var seen bool
 		if err := tx.QueryRow(ctx, `select exists(select 1 from activities where element_id = $1 and kind = 'by_admin'
-			and field_key = $2 and actor_id = $3)`, b.ElementID, b.Action, nullable(actor.MemberID)).Scan(&seen); err != nil {
+			and field_key = $2 and actor_id = $3)`, b.ElementID, b.Action, sqlval.Nullable(actor.MemberID)).Scan(&seen); err != nil {
 			return err
 		}
 		if seen {
@@ -241,7 +242,7 @@ func QueueAdminReview(ctx context.Context, tx pgx.Tx, a Actor, action, elementID
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `insert into admin_reviews(tenant_id,actor,action,element_id,reason)
- values(app_tenant(),$1,$2,$3,$4)`, a.MemberID, action, nullable(elementID), reason); err != nil {
+ values(app_tenant(),$1,$2,$3,$4)`, a.MemberID, action, sqlval.Nullable(elementID), reason); err != nil {
 		return err
 	}
 	rows, err := tx.Query(ctx, `select distinct m.id::text from members m join role_assignments ra on ra.tenant_id=m.tenant_id

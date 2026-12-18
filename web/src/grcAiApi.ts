@@ -1,9 +1,7 @@
 // GRC assistito. Rispecchia internal/api/ai_grc.go e internal/api/risk_drafts.go.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { AIStatus, Ref } from "./aiApi";
 import type { Notification } from "./riskApi";
-
-const q = encodeURIComponent;
 
 export type Coverage = "full" | "partial";
 

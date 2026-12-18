@@ -36,13 +36,8 @@ func (s *Server) criticalityRoutes(mux *http.ServeMux) {
 }
 
 func readCriticalityLabels(r *http.Request, tx pgx.Tx) ([]CriticalityLabel, error) {
-	rows, err := tx.Query(r.Context(), `select system_value, label from criticality_labels`)
+	set, err := architecture.CriticalityLabels(r.Context(), tx)
 	if err != nil {
-		return nil, err
-	}
-	set := map[string]string{}
-	var v, l string
-	if _, err := pgx.ForEachRow(rows, []any{&v, &l}, func() error { set[v] = l; return nil }); err != nil {
 		return nil, err
 	}
 	out := make([]CriticalityLabel, 0, len(criticalityValues))
@@ -95,13 +90,12 @@ func (s *Server) setCriticalityLabels(w http.ResponseWriter, r *http.Request, p 
 				continue
 			}
 			if label == "" {
-				if _, err := tx.Exec(ctx, `delete from criticality_labels where system_value = $1`, k); err != nil {
+				if err := architecture.DeleteCriticalityLabel(ctx, tx, k); err != nil {
 					return nil, err
 				}
 				continue
 			}
-			if _, err := tx.Exec(ctx, `insert into criticality_labels (tenant_id, system_value, label, ordinal) values (app_tenant(), $1, $2, $3)
-				on conflict (tenant_id, system_value) do update set label = excluded.label, ordinal = excluded.ordinal`, k, label, i); err != nil {
+			if err := architecture.SaveCriticalityLabel(ctx, tx, k, label, i); err != nil {
 				return nil, err
 			}
 		}

@@ -55,6 +55,7 @@ import {
   registraNomiDati,
   ruleWhen,
 } from "./gateConfigModel";
+import { useDebounced } from "../lib/useDebounced";
 
 /** Giorni della settimana abbreviati nella lingua corrente (lunedì = 1). */
 const dayNames = () =>
@@ -84,15 +85,6 @@ const asNum = (v: unknown, d: number) => (typeof v === "number" ? v : d);
 const asStr = (v: unknown, d = "") => (typeof v === "string" ? v : d);
 function asList<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
-}
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return d;
 }
 
 export function GateConfigPage() {

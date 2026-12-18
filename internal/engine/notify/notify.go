@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Tipi di evento.
@@ -157,7 +158,7 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 			returning 1
 		)
 		select member_id::text from ins`,
-		n.ElementID, ids(n.Members), ids(n.Groups), ids(n.Bodies), n.Followers, nullable(n.ActorID), ids(n.Exclude),
+		n.ElementID, ids(n.Members), ids(n.Groups), ids(n.Bodies), n.Followers, sqlval.Nullable(n.ActorID), ids(n.Exclude),
 		n.Kind, payload, EmailEnabled(), Informational, !n.NoEmail)
 	if err != nil {
 		return nil, err
@@ -217,11 +218,4 @@ func ids(v []string) []string {
 		}
 	}
 	return out
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

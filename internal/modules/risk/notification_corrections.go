@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Correggere una notifica normativa già registrata. Il motivo è obbligatorio; l'invio di
@@ -87,16 +88,16 @@ func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine
 		v := strings.TrimSpace(*in.Channel)
 		ch = &v
 	}
-	if len(deref(ref)) > 200 || len(deref(ch)) > 200 {
+	if len(sqlval.Deref(ref)) > 200 || len(sqlval.Deref(ch)) > 200 {
 		return nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
 	}
 	same := (at == nil && n.SubmittedAt == nil || at != nil && n.SubmittedAt != nil && at.Equal(*n.SubmittedAt)) &&
-		strings.TrimSpace(deref(ref)) == strings.TrimSpace(deref(n.Reference)) && strings.TrimSpace(deref(ch)) == strings.TrimSpace(deref(n.Channel))
+		strings.TrimSpace(sqlval.Deref(ref)) == strings.TrimSpace(sqlval.Deref(n.Reference)) && strings.TrimSpace(sqlval.Deref(ch)) == strings.TrimSpace(sqlval.Deref(n.Channel))
 	if same {
 		return nil, engine.InvalidCode("validation.risk.fix_nothing", "submitted_at", "non è cambiato niente: modifica la data, il protocollo o il canale")
 	}
 	if _, err := tx.Exec(ctx, `update regulatory_notifications set submitted_at = $2, reference = nullif($3, ''), channel = nullif($4, ''), updated_at = now() where id = $1`,
-		n.ID, at, strings.TrimSpace(deref(ref)), strings.TrimSpace(deref(ch))); err != nil {
+		n.ID, at, strings.TrimSpace(sqlval.Deref(ref)), strings.TrimSpace(sqlval.Deref(ch))); err != nil {
 		return nil, err
 	}
 	text := fmt.Sprintf("%s · %s: invio corretto. Prima: %s, protocollo %s, canale %s. Ora: %s, protocollo %s, canale %s. Motivo: %s",
@@ -150,7 +151,7 @@ func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "regulatory_notification.reopen", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID,
-		"stage": n.StageKey, "reason": reason, "was_not_required_note": deref(n.Note)}); err != nil {
+		"stage": n.StageKey, "reason": reason, "was_not_required_note": sqlval.Deref(n.Note)}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)

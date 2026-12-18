@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Accettazione firmata dal business (migrazione 0331, docs/test-management.md).
@@ -99,7 +100,7 @@ func (s *Service) whyNotRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	switch {
 	case v.Origin != "native":
 		return "imported"
-	case deref(v.Kind) != KindAcceptance:
+	case sqlval.Deref(v.Kind) != KindAcceptance:
 		return "kind"
 	case v.Project == nil:
 		return "project"
@@ -231,7 +232,7 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	if status == AcceptSigned {
 		_, err = tx.Exec(ctx, `update test_sets set acceptance_status = 'signed', acceptance_signed_by = $2, acceptance_signed_at = now(),
-			acceptance_note = left($3, 4000), updated_at = now() where id = $1`, id, nullable(actor.MemberID), comment)
+			acceptance_note = left($3, 4000), updated_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID), comment)
 	} else {
 		_, err = tx.Exec(ctx, `update test_sets set acceptance_status = $2, acceptance_signed_by = null, acceptance_signed_at = null,
 			acceptance_note = left($3, 4000), updated_at = now() where id = $1`, id, status, comment)

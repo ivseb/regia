@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/platform/clip"
 )
 
 // PageSize è il numero di entità chieste per pagina (ALM ne consente fino a 2000 di default).
@@ -654,14 +655,14 @@ func detailOf(body []byte) string {
 		Title string `json:"Title"`
 	}
 	if json.Unmarshal(body, &j) == nil && (j.Title != "" || j.ID != "") {
-		return ": " + truncate(strings.TrimSpace(j.Title+" ("+j.ID+")"), 240)
+		return ": " + clip.Runes(strings.TrimSpace(j.Title+" ("+j.ID+")"), 240)
 	}
 	var x struct {
 		ID    string `xml:"Id"`
 		Title string `xml:"Title"`
 	}
 	if xml.Unmarshal(body, &x) == nil && (x.Title != "" || x.ID != "") {
-		return ": " + truncate(strings.TrimSpace(x.Title+" ("+x.ID+")"), 240)
+		return ": " + clip.Runes(strings.TrimSpace(x.Title+" ("+x.ID+")"), 240)
 	}
 	return ""
 }
@@ -686,14 +687,6 @@ func apiError(status int, path string, body []byte) error {
 		msg = fmt.Sprintf("ALM ha risposto %d su %s%s", status, what, detail)
 	}
 	return &Error{Status: status, Path: path, Msg: msg}
-}
-
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }
 
 func networkError(err error) error {

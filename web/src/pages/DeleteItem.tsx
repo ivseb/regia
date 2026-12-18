@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { call, type ElementDetail } from "../api";
+import { call, type ElementDetail, q } from "../api";
 import { ErrorNote, useInvioUnico } from "../ui";
 import { tr } from "../i18n/core";
 
@@ -15,8 +15,6 @@ type DeletionCheck = {
   blockers: { code: string; count: number }[];
   relations: number;
 };
-
-const q = encodeURIComponent;
 
 /** L'elenco di provenienza di ogni tipo eliminabile (internal/api/delete_items.go, deletablePerm). */
 function elencoDi(type: string | undefined) {

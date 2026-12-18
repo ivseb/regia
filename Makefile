@@ -46,8 +46,10 @@ fmt-check:
 	cd web && pnpm -s format:check
 
 # Linter: tutto il codice Go per i difetti (golangci-lint), il codice cambiato per lunghezza e complessità
-# delle funzioni, il web con oxlint (gli avvisi hanno una soglia che può solo scendere).
+# delle funzioni, il web con oxlint (gli avvisi hanno una soglia che può solo scendere); niente SQL nuovo
+# in internal/api (scripts/check-api-sql.mjs, con l'elenco dei file lasciati e il loro massimo).
 lint:
+	node scripts/check-api-sql.mjs --quiet
 	$(GOLANGCI) run --build-tags devtools --disable funlen,gocyclo ./...
 	$(GOLANGCI) run --build-tags devtools --enable-only funlen,gocyclo --new-from-rev=$(LINT_BASE) ./...
 	cd web && pnpm -s lint

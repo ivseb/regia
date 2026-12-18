@@ -574,8 +574,9 @@ func (s *Server) auditVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		Intact    bool    `json:"intact"`
 	}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return tx.QueryRow(r.Context(), "select entries, broken_seq, last_seq, last_hash from audit_chain_status()").
-			Scan(&out.Entries, &out.BrokenSeq, &out.LastSeq, &out.LastHash)
+		c, err := audit.VerifyChain(r.Context(), tx)
+		out.Entries, out.BrokenSeq, out.LastSeq, out.LastHash = c.Entries, c.BrokenSeq, c.LastSeq, c.LastHash
+		return err
 	})
 	if err != nil {
 		s.internal(w, r, err)
@@ -583,6 +584,11 @@ func (s *Server) auditVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	out.Intact = out.BrokenSeq == nil
 	writeJSON(w, http.StatusOK, out)
+}
+
+// filter è la forma che il registro vuole per i filtri.
+func (f auditFilter) filter() audit.SearchFilter {
+	return audit.SearchFilter{Action: f.action, EntityType: f.entityType, Entity: f.entity, Actor: f.actor, From: f.from, To: f.to, Prefixes: f.prefixes}
 }
 
 type auditFilter struct {
@@ -669,14 +675,5 @@ func auditActors(ctx context.Context, tx pgx.Tx, items []auditEntry) (map[string
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, "select id::text, display_name from members where id = any($1::uuid[])", ids)
-	if err != nil {
-		return nil, err
-	}
-	var id, name string
-	_, err = pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		out[id] = name
-		return nil
-	})
-	return out, err
+	return audit.MemberNames(ctx, tx, ids)
 }

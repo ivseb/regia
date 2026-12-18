@@ -21,17 +21,6 @@ import (
 // scenari sulla stessa pagina, con UNA chiamata (non una per riga). Il pacchetto della seduta
 // aggiunge all'ordine del giorno posizione, valutazioni e requisiti, e genera il verbale in Knowledge.
 
-// cabinaPlafond è il plafond dell'esercizio in corso (o di quello collegato alla graduatoria).
-type cabinaPlafond struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	EnvelopeCents  int64  `json:"envelope_cents"`
-	AllocatedCents int64  `json:"allocated_cents"`
-	ResidualCents  int64  `json:"residual_cents"`
-	Linked         bool   `json:"linked"` // l'esercizio alimenta già la graduatoria
-	Basis          string `json:"basis"`  // envelope | residual
-}
-
 // cabinaRow arricchisce una riga della graduatoria: sponsor, unità, rischio di esecuzione, sforzo per team.
 type cabinaRow struct {
 	Sponsor string                `json:"sponsor"`
@@ -55,33 +44,6 @@ type cabinaOut struct {
 	Scenarios    []portfolio.Scenario              `json:"scenarios"`
 }
 
-func (s *Server) plafondOf(tx pgx.Tx, r *http.Request) (*cabinaPlafond, error) {
-	var pl cabinaPlafond
-	var env *int64
-	err := tx.QueryRow(r.Context(), `
-		select f.id::text, f.name, f.envelope_cents,
-		       coalesce((select sum(l.amount_cents) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		                 where b.fiscal_year_id = f.id and b.status = 'approved' and b.kind <> 'forecast'), 0),
-		       coalesce(f.id = fs.portfolio_fiscal_year_id, false), coalesce(fs.portfolio_basis, 'residual')
-		from fiscal_years f left join finance_settings fs on fs.tenant_id = f.tenant_id
-		where f.envelope_cents is not null and f.status <> 'closed'
-		  and (f.id = fs.portfolio_fiscal_year_id or (f.start_date <= current_date and f.end_date >= current_date))
-		order by coalesce(f.id = fs.portfolio_fiscal_year_id, false) desc, f.start_date desc limit 1`).
-		Scan(&pl.ID, &pl.Name, &env, &pl.AllocatedCents, &pl.Linked, &pl.Basis)
-	if err != nil {
-		if err == pgx.ErrNoRows {
-			return nil, nil
-		}
-		return nil, err
-	}
-	if env == nil {
-		return nil, nil
-	}
-	pl.EnvelopeCents = *env
-	pl.ResidualCents = *env - pl.AllocatedCents // anche negativo: è lo stesso numero di «Finanza»
-	return &pl, nil
-}
-
 func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budget, ok := budgetParam(w, r)
 	if !ok {
@@ -89,7 +51,7 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*cabinaOut, error) {
 		ctx, actor := r.Context(), actorOf(r, p)
-		pl, err := s.plafondOf(tx, r)
+		pl, err := portfolio.PlafondOf(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -135,29 +97,12 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			return nil, err
 		}
 		out.Weeks, out.Teams = load.Weeks, load.Teams
-		rows, err := tx.Query(ctx, `
-			select d.element_id::text, coalesce(u.name, ''),
-			       coalesce((select string_agg(coalesce(m.display_name, g.name, ou.name), ', ' order by coalesce(m.display_name, g.name, ou.name))
-			                 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
-			                 left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-			                 left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-			                 left join org_units ou on ou.tenant_id = sh.tenant_id and ou.id = sh.org_unit_id
-			                 where sh.element_id = d.element_id), '')
-			from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
-			where d.element_id = any($1::uuid[])`, ids)
-		if err != nil {
-			return nil, err
-		}
-		type extra struct{ id, unit, sponsor string }
-		ex, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (extra, error) {
-			var e extra
-			return e, r.Scan(&e.id, &e.unit, &e.sponsor)
-		})
+		ex, err := portfolio.RequestUnitSponsors(ctx, tx, ids)
 		if err != nil {
 			return nil, err
 		}
 		for _, e := range ex {
-			out.Rows[e.id] = &cabinaRow{Unit: e.unit, Sponsor: e.sponsor, Risk: []string{}, Efforts: []planning.TeamEffort{}}
+			out.Rows[e.ID] = &cabinaRow{Unit: e.Unit, Sponsor: e.Sponsor, Risk: []string{}, Efforts: []planning.TeamEffort{}}
 		}
 		for _, it := range rk.Items {
 			row := out.Rows[it.ID]
@@ -185,40 +130,13 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			}
 		}
 		// Il perimetro è lo stesso insieme di richieste leggibili restituito dalla graduatoria.
-		out.Dependencies = map[string][]string{}
-		out.ReleaseDates = map[string]string{}
-		out.Actual = map[string]string{}
-		deps, err := tx.Query(ctx, `select distinct coalesce(x.request_id,r.source_id)::text,coalesce(y.request_id,r.target_id)::text
- from relations r join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id and rt.key='depends_on'
- left join delivery_impacts x on x.tenant_id=r.tenant_id and x.element_id=r.source_id
- left join delivery_impacts y on y.tenant_id=r.tenant_id and y.element_id=r.target_id
- join elements a on a.tenant_id=r.tenant_id and a.id=r.source_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
- join elements b on b.tenant_id=r.tenant_id and b.id=r.target_id and b.deleted_at is null and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
- where coalesce(x.request_id,r.source_id)=any($1::uuid[]) and coalesce(y.request_id,r.target_id)=any($1::uuid[])`, ids)
-		if err != nil {
+		if out.Dependencies, err = portfolio.RequestDependencies(ctx, tx, ids); err != nil {
 			return nil, err
 		}
-		var src, dst string
-		if _, err = pgx.ForEachRow(deps, []any{&src, &dst}, func() error {
-			if src != dst {
-				out.Dependencies[src] = append(out.Dependencies[src], dst)
-			}
-			return nil
-		}); err != nil {
+		if out.ReleaseDates, err = portfolio.PlannedReleaseDates(ctx, tx, ids); err != nil {
 			return nil, err
 		}
-		dates, err := tx.Query(ctx, `select c.request_element_id::text,min(p.planned_for)::text from changes c join release_plans p on p.change_id=c.id and p.tenant_id=c.tenant_id where c.request_element_id=any($1::uuid[]) and p.status='planned' and p.planned_for is not null group by 1`, ids)
-		if err != nil {
-			return nil, err
-		}
-		if _, err = pgx.ForEachRow(dates, []any{&src, &dst}, func() error { out.ReleaseDates[src] = dst; return nil }); err != nil {
-			return nil, err
-		}
-		actual, err := tx.Query(ctx, `select request_id::text,first_day::text from first_production where request_id=any($1::uuid[])`, ids)
-		if err != nil {
-			return nil, err
-		}
-		if _, err = pgx.ForEachRow(actual, []any{&src, &dst}, func() error { out.Actual[src] = dst; return nil }); err != nil {
+		if out.Actual, err = portfolio.FirstProductionDays(ctx, tx, ids); err != nil {
 			return nil, err
 		}
 		if out.Scenarios, err = s.portfolio.Scenarios(ctx, tx); err != nil {
@@ -248,17 +166,12 @@ func (s *Server) deleteScenario(w http.ResponseWriter, r *http.Request, p *auth.
 // Pacchetto della seduta
 // ---------------------------------------------------------------------
 
-type sedutaReview struct {
-	Type     string  `json:"type"`
-	Stage    string  `json:"stage"`
-	Outcome  *string `json:"outcome"`
-	Polarity *string `json:"polarity"`
-}
-
-type sedutaRequirements struct {
-	Total    int `json:"total"`
-	Verified int `json:"verified"`
-}
+// Le voci della seduta portano valutazioni e requisiti letti dal modulo.
+type (
+	sedutaReview       = portfolio.MeetingReview
+	sedutaRequirements = portfolio.MeetingRequirements
+	cabinaPlafond      = portfolio.Plafond
+)
 
 type sedutaItem struct {
 	governance.Item
@@ -299,43 +212,12 @@ func (s *Server) sedutaOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*gover
 	for _, it := range rk.Items {
 		pos[it.ID] = it.Position
 	}
-	rev := map[string][]sedutaReview{}
-	rows, err := tx.Query(ctx, `select r.request_id::text, rt.name, r.stage, r.outcome_label, r.outcome_polarity
-		from ext_review r join review_types rt on rt.tenant_id = r.tenant_id and rt.id = r.review_type_id
-		where r.request_id = any($1::uuid[]) and r.stage <> 'cancelled' and r.superseded_by is null order by rt.name`, ids)
+	rev, err := portfolio.MeetingReviewsOf(ctx, tx, ids)
 	if err != nil {
 		return nil, nil, err
 	}
-	for rows.Next() {
-		var id string
-		var rv sedutaReview
-		if err := rows.Scan(&id, &rv.Type, &rv.Stage, &rv.Outcome, &rv.Polarity); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		rev[id] = append(rev[id], rv)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
-	}
-	req := map[string]sedutaRequirements{}
-	rows, err = tx.Query(ctx, `select request_id::text, count(*)::int, (count(*) filter (where stage = 'verified'))::int
-		from ext_requirement where request_id = any($1::uuid[]) and stage not in ('waived', 'not_applicable') group by request_id`, ids)
+	req, err := portfolio.MeetingRequirementsOf(ctx, tx, ids)
 	if err != nil {
-		return nil, nil, err
-	}
-	for rows.Next() {
-		var id string
-		var rq sedutaRequirements
-		if err := rows.Scan(&id, &rq.Total, &rq.Verified); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		req[id] = rq
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
 	for _, it := range m.Items {
@@ -512,10 +394,7 @@ func (s *Server) generateVerbale(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		title := fmt.Sprintf("Verbale — %s — %s", m.Title, m.ScheduledAt.Format("02/01/2006"))
 		out := &verbaleOut{Title: title, Space: space.Key}
-		err = tx.QueryRow(ctx, `select e.ref from elements e
-			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $3
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and sp.key = $1 and e.title = $2 limit 1`, space.Key, title, knowledge.TypePage).Scan(&out.Key)
+		out.Key, err = portfolio.PageRefByTitle(ctx, tx, space.Key, title, knowledge.TypePage)
 		if err != nil && err != pgx.ErrNoRows {
 			return nil, err
 		}

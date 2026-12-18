@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
+	"regia/internal/platform/sqlval"
 )
 
 // Proposte dell'AI per le risposte (funzione «questionnaires»): restano finché chi le ha chieste non
@@ -146,19 +148,11 @@ func (s *Service) SaveAIProposals(ctx context.Context, tx pgx.Tx, actor engine.A
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `insert into questionnaire_ai_proposals (tenant_id, review_id, question_key, value, sources, reason, confidence, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, r.ID, q.Key, raw, srcRaw, clip(pi.Reason, 1000), conf, actor.MemberID); err != nil {
+			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, r.ID, q.Key, raw, srcRaw, clip.Ellipsis(pi.Reason, 1000), conf, actor.MemberID); err != nil {
 			return nil, err
 		}
 	}
 	return s.View(ctx, tx, actor, el.ID)
-}
-
-func clip(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n]) + "…"
 }
 
 // AIDecision è la decisione su una proposta: Accept con il valore della proposta o, se Value
@@ -286,7 +280,7 @@ func (s *Service) DecideAIProposals(ctx context.Context, tx pgx.Tx, actor engine
 			if err := s.startCompiling(ctx, tx, actor, el); err != nil {
 				return nil, nil, err
 			}
-		} else if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, nullable(actor.MemberID)); err != nil {
+		} else if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 			return nil, nil, err
 		}
 	}

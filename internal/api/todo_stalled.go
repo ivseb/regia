@@ -3,12 +3,12 @@ package api
 import (
 	"context"
 	"errors"
-	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/todo"
 	"regia/internal/platform/rbac"
 )
 
@@ -47,7 +47,7 @@ func (s *Server) todoStalled(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	for _, w := range list {
 		since := w.Since
 		it := todoItem{Kind: "project_stalled", ID: w.RequestID, Key: w.ElementKey, Title: w.Title, Context: w.ProjectTitle, ContextKey: w.ProjectKey,
-			State: w.Stage, Note: w.Subject, Since: &since, Late: w.Overdue, Assignee: joinNames(w.Who)}
+			State: w.Stage, Note: w.Subject, Since: &since, Late: w.Overdue, Assignee: todo.JoinNames(w.Who)}
 		if w.DueAt != nil {
 			it.Due = w.DueAt.AddDate(0, 0, -1).Format("2006-01-02")
 		}
@@ -65,37 +65,20 @@ func (s *Server) todoStalled(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 // sono approvati (una fase a metà non è «ferma»), oppure il cancello è stato respinto. Note «to_ask» le distingue
 // dalle approvazioni aperte; State è la fase.
 func (s *Server) todoGateToAsk(ctx context.Context, tx pgx.Tx, memberID string) ([]todoItem, error) {
-	rows, err := tx.Query(ctx, `select ph.id::text, p.id::text, p.ref, p.title, ph.name
-		from plan_phases ph
-		join elements p on p.tenant_id = ph.tenant_id and p.id = ph.project_id and p.deleted_at is null and p.resolved_at is null
-			and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id and t.key = 'project'
-		where ph.gate_enabled and ph.gate_status in ('open', 'rejected')
-		  and ph.ordinal = (select min(x.ordinal) from plan_phases x where x.project_id = p.id and x.gate_enabled and x.gate_status <> 'approved')
-		  and exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-			where sh.element_id = p.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		  and (ph.gate_status = 'rejected' or exists (select 1 from ext_deliverable dl where dl.plan_phase_id = ph.id and dl.internal and not dl.no_longer_required)
-			or exists (select 1 from ext_work_package w where w.phase_id = ph.id))
-		  and not exists (select 1 from (select element_id, phase_id from ext_work_package union all select element_id, phase_id from ext_milestone) v
-			join elements e on e.id = v.element_id and e.deleted_at is null join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where v.phase_id = ph.id and o.category not in ('done', 'cancelled'))
-		order by p.ref limit 20`, memberID)
+	gates, err := todo.StalledGates(ctx, tx, memberID)
 	if err != nil {
 		return nil, err
 	}
-	out := []todoItem{}
-	var id, project, ref, title, phase string
-	projects := []string{}
-	if _, err = pgx.ForEachRow(rows, []any{&id, &project, &ref, &title, &phase}, func() error {
-		out = append(out, todoItem{Kind: "project_stalled", ID: id, Key: ref, Title: title, Context: title, ContextKey: ref, State: phase, Note: "to_ask"})
-		projects = append(projects, project)
-		return nil
-	}); err != nil || s.proj == nil || s.proj.DocsGate == nil {
-		return out, err
+	out := make([]todoItem, len(gates))
+	for i, g := range gates {
+		out[i] = g.Item
+	}
+	if s.proj == nil || s.proj.DocsGate == nil {
+		return out, nil
 	}
 	ready := []todoItem{}
 	for i, it := range out {
-		missing, _, err := s.proj.DocsGate(ctx, tx, projects[i], it.ID)
+		missing, _, err := s.proj.DocsGate(ctx, tx, gates[i].ProjectID, it.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -106,63 +89,16 @@ func (s *Server) todoGateToAsk(ctx context.Context, tx pgx.Tx, memberID string) 
 	return ready, nil
 }
 
-func joinNames(n []string) string {
-	s := ""
-	for i, x := range n {
-		if i > 0 {
-			s += ", "
-		}
-		s += x
-	}
-	return s
-}
-
 // todoReleaseSummary: per chi gestisce i rilasci, quanti sono pianificati e quanti hanno la data prevista passata.
 func (s *Server) todoReleaseSummary(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*todoReleases, error) {
 	if !actor.Has(rbac.ReleaseManage) {
 		return nil, nil
 	}
-	var r todoReleases
-	err := tx.QueryRow(ctx, `select count(*)::int, count(*) filter (where planned_for < current_date)::int
-		from release_plans where status = 'planned'`).Scan(&r.Planned, &r.Late)
-	if err != nil || r.Planned == 0 {
+	planned, late, err := todo.PlannedReleaseCounts(ctx, tx)
+	if err != nil || planned == 0 {
 		return nil, err
 	}
-	return &r, nil
-}
-
-// todoGroupCycles: i cicli di test aperti con casi ancora da eseguire assegnati ai colleghi dei miei gruppi o a
-// nessuno, quando nessuno è assegnato a me (altrimenti il ciclo è già tra i miei casi). Per chi esegue i test: ha il
-// ruolo «Tester», oppure gliene hanno già assegnato uno.
-func (s *Server) todoGroupCycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, mine []string) ([]todoItem, error) {
-	if actor.MemberID == "" {
-		return nil, nil
-	}
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, count(*)::int, coalesce(array_agg(distinct m.display_name order by m.display_name) filter (where m.id is not null), '{}')
-		from test_sets s
-		join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
-		left join members m on m.tenant_id = i.tenant_id and m.id = i.assignee_id
-		where s.origin = 'native' and s.status = 'open' and i.status in ('no_run', 'not_completed', 'blocked')
-		  and i.assignee_id is distinct from $1::uuid and not (s.id::text = any($2))
-		  and (exists (select 1 from test_set_items x where x.assignee_id = $1)
-		    or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		      where ro.key = 'tester' and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))))
-		  and (i.assignee_id is null or exists (select 1 from group_members gm where gm.member_id = i.assignee_id and gm.group_id in (select member_groups($1))))
-		group by s.id, s.name, s.starts_on order by s.starts_on nulls last, s.name limit 20`, actor.MemberID, mine)
-	if err != nil {
-		return nil, err
-	}
-	var out []todoItem
-	var (
-		id, name string
-		n        int
-		who      []string
-	)
-	_, err = pgx.ForEachRow(rows, []any{&id, &name, &n, &who}, func() error {
-		out = append(out, todoItem{Kind: "test_cycle", ID: id, Title: name, ContextID: id, Note: strconv.Itoa(n), Assignee: joinNames(who)})
-		return nil
-	})
-	return out, err
+	return &todoReleases{Planned: planned, Late: late}, nil
 }
 
 // todoToDecide: le cose da decidere del DevSecOps, per chi gestisce i rilasci o il DevSecOps. Senza niente da

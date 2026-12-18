@@ -32,6 +32,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Chiavi delle metriche (senza il prefisso "dora." dei punti salvati).
@@ -236,7 +237,7 @@ func (s *Service) SaveDoraSettings(ctx context.Context, tx pgx.Tx, actor engine.
 		on conflict (tenant_id) do update set failure_window_hours = excluded.failure_window_hours, hotfix_words = excluded.hotfix_words,
 		lead_time_start = excluded.lead_time_start, thresholds = excluded.thresholds, fact_days = excluded.fact_days,
 		updated_by = excluded.updated_by, updated_at = now()`,
-		in.FailureWindowHours, in.HotfixWords, in.LeadTimeStart, raw, in.FactDays, nullable(actor.MemberID)); err != nil {
+		in.FailureWindowHours, in.HotfixWords, in.LeadTimeStart, raw, in.FactDays, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return DoraSettings{}, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.dora_settings", "dora_settings", "", map[string]any{

@@ -34,8 +34,9 @@ import { ErrorNote, SectionTitle, Loading } from "../ui";
 import { useNarrow } from "./timeline";
 import { getLang, tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { loc } from "../i18n/format";
+import { fmtDateTime } from "../i18n/format";
 import { crumbs } from "../crumbs";
+import { useDebounced } from "../lib/useDebounced";
 
 export type PolicyTab = "matrix" | "versions" | "adoption" | "adherence";
 // Caricata a parte: PipelineAdherence importa da qui.
@@ -81,25 +82,6 @@ function slug(s: string): string {
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
     .slice(0, 30);
-}
-
-export function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return d;
-}
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString(loc(), {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 // ---------------------------------------------------------------------
@@ -1054,7 +1036,7 @@ function VersionsTab({ state }: { state: PolicyState }) {
                     </span>
                   )}
                   <span className="ml-2 text-[12.5px] text-muted">
-                    {when(v.created_at)}
+                    {fmtDateTime(v.created_at)}
                     {v.created_by ? ` · ${v.created_by}` : ""}
                   </span>
                 </span>

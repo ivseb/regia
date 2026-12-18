@@ -8,7 +8,7 @@ import { scorrimentoDaGestire } from "./scroll";
 import { lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-router";
 import { SCHEDE_VULN, type SchedaVuln } from "./vulnConfigTabs";
 import { lazy, Suspense } from "react";
-import { validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
+import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
 import { NotFound } from "./pages/NotFound";
 import { PERIODI, SOLO, type CruscottoSearch } from "./dashboard";
 import { isAzione } from "./readyActionsModel";
@@ -357,16 +357,14 @@ const PercorsoApplicazionePage = lazyRouteComponent(
   "PercorsoApplicazionePage",
 );
 const CollegamentiPage = lazyRouteComponent(() => import("./pages/devsecops/Links"), "CollegamentiPage");
-const testo = (v: unknown) => (typeof v === "string" && v ? v : undefined);
-const vero = (v: unknown) => (v === true || v === "1" || v === 1 || v === "true" ? true : undefined);
 const cruscottoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/dashboard",
   validateSearch: (s: Record<string, unknown>): CruscottoSearch => ({
-    asset: testo(s.asset),
-    area: testo(s.area),
-    env: testo(s.env),
-    app: testo(s.app),
+    asset: searchText(s.asset),
+    area: searchText(s.area),
+    env: searchText(s.env),
+    app: searchText(s.app),
     only: SOLO.find((x) => x === s.only),
     by: s.by === "area" || s.by === "asset" || s.by === "app" ? s.by : undefined,
     days: PERIODI.find((x) => x === Number(s.days)),
@@ -384,9 +382,9 @@ const sviluppoRoute = createRoute({
     s: Record<string, unknown>,
   ): { view?: "updates"; app?: string; who?: "people" | "bots"; attention?: boolean } => ({
     view: s.view === "updates" ? s.view : undefined,
-    app: testo(s.app),
+    app: searchText(s.app),
     who: s.who === "people" || s.who === "bots" ? s.who : undefined,
-    attention: vero(s.attention),
+    attention: searchFlag(s.attention),
   }),
   component: function SviluppoRoute() {
     const search = sviluppoRoute.useSearch();
@@ -401,7 +399,7 @@ const ambientiRoute = createRoute({
     s: Record<string, unknown>,
   ): { kind?: "production" | "others" | "all"; app?: string; view?: "installations" } => ({
     kind: s.kind === "production" || s.kind === "others" || s.kind === "all" ? s.kind : undefined,
-    app: testo(s.app),
+    app: searchText(s.app),
     view: s.view === "installations" ? s.view : undefined,
   }),
   component: function AmbientiRoute() {
@@ -518,7 +516,7 @@ const changeCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/change/calendar",
   validateSearch: (s: Record<string, unknown>): { create?: boolean; view?: "log"; filter?: string; q?: string } => ({
-    create: vero(s.create),
+    create: searchFlag(s.create),
     view: s.view === "log" ? "log" : undefined,
     filter: typeof s.filter === "string" ? s.filter : undefined,
     q: typeof s.q === "string" ? s.q.slice(0, 140) : undefined,
@@ -568,27 +566,26 @@ const releasesRoute = createRoute({
     filter?: string;
     piano?: string;
   } => {
-    const str = testo;
     return {
       view: s.view === "planning" ? "planning" : undefined,
-      filter: str(s.filter),
-      piano: str(s.piano),
-      elenco: vero(s.elenco),
-      rilascio: str(s.rilascio),
-      q: str(s.q),
+      filter: searchText(s.filter),
+      piano: searchText(s.piano),
+      elenco: searchFlag(s.elenco),
+      rilascio: searchText(s.rilascio),
+      q: searchText(s.q),
       page:
         Number.isSafeInteger(Number(s.page)) && Number(s.page) > 0 && Number(s.page) < 10000000
           ? Number(s.page)
           : undefined,
-      app: str(s.app),
-      change: str(s.change),
-      environment: str(s.environment),
+      app: searchText(s.app),
+      change: searchText(s.change),
+      environment: searchText(s.environment),
       status: RELEASE_STATI.includes(s.status as string) ? (s.status as "planned") : undefined,
-      plan: vero(s.plan),
-      applicazione: str(s.applicazione),
-      version: str(s.version),
-      asset: str(s.asset),
-      modifica: str(s.modifica),
+      plan: searchFlag(s.plan),
+      applicazione: searchText(s.applicazione),
+      version: searchText(s.version),
+      asset: searchText(s.asset),
+      modifica: searchText(s.modifica),
       giorno: typeof s.giorno === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.giorno) ? s.giorno : undefined,
     };
   },
@@ -680,16 +677,20 @@ const vulnerabilityRoutes = [
     // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
     // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
     validateSearch: (s: Record<string, unknown>): VulnSearch => {
-      const vista = VISTE_VULN.includes(s.view as VistaVuln) ? (s.view as VistaVuln) : testo(s.q) ? "list" : undefined;
+      const vista = VISTE_VULN.includes(s.view as VistaVuln)
+        ? (s.view as VistaVuln)
+        : searchText(s.q)
+          ? "list"
+          : undefined;
       return {
         ...(vista ? { view: vista } : {}),
-        ...(testo(s.q) ? { q: testo(s.q) } : {}),
-        ...(!vista && testo(s.app) ? { app: testo(s.app) } : {}),
-        ...(!vista && vero(s.all) ? { all: true } : {}),
-        ...(vista === "cve" && testo(s.cve) ? { cve: testo(s.cve) } : {}),
-        ...(vista === "fixes" && testo(s.fx) ? { fx: testo(s.fx) } : {}),
-        ...(vista === "operations" && testo(s.op) ? { op: testo(s.op) } : {}),
-        ...(vista === "campaigns" && testo(s.cmp) ? { cmp: testo(s.cmp) } : {}),
+        ...(searchText(s.q) ? { q: searchText(s.q) } : {}),
+        ...(!vista && searchText(s.app) ? { app: searchText(s.app) } : {}),
+        ...(!vista && searchFlag(s.all) ? { all: true } : {}),
+        ...(vista === "cve" && searchText(s.cve) ? { cve: searchText(s.cve) } : {}),
+        ...(vista === "fixes" && searchText(s.fx) ? { fx: searchText(s.fx) } : {}),
+        ...(vista === "operations" && searchText(s.op) ? { op: searchText(s.op) } : {}),
+        ...(vista === "campaigns" && searchText(s.cmp) ? { cmp: searchText(s.cmp) } : {}),
       };
     },
     // Indirizzi di prima: la vista per ambiente è Ambienti, gli aggiornamenti dei robot sono in Sviluppo.
@@ -877,14 +878,13 @@ const MyWorkPage = lazy(() => import("./pages/MyWork").then((m) => ({ default: m
 const workLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
 const SWIMLANES = ["none", "assignee", "epic", "priority"] as const;
 type DeliverySearch = { space?: string; sprint?: string; q?: string; swimlanes?: (typeof SWIMLANES)[number] };
-const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const boardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/delivery/board",
   validateSearch: (s: Record<string, unknown>): DeliverySearch => ({
-    space: str(s.space),
-    sprint: str(s.sprint),
-    q: str(s.q),
+    space: searchText(s.space),
+    sprint: searchText(s.sprint),
+    q: searchText(s.q),
     swimlanes: SWIMLANES.includes(s.swimlanes as (typeof SWIMLANES)[number])
       ? (s.swimlanes as (typeof SWIMLANES)[number])
       : undefined,
@@ -903,8 +903,8 @@ const backlogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/delivery/backlog",
   validateSearch: (s: Record<string, unknown>): { space?: string; q?: string } => ({
-    space: str(s.space),
-    q: str(s.q),
+    space: searchText(s.space),
+    q: searchText(s.q),
   }),
   component: function BacklogRoute() {
     const search = backlogRoute.useSearch();
@@ -938,7 +938,7 @@ const tempoRoute = createRoute({
   path: "/time",
   validateSearch: (s: Record<string, unknown>): { week?: string; person?: string } => ({
     week: validDay(s.week),
-    person: str(s.person),
+    person: searchText(s.person),
   }),
   component: function TempoRoute() {
     const search = tempoRoute.useSearch();
@@ -985,8 +985,8 @@ export const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dashboard",
   validateSearch: (s: Record<string, unknown>): DashSearch => ({
-    unit: str(s.unit),
-    driver: str(s.driver),
+    unit: searchText(s.unit),
+    driver: searchText(s.driver),
     from: validDay(s.from),
     to: validDay(s.to),
   }),
@@ -1000,8 +1000,8 @@ export const portalNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portal/new",
   validateSearch: (s: Record<string, unknown>): { kind?: string; draft?: string } => ({
-    kind: str(s.kind),
-    draft: str(s.draft),
+    kind: searchText(s.kind),
+    draft: searchText(s.draft),
   }),
   component: function PortalNewRoute() {
     const { kind: tipo, draft: bozza } = portalNewRoute.useSearch();
@@ -1054,7 +1054,7 @@ const FornitoreProfilo = lazyRouteComponent(() => import("./pages/suppliers/Port
 export const fornitoriRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/suppliers",
-  validateSearch: (s: Record<string, unknown>): { sel?: string } => ({ sel: str(s.sel) }),
+  validateSearch: (s: Record<string, unknown>): { sel?: string } => ({ sel: searchText(s.sel) }),
   component: function FornitoriRoute() {
     const { sel } = fornitoriRoute.useSearch();
     return <FornitoriPage selected={sel} />;
@@ -1064,7 +1064,7 @@ export const fornitoreRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/supplier",
   // ?app=<chiave>: solo i problemi di un'applicazione affidata.
-  validateSearch: (s: Record<string, unknown>): { app?: string } => ({ app: str(s.app) }),
+  validateSearch: (s: Record<string, unknown>): { app?: string } => ({ app: searchText(s.app) }),
   component: function FornitoreRoute() {
     const { app } = fornitoreRoute.useSearch();
     return <FornitoreHome app={app} />;
@@ -1361,17 +1361,17 @@ export const risksRoute = createRoute({
   // livello, trattamento, categoria, oltre; incidenti: cerca, tutti (anche i chiusi), gravi.
   validateSearch: (s: Record<string, unknown>): RisksSearch => ({
     tab: RISK_TAB_KEYS.includes(s.tab as RiskTabKey) ? (s.tab as RiskTabKey) : undefined,
-    q: str(s.q),
-    stage: str(s.stage),
-    level: str(s.level),
-    treatment: str(s.treatment),
-    category: str(s.category),
+    q: searchText(s.q),
+    stage: searchText(s.stage),
+    level: searchText(s.level),
+    treatment: searchText(s.treatment),
+    category: searchText(s.category),
     over: s.over === true || s.over === "true" || s.over === 1 ? true : undefined,
-    search: str(s.search),
+    search: searchText(s.search),
     all: s.all === true || s.all === "true" || s.all === 1 ? true : undefined,
     severe: s.severe === true || s.severe === "true" || s.severe === 1 ? true : undefined,
     report: s.report === true || s.report === "true" || s.report === 1 ? true : undefined,
-    element: str(s.element),
+    element: searchText(s.element),
   }),
   component: function RisksRoute() {
     const { tab } = risksRoute.useSearch();
@@ -1407,7 +1407,7 @@ const GlobalSearch = lazyRouteComponent(() => import("./pages/GlobalSearch"), "G
 const globalSearchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/search",
-  validateSearch: (s: Record<string, unknown>) => ({ q: testo(s.q), kind: testo(s.kind) }),
+  validateSearch: (s: Record<string, unknown>) => ({ q: searchText(s.q), kind: searchText(s.kind) }),
   component: function SearchRoute() {
     return (
       <Suspense fallback={eaLoading}>
@@ -1429,7 +1429,7 @@ const kbHomeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/docum
 const kbSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents/spaces/$space",
-  validateSearch: (s: Record<string, unknown>): { q?: string } => ({ q: str(s.q) }),
+  validateSearch: (s: Record<string, unknown>): { q?: string } => ({ q: searchText(s.q) }),
   component: function KnowledgeSpaceRoute() {
     const { space } = kbSpaceRoute.useParams();
     const { q } = kbSpaceRoute.useSearch();
@@ -1579,9 +1579,9 @@ const continuityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/continuity",
   validateSearch: (s: Record<string, unknown>): { capability?: string; team?: string; kind?: string } => ({
-    capability: str(s.capability),
-    team: str(s.team),
-    kind: str(s.kind),
+    capability: searchText(s.capability),
+    team: searchText(s.team),
+    kind: searchText(s.kind),
   }),
   component: function ContinuityRoute() {
     const search = continuityRoute.useSearch();
@@ -1595,7 +1595,7 @@ const continuityRoute = createRoute({
 const continuityBiaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/continuity/bia",
-  validateSearch: (s: Record<string, unknown>): { capability?: string } => ({ capability: str(s.capability) }),
+  validateSearch: (s: Record<string, unknown>): { capability?: string } => ({ capability: searchText(s.capability) }),
   component: function ContinuityBiaRoute() {
     const { capability } = continuityBiaRoute.useSearch();
     return (
@@ -1610,7 +1610,7 @@ const continuityTestsRoute = createRoute({
   path: "/architecture/continuity/test",
   validateSearch: (s: Record<string, unknown>): { year?: number; row?: string } => {
     const y = num(s.year);
-    return { year: y && y >= 2000 && y <= 2100 ? y : undefined, row: str(s.row) };
+    return { year: y && y >= 2000 && y <= 2100 ? y : undefined, row: searchText(s.row) };
   },
   component: function ContinuityTestsRoute() {
     const search = continuityTestsRoute.useSearch();
@@ -1644,9 +1644,9 @@ const testPlanRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test",
   validateSearch: (s: Record<string, unknown>): { space?: string; folder?: string; q?: string } => ({
-    space: str(s.space),
-    folder: str(s.folder),
-    q: str(s.q),
+    space: searchText(s.space),
+    folder: searchText(s.folder),
+    q: searchText(s.q),
   }),
   component: function TestPlanRoute() {
     const search = testPlanRoute.useSearch();
@@ -1674,13 +1674,13 @@ const testCyclesRoute = createRoute({
     version?: string;
     progetto?: string;
   } => ({
-    status: str(s.status),
-    q: str(s.q),
-    kind: str(s.kind),
-    app: str(s.app),
-    change: str(s.change),
-    version: str(s.version),
-    progetto: str(s.progetto),
+    status: searchText(s.status),
+    q: searchText(s.q),
+    kind: searchText(s.kind),
+    app: searchText(s.app),
+    change: searchText(s.change),
+    version: searchText(s.version),
+    progetto: searchText(s.progetto),
   }),
   component: function TestCyclesRoute() {
     const search = testCyclesRoute.useSearch();
@@ -1898,10 +1898,10 @@ export const complianceRoute = createRoute({
     s: Record<string, unknown>,
   ): { tab?: ComplianceTabKey; regulation?: string; perimeter?: string; status?: string; requirement?: string } => ({
     tab: COMPLIANCE_TAB_KEYS.includes(s.tab as ComplianceTabKey) ? (s.tab as ComplianceTabKey) : undefined,
-    regulation: str(s.regulation),
-    perimeter: str(s.perimeter),
-    status: str(s.status),
-    requirement: str(s.requirement),
+    regulation: searchText(s.regulation),
+    perimeter: searchText(s.perimeter),
+    status: searchText(s.status),
+    requirement: searchText(s.requirement),
   }),
   component: function ComplianceRoute() {
     const search = complianceRoute.useSearch();
@@ -1917,7 +1917,7 @@ const AuditSpace = lazyRouteComponent(() => import("./pages/AuditSpace"), "Audit
 export const auditSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/audit-space",
-  validateSearch: (s: Record<string, unknown>): { assignment?: string } => ({ assignment: str(s.assignment) }),
+  validateSearch: (s: Record<string, unknown>): { assignment?: string } => ({ assignment: searchText(s.assignment) }),
   component: function AuditSpaceRoute() {
     const { assignment: incarico } = auditSpaceRoute.useSearch();
     return <AuditSpace incarico={incarico} />;

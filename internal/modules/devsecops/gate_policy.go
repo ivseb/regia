@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Gate di rilascio (docs/sviluppo/devsecops.md): le regole si configurano per
@@ -480,7 +481,7 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, now(), $8)
 		on conflict (tenant_id, environment) do update set mode = excluded.mode, rules = excluded.rules,
 		  override_enabled = excluded.override_enabled, override_hours = excluded.override_hours, updated_by = excluded.updated_by, updated_at = now(), version = excluded.version
-		returning id::text`, db.NewID(), env, in.Mode, raw, in.OverrideEnabled, in.OverrideHours, nullable(actor.MemberID), version).Scan(&id)
+		returning id::text`, db.NewID(), env, in.Mode, raw, in.OverrideEnabled, in.OverrideHours, sqlval.NullableTrim(actor.MemberID), version).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -661,7 +662,7 @@ func archivePolicyRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, env st
 	_, err := tx.Exec(ctx, `insert into gate_policy_versions (tenant_id, environment, version, mode, rules, override_enabled, override_hours, created_by, created_at, replaced_by, replaced_at, removed)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
 		on conflict (tenant_id, environment, version) do nothing`,
-		env, r.version, r.mode, r.rules, r.overrideEnabled, r.overrideHours, r.by, r.at, nullable(actor.MemberID), removed)
+		env, r.version, r.mode, r.rules, r.overrideEnabled, r.overrideHours, r.by, r.at, sqlval.NullableTrim(actor.MemberID), removed)
 	return err
 }
 

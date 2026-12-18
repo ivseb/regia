@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/rbac"
 )
 
@@ -128,30 +129,14 @@ func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryCon
 	if len(c.Company.Topics) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(e.ctx, `
- select d.id::text,d.title,d.goal,coalesce(v.content->>'body','')
- from discoveries d
- left join lateral (select content from discovery_notes where discovery_id=d.id and kind='vision'
- order by version desc limit 1) v on v.content->>'confirmed'='true'
- cross join lateral (select count(*) score from unnest($2::text[]) term
- where strpos(lower(d.title||' '||d.goal||' '||coalesce(v.content->>'body','')),term)>0) hit
- where d.id<>$1 and not d.archived and hit.score>0 and discovery_visible(d.id)
- and (d.owner_id=app_member() or exists(select from discovery_members m where m.discovery_id=d.id and m.member_id=app_member()))
- and not exists(select from (select owner_id m from discoveries where id=$1 union select member_id from discovery_members where discovery_id=$1) x
-  where x.m<>d.owner_id and not exists(select from discovery_members dm where dm.discovery_id=d.id and dm.member_id=x.m))
- order by hit.score desc,d.changed desc,d.id limit 4`, h.ID, c.Company.Topics)
+	found, err := dsc.RelatedVisions(e.ctx, tx, h.ID, c.Company.Topics)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, title, goal, vision string
-		if err := rows.Scan(&id, &title, &goal, &vision); err != nil {
-			return err
-		}
-		c.related("discovery", id, title, shortEvidence(goal, 160)+" "+vision)
+	for _, v := range found {
+		c.related("discovery", v.ID, v.Title, shortEvidence(v.Goal, 160)+" "+v.Vision)
 	}
-	return rows.Err()
+	return nil
 }
 
 func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryContext, materials []string) ([]string, error) {

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Fatti sui test per i cancelli di fase (e le condizioni delle regole) sul progetto e sui suoi work package.
@@ -29,7 +30,7 @@ func registerFacts(eng *engine.Service) {
 		if err != nil {
 			return err
 		}
-		return s.setTestFacts(ctx, tx, *project, deref(app), f)
+		return s.setTestFacts(ctx, tx, *project, sqlval.Deref(app), f)
 	})
 	facts := []engine.FactInfo{
 		{Key: "accettazione_firmata", Name: "Accettazione del business firmata", Kind: "bool", Values: []string{"sì", "no"}},

@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Correzione delle ore approvate (migrazione 0178).
@@ -147,7 +148,7 @@ func (s *Service) DeclineCorrection(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "timesheet.correction_declined", EntityType: "member", EntityID: member,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"week": w, "reason": reason, "request": deref(asked)}}); err != nil {
+		Payload: map[string]any{"week": w, "reason": reason, "request": sqlval.Deref(asked)}}); err != nil {
 		return nil, err
 	}
 	if err := notify.TimesheetOutcome(ctx, tx, actor.MemberID, member, "correction_declined", w, reason); err != nil {

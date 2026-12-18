@@ -51,8 +51,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 	if h.Rev != in.Rev || h.Archived {
 		return c, engine.ErrConflict
 	}
-	var repos []string
-	err = tx.QueryRow(e.ctx, `select coalesce((select repositories from discovery_config),'{}')`).Scan(&repos)
+	repos, err := dsc.ConfiguredRepositories(e.ctx, tx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
@@ -86,33 +85,23 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		if !ok || !engine.IsUUID(sid) {
 			return c, engine.ErrNotFound
 		}
-		var body, title, v string
-		var private bool
-		err = tx.QueryRow(e.ctx, `select version::text,title,body,private from discovery_sources where discovery_id=$1 and id=$2 order by version desc limit 1`, id, sid).Scan(&v, &title, &body, &private)
+		v, title, body, private, err := dsc.SourceForAssistant(e.ctx, tx, id, sid)
 		if err != nil || v != version || private && !in.Private {
 			return c, engine.ErrNotFound
 		}
 		c.add(title+" · v"+v, body)
 	}
-	rows, err := tx.Query(e.ctx, `select kind,content from (select distinct on(id) id,kind,content,version from discovery_notes where discovery_id=$1 and kind in('vision','decision','question','analysis','candidate') order by id,version desc) t where content->>'confirmed'='true' order by case kind when 'vision' then 0 when 'decision' then 1 when 'question' then 2 else 3 end,id limit 18`, id)
+	notes, err := dsc.ConfirmedNotes(e.ctx, tx, id)
 	if err != nil {
 		return c, err
 	}
-	for rows.Next() {
-		var kind string
-		var p dsc.Proposal
-		if err = rows.Scan(&kind, &p); err != nil {
-			rows.Close()
-			return c, err
-		}
+	for _, n := range notes {
+		kind, p := n.Kind, n.Content
 		body := p.Body + " " + p.Answer
 		if kind == "analysis" || kind == "candidate" {
 			body = shortEvidence(body+" "+strings.Join(p.Requirements, " ")+" "+p.Impacts, 1800)
 		}
 		c.add(kind+" · "+p.Title, body)
-	}
-	if err = rows.Err(); err != nil {
-		return c, err
 	}
 	if len(c.Texts) == 0 {
 		c.add(h.Title, h.Goal)
@@ -208,7 +197,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 					continue
 				}
 				var summary string
-				x = tx.QueryRow(ctx, `select result->>'summary' from discovery_summaries where discovery_id=$1 and member_id=app_member() and digest=$2 and expires>now()`, id, part.digest).Scan(&summary)
+				summary, x = dsc.CachedSummary(ctx, tx, id, part.digest)
 				if errors.Is(x, pgx.ErrNoRows) {
 					missing = append(missing, part)
 				} else if x != nil {
@@ -263,11 +252,8 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 			if _, public := github.PublicDiscoveryRepo(repo); public {
 				continue
 			}
-			var unique bool
-			if x := tx.QueryRow(ctx, `select count(*)=1 from connector_repositories r
-			  join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
-			  where i.active and i.kind='github' and lower(r.full_name)=lower($1)
-			  and r.missing_since is null and not r.archived`, repo).Scan(&unique); x != nil {
+			unique, x := dsc.GithubRepositoryIsUnique(ctx, tx, repo)
+			if x != nil {
 				return x
 			}
 			if !unique {
@@ -369,11 +355,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 			return x
 		}
 		if len(missing) > 0 {
-			if _, x := tx.Exec(ctx, `delete from discovery_summaries where expires<now() and member_id=app_member()`); x != nil {
-				return x
-			}
-			_, x := tx.Exec(ctx, `insert into discovery_summaries(discovery_id,member_id,digest,result)values($1,app_member(),$2,jsonb_build_object('summary',$3::text)) on conflict do nothing`, id, missing[0].digest, out.Summary)
-			if x != nil {
+			if x := dsc.StoreSummary(ctx, tx, id, missing[0].digest, out.Summary); x != nil {
 				return x
 			}
 		}
@@ -392,8 +374,8 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 
 // A role or a membership may be revoked while the provider is working.
 func (e *discoveryEnv) checkDiscoveryRights(tx pgx.Tx) error {
-	var active bool
-	if err := tx.QueryRow(e.ctx, `select exists(select from members where id=app_member() and member_type='standard' and status='active' and (access_until is null or access_until>now()))`).Scan(&active); err != nil {
+	active, err := dsc.CurrentMemberStillActive(e.ctx, tx)
+	if err != nil {
 		return err
 	}
 	if !active {

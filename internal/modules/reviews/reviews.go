@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -501,7 +502,7 @@ func (s *Service) reviewFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	f.Set("team", r.Team)
 	f.Set("tipo_valutazione", r.TypeKey, r.TypeName)
 	if r.Outcome != nil {
-		f.Set("esito", *r.Outcome, deref(r.OutcomeLabel))
+		f.Set("esito", *r.Outcome, sqlval.Deref(r.OutcomeLabel))
 	}
 	if r.DueOn != nil {
 		f.Set("scadenza", *r.DueOn)

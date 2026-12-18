@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 type Service struct {
@@ -591,7 +592,7 @@ func (s *Service) writeBody(ctx context.Context, tx pgx.Tx, id string, in BodyIn
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, true), coalesce($11, false), coalesce($12, 0),
 				coalesce($13, false), case when $13::boolean is true then now() end, coalesce($14, false), coalesce($15, 30), coalesce($16, 10))`
 	}
-	if _, err := tx.Exec(ctx, q, id, in.Name, in.Kind, in.Description, in.ChairID, nullable(in.SecretaryID), in.Quorum,
+	if _, err := tx.Exec(ctx, q, id, in.Name, in.Kind, in.Description, in.ChairID, sqlval.Nullable(in.SecretaryID), in.Quorum,
 		in.ApprovalLimitCents, in.Archived, in.InlineDecision, in.AutoAgenda, in.SampleSize, in.RatifyOffsession,
 		in.Bookable, in.SlotMinutes, in.OutcomeDays); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
@@ -638,11 +639,4 @@ func (s *Service) writeBody(ctx context.Context, tx pgx.Tx, id string, in BodyIn
 		}
 	}
 	return nil
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

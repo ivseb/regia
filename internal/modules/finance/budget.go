@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Budget è una versione del budget di un elemento (richiesta, progetto, programma,
@@ -325,7 +326,7 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if _, err := tx.Exec(ctx, `insert into budgets (tenant_id, id, element_id, fiscal_year_id, kind, version, status, note, based_on_id, created_by, allocation_id, allocation_auto)
 		values (app_tenant(), $1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, $10)`,
-		id, el.ID, in.FiscalYearID, in.Kind, version, strings.TrimSpace(in.Note), basedOn, nullable(actor.MemberID), allocID, auto); err != nil {
+		id, el.ID, in.FiscalYearID, in.Kind, version, strings.TrimSpace(in.Note), basedOn, sqlval.Nullable(actor.MemberID), allocID, auto); err != nil {
 		return nil, err
 	}
 	if len(in.Lines) == 0 && basedOn != nil {
@@ -584,7 +585,7 @@ func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update budgets set status = 'approved', approved_by = $2, approved_at = now() where id = $1`, id, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, `update budgets set status = 'approved', approved_by = $2, approved_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "budget.approve", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
@@ -620,7 +621,7 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return s.closeTogether(ctx, tx, actor, id) // una catena sola (chain.go)
 	}
-	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1", id, nullable(comment)); err != nil {
+	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1", id, sqlval.Nullable(comment)); err != nil {
 		return err
 	}
 	if outcome == "cancelled" { // ritirata da chi l'aveva inviata (approval.Service.Withdraw)
@@ -835,7 +836,7 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into budget_transfers (tenant_id, id, from_line_id, to_line_id, amount_cents, reason, status, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'pending', $6)`, id, in.FromLineID, in.ToLineID, in.AmountCents, in.Reason, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, 'pending', $6)`, id, in.FromLineID, in.ToLineID, in.AmountCents, in.Reason, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	reqID, err := s.ap.OpenSubject(ctx, tx, actor, el, subjectTrans, PolicyTransfer, "Trasferimento di budget", in.AmountCents)
@@ -882,7 +883,7 @@ func (s *Service) decideTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		status = "approved"
 	}
 	if _, err := tx.Exec(ctx, `update budget_transfers set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1`,
-		id, status, nullable(actor.MemberID), nullable(note)); err != nil {
+		id, status, sqlval.Nullable(actor.MemberID), sqlval.Nullable(note)); err != nil {
 		return err
 	}
 	if status == "approved" {
@@ -924,7 +925,7 @@ func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.
 	var ids []string
 	err := withFinance(ctx, tx, func() error {
 		rows, err := tx.Query(ctx, `update budget_transfers set status = 'cancelled', decided_by = $2, decided_at = now(), decision_note = $3
-			where approval_request_id = $1 and status = 'pending' returning id::text`, reqID, nullable(actor.MemberID), nullable(reason))
+			where approval_request_id = $1 and status = 'pending' returning id::text`, reqID, sqlval.Nullable(actor.MemberID), sqlval.Nullable(reason))
 		if err != nil {
 			return err
 		}
@@ -932,7 +933,7 @@ func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.
 			return err
 		}
 		rows, err = tx.Query(ctx, `update allocation_transfers set status = 'cancelled', decided_by = $2, decided_at = now(), decision_note = $3
-			where approval_request_id = $1 and status = 'pending' returning id::text`, reqID, nullable(actor.MemberID), nullable(reason))
+			where approval_request_id = $1 and status = 'pending' returning id::text`, reqID, sqlval.Nullable(actor.MemberID), sqlval.Nullable(reason))
 		if err != nil {
 			return err
 		}

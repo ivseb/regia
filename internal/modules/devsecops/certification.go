@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/grc"
+	"regia/internal/platform/sqlval"
 )
 
 // Certificazione del rilascio: un documento di una pagina per numero di change, con le
@@ -222,10 +223,10 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 		c.Aliases = []string{}
 	}
 	if reqKey != nil {
-		c.Request = &Ref{Key: *reqKey, Title: deref(reqTitle), State: deref(reqState)}
+		c.Request = &Ref{Key: *reqKey, Title: sqlval.Deref(reqTitle), State: sqlval.Deref(reqState)}
 		// Un change dichiarato dalla pipeline non ha titolo: vale quello della richiesta collegata.
 		if strings.TrimSpace(c.Title) == "" {
-			c.Title = deref(reqTitle)
+			c.Title = sqlval.Deref(reqTitle)
 		}
 	}
 	if c.ServiceNow, err = certServiceNow(ctx, tx, c); err != nil {
@@ -253,7 +254,7 @@ func certServiceNow(ctx context.Context, tx pgx.Tx, c *CertChange) (*CertSnChang
 	if err != nil {
 		return nil, err
 	}
-	sn.State, sn.Approval, sn.Type, sn.URL = deref(state), deref(approval), deref(typ), deref(url)
+	sn.State, sn.Approval, sn.Type, sn.URL = sqlval.Deref(state), sqlval.Deref(approval), sqlval.Deref(typ), sqlval.Deref(url)
 	return sn, nil
 }
 
@@ -562,7 +563,7 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	}
 	id := ""
 	if err := tx.QueryRow(ctx, `insert into release_certifications (tenant_id, change_id, version, snapshot, sha256, generated_by, generated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, ch.ID, version, raw, hash, nullable(actor.MemberID), d.At).Scan(&id); err != nil {
+		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, ch.ID, version, raw, hash, sqlval.NullableTrim(actor.MemberID), d.At).Scan(&id); err != nil {
 		return nil, err
 	}
 	if err := s.certEvidence(ctx, tx, actor, ch, d, id, version, hash); err != nil {

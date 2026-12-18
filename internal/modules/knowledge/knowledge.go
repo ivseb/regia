@@ -23,6 +23,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -123,7 +124,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		return err
 	}
 	if _, err := tx.Exec(ctx, `update page_versions set approved_by = $2, approved_at = now() where element_id = $1 and version = $3`,
-		el.ID, nullable(ev.Actor.MemberID), version); err != nil {
+		el.ID, sqlval.Nullable(ev.Actor.MemberID), version); err != nil {
 		return err
 	}
 	if err := s.reopenCampaigns(ctx, tx, el.ID, el.SpaceID, ev.Actor.MemberID, version); err != nil {
@@ -132,11 +133,4 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	return audit.Append(ctx, tx, audit.Event{Action: "page.approve", EntityType: TypePage, EntityID: el.ID,
 		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
 		Payload: map[string]any{"version": version}})
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

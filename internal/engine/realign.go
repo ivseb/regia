@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/sqlval"
 )
 
 // Riallineare il processo dopo un cambio di tipo o di spazio.
@@ -93,8 +94,8 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 			"il processo di destinazione non ha una fase come «%s»", before.State)
 	}
 	out := &Realigned{Process: procName, From: before.State, To: target.Name}
-	sameProcess := deref(before.ProcessVersionID) == deref(versionID)
-	if sameProcess && deref(before.StateID) == target.ID {
+	sameProcess := sqlval.Deref(before.ProcessVersionID) == sqlval.Deref(versionID)
+	if sameProcess && sqlval.Deref(before.StateID) == target.ID {
 		return out, nil
 	}
 	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2 where id = $1`, after.ID, versionID); err != nil {

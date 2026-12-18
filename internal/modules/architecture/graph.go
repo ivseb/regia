@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 type Node struct {
@@ -371,7 +372,7 @@ func ImpactCSV(r *ImpactResult) []byte {
 		if it.Criticality != nil {
 			crit = critNames[*it.Criticality]
 		}
-		_ = w.Write([]string{strconv.Itoa(it.Level), it.Key, it.Name, it.TypeName, deref(it.Code), deref(it.Team), crit, dora, it.State, it.Via,
+		_ = w.Write([]string{strconv.Itoa(it.Level), it.Key, it.Name, it.TypeName, sqlval.Deref(it.Code), sqlval.Deref(it.Team), crit, dora, it.State, it.Via,
 			strings.Join(it.Path, " → ")})
 	}
 	w.Flush()

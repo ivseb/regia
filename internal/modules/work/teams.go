@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Membri dei team, capacità e assenze.
@@ -74,7 +75,7 @@ func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]T
 	idx := map[string]int{}
 	for i := range teams {
 		idx[teams[i].ID] = i
-		teams[i].CanManage = canManageTeams(actor) || deref(teams[i].LeadID) == actor.MemberID
+		teams[i].CanManage = canManageTeams(actor) || sqlval.Deref(teams[i].LeadID) == actor.MemberID
 	}
 	mrows, err := tx.Query(ctx, `select tm.team_id::text, m.id::text, m.display_name, m.email, tm.role_key, tm.allocation_pct,
 		tm.weekly_hours::float8, m.weekly_hours::float8,
@@ -91,7 +92,7 @@ func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]T
 		if !ok {
 			return nil
 		}
-		tm.Lead = deref(teams[i].LeadID) == tm.MemberID
+		tm.Lead = sqlval.Deref(teams[i].LeadID) == tm.MemberID
 		base := tm.PersonHours
 		if tm.WeeklyHours != nil {
 			base = *tm.WeeklyHours
@@ -177,7 +178,7 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		  role_key = case when $6 then excluded.role_key else team_members.role_key end,
 		  allocation_pct = case when $7 then excluded.allocation_pct else team_members.allocation_pct end,
 		  weekly_hours = case when $9 then null when $8 then excluded.weekly_hours else team_members.weekly_hours end`,
-		teamID, in.MemberID, nullable(strings.TrimSpace(in.Role)), pct, in.WeeklyHours,
+		teamID, in.MemberID, sqlval.Nullable(strings.TrimSpace(in.Role)), pct, in.WeeklyHours,
 		strings.TrimSpace(in.Role) != "", in.Allocation != nil, in.WeeklyHours != nil, in.ClearHours); err != nil {
 		return err
 	}
@@ -358,7 +359,7 @@ func (s *Service) CreateAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into member_absences (tenant_id, id, member_id, from_date, to_date, kind, hours_per_day, note, created_by)
 		values (app_tenant(), $1, $2::uuid, $3::date, $4::date, $5, $6, $7, $8::uuid)`,
-		id, in.MemberID, from.Format(time.DateOnly), to.Format(time.DateOnly), kind, in.HoursPerDay, nullable(note), nullable(actor.MemberID)); err != nil {
+		id, in.MemberID, from.Format(time.DateOnly), to.Format(time.DateOnly), kind, in.HoursPerDay, sqlval.Nullable(note), sqlval.Nullable(actor.MemberID)); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "member_id", "persona inesistente")
 		}

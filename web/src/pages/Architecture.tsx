@@ -1,4 +1,3 @@
-import { useDebounced } from "../casaApi";
 import { Pages } from "../components/Pages";
 import { Quality } from "./ea/Coverage";
 import { EntitySelect, Select } from "../select";
@@ -20,6 +19,7 @@ import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
 import { EtichettaTerzeParti } from "../environments";
 import { CreateAssistant } from "./CreateAssistant";
+import { useDebounced } from "../lib/useDebounced";
 
 // Catalogo di architettura (piano, passo 2): asset logici con la loro composizione,
 // applicazioni con il team owner, team. Le richieste citano gli asset; l'analisi

@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // La finestra dei commit suggerisce candidati. Solo una dichiarazione esplicita vale come inclusione.
@@ -227,9 +228,9 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 				continue
 			}
 		}
-		team := deref(p.Application)
+		team := sqlval.Deref(p.Application)
 		if team == "" {
-			team = deref(p.Space)
+			team = sqlval.Deref(p.Space)
 		}
 		idx[p.ID] = len(cards)
 		card := ScopeCard{ID: p.ID, Version: p.Version, Name: p.DisplayName, Team: team, Environment: p.Environment, Date: p.PlannedFor, Frozen: p.FrozenAt != nil, Keys: []string{}, Window: p.Finestra}

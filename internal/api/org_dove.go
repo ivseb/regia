@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -44,9 +45,9 @@ func (s *Server) doveEsiste(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		}
 		var found bool
 		err := s.db.InTenant(r.Context(), m.TenantID, db.TenantOpts{ReadOnly: true, Member: m.MemberID}, func(tx pgx.Tx) error {
-			return tx.QueryRow(r.Context(), `select exists (select 1 from elements e
-				where e.ref in ($1, upper($1)) and e.deleted_at is null and not e.is_draft
-				  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, key).Scan(&found)
+			var err error
+			found, err = engine.ElementRefVisible(r.Context(), tx, key)
+			return err
 		})
 		if err == nil && found {
 			out = append(out, doveOrg{TenantID: m.TenantID, Name: m.Name})

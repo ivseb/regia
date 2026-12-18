@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Impact è l'impatto di una richiesta su una applicazione: il perimetro di un team.
@@ -353,7 +354,7 @@ func (s *Service) createImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_impact (tenant_id, element_id, request_id, application_id, team_id, change_kind,
 		technical_note, estimate_effort_days, estimate_cost_cents, priority_order) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		el.ID, req.ID, app.ID, nullable(deref(teamID)), kind, note, in.EffortDays, in.CostCents, last); err != nil {
+		el.ID, req.ID, app.ID, sqlval.NullableTrim(sqlval.Deref(teamID)), kind, note, in.EffortDays, in.CostCents, last); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
@@ -548,7 +549,7 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		technical_note = coalesce($5, technical_note),
 		estimate_effort_days = case when 'estimate_effort_days' = any($8::text[]) then null else coalesce($6, estimate_effort_days) end,
 		estimate_cost_cents = case when 'estimate_cost_cents' = any($8::text[]) then null else coalesce($7, estimate_cost_cents) end
-		where element_id = $1`, impactID, in.TeamID != nil, nullable(deref(in.TeamID)), in.ChangeKind, in.TechnicalNote, in.EffortDays, in.CostCents, clear); err != nil {
+		where element_id = $1`, impactID, in.TeamID != nil, sqlval.NullableTrim(sqlval.Deref(in.TeamID)), in.ChangeKind, in.TechnicalNote, in.EffortDays, in.CostCents, clear); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
@@ -584,7 +585,7 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", impactID, nullable(actor.MemberID)); err != nil {
+	if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", impactID, sqlval.NullableTrim(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, impactID, actor.MemberID, "field", "impact", in, nil); err != nil {
@@ -674,7 +675,7 @@ func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err := tx.QueryRow(ctx, "select data_classification from ext_application where element_id = $1", i.ApplicationID).Scan(&class); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	f.Set("classificazione_dati", dataFacts(deref(class))...)
+	f.Set("classificazione_dati", dataFacts(sqlval.Deref(class))...)
 	return nil
 }
 
@@ -706,7 +707,7 @@ func setAppFacts(f engine.Facts, a *Application) {
 		f.Set("criticita", *a.Criticality, critNames[*a.Criticality])
 	}
 	f.Set("funzione_critica", a.CriticalFunction)
-	f.Set("classificazione_dati", dataFacts(deref(a.DataClassification))...)
+	f.Set("classificazione_dati", dataFacts(sqlval.Deref(a.DataClassification))...)
 	f.Set("hosting", a.Hosting)
 	f.Set("team", a.Team)
 	f.Set("asset", toAny(a.Assets)...)

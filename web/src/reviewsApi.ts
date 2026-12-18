@@ -15,6 +15,7 @@ import {
   type ReviewType,
   type ReviewTypeInput,
   type ReviewView,
+  q,
 } from "./api";
 import type { AIStatus } from "./aiApi";
 
@@ -29,7 +30,6 @@ export type AIProposeResult = {
 };
 export type AIDecision = { id: string; accept: boolean; value?: unknown };
 
-const q = encodeURIComponent;
 const rv = (ref: string) => `/reviews/${q(ref)}`;
 const rc = "/review-config";
 

@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Cataloghi normativi del tenant. Un catalogo (framework) ha versioni: al massimo una bozza
@@ -421,14 +422,14 @@ func (s *Service) ImportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 		fwID = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into frameworks (id, owner_tenant_id, key, name, kind, jurisdiction, publisher, description, starter)
 			values ($1, app_tenant(), $2, $3, $4, $5, $6, $7, $8)`,
-			fwID, f.Key, f.Name, f.Kind, nullable(f.Jurisdiction), nullable(f.Publisher), f.Description, nullable(o.Starter)); err != nil {
+			fwID, f.Key, f.Name, f.Kind, sqlval.Nullable(f.Jurisdiction), sqlval.Nullable(f.Publisher), f.Description, sqlval.Nullable(o.Starter)); err != nil {
 			return nil, err
 		}
 	case err != nil:
 		return nil, err
 	default:
 		if _, err := tx.Exec(ctx, `update frameworks set name = $2, kind = $3, jurisdiction = $4, publisher = $5, description = $6, updated_at = now()
-			where id = $1`, fwID, f.Name, f.Kind, nullable(f.Jurisdiction), nullable(f.Publisher), f.Description); err != nil {
+			where id = $1`, fwID, f.Name, f.Kind, sqlval.Nullable(f.Jurisdiction), sqlval.Nullable(f.Publisher), f.Description); err != nil {
 			return nil, err
 		}
 	}
@@ -473,8 +474,8 @@ func (s *Service) writeDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	case errors.Is(err, pgx.ErrNoRows):
 		versionID = db.NewID()
 		if _, err := tx.Exec(ctx, `insert into framework_versions (id, framework_id, version, effective_from, source_url, license_note, notes, status, created_by)
-			values ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)`, versionID, fwID, c.Version.Version, eff, nullable(c.Version.SourceURL),
-			nullable(c.Version.LicenseNote), c.Version.Notes, nullable(actor.MemberID)); err != nil {
+			values ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)`, versionID, fwID, c.Version.Version, eff, sqlval.Nullable(c.Version.SourceURL),
+			sqlval.Nullable(c.Version.LicenseNote), c.Version.Notes, sqlval.Nullable(actor.MemberID)); err != nil {
 			return "", err
 		}
 	case err != nil:
@@ -484,7 +485,7 @@ func (s *Service) writeDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return "", err
 		}
 		if _, err := tx.Exec(ctx, `update framework_versions set version = $2, effective_from = $3, source_url = $4, license_note = $5, notes = $6
-			where id = $1`, versionID, c.Version.Version, eff, nullable(c.Version.SourceURL), nullable(c.Version.LicenseNote), c.Version.Notes); err != nil {
+			where id = $1`, versionID, c.Version.Version, eff, sqlval.Nullable(c.Version.SourceURL), sqlval.Nullable(c.Version.LicenseNote), c.Version.Notes); err != nil {
 			return "", err
 		}
 	}
@@ -501,7 +502,7 @@ func (s *Service) writeDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			meta = map[string]any{}
 		}
 		if _, err := tx.Exec(ctx, `insert into requirements (id, version_id, parent_id, ref, title, body, kind, ordinal, metadata)
-			values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, versionID, parent, it.Ref, it.Title, nullable(strings.TrimSpace(it.Summary)),
+			values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, versionID, parent, it.Ref, it.Title, sqlval.Nullable(strings.TrimSpace(it.Summary)),
 			it.Kind, i, meta); err != nil {
 			return "", err
 		}
@@ -696,7 +697,7 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	if _, err := tx.Exec(ctx, "update framework_versions set status = 'published', published_at = now(), published_by = $2 where id = $1",
-		versionID, nullable(actor.MemberID)); err != nil {
+		versionID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return err
 	}
 	carried := map[string]int64{}

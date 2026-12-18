@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/platform/sqlval"
 )
 
 // Rami e pull request: una riga per ramo. La dice la pipeline (evento branches) o la legge un
@@ -125,7 +126,7 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 				opened_at = coalesce(excluded.opened_at, branches.opened_at), last_at = greatest(excluded.last_at, branches.last_at), source = excluded.source, received_at = now()
 			where branches.source = 'seen' or (excluded.last_at >= branches.last_at and (branches.source <> 'event' or excluded.source = 'event'))`,
 			ref.ID, b.Ref, b.Kind, b.Number, clip(b.Title, 300), b.Target, b.State, b.Origin, clip(b.Commit, 80), b.Ahead, b.Behind, b.Default,
-			normEnv(b.Environment), nullable(cleanURL(b.URL)), b.OpenedAt, b.At.UTC(), source)
+			normEnv(b.Environment), sqlval.NullableTrim(cleanURL(b.URL)), b.OpenedAt, b.At.UTC(), source)
 		if err != nil {
 			return nil, err
 		}
@@ -212,7 +213,7 @@ func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.A
 		on conflict (tenant_id, service_id, commit, run_id) do update set ref = excluded.ref, url = coalesce(excluded.url, check_runs_active.url),
 			status = excluded.status, checks = excluded.checks, at = excluded.at, received_at = now()
 		where check_runs_active.at <= excluded.at
-		returning id::text, (xmax = 0)`, ref.ID, commit, runID, clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200), nullable(cleanURL(c.URL)), status, raw, at.UTC()).Scan(&rc.ID, &rc.Created)
+		returning id::text, (xmax = 0)`, ref.ID, commit, runID, clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200), sqlval.NullableTrim(cleanURL(c.URL)), status, raw, at.UTC()).Scan(&rc.ID, &rc.Created)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil // più vecchio di ciò che c'è
 	}

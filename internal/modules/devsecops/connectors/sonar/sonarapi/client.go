@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/platform/clip"
 )
 
 // PageSize è il numero di progetti chiesti per pagina (il massimo della Web API).
@@ -249,7 +250,7 @@ func (c *Client) Version(ctx context.Context) string {
 	if err := c.get(ctx, "/api/server/version", nil, &raw); err != nil {
 		return ""
 	}
-	return truncate(strings.TrimSpace(string(raw)), 40)
+	return clip.Runes(strings.TrimSpace(string(raw)), 40)
 }
 
 // Project è un progetto visibile al token.
@@ -535,7 +536,7 @@ func detailOf(body []byte) string {
 		} `json:"errors"`
 	}
 	if json.Unmarshal(body, &j) == nil && len(j.Errors) > 0 && j.Errors[0].Msg != "" {
-		return ": " + truncate(strings.TrimSpace(j.Errors[0].Msg), 240)
+		return ": " + clip.Runes(strings.TrimSpace(j.Errors[0].Msg), 240)
 	}
 	return ""
 }
@@ -560,14 +561,6 @@ func apiError(status int, path string, q url.Values, body []byte) error {
 		msg = fmt.Sprintf("Sonar ha risposto %d su %s%s", status, what, detail)
 	}
 	return &Error{Status: status, Path: path, Msg: msg}
-}
-
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }
 
 func networkError(err error) error {

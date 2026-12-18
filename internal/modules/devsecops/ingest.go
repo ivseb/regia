@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Ingestor: ogni metodo è idempotente (lo stesso oggetto ricevuto due volte non crea
@@ -106,8 +107,8 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if _, err := tx.Exec(ctx, `insert into services (tenant_id, id, name, repository, provider, url, application_element_id,
 			declared_application, mapping_source, first_seen_at, last_seen_at, created_at)
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)`,
-			ref.ID, name, nullable(clip(in.Repository, 300)), nullable(provider), nullable(cleanURL(in.URL)), nullable(appID),
-			nullable(declared), src, seen, now); err != nil {
+			ref.ID, name, sqlval.NullableTrim(clip(in.Repository, 300)), sqlval.NullableTrim(provider), sqlval.NullableTrim(cleanURL(in.URL)), sqlval.NullableTrim(appID),
+			sqlval.NullableTrim(declared), src, seen, now); err != nil {
 			return svcRef{}, err
 		}
 		ref.AppID = appID
@@ -131,8 +132,8 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		first_seen_at = case when $8 then coalesce(first_seen_at, $9) else first_seen_at end,
 		last_seen_at = case when $8 then $9 else last_seen_at end
 		where id = $1`,
-		ref.ID, nullable(clip(in.Repository, 300)), nullable(provider), nullable(cleanURL(in.URL)), nullable(declared),
-		nullable(newApp), source, touch, now); err != nil {
+		ref.ID, sqlval.NullableTrim(clip(in.Repository, 300)), sqlval.NullableTrim(provider), sqlval.NullableTrim(cleanURL(in.URL)), sqlval.NullableTrim(declared),
+		sqlval.NullableTrim(newApp), source, touch, now); err != nil {
 		return svcRef{}, err
 	}
 	if newApp != ref.AppID {
@@ -146,10 +147,10 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // remap allinea all'associazione nuova i deploy del servizio e l'uso dei componenti.
 func (s *Service) remap(ctx context.Context, tx pgx.Tx, actor engine.Actor, serviceID, oldApp, newApp, source string) error {
-	if _, err := tx.Exec(ctx, "update deployments set application_element_id = $2 where service_id = $1", serviceID, nullable(newApp)); err != nil {
+	if _, err := tx.Exec(ctx, "update deployments set application_element_id = $2 where service_id = $1", serviceID, sqlval.NullableTrim(newApp)); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "update findings set application_element_id = $2 where service_id = $1", serviceID, nullable(newApp)); err != nil {
+	if _, err := tx.Exec(ctx, "update findings set application_element_id = $2 where service_id = $1", serviceID, sqlval.NullableTrim(newApp)); err != nil {
 		return err
 	}
 	if newApp != "" {
@@ -322,7 +323,7 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		if _, err := tx.Exec(ctx, `update changes set number = $2, aliases = $3, title = coalesce(nullif($4, ''), title),
 			request_element_id = coalesce(request_element_id, $5), updated_at = now() where id = $1`,
-			id, number, clean, clip(title, 300), nullable(request)); err != nil {
+			id, number, clean, clip(title, 300), sqlval.NullableTrim(request)); err != nil {
 			return "", "", err
 		}
 		if keep.number != number || len(found) > 1 {
@@ -493,7 +494,7 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
           (coalesce(excluded.duration_ms,check_runs.duration_ms),excluded.at,excluded.ref,excluded.url,excluded.verdict,excluded.checks,excluded.target,excluded.pull_request)
           is distinct from (check_runs.duration_ms,check_runs.at,check_runs.ref,check_runs.url,check_runs.verdict,check_runs.checks,check_runs.target,check_runs.pull_request)
         returning id::text, (xmax = 0)`,
-		db.NewID(), ref.ID, commit, nullable(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), clip(c.RunID, 120), nullable(cleanURL(c.URL)), verdict, raw, at,
+		db.NewID(), ref.ID, commit, sqlval.NullableTrim(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), clip(c.RunID, 120), sqlval.NullableTrim(cleanURL(c.URL)), verdict, raw, at,
 		cleanRef(c.Target), max(c.PullRequest, 0), c.DurationMS).Scan(&id, &inserted); errors.Is(err, pgx.ErrNoRows) {
 		// Il vincolo e il lock del servizio serializzano i reinvii. Un esito tardivo non annulla il successivo.
 		var current string
@@ -657,7 +658,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	err = tx.QueryRow(ctx, `select id::text, payload_sha256, $2::uuid is null and environment_id is not null, withdrawn_reason is not null from releases
 		where service_id = $1 and lower(version) = lower($3) and ($2::uuid is null or environment_id = $2 or environment_id is null)
 		order by (environment_id is not distinct from $2::uuid) desc, released_at desc, id limit 1`,
-		ref.ID, nullable(envID), version).Scan(&existing, &oldHash, &known, &voided)
+		ref.ID, sqlval.NullableTrim(envID), version).Scan(&existing, &oldHash, &known, &voided)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -701,21 +702,21 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if r.CVEsAtRelease != nil {
 		cves, _ = json.Marshal(r.CVEsAtRelease)
 	}
-	args := []any{ref.ID, nullable(envID), version, nullable(clip(r.Commit, 80)), nullable(clip(r.Image, 500)), nullable(clip(r.Digest, 200)),
-		nullable(changeID), nullable(normChange(r.ChangeNumber)), nullable(clip(r.RequestedBy, 200)), nullable(clip(r.ApprovedBy, 200)), r.ApprovedAt,
-		nullable(cleanURL(r.PullRequest)), nullable(cleanURL(r.ReleaseURL)), r.At, cves, rawChecks, nullable(checksSource), hash}
+	args := []any{ref.ID, sqlval.NullableTrim(envID), version, sqlval.NullableTrim(clip(r.Commit, 80)), sqlval.NullableTrim(clip(r.Image, 500)), sqlval.NullableTrim(clip(r.Digest, 200)),
+		sqlval.NullableTrim(changeID), sqlval.NullableTrim(normChange(r.ChangeNumber)), sqlval.NullableTrim(clip(r.RequestedBy, 200)), sqlval.NullableTrim(clip(r.ApprovedBy, 200)), r.ApprovedAt,
+		sqlval.NullableTrim(cleanURL(r.PullRequest)), sqlval.NullableTrim(cleanURL(r.ReleaseURL)), r.At, cves, rawChecks, sqlval.NullableTrim(checksSource), hash}
 	// received_by: il membro del token che ha inviato il rilascio (migrazione 0190).
 	if existing == "" {
 		existing = db.NewID()
 		rc.Created = true
 		_, err = tx.Exec(ctx, `insert into releases (tenant_id, id, service_id, environment_id, version, commit, image, digest, change_id, change_number,
 			requested_by, approved_by, approved_at, pull_request, release_url, released_at, cves_at_release, checks, checks_source, payload_sha256, received_by)
-			values (app_tenant(), $19, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $20)`, append(args, existing, nullable(actor.MemberID))...)
+			values (app_tenant(), $19, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $20)`, append(args, existing, sqlval.NullableTrim(actor.MemberID))...)
 	} else {
 		_, err = tx.Exec(ctx, `update releases set environment_id = $2, version = $3, commit = $4, image = $5, digest = $6, change_id = $7, change_number = $8,
 			requested_by = $9, approved_by = $10, approved_at = $11, pull_request = $12, release_url = $13, released_at = $14,
 			cves_at_release = $15, checks = $16, checks_source = $17, payload_sha256 = $18, received_by = $20, updated_at = now()
-			where id = $19 and service_id = $1`, append(args, existing, nullable(actor.MemberID))...)
+			where id = $19 and service_id = $1`, append(args, existing, sqlval.NullableTrim(actor.MemberID))...)
 	}
 	if err != nil {
 		return nil, err
@@ -741,7 +742,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id where r.id = $1`, existing).Scan(&planChange, &planReq); err != nil {
 			return nil, err
 		}
-		changeID, requestID = deref(planChange), deref(planReq)
+		changeID, requestID = sqlval.Deref(planChange), sqlval.Deref(planReq)
 	}
 	// Il rilascio in un ambiente è anche un deploy riuscito lì; una versione pubblicata no.
 	if envID == "" {
@@ -753,8 +754,8 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		do update set application_element_id = excluded.application_element_id, version = excluded.version, started_at = excluded.started_at,
 		finished_at = excluded.finished_at, digest = excluded.digest, change_id = excluded.change_id, requested_by = excluded.requested_by,
 		approved_by = excluded.approved_by, approved_at = excluded.approved_at`,
-		db.NewID(), nullable(ref.AppID), envID, version, r.At, "release:"+existing, ref.ID, nullable(clip(r.Digest, 200)), existing,
-		nullable(changeID), nullable(clip(r.RequestedBy, 200)), nullable(clip(r.ApprovedBy, 200)), r.ApprovedAt); err != nil {
+		db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, r.At, "release:"+existing, ref.ID, sqlval.NullableTrim(clip(r.Digest, 200)), existing,
+		sqlval.NullableTrim(changeID), sqlval.NullableTrim(clip(r.RequestedBy, 200)), sqlval.NullableTrim(clip(r.ApprovedBy, 200)), r.ApprovedAt); err != nil {
 		return nil, err
 	} else if err := markInstalled(ctx, tx, ref.ID, envID, r.At); err != nil {
 		return nil, err
@@ -785,7 +786,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 			}
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release", "release", existing, map[string]any{"service": ref.ID, "environment": nullable(envID),
+	if err := auditEvent(ctx, tx, actor, "devsecops.release", "release", existing, map[string]any{"service": ref.ID, "environment": sqlval.NullableTrim(envID),
 		"change": changeID, "request": requestID, "created": rc.Created, "checks": len(checks)}); err != nil {
 		return nil, err
 	}
@@ -949,7 +950,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if status == "waiting" {
 		return s.waitDeployment(ctx, tx, actor, ref, envID, changeID, version, source, extRef, at, d)
 	}
-	auth := []any{nullable(changeID), nullable(clip(d.RequestedBy, 200)), nullable(clip(d.ApprovedBy, 200)), d.ApprovedAt, nullable(clip(strings.TrimSpace(d.ReworkFor), 200))}
+	auth := []any{sqlval.NullableTrim(changeID), sqlval.NullableTrim(clip(d.RequestedBy, 200)), sqlval.NullableTrim(clip(d.ApprovedBy, 200)), d.ApprovedAt, sqlval.NullableTrim(clip(strings.TrimSpace(d.ReworkFor), 200))}
 	// Un aggiornamento di stato che non ripete change e approvazione non li cancella.
 	const keepAuth = `, change_id = coalesce(excluded.change_id, deployments.change_id), requested_by = coalesce(excluded.requested_by, deployments.requested_by),
 			approved_by = coalesce(excluded.approved_by, deployments.approved_by), approved_at = coalesce(excluded.approved_at, deployments.approved_at), rework_for=coalesce(excluded.rework_for,deployments.rework_for)`
@@ -963,7 +964,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 			do update set status = excluded.status, environment_id = excluded.environment_id, version = excluded.version,
 			finished_at = coalesce(excluded.finished_at, deployments.finished_at), digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
 			returning id::text, (xmax = 0)`,
-			append([]any{db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, extRef, ref.ID, nullable(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
+			append([]any{db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, status, at, finished, extRef, ref.ID, sqlval.NullableTrim(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
 	} else {
 		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
 			service_id, digest, source, change_id, requested_by, approved_by, approved_at,rework_for)
@@ -972,7 +973,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 			do update set status = excluded.status, finished_at = coalesce(excluded.finished_at, deployments.finished_at),
 			digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
 			returning id::text, (xmax = 0)`,
-			append([]any{db.NewID(), nullable(ref.AppID), envID, version, status, at, finished, ref.ID, nullable(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
+			append([]any{db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, status, at, finished, ref.ID, sqlval.NullableTrim(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
 	}
 	if err != nil {
 		return nil, err
@@ -1015,7 +1016,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	}
 	if inserted {
-		if err := auditEvent(ctx, tx, actor, "devsecops.deployment", "deployment", id, map[string]any{"service": ref.ID, "environment": envID, "status": status, "change": nullable(changeID)}); err != nil {
+		if err := auditEvent(ctx, tx, actor, "devsecops.deployment", "deployment", id, map[string]any{"service": ref.ID, "environment": envID, "status": status, "change": sqlval.NullableTrim(changeID)}); err != nil {
 			return nil, err
 		}
 	}

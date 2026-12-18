@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Assegnazione ai team (demand.md §8): quando il team accetta il perimetro
@@ -309,7 +310,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := tx.QueryRow(ctx, "select key from spaces where id = $1", spaceID).Scan(&spaceKey); err != nil {
 		return nil, false, err
 	}
-	body := fmt.Sprintf("Perimetro del team %s sulla richiesta %s «%s», applicazione %s.", deref(team), reqKey, reqTitle, app)
+	body := fmt.Sprintf("Perimetro del team %s sulla richiesta %s «%s», applicazione %s.", sqlval.Deref(team), reqKey, reqTitle, app)
 	if strings.TrimSpace(note) != "" {
 		body += "\n\n" + note
 	}
@@ -321,7 +322,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		epTitle = epTitle[:500]
 	}
 	ep, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TypeEpic, Title: epTitle,
-		BodyText: body, AssigneeID: deref(lead), ParentID: impactID})
+		BodyText: body, AssigneeID: sqlval.Deref(lead), ParentID: impactID})
 	if err != nil {
 		return nil, false, err
 	}
@@ -337,7 +338,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		values (app_tenant(), $1, $2, 'accepted', $3, $4, $5, $6, $7, now())
 		on conflict (tenant_id, element_id, team_id) where status not in ('rejected','cancelled')
 		do update set delivery_element_id = excluded.delivery_element_id, status = 'accepted'`,
-		impactID, *teamID, note, days, cost, ep.ID, nullable(actor.MemberID)); err != nil {
+		impactID, *teamID, note, days, cost, ep.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, false, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "assignment.accept", EntityType: "assignment", EntityID: impactID,
@@ -401,7 +402,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := tx.QueryRow(ctx, "select key from spaces where id = $1", spaceID).Scan(&spaceKey); err != nil {
 		return nil, false, err
 	}
-	body := fmt.Sprintf("Work package «%s» del progetto %s «%s», team %s.", title, projKey, projTitle, deref(team))
+	body := fmt.Sprintf("Work package «%s» del progetto %s «%s», team %s.", title, projKey, projTitle, sqlval.Deref(team))
 	if app != nil {
 		body += " Applicazione: " + *app + "."
 	}
@@ -413,7 +414,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		epTitle = epTitle[:500]
 	}
 	ep, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TypeEpic, Title: epTitle,
-		BodyText: body, AssigneeID: deref(lead), ParentID: wpID})
+		BodyText: body, AssigneeID: sqlval.Deref(lead), ParentID: wpID})
 	if err != nil {
 		return nil, false, err
 	}
@@ -425,7 +426,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		values (app_tenant(), $1, $2, 'accepted', $3, $4, $5, now())
 		on conflict (tenant_id, element_id, team_id) where status not in ('rejected','cancelled')
 		do update set delivery_element_id = excluded.delivery_element_id, status = 'accepted'`,
-		wpID, *teamID, effort, ep.ID, nullable(actor.MemberID)); err != nil {
+		wpID, *teamID, effort, ep.ID, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, false, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "assignment.accept", EntityType: "assignment", EntityID: wpID,

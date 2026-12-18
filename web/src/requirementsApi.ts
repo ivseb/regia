@@ -1,10 +1,8 @@
 // API dei requisiti, della matrice di tracciabilità, delle verifiche e delle deroghe
 //. Sta in un modulo a parte, caricato con le pagine dei requisiti,
 // così il bundle iniziale non cresce. L'inbox (numero nel menu) è in api.ts.
-import { call, requirementInbox, type Element, type Problem } from "./api";
+import { call, requirementInbox, type Element, type Problem, q } from "./api";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 /** Come si verifica un requisito: a mano con la firma, da evidenza DevSecOps, da un pentest o da un audit concluso. */
 export type VerificationMethod = "manual" | "evidence" | "pentest" | "audit";

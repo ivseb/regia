@@ -15,7 +15,9 @@ import (
 
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Story dall'epic (funzione «stories», livello approfondito, senza strumenti): Regia legge con i
@@ -243,7 +245,7 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		ids = append(ids, el.ID)
 		read.Origin = append(read.Origin, el.Key)
 		fmt.Fprintf(&ob, "- %s %s «%s» · fase: %s%s\n  %s\n", what, el.Key, el.Title, el.State, extra,
-			indent(clipRunes(strings.TrimSpace(el.BodyText), stOriginRunes)))
+			indent(clip.Runes(strings.TrimSpace(el.BodyText), stOriginRunes)))
 	}
 
 	// Da dove nasce l'epic: l'impatto (con la richiesta) o il work package (con il progetto).
@@ -337,7 +339,7 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		ab.WriteString("\n")
 		if d := strings.TrimSpace(app.BodyText); d != "" {
-			fmt.Fprintf(&ab, "  %s\n", indent(clipRunes(d, stAppRunes)))
+			fmt.Fprintf(&ab, "  %s\n", indent(clip.Runes(d, stAppRunes)))
 		}
 	}
 	if ab.Len() == 0 {
@@ -368,7 +370,7 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		ids = append(ids, st.ID)
 		fmt.Fprintf(&sb, "- %s «%s» · fase: %s\n", st.Key, st.Title, st.State)
 		if c, _ := st.Fields[FieldAcceptanceCriteria].(string); strings.TrimSpace(c) != "" {
-			fmt.Fprintf(&sb, "  criteri: %s\n", indent(clipRunes(strings.TrimSpace(c), 400)))
+			fmt.Fprintf(&sb, "  criteri: %s\n", indent(clip.Runes(strings.TrimSpace(c), 400)))
 		}
 	}
 	read.Existing = len(titles)
@@ -378,7 +380,7 @@ func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 	var eb strings.Builder
 	fmt.Fprintf(&eb, "epic: %s «%s» · fase: %s\n", epic.Key, epic.Title, epic.State)
-	fmt.Fprintf(&eb, "descrizione:\n  %s\n", indent(clipRunes(strings.TrimSpace(epic.BodyText), stBodyRunes)))
+	fmt.Fprintf(&eb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(epic.BodyText), stBodyRunes)))
 
 	user := tools.Data("epic", masker.Mask(eb.String())) + "\n\n" + tools.Data("origine", masker.Mask(ob.String())) + "\n\n" +
 		tools.Data("applicazioni", masker.Mask(ab.String())) + "\n\n" + tools.Data("story_esistenti", masker.Mask(sb.String()))
@@ -394,14 +396,14 @@ func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool, ma
 	seen := slices.Clone(existing)
 	for n, r := range raw {
 		p := StoryProposal{
-			Title:       clipRunes(strings.Join(strings.Fields(m.Unmask(r.Title)), " "), 500),
-			Description: clipRunes(strings.TrimSpace(m.Unmask(r.Description)), 4000),
-			Reason:      clipRunes(strings.TrimSpace(m.Unmask(r.Reason)), 1000),
+			Title:       clip.Runes(strings.Join(strings.Fields(m.Unmask(r.Title)), " "), 500),
+			Description: clip.Runes(strings.TrimSpace(m.Unmask(r.Description)), 4000),
+			Reason:      clip.Runes(strings.TrimSpace(m.Unmask(r.Reason)), 1000),
 			Confidence:  normTestConfidence(r.Confidence),
 		}
 		var crit []string
 		for _, c := range criteriaItems(r.Criteria) {
-			c = clipRunes(strings.Join(strings.Fields(m.Unmask(c)), " "), stCriterionRunes)
+			c = clip.Runes(strings.Join(strings.Fields(m.Unmask(c)), " "), stCriterionRunes)
 			if c != "" && len(crit) < stMaxCriteria {
 				crit = append(crit, c)
 			}
@@ -596,7 +598,7 @@ func (s *Service) StoriesDecided(ctx context.Context, tenantID string, actor eng
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
 			if _, err := tx.Exec(ctx, `update story_ai_proposals set status = $2, story_id = $3, error = $4, decided_at = now()
-				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, nullable(d.StoryID), nullable(clipRunes(d.Error, 1000)), actor.MemberID); err != nil {
+				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, sqlval.Nullable(d.StoryID), sqlval.Nullable(clip.Runes(d.Error, 1000)), actor.MemberID); err != nil {
 				return err
 			}
 		}

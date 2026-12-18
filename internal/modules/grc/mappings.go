@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Corrispondenze tra requisiti di normative diverse (requirement_mappings): servono a
@@ -147,7 +148,7 @@ func (s *Service) applyMappings(ctx context.Context, tx pgx.Tx, actor engine.Act
 			continue
 		}
 		if _, err := tx.Exec(ctx, `insert into requirement_mappings (id, owner_tenant_id, from_requirement_id, to_requirement_id, relation, source)
-			values ($1, app_tenant(), $2, $3, $4, $5)`, db.NewID(), from.ID, to.ID, m.Relation, nullable(m.Source)); err != nil {
+			values ($1, app_tenant(), $2, $3, $4, $5)`, db.NewID(), from.ID, to.ID, m.Relation, sqlval.Nullable(m.Source)); err != nil {
 			return 0, err
 		}
 		n++

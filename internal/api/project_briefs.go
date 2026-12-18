@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/jackc/pgx/v5"
@@ -242,8 +241,7 @@ type candidateBrief struct {
 // Do not silently link similar documents. An exact match is idempotent and a
 // possible revision must be confirmed against the current project version.
 func findBrief(ctx context.Context, tx pgx.Tx, in briefImport, id briefIdentity) (candidateBrief, error) {
-	rows, err := tx.Query(ctx, `select project_id::text,digest,extract_digest,signature from project_briefs
- where digest=$1 or extract_digest=$2 or signature && $3::bigint[]`, id.digest, id.extract, id.signature)
+	matches, err := projects.BriefsMatching(ctx, tx, id.digest, id.extract, id.signature)
 	if err != nil {
 		return candidateBrief{}, err
 	}
@@ -255,13 +253,8 @@ func findBrief(ctx context.Context, tx pgx.Tx, in briefImport, id briefIdentity)
 			best.id = ""
 		}
 	}
-	for rows.Next() {
-		var pid, hash, ext string
-		var sig []int64
-		if err := rows.Scan(&pid, &hash, &ext, &sig); err != nil {
-			rows.Close()
-			return best, err
-		}
+	for _, m := range matches {
+		pid, hash, ext, sig := m.ProjectID, m.Digest, m.Extract, m.Signature
 		switch {
 		case hash == id.digest:
 			consider(pid, 4)
@@ -271,29 +264,17 @@ func findBrief(ctx context.Context, tx pgx.Tx, in briefImport, id briefIdentity)
 			consider(pid, 2)
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return best, err
-	}
 	if best.rank > 0 {
 		return best, nil
 	}
 	// A stable Demand reference may already have a project outside this importer.
 	if referencePattern.MatchString(in.Document.Origin) {
-		rows, err = tx.Query(ctx, `select project_id::text from project_briefs where upper(content->>'origin')=upper($1)
-   union select pr.project_id::text from project_requests pr join elements e on e.id=pr.request_id and e.tenant_id=pr.tenant_id where e.ref=upper($1) and e.deleted_at is null`, in.Document.Origin)
+		pids, err := projects.ProjectsOfOrigin(ctx, tx, in.Document.Origin)
 		if err != nil {
 			return best, err
 		}
-		for rows.Next() {
-			var pid string
-			if err := rows.Scan(&pid); err != nil {
-				rows.Close()
-				return best, err
-			}
+		for _, pid := range pids {
 			consider(pid, 5)
-		}
-		if err := rows.Err(); err != nil {
-			return best, err
 		}
 		if best.rank > 0 {
 			return best, nil
@@ -304,33 +285,28 @@ func findBrief(ctx context.Context, tx pgx.Tx, in briefImport, id briefIdentity)
 	if name == "" {
 		return best, nil
 	}
-	rows, err = tx.Query(ctx, `select e.id::text,e.title from ext_project p
- join elements e on e.id=p.element_id and e.tenant_id=p.tenant_id
- where e.deleted_at is null and not e.is_draft`)
+	titles, err := projects.LiveProjectTitles(ctx, tx)
 	if err != nil {
 		return best, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var pid, title string
-		if err := rows.Scan(&pid, &title); err != nil {
-			return best, err
-		}
-		if briefTitle(title) == name {
-			consider(pid, 1)
+	for _, p := range titles {
+		if briefTitle(p.Title) == name {
+			consider(p.ID, 1)
 		}
 	}
-	return best, rows.Err()
+	return best, nil
 }
 
 func currentBrief(ctx context.Context, tx pgx.Tx, pid string) (int, *projectBrief, error) {
-	var ver int
-	var prev projectBrief
-	err := tx.QueryRow(ctx, `select revision,content from project_briefs where project_id=$1 order by revision desc limit 1`, pid).Scan(&ver, &prev)
-	if err == pgx.ErrNoRows {
-		return 0, nil, nil
+	ver, raw, found, err := projects.LatestBrief(ctx, tx, pid)
+	if err != nil || !found {
+		return 0, nil, err
 	}
-	return ver, &prev, err
+	var prev projectBrief
+	if err := json.Unmarshal(raw, &prev); err != nil {
+		return ver, &prev, err
+	}
+	return ver, &prev, nil
 }
 
 func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor, in briefImport) (*briefResult, error) {
@@ -338,7 +314,7 @@ func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	id := fingerprintBrief(d.Sources, in.Fingerprint)
 	if in.Mode != "check" {
 		// Lock only the final decision, including fuzzy matches, across all API instances.
-		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('project-brief:'||app_tenant()::text,0))`); err != nil {
+		if err := projects.LockBriefImport(ctx, tx); err != nil {
 			return nil, err
 		}
 	}
@@ -417,8 +393,7 @@ func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	out.Revision++
-	_, err = tx.Exec(ctx, `insert into project_briefs(tenant_id,project_id,revision,digest,extract_digest,signature,content,created_by)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7)`, project.ID, out.Revision, id.digest, id.extract, id.signature, data, actor.MemberID)
+	err = projects.SaveBrief(ctx, tx, project.ID, out.Revision, id.digest, id.extract, id.signature, data, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -437,8 +412,8 @@ func (s *Server) applyBriefRows(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		if s.req == nil {
 			return engine.ErrForbidden
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists(select 1 from ext_requirement x join elements e on e.id=x.element_id and e.tenant_id=x.tenant_id where x.project_id=$1 and e.deleted_at is null and lower(trim(e.body_text))=lower(trim($2)))`, p.ID, r.Text).Scan(&exists); err != nil {
+		exists, err := projects.ProjectHasRequirementText(ctx, tx, p.ID, r.Text)
+		if err != nil {
 			return err
 		}
 		if exists {
@@ -469,8 +444,8 @@ func (s *Server) applyBriefRows(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		if !r.Create {
 			continue
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists(select 1 from ext_work_package w join elements e on e.id=w.element_id and e.tenant_id=w.tenant_id where w.project_id=$1 and w.application_id=$2 and e.deleted_at is null)`, p.ID, app.ID).Scan(&exists); err != nil {
+		exists, err := projects.ProjectHasWorkPackageFor(ctx, tx, p.ID, app.ID)
+		if err != nil {
 			return err
 		}
 		if exists {
@@ -501,24 +476,18 @@ func (s *Server) projectBriefHistory(w http.ResponseWriter, r *http.Request, p *
 		if err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select b.revision,b.created_at,coalesce(m.display_name,''),b.content
-   from project_briefs b left join members m on m.tenant_id=b.tenant_id and m.id=b.created_by
-   where project_id=$1 order by revision desc limit 25`, el.ID)
+		revs, err := projects.BriefHistory(ctx, tx, el.ID)
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
 		var items []map[string]any
-		for rows.Next() {
-			var rev int
-			var when time.Time
-			var who string
+		for _, r := range revs {
 			var content projectBrief
-			if err := rows.Scan(&rev, &when, &who, &content); err != nil {
+			if err := json.Unmarshal(r.Content, &content); err != nil {
 				return nil, err
 			}
-			items = append(items, map[string]any{"revision": rev, "when": when, "who": who, "document": content})
+			items = append(items, map[string]any{"revision": r.Revision, "when": r.When, "who": r.Who, "document": content})
 		}
-		return map[string]any{"items": items, "edit": can && el.StateCategory != "done" && el.StateCategory != "cancelled"}, rows.Err()
+		return map[string]any{"items": items, "edit": can && el.StateCategory != "done" && el.StateCategory != "cancelled"}, nil
 	})
 }

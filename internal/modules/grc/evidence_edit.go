@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // Correggere un'evidenza. Si cambia finché è una bozza, o scaduta (e allora torna bozza e
@@ -208,7 +209,7 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	el2, ou := scopeTargetsOf(scopeKind, target)
 	if _, err := tx.Exec(ctx, `update ext_evidence set url = $2, page_element_id = nullif($3, '')::uuid, scope_kind = $4, target_element_id = $5,
 		target_org_unit_id = $6, valid_from = $7, valid_until = $8 where element_id = $1`,
-		id, nullable(url), page, scopeKind, el2, ou, validFrom, validUntil); err != nil {
+		id, sqlval.Nullable(url), page, scopeKind, el2, ou, validFrom, validUntil); err != nil {
 		return nil, err
 	}
 	if in.Controls != nil {

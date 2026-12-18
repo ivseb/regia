@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/projects"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -55,7 +56,7 @@ func (s *Service) SuggestPlan(ctx context.Context, tenantID string, actor engine
 	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &result) != nil {
 		return nil, bad
 	}
-	result.Advice = clipRunes(strings.TrimSpace(mask.Unmask(result.Advice)), 1800)
+	result.Advice = clip.Runes(strings.TrimSpace(mask.Unmask(result.Advice)), 1800)
 	if delay {
 		result.Steps = []projects.DraftStep{}
 		if result.Advice == "" {
@@ -68,8 +69,8 @@ func (s *Service) SuggestPlan(ctx context.Context, tenantID string, actor engine
 	}
 	for n := range result.Steps {
 		step := &result.Steps[n]
-		step.Title = clipRunes(strings.TrimSpace(mask.Unmask(step.Title)), 180)
-		step.Reason = clipRunes(strings.TrimSpace(mask.Unmask(step.Reason)), 320)
+		step.Title = clip.Runes(strings.TrimSpace(mask.Unmask(step.Title)), 180)
+		step.Reason = clip.Runes(strings.TrimSpace(mask.Unmask(step.Reason)), 320)
 		if step.Milestone {
 			step.Effort = 0
 		}

@@ -12,6 +12,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // defaultChecklist: la lista di partenza di ogni tipo di test. Chi configura la cambia per la sua
@@ -48,7 +49,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	if err := exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, $3, 'compliance', $4)
-		on conflict (tenant_id, key) do nothing`, db.NewID(), SpaceKey, i18n.Name(lang, "Test di sicurezza"), nullable(adminMemberID)); err != nil {
+		on conflict (tenant_id, key) do nothing`, db.NewID(), SpaceKey, i18n.Name(lang, "Test di sicurezza"), sqlval.Nullable(adminMemberID)); err != nil {
 		return err
 	}
 	var typeID string

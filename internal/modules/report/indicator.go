@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Indicatori configurabili. Il catalogo delle misure sta in measures.go; il pacchetto di
@@ -478,7 +479,7 @@ func (s *Service) CreateIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 		target, direction, warn, alert, breakdown, source, enabled, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
 		id, cur.Key, cur.Name, cur.Description, cur.Area, num, den, cur.Aggregate, cur.Unit, cur.Period,
-		cur.Target, cur.Direction, cur.Warn, cur.Alert, br, cur.Source, cur.Enabled, nullable(actor.MemberID)); err != nil {
+		cur.Target, cur.Direction, cur.Warn, cur.Alert, br, cur.Source, cur.Enabled, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "report.indicator.create", EntityType: "indicator", EntityID: id,
@@ -713,7 +714,7 @@ func InstallStarter(ctx context.Context, tx pgx.Tx, createdBy string) ([]string,
 			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, true, $17)
 			on conflict (tenant_id, key) do nothing`,
 			db.NewID(), e.Key, e.Name, e.Description, e.Area, num, den, e.Aggregate, e.Unit, e.Period,
-			e.Target, e.Direction, e.Warn, e.Alert, br, e.Source, nullable(createdBy))
+			e.Target, e.Direction, e.Warn, e.Alert, br, e.Source, sqlval.Nullable(createdBy))
 		if err != nil {
 			return nil, err
 		}

@@ -241,29 +241,11 @@ func (s *Server) indicatorCatalog(w http.ResponseWriter, r *http.Request, p *aut
 			}
 			ms = append(ms, measure{Name: m.Name, Params: params, Breakdown: m.Breakdown, Stock: m.Stock})
 		}
-		type choice struct {
-			Key  string `json:"key"`
-			Name string `json:"name"`
-		}
-		rows, err := tx.Query(r.Context(), `select key, name from review_types where not archived order by name`)
+		reviewTypes, err := report.ReviewTypeChoices(r.Context(), tx)
 		if err != nil {
 			return nil, err
 		}
-		reviewTypes, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (choice, error) {
-			var c choice
-			return c, r.Scan(&c.Key, &c.Name)
-		})
-		if err != nil {
-			return nil, err
-		}
-		rows, err = tx.Query(r.Context(), `select key, name from field_defs where data_type in ('enum','state','string','boolean') and not is_multi order by name`)
-		if err != nil {
-			return nil, err
-		}
-		fields, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (choice, error) {
-			var c choice
-			return c, r.Scan(&c.Key, &c.Name)
-		})
+		fields, err := report.FieldChoices(r.Context(), tx)
 		if err != nil {
 			return nil, err
 		}
@@ -371,10 +353,8 @@ func (s *Server) composeMonitoring(ctx context.Context, tx pgx.Tx, _ engine.Acto
 		if len(row.Signals.OutOfTolerance()) == 0 {
 			continue
 		}
-		var pending bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-			where i.element_id::text = $1 and i.outcome is null and m.body_id::text = $2 and m.id::text <> $3 and m.status in ('planned', 'convened'))`,
-			row.ID, c.BodyID, c.MeetingID).Scan(&pending); err != nil {
+		pending, err := governance.HasOtherPendingAgendaItem(ctx, tx, row.ID, c.BodyID, c.MeetingID)
+		if err != nil {
 			return nil, err
 		}
 		if !pending {

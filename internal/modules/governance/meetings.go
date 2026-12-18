@@ -18,6 +18,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Stati della seduta.
@@ -502,7 +503,7 @@ func (s *Service) CreateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	id := db.NewID()
 	if _, err := tx.Exec(ctx, `insert into meetings (tenant_id, id, body_id, scheduled_at, status, title, location, link, created_by)
-		values (app_tenant(), $1, $2, $3, 'planned', $4, $5, $6, $7)`, id, b.ID, at, in.Title, in.Location, in.Link, nullable(actor.MemberID)); err != nil {
+		values (app_tenant(), $1, $2, $3, 'planned', $4, $5, $6, $7)`, id, b.ID, at, in.Title, in.Location, in.Link, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into meeting_attendance (tenant_id, meeting_id, member_id, voting, present)
@@ -625,7 +626,7 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		cancel_reason = case when $2 = 'cancelled' then $3 else cancel_reason end,
 		cancelled_at = case when $2 = 'cancelled' then now() else cancelled_at end,
 		cancelled_by = case when $2 = 'cancelled' then $4::uuid else cancelled_by end
-		where id = $1`, id, to, nullable(reason), nullable(actor.MemberID)); err != nil {
+		where id = $1`, id, to, sqlval.Nullable(reason), sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	// Chi inizia la seduta c'è: se siede nell'organo risulta presente,
@@ -926,7 +927,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 		stepID = nil
 	}
 	if _, err := tx.Exec(ctx, `update meeting_items set outcome = $3, note = $4, conditions = $5, decided_by = $6, decided_at = now(), step_id = $7
-		where meeting_id = $1 and element_id = $2`, id, el.ID, in.Decision, nullable(in.Note), nullable(in.Conditions), actor.MemberID, stepID); err != nil {
+		where meeting_id = $1 and element_id = $2`, id, el.ID, in.Decision, sqlval.Nullable(in.Note), sqlval.Nullable(in.Conditions), actor.MemberID, stepID); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "meeting", "decision",
@@ -965,7 +966,7 @@ func (s *Service) SaveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(text) > 100_000 {
 		return nil, engine.InvalidCode("validation.governance.text_too_long", "text", "verbale troppo lungo")
 	}
-	if _, err := tx.Exec(ctx, "update meetings set minutes_text = $2 where id = $1", id, nullable(text)); err != nil {
+	if _, err := tx.Exec(ctx, "update meetings set minutes_text = $2 where id = $1", id, sqlval.Nullable(text)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.minutes.draft", EntityType: "meeting", EntityID: id,

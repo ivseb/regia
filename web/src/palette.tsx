@@ -21,6 +21,7 @@ import { reads, seesRiskArea } from "./reads";
 import { configEntries, entryHref, searchEntries } from "./casa/configIndex";
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
+import { useDebounced } from "./lib/useDebounced";
 export { paletteQuery } from "./globalSearch";
 function readRecent(key: string): string[] {
   try {
@@ -63,15 +64,6 @@ type Item = {
   /** Azioni dirette oltre a quella principale (la principale è `run`, «Apri»). */
   more?: Act[];
 };
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return d;
-}
 
 export type PaletteProps = {
   open: boolean;

@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Anteprima «prova il profilo su un progetto»: legge da GitLab come farebbe la
@@ -68,7 +69,7 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 				return err
 			}
 			if def != nil {
-				out.Profile = fmt.Sprintf("«%s» versione %d (dell'integrazione)", deref(it.ProfileName), v)
+				out.Profile = fmt.Sprintf("«%s» versione %d (dell'integrazione)", sqlval.Deref(it.ProfileName), v)
 			} else {
 				out.Profile = "nessun profilo: solo i dati base delle Release (tag, data, autore)"
 			}

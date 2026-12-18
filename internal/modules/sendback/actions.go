@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/finance"
 	"regia/internal/modules/projects"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // CreateInput: «riporta alla richiesta».
@@ -171,7 +172,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	var id string
 	if err := tx.QueryRow(ctx, `insert into demand_returns (tenant_id, project_id, request_id, review_id, reason, constraints_text, alternatives, from_phase, to_phase, created_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text`,
-		pj.ID, req.ID, reviewID, in.Reason, in.Constraints, raw, from, set.Effective, nullable(a.MemberID)).Scan(&id); err != nil {
+		pj.ID, req.ID, reviewID, in.Reason, in.Constraints, raw, from, set.Effective, sqlval.Nullable(a.MemberID)).Scan(&id); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"return_id": id, "project": pj.Key, "reason": in.Reason}
@@ -348,7 +349,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		rawVar, _ = json.Marshal(variation)
 	}
 	if _, err := tx.Exec(ctx, `update demand_returns set status = $2, decided_by = $3, decided_at = now(), decision_note = $4, chosen_alternative = $5, variation = $6
-		where id::text = $1`, ret.ID, status, nullable(a.MemberID), in.Note, chosen, rawVar); err != nil {
+		where id::text = $1`, ret.ID, status, sqlval.Nullable(a.MemberID), in.Note, chosen, rawVar); err != nil {
 		return nil, err
 	}
 	added := map[string]any{"return_id": ret.ID, "decision": in.Decision, "note": in.Note}
@@ -475,7 +476,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		return nil, err
 	}
 	if retID != nil {
-		if _, err := tx.Exec(ctx, `update demand_returns set status = 'closed', decided_by = $2, decided_at = now(), decision_note = $3 where id::text = $1`, *retID, nullable(a.MemberID), "D'ufficio: "+in.Reason); err != nil {
+		if _, err := tx.Exec(ctx, `update demand_returns set status = 'closed', decided_by = $2, decided_at = now(), decision_note = $3 where id::text = $1`, *retID, sqlval.Nullable(a.MemberID), "D'ufficio: "+in.Reason); err != nil {
 			return nil, err
 		}
 	}

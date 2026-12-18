@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Settings sono le impostazioni della graduatoria del tenant.
@@ -112,7 +113,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		on conflict (tenant_id) do update set mandatory_first = excluded.mandatory_first, budget_cents = excluded.budget_cents,
 			estimate_basis = excluded.estimate_basis, excluded_phases = excluded.excluded_phases, rank_roles = excluded.rank_roles,
 			updated_by = excluded.updated_by, updated_at = now()`,
-		st.MandatoryFirst, st.BudgetCents, st.EstimateBasis, st.ExcludedPhases, st.RankRoles, nullable(actor.MemberID)); err != nil {
+		st.MandatoryFirst, st.BudgetCents, st.EstimateBasis, st.ExcludedPhases, st.RankRoles, sqlval.Nullable(actor.MemberID)); err != nil {
 		return st, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "portfolio.settings", EntityType: "portfolio_settings", ActorAccountID: actor.AccountID,
@@ -588,7 +589,7 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return before, nil
 	}
 	if _, err := tx.Exec(ctx, `update ext_demand set rank = $2, rank_reason = $3, rank_set_by = $4, rank_set_at = clock_timestamp() where element_id = $1`,
-		el.ID, stored, in.Reason, nullable(actor.MemberID)); err != nil {
+		el.ID, stored, in.Reason, sqlval.Nullable(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	after, err := s.Ranking(ctx, tx, actor, nil)
