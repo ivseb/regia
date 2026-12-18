@@ -71,7 +71,7 @@ REQUESTS = [
          owner="agencies", unit="Prodotti Vita e Danni", target="Ritirata", period=None, impacts=[], requirements=[]),
 ]
 
-TARGET_PATH = {"Respinta": "Triage", "Ritirata": "Inviata", "Sospesa": "Valutazione"}
+TARGET_PATH = {"Respinta": "Valutazione", "Ritirata": "Inviata", "Sospesa": "Valutazione"}
 
 
 def cents(euro):
@@ -176,6 +176,9 @@ def ensure_budget(ctx, r, rkey, year_id, cats):
             return
         budget = {"id": budget.get("id"), "status": budget.get("status", "draft")}
     if budget.get("status") == "draft":
+        # Chi approva il budget può chiedere la Finanza tra le persone della richiesta: senza, l'invio si ferma.
+        ctx.api.call("PUT", f"/elements/{quote(rkey)}/stakeholders/finance",
+                     {"member_id": ctx.person("finance"), "replace": True, "reason": "Referente della Finanza"}, soft=True)
         ctx.api.call("POST", f"/finance/budgets/{budget['id']}/submit", None, soft=True)
         budget["status"] = "submitted"
     if budget.get("status") in ("submitted",) or ctx.api.offline:
@@ -196,7 +199,7 @@ def run_demand(ctx):
         if target in TARGET_PATH:
             ctx.advance(rid, ORDER, TARGET_PATH[target])
             state = ctx.state_of(rid)
-            if state != target and state in ORDER:
+            if state != target:
                 ctx.transition(rid, target, "Chiusa nei dati sintetici: " + {
                     "Respinta": "duplica un'iniziativa già in corso", "Ritirata": "il richiedente la ritira",
                     "Sospesa": "in attesa della decisione sul nuovo prodotto"}[target])

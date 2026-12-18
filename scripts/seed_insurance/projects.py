@@ -52,7 +52,7 @@ def run_projects(ctx):
         found = ctx.get(f"/demand/requests/{rkey}/project").get("project")
         if not found:
             state = ctx.state_of(req["id"])
-            if state in ("Pianificazione", "In esecuzione", "Chiusa") or api.offline:
+            if ctx.meaning(req["id"]) in ("approved", "execution", "done") or api.offline:
                 made = api.call("POST", f"/demand/requests/{rkey}/project", {"manager_id": ctx.person(spec["manager"]), "business_owner_id": ctx.person("digital")}, soft=True)
                 found = (made or {}).get("project")
             else:
