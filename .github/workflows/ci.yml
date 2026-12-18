@@ -7,12 +7,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Di notte le prove d'integrazione girano anche con il race detector (a ogni push no: sono lente).
+  schedule:
+    - cron: "41 1 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
@@ -144,8 +147,9 @@ jobs:
         run: |
           go vet ./...
           go vet -tags devtools ./...
-      - name: Test (con race detector; le prove usano i finti connettori, tag devtools)
-        run: go test -tags devtools -race -count=1 -timeout 30m ./...
+      # Le prove d'integrazione girano a parte, divise in quattro (lavoro «Integrazione»).
+      - name: Test unitari (con race detector; le prove usano i finti connettori, tag devtools)
+        run: go test -tags devtools -race -count=1 -timeout 30m $(go list -tags devtools ./... | grep -v '/internal/itest$')
       - name: Build
         run: make build
       - name: Il binario di produzione non contiene gli strumenti di sviluppo
@@ -167,6 +171,41 @@ jobs:
         run: |
           test -x ~/go/bin/go-licenses || go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}
           ~/go/bin/go-licenses check ./... --ignore regia --disallowed_types=forbidden,restricted,unknown
+
+  itest:
+    name: Integrazione (${{ matrix.shard }}/4)
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      REGIA_ITEST_REQUIRE_PG: "18"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: webui
+          path: internal/webui/dist/app
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Postgres 18 per i test di integrazione
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
+          echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
+
+      - name: Prove d'integrazione (con il race detector solo di notte)
+        run: scripts/itest-shard.sh ${{ matrix.shard }} 4 ${{ github.event_name == 'schedule' && '-race' || '' }}
 
   docker:
     name: Immagine Docker

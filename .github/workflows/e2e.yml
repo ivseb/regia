@@ -1,7 +1,7 @@
 name: e2e
 
 # Test end-to-end con Playwright (web/e2e), a ogni push su main e su ogni pull request,
-# in parallelo a ci.yml. Nessun segreto. Quattro shard funzionali e due controlli di leggibilità e volume.
+# in parallelo a ci.yml. Nessun segreto. Sei shard funzionali e due controlli di leggibilità e volume.
 # Ogni job ha un server con dati demo propri. Il deploy richiede il successo di tutti.
 
 on:
@@ -19,13 +19,13 @@ permissions:
 
 jobs:
   e2e:
-    name: ${{ matrix.shard == 'readability' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumes' && 'Volumi · percorsi critici' || format('e2e ({0}/4)', matrix.shard) }}
+    name: ${{ matrix.shard == 'readability' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumes' && 'Volumi · percorsi critici' || format('e2e ({0}/6)', matrix.shard) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, readability, volumes]
+        shard: [1, 2, 3, 4, 5, 6, readability, volumes]
     steps:
       - uses: actions/checkout@v4
 
@@ -57,7 +57,7 @@ jobs:
 
       - name: Test end-to-end
         if: matrix.shard != 'readability' && matrix.shard != 'volumes'
-        run: cd web && pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/4
+        run: cd web && pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/6
         env:
           E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium

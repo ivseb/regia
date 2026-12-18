@@ -4,7 +4,7 @@
 `make test` esegue unit test e test di integrazione, più `pnpm test` del frontend, sempre con `-tags devtools`: le prove usano i finti connettori e il fornitore AI finto di `internal/devtools`, che esistono solo con quel tag (vedi «Strumenti di sviluppo» sotto). Tutto `internal/itest` ha il tag: senza, il pacchetto è vuoto e `go test ./internal/itest` non esegue nulla. I test di integrazione avviano un Postgres incluso in una cartella temporanea e verificano isolamento tra tenant, RLS su tutte le tabelle, riservatezza dei dati finanziari, catena di audit, login, flusso HTTP, backup e ripristino.
 - **Senza binari di Postgres** i test di integrazione vengono saltati.
 - **In CI** `REGIA_ITEST_REQUIRE_PG=18` fa fallire la suite se Postgres manca o è più vecchio della 18.
-- **Tempi.** In locale `make test` esegue i test di integrazione (`internal/itest`) senza `-race`. Con il controllo delle corse sono circa 7 volte più lenti: su un Mac carico si passa da circa 20 a circa 3 minuti. Gli altri pacchetti restano con `-race`. `make test-race` esegue tutto con `-race`, come la CI, che resta la rete di sicurezza per le corse.
+- **Tempi.** In locale `make test` esegue i test di integrazione (`internal/itest`) senza `-race`. Con il controllo delle corse sono circa 7 volte più lenti: su un Mac carico si passa da circa 20 a circa 3 minuti. Gli altri pacchetti restano con `-race`. `make test-race` esegue tutto con `-race`, come il giro notturno della CI, che resta la rete di sicurezza per le corse.
 - **Postgres dei test senza fsync.** I test di integrazione e l'e2e avviano Postgres con `REGIA_PG_TEST_NOFSYNC=1`, cioè senza scritture sincrone su disco: guadagnano circa il 25%. La variabile non va mai impostata su un'istanza con dati veri, perché un arresto improvviso può corrompere il database.
 
 `make ci` esegue in locale gli stessi passi della CI, tranne l'immagine Docker:
@@ -30,9 +30,10 @@ Quattro job, nessun segreto richiesto:
 - **Backend:**
   - Postgres 18 e pgvector dal repository PGDG;
   - `go vet` con e senza `-tags devtools`;
-  - `go test -tags devtools -race` con `REGIA_ITEST_REQUIRE_PG=18`;
+  - `go test -tags devtools -race` su tutti i pacchetti tranne `internal/itest`;
   - build di produzione e di sviluppo, e controllo che il binario di produzione non importi `internal/devtools` né `internal/bench`;
   - licenze Go con `go-licenses` (versione fissata, binario in cache).
+- **Integrazione (1/4…4/4):** le prove di `internal/itest` divise in quattro lavori paralleli da `scripts/itest-shard.sh`, con `REGIA_ITEST_REQUIRE_PG=18`; senza `-race` a ogni push, con `-race` nel giro notturno del workflow.
 - **Immagine Docker:** build con la cache di GitHub Actions, dimensione nel riepilogo, poi una prova completa: avvio, `/healthz`, `doctor`, `backup` e arresto pulito.
 
 Il workflow si controlla con `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
@@ -44,7 +45,7 @@ make e2e                                 # ricompila frontend e binario, poi ese
 # oppure a mano: make web build-dev && cd web && E2E_BIN=bin/regia-dev pnpm e2e
 cd web && pnpm e2e                       # tutti i test (circa 15 minuti), con il binario già compilato
 pnpm e2e e2e/work/board.spec.ts                # un solo file
-pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=1/4  # primo job funzionale della CI
+pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=1/6  # primo job funzionale della CI
 pnpm e2e:readability                      # leggibilità su tutti i moduli
 pnpm e2e --headed --workers=1             # per guardarli
 ```
