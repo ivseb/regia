@@ -53,6 +53,22 @@ class ApiError(Exception):
         self.status, self.code, self.detail, self.method, self.path, self.body = status, code, detail, method, path, body
 
 
+# Chiamate che aprono o spostano la sessione e non scrivono dati: vanno anche a secco, altrimenti
+# la prova a secco non potrebbe leggere nulla.
+SESSION_PATHS = ("/auth/login", "/auth/logout", "/me/tenant")
+# Campi che non si stampano mai, nemmeno nella prova a secco.
+SECRET_KEYS = ("password", "token", "secret")
+
+
+def shown(body):
+    """Il corpo di una chiamata da stampare, con i segreti nascosti."""
+    if isinstance(body, dict):
+        return {k: "***" if any(s in k.lower() for s in SECRET_KEYS) else shown(v) for k, v in body.items()}
+    if isinstance(body, list):
+        return [shown(v) for v in body]
+    return body
+
+
 class Api:
     def __init__(self, base, apply, offline):
         addr = urllib.parse.urlsplit(base)
@@ -84,14 +100,14 @@ class Api:
 
     def attempt(self, method, path, body=None):
         """Come call, ma restituisce (risposta, errore) invece di fermarsi: serve a chi sa cosa fare dell'errore."""
-        write = method != "GET"
+        write = method != "GET" and path not in SESSION_PATHS
         simulated = bool(re.search(r"(SIM-\d|id-\d)", path))
         if write:
             self.writes += 1
         if self.offline or simulated or (write and not self.apply):
             if write:
                 tag = "[a secco]" if self.offline else "[non eseguita]"
-                print(f"  {tag} {method} {path} {json.dumps(body, ensure_ascii=False) if body is not None else ''}".rstrip())
+                print(f"  {tag} {method} {path} {json.dumps(shown(body), ensure_ascii=False) if body is not None else ''}".rstrip())
             return self._fake(method, path, body), None
         try:
             return self._send(method, path, body, None), None
