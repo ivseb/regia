@@ -218,9 +218,9 @@ func (s *Service) RunDeadlines(ctx context.Context, d *db.DB, interval time.Dura
 	run := func() {
 		n, err := s.CheckDeadlines(ctx, d)
 		if err != nil {
-			log.Warn("controllo delle scadenze delle approvazioni", "errore", err)
+			log.Warn("controllo delle scadenze delle approvazioni", "error", err)
 		} else if n > 0 {
-			log.Info("approvazioni scadute: escalation mandate", "richieste", n)
+			log.Info("approvazioni scadute: escalation mandate", "requests", n)
 		}
 	}
 	run()

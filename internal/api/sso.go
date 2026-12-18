@@ -111,7 +111,7 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 		Next: safeNext(r.URL.Query().Get("next")), Expires: time.Now().Add(oidcFlowTTL).Unix()}
 	target, err := s.oidc.AuthURL(r.Context(), st.State, st.Nonce, st.Verifier)
 	if err != nil {
-		s.log.Warn("oidc: avvio non riuscito", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Warn("oidc: avvio non riuscito", "error", err, "request_id", requestID(r.Context()))
 		s.oidcFail(w, r, "unavailable")
 		return
 	}
@@ -146,13 +146,13 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if e := q.Get("error"); e != "" {
-		s.log.Info("oidc: accesso annullato dal provider", "errore", e, "request_id", requestID(r.Context()))
+		s.log.Info("oidc: accesso annullato dal provider", "error", e, "request_id", requestID(r.Context()))
 		s.oidcFail(w, r, "denied")
 		return
 	}
 	id, err := s.oidc.Exchange(r.Context(), q.Get("code"), st.Verifier, st.Nonce)
 	if err != nil {
-		s.log.Warn("oidc: risposta rifiutata", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Warn("oidc: risposta rifiutata", "error", err, "request_id", requestID(r.Context()))
 		if errors.Is(err, auth.ErrOIDCUnavailable) {
 			s.oidcFail(w, r, "unavailable")
 		} else {
@@ -172,7 +172,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		s.oidcFail(w, r, "already_linked")
 		return
 	case err != nil:
-		s.log.Error("oidc: login", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Error("oidc: login", "error", err, "request_id", requestID(r.Context()))
 		s.oidcFail(w, r, "failed")
 		return
 	}

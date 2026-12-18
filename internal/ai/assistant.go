@@ -455,7 +455,7 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 				results = append(results, ToolResult{CallID: call.ID, Content: masker.Mask(toolError(err)), IsError: true})
 				var ie *tools.InputError
 				if !errors.As(err, &ie) && !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
-					s.o.Log.Warn("strumento dell'assistente", "strumento", call.Name, "errore", err)
+					s.o.Log.Warn("strumento dell'assistente", "tool", call.Name, "error", err)
 				}
 				continue
 			}
@@ -738,15 +738,15 @@ func (s *Service) Run(ctx context.Context, interval time.Duration, log *slog.Log
 	}
 	run := func() {
 		if n, err := s.PurgeExpired(ctx); err != nil {
-			log.Warn("conservazione delle conversazioni AI", "errore", err)
+			log.Warn("conservazione delle conversazioni AI", "error", err)
 		} else if n > 0 {
-			log.Info("conversazioni AI scadute cancellate", "numero", n)
+			log.Info("conversazioni AI scadute cancellate", "count", n)
 		}
 		// Wiki personali: storia, pagine tolte e fonti usate oltre la conservazione del tenant.
 		if n, err := s.PurgeWiki(ctx); err != nil {
-			log.Warn("conservazione delle wiki personali", "errore", err)
+			log.Warn("conservazione delle wiki personali", "error", err)
 		} else if n > 0 {
-			log.Info("storia delle wiki personali scaduta cancellata", "righe", n)
+			log.Info("storia delle wiki personali scaduta cancellata", "rows", n)
 		}
 	}
 	run()

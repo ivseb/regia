@@ -588,9 +588,9 @@ func (s *Service) RunVersions(ctx context.Context, d *db.DB, interval time.Durat
 	run := func() {
 		n, err := s.ActivateAllDue(ctx, d)
 		if err != nil {
-			log.Warn("entrata in vigore delle versioni dei processi", "errore", err)
+			log.Warn("entrata in vigore delle versioni dei processi", "error", err)
 		} else if n > 0 {
-			log.Info("versioni dei processi entrate in vigore", "numero", n)
+			log.Info("versioni dei processi entrate in vigore", "count", n)
 		}
 	}
 	run()

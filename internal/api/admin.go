@@ -187,7 +187,7 @@ func (s *Server) mailLink(ctx context.Context, p *auth.Principal, memberID, emai
 		subject, body = i18n.T(lang, "mail.password.subject", params), i18n.T(lang, "mail.password.body", params)
 	}
 	if err := s.adm.inviteMail.Send(ctx, email, subject, body); err != nil {
-		s.log.Warn("invio del link per email", "errore", err, "request_id", requestID(ctx))
+		s.log.Warn("invio del link per email", "error", err, "request_id", requestID(ctx))
 		return false
 	}
 	return true

@@ -74,7 +74,7 @@ func New(dataDir, binDir string, log *slog.Logger) (*Server, error) {
 		return nil, fmt.Errorf("Postgres %d non supportato: serve almeno la %d (il pacchetto include la %d)", s.major, MinMajor, RecommendedMajor)
 	}
 	if s.major < RecommendedMajor {
-		s.log.Warn("versione di Postgres inferiore a quella del pacchetto", "trovata", s.major, "consigliata", RecommendedMajor)
+		s.log.Warn("versione di Postgres inferiore a quella del pacchetto", "found", s.major, "recommended", RecommendedMajor)
 	}
 	return s, nil
 }
@@ -151,7 +151,7 @@ func (s *Server) Start(ctx context.Context) error {
 	// Solo per i test e l'e2e: senza scritture sincrone su disco le prove vanno circa il 25% più
 	// veloci, ma un arresto improvviso può corrompere i dati. Mai in produzione.
 	if os.Getenv(EnvNoFsync) == "1" {
-		s.log.Warn("Postgres incluso senza fsync: solo per i test, i dati non sono al sicuro", "variabile", EnvNoFsync)
+		s.log.Warn("Postgres incluso senza fsync: solo per i test, i dati non sono al sicuro", "variable", EnvNoFsync)
 		args = append(args, "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
 	}
 	cmd := exec.Command(filepath.Join(s.binDir, "postgres"), args...)
@@ -180,7 +180,7 @@ func (s *Server) Start(ctx context.Context) error {
 		_ = s.Stop(5 * time.Second)
 		return err
 	}
-	s.log.Info("Postgres incluso avviato", "versione", s.major, "socket", s.sockDir, "dati", s.pgData)
+	s.log.Info("Postgres incluso avviato", "version", s.major, "socket", s.sockDir, "data", s.pgData)
 	return nil
 }
 
@@ -228,7 +228,7 @@ func (s *Server) initdb(ctx context.Context) error {
 	if err := os.MkdirAll(s.pgData, 0o700); err != nil {
 		return err
 	}
-	s.log.Info("prima inizializzazione del database", "dati", s.pgData)
+	s.log.Info("prima inizializzazione del database", "data", s.pgData)
 	cmd := exec.CommandContext(ctx, filepath.Join(s.binDir, "initdb"),
 		"-D", s.pgData,
 		"-U", Superuser,

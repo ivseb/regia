@@ -229,7 +229,7 @@ func (s *Server) withModules(next http.Handler) http.Handler {
 				switch {
 				case err != nil:
 					// Non è un controllo di sicurezza (i permessi restano): se la lettura fallisce si lascia passare.
-					s.log.Warn("moduli del tenant non disponibili", "errore", err, "request_id", requestID(r.Context()))
+					s.log.Warn("moduli del tenant non disponibili", "error", err, "request_id", requestID(r.Context()))
 				case s.processHidden(w, r, p):
 					return
 				case off[mod]:
@@ -262,7 +262,7 @@ func (s *Server) menuProfile(ctx context.Context, p *auth.Principal) string {
 			return err
 		})
 		if err != nil {
-			s.log.Warn("profilo di menu non disponibile", "errore", err, "request_id", requestID(ctx))
+			s.log.Warn("profilo di menu non disponibile", "error", err, "request_id", requestID(ctx))
 			return ""
 		}
 	}
@@ -283,7 +283,7 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 		on[m.Key] = true
 	}
 	if off, err := s.modulesOff(ctx, p.TenantID); err != nil {
-		s.log.Warn("moduli del tenant non disponibili", "errore", err, "request_id", requestID(ctx))
+		s.log.Warn("moduli del tenant non disponibili", "error", err, "request_id", requestID(ctx))
 	} else {
 		for k := range off {
 			on[k] = false
@@ -321,7 +321,7 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 		}
 		return err
 	}); err != nil {
-		s.log.Warn("organi della persona non disponibili", "errore", err, "request_id", requestID(ctx))
+		s.log.Warn("organi della persona non disponibili", "error", err, "request_id", requestID(ctx))
 	}
 	if !p.Can(rbac.TenantAdmin) {
 		err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -332,7 +332,7 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 			return err
 		})
 		if err != nil {
-			s.log.Warn("aree di configurazione non disponibili", "errore", err, "request_id", requestID(ctx))
+			s.log.Warn("aree di configurazione non disponibili", "error", err, "request_id", requestID(ctx))
 		}
 	}
 }
@@ -440,7 +440,7 @@ func (s *Server) decorateOtherTenants(ctx context.Context, p *auth.Principal, ou
 	}
 	all, err := tenant.ActiveTenants(ctx, s.db)
 	if err != nil {
-		s.log.Warn("organizzazioni dell'istanza non disponibili", "errore", err, "request_id", requestID(ctx))
+		s.log.Warn("organizzazioni dell'istanza non disponibili", "error", err, "request_id", requestID(ctx))
 		return
 	}
 	mine := map[string]bool{}

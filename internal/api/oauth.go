@@ -220,7 +220,7 @@ func (s *Server) oauthError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, auth.ErrOAuthOff):
 		oauthFail(w, http.StatusForbidden, "access_denied", err.Error())
 	default:
-		s.log.Error("oauth", "errore", err, "request_id", requestID(r.Context()), "percorso", r.URL.Path)
+		s.log.Error("oauth", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
 		oauthFail(w, http.StatusInternalServerError, "server_error", "errore interno")
 	}
 }

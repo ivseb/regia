@@ -568,9 +568,9 @@ func (s *Service) RunWiki(ctx context.Context, interval time.Duration, log *slog
 			return
 		case <-t.C:
 			if n, err := s.RunWikiOnce(ctx); err != nil {
-				log.Warn("aggiornamento delle wiki personali", "errore", err)
+				log.Warn("aggiornamento delle wiki personali", "error", err)
 			} else if n > 0 {
-				log.Info("wiki personali aggiornate", "numero", n)
+				log.Info("wiki personali aggiornate", "count", n)
 			}
 		}
 	}

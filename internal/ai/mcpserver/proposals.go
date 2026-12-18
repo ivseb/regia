@@ -141,7 +141,7 @@ func (o Options) record(ctx context.Context, env tools.Env, tool string, in []by
 			call.ErrorCode = "input"
 		}
 		if call.ErrorCode == "error" {
-			o.Log.Warn("server MCP: strumento", "strumento", tool, "errore", err)
+			o.Log.Warn("server MCP: strumento", "tool", tool, "error", err)
 		}
 	}
 	o.AI.RecordMCP(ctx, call)

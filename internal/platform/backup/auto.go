@@ -36,7 +36,7 @@ func BeforeMigrate(ctx context.Context, pool *pgxpool.Pool, migrations fs.FS, o 
 	o.Out = filepath.Join(dir, FileName(AutoPrefix, time.Now(), o.Passphrase != ""))
 	if o.Log != nil {
 		o.Log.Info("migrazioni nuove da applicare: backup automatico prima dell'aggiornamento",
-			"migrazioni", len(st.Pending), "da", last(st.Applied), "a", last(st.Pending), "file", o.Out)
+			"migrations", len(st.Pending), "from", last(st.Applied), "to", last(st.Pending), "file", o.Out)
 	}
 	if a.Result, err = Create(ctx, o); err != nil {
 		return a, err

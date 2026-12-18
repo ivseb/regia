@@ -81,9 +81,9 @@ func (m *Mailer) Run(ctx context.Context) {
 			return
 		case <-t.C:
 			if n, err := m.RunOnce(ctx); err != nil {
-				m.log.Warn("invio email delle notifiche", "errore", err)
+				m.log.Warn("invio email delle notifiche", "error", err)
 			} else if n > 0 {
-				m.log.Info("email delle notifiche inviate", "messaggi", n)
+				m.log.Info("email delle notifiche inviate", "messages", n)
 			}
 		}
 	}
@@ -261,7 +261,7 @@ func (m *Mailer) retry(ctx context.Context, tenantID string, events []int64, att
 		msg = msg[:500]
 	}
 	if attempts >= maxAttempts {
-		m.log.Warn("email di notifica abbandonata dopo troppi tentativi", "tenant", tenantID, "errore", msg)
+		m.log.Warn("email di notifica abbandonata dopo troppi tentativi", "tenant", tenantID, "error", msg)
 		return m.close(ctx, tenantID, events, nil, msg)
 	}
 	wait := m.interval * time.Duration(1<<min(attempts, 6))

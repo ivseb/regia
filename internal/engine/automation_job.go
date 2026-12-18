@@ -175,9 +175,9 @@ func (s *Service) RunAutomations(ctx context.Context, d *db.DB, interval time.Du
 	run := func() {
 		n, err := s.CheckAutomations(ctx, d, time.Now())
 		if err != nil {
-			log.Warn("automazioni a tempo", "errore", err)
+			log.Warn("automazioni a tempo", "error", err)
 		} else if n > 0 {
-			log.Info("automazioni a tempo eseguite", "numero", n)
+			log.Info("automazioni a tempo eseguite", "count", n)
 		}
 	}
 	run()

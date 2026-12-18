@@ -68,7 +68,7 @@ func (s *Server) scimAuth(h func(http.ResponseWriter, *http.Request, admin.SCIMA
 			return
 		}
 		if err != nil {
-			s.log.Error("scim: autenticazione", "errore", err, "request_id", requestID(r.Context()))
+			s.log.Error("scim: autenticazione", "error", err, "request_id", requestID(r.Context()))
 			scimFail(w, http.StatusServiceUnavailable, "", "servizio temporaneamente non disponibile")
 			return
 		}
@@ -100,7 +100,7 @@ func (s *Server) scimError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &ae):
 		scimFail(w, ae.Status, "", ae.Msg)
 	default:
-		s.log.Error("scim", "errore", err, "request_id", requestID(r.Context()))
+		s.log.Error("scim", "error", err, "request_id", requestID(r.Context()))
 		scimFail(w, http.StatusInternalServerError, "", "errore interno")
 	}
 }

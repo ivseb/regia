@@ -44,7 +44,7 @@ func (s *Service) conversationSummary(ctx context.Context, tenantID string, acto
 		if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 			return tx.QueryRow(ctx, `select summary, summary_upto from ai_conversations where id = $1`, convID).Scan(&summary, &upto)
 		}); err != nil {
-			s.o.Log.Warn("riassunto della conversazione non letto", "errore", err)
+			s.o.Log.Warn("riassunto della conversazione non letto", "error", err)
 		}
 	}
 	older, window, cut := summaryWindow(history, upto)
@@ -53,14 +53,14 @@ func (s *Service) conversationSummary(ctx context.Context, tenantID string, acto
 	}
 	next, err := s.summarize(ctx, tenantID, actor, lang, convID, summary, older)
 	if err != nil {
-		s.o.Log.Info("riassunto della conversazione non aggiornato, si usa la sola finestra", "codice", ErrorCode(err))
+		s.o.Log.Info("riassunto della conversazione non aggiornato, si usa la sola finestra", "code", ErrorCode(err))
 		return summary, window
 	}
 	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{Member: actor.MemberID}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `update ai_conversations set summary = $2, summary_upto = $3 where id = $1`, convID, next, cut)
 		return err
 	}); err != nil {
-		s.o.Log.Warn("riassunto della conversazione non salvato", "errore", err)
+		s.o.Log.Warn("riassunto della conversazione non salvato", "error", err)
 	}
 	return next, window
 }

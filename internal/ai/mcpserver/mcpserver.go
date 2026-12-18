@@ -129,7 +129,7 @@ func Handler(o Options) http.Handler {
 			on, err = o.AI.MCPEnabled(r.Context(), tx)
 			return err
 		}); err != nil {
-			o.Log.Error("server MCP: impostazioni", "errore", err)
+			o.Log.Error("server MCP: impostazioni", "error", err)
 			writeProblem(w, http.StatusServiceUnavailable, "internal.unavailable", "servizio temporaneamente non disponibile")
 			return
 		}
@@ -245,7 +245,7 @@ func (o Options) toolHandler(base string, env tools.Env, t tools.Tool) mcp.ToolH
 			call.Outcome, call.ErrorCode = "error", errCode(err)
 			o.AI.RecordMCP(ctx, call)
 			if call.ErrorCode == "error" {
-				o.Log.Warn("server MCP: strumento", "strumento", t.Name, "errore", err)
+				o.Log.Warn("server MCP: strumento", "tool", t.Name, "error", err)
 			}
 			return text(ai.ToolError(err), true), nil
 		}

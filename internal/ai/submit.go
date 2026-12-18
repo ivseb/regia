@@ -134,7 +134,7 @@ func (s *Service) StartSubmitAnalysis(ctx context.Context, in SubmitInput) {
 		return err
 	})
 	if err != nil {
-		s.o.Log.Warn("analisi all'invio: avvio non riuscito", "errore", err)
+		s.o.Log.Warn("analisi all'invio: avvio non riuscito", "error", err)
 		return
 	}
 	if !started {
@@ -169,7 +169,7 @@ func (s *Service) submitAnalysis(ctx context.Context, in SubmitInput) {
 		return err
 	})
 	if err != nil {
-		s.o.Log.Warn("analisi all'invio: esito non salvato", "errore", err)
+		s.o.Log.Warn("analisi all'invio: esito non salvato", "error", err)
 	}
 }
 
@@ -253,7 +253,7 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 		return nil
 	})
 	if err != nil {
-		s.o.Log.Info("analisi all'invio: categoria di rischio non chiesta", "errore", err)
+		s.o.Log.Info("analisi all'invio: categoria di rischio non chiesta", "error", err)
 		return intakeCode(err)
 	}
 	if outcome != "" {
@@ -289,7 +289,7 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 func (s *Service) submitImpacts(ctx context.Context, in SubmitInput, reader engine.Actor) (string, int) {
 	o, err := s.proposeImpacts(ctx, in.TenantID, reader, in.Lang, in.RequestID, false)
 	if err != nil {
-		s.o.Log.Info("analisi all'invio: impatti non proposti", "errore", err)
+		s.o.Log.Info("analisi all'invio: impatti non proposti", "error", err)
 		return intakeCode(err), 0
 	}
 	err = s.o.DB.InTenant(ctx, in.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
@@ -303,7 +303,7 @@ func (s *Service) submitImpacts(ctx context.Context, in SubmitInput, reader engi
 		return nil
 	})
 	if err != nil {
-		s.o.Log.Warn("analisi all'invio: proposte di impatto non salvate", "errore", err)
+		s.o.Log.Warn("analisi all'invio: proposte di impatto non salvate", "error", err)
 		return intakeCode(err), 0
 	}
 	return IntakeOK, len(o.proposals)
