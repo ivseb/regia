@@ -903,14 +903,14 @@ func (s *Service) providerFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if err := tx.QueryRow(ctx, "select country, substitutability, is_intragroup from ext_ict_provider where element_id = $1", el.ID).Scan(&country, &subst, &intragroup); err != nil {
 		return err
 	}
-	f.Set("critico", st.critical())
-	f.Set("funzioni_critiche", st.CriticalApps)
-	f.Set("contratti", st.Contracts)
-	f.Set("scadenza_contratto", st.NextEnd)
-	f.Set("paese", country)
-	f.Set("intragruppo", intragroup)
+	f.Set("critical", st.critical())
+	f.Set("critical_functions", st.CriticalApps)
+	f.Set("contracts", st.Contracts)
+	f.Set("contract_end", st.NextEnd)
+	f.Set("country", country)
+	f.Set("intragroup", intragroup)
 	if subst != nil {
-		f.Set("sostituibilita", *subst, substitutability[*subst])
+		f.Set("substitutability", *subst, substitutability[*subst])
 	}
 	apps, err := targetsOf(ctx, tx, RelProvidedBy, el.ID, false)
 	if err != nil {
@@ -920,7 +920,7 @@ func (s *Service) providerFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	for _, a := range apps {
 		names = append(names, a.Title, a.Key)
 	}
-	f.Set("applicazioni", names...)
+	f.Set("applications", names...)
 	return nil
 }
 
@@ -934,7 +934,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	for _, p := range provs {
 		names = append(names, p.Title, p.Key)
 	}
-	f.Set("fornitori_ict", names...)
+	f.Set("ict_suppliers", names...)
 	var over int
 	if err := tx.QueryRow(ctx, `select count(*) from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
@@ -945,7 +945,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		where r.target_id = $1 and x.residual_score > m.appetite_score and coalesce(o.category, '') not in ('done', 'cancelled')`, el.ID, RelRiskOf).Scan(&over); err != nil {
 		return err
 	}
-	f.Set("rischi_oltre_soglia", over)
+	f.Set("risks_over_threshold", over)
 	return nil
 }
 

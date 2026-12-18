@@ -100,7 +100,7 @@ Un organo può decidere anche fuori dalle sedute: la presidente approva una rich
 
 - **Che cosa torna in seduta.** Solo le decisioni prese da quando l'impostazione è accesa. Spegnerla e riaccenderla non riporta indietro quelle di prima.
 - **Dove si vedono.** Nella pagina dell'organo, nell'elenco «Da ratificare»: per ogni elemento il numero della deroga o della richiesta, chi ha deciso, quando e con quale commento.
-- **Ratificata o non ratificata.** In seduta si registra l'esito. La decisione presa fuori seduta **non si annulla** in nessuno dei due casi: la richiesta resta com'è. Se non è ratificata, l'elemento riporta il fatto `ratifica_negata`, che si può usare in «Chi approva» e nelle condizioni (per esempio per far rivalutare la deroga a un altro organo).
+- **Ratificata o non ratificata.** In seduta si registra l'esito. La decisione presa fuori seduta **non si annulla** in nessuno dei due casi: la richiesta resta com'è. Se non è ratificata, l'elemento riporta il fatto `ratification_denied`, che si può usare in «Chi approva» e nelle condizioni (per esempio per far rivalutare la deroga a un altro organo).
 - **Che cosa lascia.** Un'attività sull'elemento, un avviso a chi aveva chiesto e una riga nel registro delle attività.
 - **Ripetere non fa danni.** Registrare due volte lo stesso esito non cambia nulla.
 

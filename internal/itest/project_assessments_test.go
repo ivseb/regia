@@ -200,7 +200,7 @@ func TestValutazioniProgetto(t *testing.T) {
 	}
 	// Il progetto le vede tutte, con l'applicazione; il tipo sul progetto si apre a mano.
 	prjRev := reviewsOf(pk)
-	if len(list(prjRev["items"])) != 3 || obj(prjRev["facts"])["valutazioni_work_package_obbligatorie_aperte"] != 3.0 {
+	if len(list(prjRev["items"])) != 3 || obj(prjRev["facts"])["open_mandatory_work_package_assessments"] != 3.0 {
 		t.Fatalf("valutazioni del progetto: %v", prjRev)
 	}
 	var secKey string
@@ -247,7 +247,7 @@ func TestValutazioniProgetto(t *testing.T) {
 	for _, it := range list(reviewsOf(sito["key"].(string))["items"]) {
 		cancel(obj(it)["key"].(string))
 	}
-	if f := obj(reviewsOf(pk)["facts"]); f["valutazioni_work_package_obbligatorie_aperte"] != 0.0 || f["valutazioni_aperte"] != 1.0 {
+	if f := obj(reviewsOf(pk)["facts"]); f["open_mandatory_work_package_assessments"] != 0.0 || f["open_assessments"] != 1.0 {
 		t.Fatalf("fatti del progetto dopo gli annullamenti: %v", f)
 	}
 	move(admin, prj["id"].(string), "In esecuzione", http.StatusOK)

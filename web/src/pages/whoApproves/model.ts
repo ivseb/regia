@@ -367,7 +367,7 @@ export function addPhaseRule(rules: Rule[], phase: string): Rule[] {
   if (!planPhaseNames.includes(phase)) return rules;
   const next = addConditionRule(rules);
   const [created] = next.splice(Math.max(0, next.length - 2), 1);
-  created.when.if = `fase_piano: "${phase}"`;
+  created.when.if = `plan_phase: "${phase}"`;
   return [created, ...next];
 }
 

@@ -15,7 +15,7 @@ import (
 
 // Qualità del codice dal connettore Sonar in sola lettura (connectors/sonar): l'ultima lettura
 // del quality gate e delle metriche dei progetti Sonar associati all'applicazione, nella
-// tabella code_quality. Diventa fatti per le condizioni (per esempio «sonar_gate_superato: sì»
+// tabella code_quality. Diventa fatti per le condizioni (per esempio «sonar_gate_passed: sì»
 // in un gate o in una regola) e la regola «Qualità del codice» del gate di rilascio
 // (gate_quality.go). Contano solo i progetti confermati, non scomparsi, di integrazioni attive.
 
@@ -62,28 +62,28 @@ func appQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, err
 func (s *Service) registerSonarFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.sonarFacts)
 	eng.DescribeFacts(architecture.AppType,
-		engine.FactInfo{Key: "sonar_progetti", Name: "Progetti Sonar letti dell'applicazione", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "sonar_gate_superato", Name: "Quality gate Sonar superato da tutti i progetti dell'applicazione", Kind: "bool", Values: []string{"sì", "no"}},
-		engine.FactInfo{Key: "sonar_gate_falliti", Name: "Progetti Sonar con il quality gate non superato", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "sonar_projects", Name: "Progetti Sonar letti dell'applicazione", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "sonar_gate_passed", Name: "Quality gate Sonar superato da tutti i progetti dell'applicazione", Kind: "bool", Values: []string{"sì", "no"}},
+		engine.FactInfo{Key: "sonar_gates_failed", Name: "Progetti Sonar con il quality gate non superato", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "sonar_bug", Name: "Bug segnalati da Sonar", Kind: "number", Example: "3"},
-		engine.FactInfo{Key: "sonar_vulnerabilita", Name: "Vulnerabilità segnalate da Sonar (analisi del codice)", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "sonar_hotspot_da_rivedere", Name: "Security hotspot di Sonar da rivedere", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "sonar_vulnerabilities", Name: "Vulnerabilità segnalate da Sonar (analisi del codice)", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "sonar_hotspots_to_review", Name: "Security hotspot di Sonar da rivedere", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "sonar_code_smell", Name: "Code smell segnalati da Sonar", Kind: "number", Example: "120"},
-		engine.FactInfo{Key: "sonar_copertura", Name: "Copertura dei test secondo Sonar, la più bassa tra i progetti (%)", Kind: "number", Example: "80"},
-		engine.FactInfo{Key: "sonar_duplicazioni", Name: "Righe duplicate secondo Sonar, la quota più alta tra i progetti (%)", Kind: "number", Example: "3"},
-		engine.FactInfo{Key: "sonar_rating_sicurezza", Name: "Rating di sicurezza di Sonar, il peggiore tra i progetti", Kind: "text", Values: []string{"A", "B", "C", "D", "E"}, Example: "A"},
-		engine.FactInfo{Key: "sonar_analisi_giorni", Name: "Giorni dall'analisi Sonar più vecchia tra i progetti", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "sonar_coverage", Name: "Copertura dei test secondo Sonar, la più bassa tra i progetti (%)", Kind: "number", Example: "80"},
+		engine.FactInfo{Key: "sonar_duplications", Name: "Righe duplicate secondo Sonar, la quota più alta tra i progetti (%)", Kind: "number", Example: "3"},
+		engine.FactInfo{Key: "sonar_security_rating", Name: "Rating di sicurezza di Sonar, il peggiore tra i progetti", Kind: "text", Values: []string{"A", "B", "C", "D", "E"}, Example: "A"},
+		engine.FactInfo{Key: "sonar_analysis_days", Name: "Giorni dall'analisi Sonar più vecchia tra i progetti", Kind: "number", Example: "1"},
 	)
 }
 
-// sonarFacts: senza progetti Sonar letti c'è solo sonar_progetti = 0 (gli altri fatti non
+// sonarFacts: senza progetti Sonar letti c'è solo sonar_projects = 0 (gli altri fatti non
 // esistono, e una condizione su di essi non è vera).
 func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	list, err := appQuality(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
-	f.Set("sonar_progetti", len(list))
+	f.Set("sonar_projects", len(list))
 	if len(list) == 0 {
 		return nil
 	}
@@ -127,19 +127,19 @@ func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 			oldest = q.analysis
 		}
 	}
-	f.Set("sonar_gate_superato", passed)
-	f.Set("sonar_gate_falliti", failed)
+	f.Set("sonar_gate_passed", passed)
+	f.Set("sonar_gates_failed", failed)
 	f.Set("sonar_bug", intFact(sum(func(q qualityRow) *int { return q.bugs })))
-	f.Set("sonar_vulnerabilita", intFact(sum(func(q qualityRow) *int { return q.vulns })))
-	f.Set("sonar_hotspot_da_rivedere", intFact(sum(func(q qualityRow) *int { return q.hotspots })))
+	f.Set("sonar_vulnerabilities", intFact(sum(func(q qualityRow) *int { return q.vulns })))
+	f.Set("sonar_hotspots_to_review", intFact(sum(func(q qualityRow) *int { return q.hotspots })))
 	f.Set("sonar_code_smell", intFact(sum(func(q qualityRow) *int { return q.smells })))
-	f.Set("sonar_copertura", cov)
-	f.Set("sonar_duplicazioni", dup)
+	f.Set("sonar_coverage", cov)
+	f.Set("sonar_duplications", dup)
 	if worst != "" {
-		f.Set("sonar_rating_sicurezza", worst)
+		f.Set("sonar_security_rating", worst)
 	}
 	if oldest != nil && !missing {
-		f.Set("sonar_analisi_giorni", int(s.now().Sub(*oldest).Hours()/24))
+		f.Set("sonar_analysis_days", int(s.now().Sub(*oldest).Hours()/24))
 	}
 	return nil
 }

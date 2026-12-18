@@ -43,7 +43,7 @@ func (s *Service) PreviewElements(ctx context.Context, tx pgx.Tx, a Actor, typ s
 		return els, nil, nil
 	}
 	for _, k := range keys {
-		if !slices.Contains(loader.keys, k) && !slices.Contains([]string{"tipo", "stato", "categoria", "fase", "spazio"}, k) {
+		if !slices.Contains(loader.keys, k) && !slices.Contains([]string{"type", "state", "category", "phase", "space"}, k) {
 			return els, nil, nil
 		}
 	}
@@ -51,11 +51,11 @@ func (s *Service) PreviewElements(ctx context.Context, tx pgx.Tx, a Actor, typ s
 	ids := make([]string, 0, len(els))
 	for _, el := range els {
 		f := Facts{}
-		f.Set("tipo", el.TypeKey, el.TypeName)
-		f.Set("stato", el.State)
-		f.Set("fase", el.State)
-		f.Set("categoria", el.StateCategory)
-		f.Set("spazio", el.SpaceKey)
+		f.Set("type", el.TypeKey, el.TypeName)
+		f.Set("state", el.State)
+		f.Set("phase", el.State)
+		f.Set("category", el.StateCategory)
+		f.Set("space", el.SpaceKey)
 		ids = append(ids, el.ID)
 		out[el.ID] = f
 	}

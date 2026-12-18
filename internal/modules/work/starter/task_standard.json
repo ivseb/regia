@@ -16,7 +16,7 @@
     ],
     "initial": "Da fare",
     "gates": [
-      {"key": "assegnatario", "name": "Assegnatario", "condition": "assegnatario: presente", "message": "serve un assegnatario per iniziare"}
+      {"key": "assegnatario", "name": "Assegnatario", "condition": "assignee: presente", "message": "serve un assegnatario per iniziare"}
     ],
     "transitions": [
       {"from": ["Da fare"], "to": "In corso", "label": "Inizia", "gates": ["assegnatario"]},

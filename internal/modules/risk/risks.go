@@ -707,28 +707,28 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		return err
 	}
 	if sc := scoreOf(m, r.IL, r.II); sc != nil {
-		f.Set("punteggio_inerente", sc.Score)
-		f.Set("livello_inerente", sc.Band, sc.BandName)
+		f.Set("inherent_score", sc.Score)
+		f.Set("inherent_level", sc.Band, sc.BandName)
 	}
 	if sc := scoreOf(m, r.RL, r.RI); sc != nil {
-		f.Set("punteggio_residuo", sc.Score)
-		f.Set("livello_residuo", sc.Band, sc.BandName)
-		f.Set("oltre_soglia", sc.Over)
+		f.Set("residual_score", sc.Score)
+		f.Set("residual_level", sc.Band, sc.BandName)
+		f.Set("over_threshold", sc.Over)
 	} else {
-		f.Set("oltre_soglia", false)
+		f.Set("over_threshold", false)
 	}
 	if r.Treatment != nil {
-		f.Set("trattamento", *r.Treatment, treatments[*r.Treatment])
+		f.Set("treatment", *r.Treatment, treatments[*r.Treatment])
 	}
 	if r.Plan != "" {
-		f.Set("piano_trattamento", true)
+		f.Set("treatment_plan", true)
 	}
-	f.Set("scadenza_trattamento", r.TreatmentDue)
-	f.Set("revisione", r.ReviewDue)
+	f.Set("treatment_due", r.TreatmentDue)
+	f.Set("review", r.ReviewDue)
 	if r.Category != "" {
-		f.Set("categoria", r.Category)
+		f.Set("category", r.Category)
 	}
-	f.Set("accettazione", r.Acceptance, acceptanceNames[r.Acceptance])
+	f.Set("acceptance", r.Acceptance, acceptanceNames[r.Acceptance])
 	var controls, incidents int
 	var apps, providers []any
 	var critical bool
@@ -752,11 +752,11 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 			providers = append(providers, t.Title, t.Key)
 		}
 	}
-	f.Set("controlli", controls)
-	f.Set("incidenti", incidents)
-	f.Set("funzione_critica", critical)
-	f.Set("applicazioni", apps...)
-	f.Set("fornitori", providers...)
+	f.Set("controls", controls)
+	f.Set("incidents", incidents)
+	f.Set("critical_function", critical)
+	f.Set("applications", apps...)
+	f.Set("suppliers", providers...)
 	return nil
 }
 

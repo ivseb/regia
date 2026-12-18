@@ -31,7 +31,7 @@ test("un altro dato tra graffe: valido, e torna uguale dopo testo → gruppi →
     assert.equal(fromGroups(g), src);
   }
   // L'operatore staccato dal valore si accetta come per le costanti.
-  assert.equal(conditionError("stima_max: <= {budget_approvato}"), null);
+  assert.equal(conditionError("estimate_max: <= {approved_budget}"), null);
   assert.equal(fromGroups(toGroups("stima_max: <= {budget_approvato}")!), "stima_max: <={budget_approvato}");
   for (const bad of ["a: <={", "a: <={}", "a: {x", "a: x}"]) assert.notEqual(conditionError(bad), null, bad);
 });

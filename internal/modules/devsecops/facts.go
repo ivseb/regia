@@ -10,8 +10,8 @@ import (
 	"regia/internal/modules/deadlines"
 )
 
-// Fatti per le condizioni dei processi (es. "cve_critiche_produzione: 0" in un gate, o una
-// regola che apre un rischio se "runtime_fuori_supporto: sì").
+// Fatti per le condizioni dei processi (es. "production_critical_cves: 0" in un gate, o una
+// regola che apre un rischio se "runtime_out_of_support: sì").
 
 func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	// Metriche DORA dell'applicazione (dora_store.go).
@@ -24,12 +24,12 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		where x.application_id = $1 and x.status = 'approved' and not st.done and st.due < $2`, el.ID, s.today()).Scan(&late); err != nil {
 		return err
 	}
-	f.Set("tappe_in_ritardo", late)
+	f.Set("late_steps", late)
 	denied, err := deadlines.RatificaNegata(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
-	f.Set("ratifica_negata", denied)
+	f.Set("ratification_denied", denied)
 	rows, err := tx.Query(ctx, "select id::text, first_seen_at is not null from services where archived_at is null and application_element_id = $1", el.ID)
 	if err != nil {
 		return err
@@ -47,8 +47,8 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	}); err != nil {
 		return err
 	}
-	f.Set("servizi", len(ids))
-	f.Set("servizi_fuori_pipeline", off)
+	f.Set("services", len(ids))
+	f.Set("services_outside_pipeline", off)
 	if len(ids) == 0 {
 		return nil
 	}
@@ -72,10 +72,10 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 			verSvc, verVer = append(verSvc, sid), append(verVer, st.ProdVersion)
 		}
 	}
-	f.Set("cve_critiche_produzione", crit)
-	f.Set("cve_alte_produzione", high)
+	f.Set("production_critical_cves", crit)
+	f.Set("production_high_cves", high)
 	if last != nil {
-		f.Set("ultimo_rilascio_giorni", int(now.Sub(*last).Hours()/24))
+		f.Set("last_release_days", int(now.Sub(*last).Hours()/24))
 	}
 	settings, err := loadSettings(ctx, tx)
 	if err != nil {
@@ -92,7 +92,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 				unsupported = unsupported || r.Unsupported
 			}
 		}
-		f.Set("runtime_fuori_supporto", unsupported)
+		f.Set("runtime_out_of_support", unsupported)
 	}
 	return nil
 }
@@ -113,12 +113,12 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	if err != nil {
 		return err
 	}
-	f.Set("rilasci", total)
-	f.Set("rilasci_produzione", prod)
-	f.Set("rilasciata", prod > 0)
-	f.Set("ultimo_rilascio", last)
+	f.Set("releases", total)
+	f.Set("production_releases", prod)
+	f.Set("released", prod > 0)
+	f.Set("last_release", last)
 	f.Set("change", toAny(changes)...)
-	f.Set("servizi_rilasciati", toAny(services)...)
+	f.Set("released_services", toAny(services)...)
 	return nil
 }
 

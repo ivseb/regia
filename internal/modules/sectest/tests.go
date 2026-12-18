@@ -832,7 +832,7 @@ func (s *Service) counts(ctx context.Context, tx pgx.Tx, testID string) (map[str
 		count(*) filter (where `+openFinding+` and f.severity = 'critical'),
 		count(*) filter (where `+openFinding+` and f.severity = 'high')
 		from findings f where f.security_test_element_id = $1`, testID, s.today()).
-		Scan(out2(out, "checklist_aperte"), out2(out, "checklist_in_ritardo"), out2(out, "rilievi_aperti"), out2(out, "rilievi_critici_aperti"), out2(out, "rilievi_alti_aperti"))
+		Scan(out2(out, "open_checklists"), out2(out, "late_checklists"), out2(out, "open_findings"), out2(out, "open_critical_findings"), out2(out, "open_high_findings"))
 	return out, err
 }
 

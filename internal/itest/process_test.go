@@ -197,7 +197,7 @@ func TestConfigurableProcess(t *testing.T) {
 	}
 
 	// Prova delle condizioni sui fatti di un elemento.
-	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "driver: normativo stima_max: >50k", "element": aKey}, http.StatusOK)
+	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "driver: normativo estimate_max: >50k", "element": aKey}, http.StatusOK)
 	if chk["ok"] != true || chk["result"] != true {
 		t.Fatalf("condizione: %v", chk)
 	}
@@ -206,7 +206,7 @@ func TestConfigurableProcess(t *testing.T) {
 	}
 
 	// Conteggio dal vivo: quante richieste soddisfano oggi la condizione; i dati del tipo per il costruttore.
-	cnt := admin.do("POST", "/api/v1/conditions/count", map[string]any{"condition": "driver: normativo stima_max: >50k", "type": "business_request"}, http.StatusOK)
+	cnt := admin.do("POST", "/api/v1/conditions/count", map[string]any{"condition": "driver: normativo estimate_max: >50k", "type": "business_request"}, http.StatusOK)
 	if cnt["ok"] != true || cnt["matched"].(float64) < 1 || cnt["total"].(float64) < cnt["matched"].(float64) {
 		t.Fatalf("conteggio: %v", cnt)
 	}
@@ -225,7 +225,7 @@ func TestConfigurableProcess(t *testing.T) {
 	// le richieste piccole seguono un percorso rapido.
 	fast := map[string]any{
 		"format": "regia.process/v1", "key": "change_rapido", "name": "Change rapido", "type": "business_request",
-		"priority": 10, "applies_when": "stima_max: <10000",
+		"priority": 10, "applies_when": "estimate_max: <10000",
 		"definition": map[string]any{
 			"phases": []any{
 				map[string]any{"name": "Bozza", "category": "todo"},

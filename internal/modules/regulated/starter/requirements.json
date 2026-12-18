@@ -80,9 +80,9 @@
           {"key": "sempre", "name": "Sempre applicabile", "description": "Per ogni applicazione toccata dal progetto.", "scope": "application",
            "items": ["AUT-02", "SES-01", "CIF-01", "CIF-03", "LOG-01", "CFG-01", "CFG-02"]},
           {"key": "accessi_critici", "name": "Applicazioni critiche: accessi e sessioni", "description": "Per le applicazioni a criticità alta o critica.", "scope": "application",
-           "when": "criticita: alta, critica", "items": ["AUT-01", "AUT-03", "SES-02", "SES-03", "VAL-01", "VAL-03"]},
+           "when": "criticality: alta, critica", "items": ["AUT-01", "AUT-03", "SES-02", "SES-03", "VAL-01", "VAL-03"]},
           {"key": "dati_riservati", "name": "Dati riservati: cifratura e registri", "description": "Per le applicazioni che trattano dati personali, finanziari o credenziali.", "scope": "application",
-           "when": "classificazione_dati: personali, particolari, finanziari, credenziali", "items": ["CIF-02", "LOG-02", "LOG-03", "VAL-02", "CFG-03"]}
+           "when": "data_classification: personali, particolari, finanziari, credenziali", "items": ["CIF-02", "LOG-02", "LOG-03", "VAL-02", "CFG-03"]}
         ]
       }
     }

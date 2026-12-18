@@ -94,25 +94,25 @@
       {
         "key": "stima",
         "name": "Stima di costo",
-        "condition": "stima_max: presente",
+        "condition": "estimate_max: presente",
         "message": "serve una stima di costo prima di questo passaggio"
       },
       {
         "key": "sponsor",
         "name": "Sponsor indicato",
-        "condition": "ruolo.sponsor: presente",
+        "condition": "role.sponsor: presente",
         "message": "serve uno sponsor prima di chiedere l'approvazione"
       },
       {
         "key": "analisi_tecnica",
         "name": "Analisi tecnica completa",
-        "condition": "-impatti_da_stimare: >0",
+        "condition": "-impacts_to_estimate: >0",
         "message": "ci sono impatti sulle applicazioni ancora da stimare"
       },
       {
         "key": "budget_approvato",
         "name": "Budget approvato",
-        "condition": "budget_approvato: >0",
+        "condition": "approved_budget: >0",
         "message": "serve il budget approvato prima di chiedere l'approvazione: preparalo in Finanza e fallo approvare",
         "remedy": {
           "kind": "budget"
@@ -121,7 +121,7 @@
       {
         "key": "budget_avvio",
         "name": "Budget approvato all'avvio",
-        "condition": "budget_approvato: >0",
+        "condition": "approved_budget: >0",
         "message": "il budget non è approvato: confermi l'avvio dell'esecuzione?",
         "remedy": {
           "kind": "budget"
@@ -404,7 +404,7 @@
         "key": "compliance_normative",
         "name": "Le richieste normative coinvolgono la Compliance",
         "on": "enter:Valutazione",
-        "when": "driver: normativo oppure obbligatoria: sì",
+        "when": "driver: normativo oppure mandatory: sì",
         "actions": [
           {
             "kind": "assign_role",

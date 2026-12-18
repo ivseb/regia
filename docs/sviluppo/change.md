@@ -41,7 +41,7 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 
 ## Regole
 - **Creazione** (`Create`): serve titolo; le applicazioni devono esistere ed essere di tipo `application`; le date sono RFC 3339 e la fine viene dopo l'inizio. Chi crea diventa change manager e il responsabile dell'applicazione si copia da lì.
-- **Fatti** per condizioni e cancelli: `autorizzato`, `via_autorizzazione`, `modello_standard_valido` (e il perché), `verifiche_aperte`, `verifiche_ko`, `in_produzione`, `osservazione_fine`, `osservazione_finita`. «In produzione» è un deploy riuscito in un ambiente di produzione collegato al change.
+- **Fatti** per condizioni e cancelli: `authorized`, `via_authorization`, `standard_model_valid` (e il perché), `open_verifications`, `failed_verifications`, `in_production`, `observation_end`, `observation_ended`. «In produzione» è un deploy riuscito in un ambiente di produzione collegato al change.
 - **Autorizzazione:**
   - entrare in «Autorizzato» segna l'anagrafica con la via: `standard` (passaggio senza approvazione), `responsabile`, `cab` o `cab_ristretto` (decide l'organo di tipo `cab`, oppure `cab_emergency`/`cab_emergenza`). Il riferimento è il modello, la richiesta o la seduta;
   - se l'amministratore scavalca il controllo di un modello non valido la via diventa `responsabile`;

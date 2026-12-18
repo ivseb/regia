@@ -179,7 +179,7 @@ func TestReviews(t *testing.T) {
 			t.Fatalf("manca la valutazione %s: %v", want, got)
 		}
 	}
-	if len(got) != 5 || facts["valutazioni"] != 5.0 || facts["valutazioni_obbligatorie_aperte"] != 4.0 {
+	if len(got) != 5 || facts["assessments"] != 5.0 || facts["open_mandatory_assessments"] != 4.0 {
 		t.Fatalf("valutazioni aperte dalle regole: %v, fatti %v", got, facts)
 	}
 	if g, _ := reviewsOf(repKey); len(g) != 1 {
@@ -347,7 +347,7 @@ func TestReviews(t *testing.T) {
 	decide(dpo, dpiaKey, "non_favorevole", "", http.StatusUnprocessableEntity)
 	decide(dpo, dpiaKey, "non_favorevole", "Profilazione su larga scala anche di minori: serve la DPIA completa", http.StatusOK)
 	_, facts = reviewsOf(brKey)
-	if facts["valutazioni_non_favorevoli"] != 1.0 || facts["prescrizioni"].(float64) < 3 {
+	if facts["unfavorable_assessments"] != 1.0 || facts["directives"].(float64) < 3 {
 		t.Fatalf("fatti dopo le decisioni: %v", facts)
 	}
 
@@ -413,7 +413,7 @@ func TestReviews(t *testing.T) {
 	nv := man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusCreated)
 	man.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusUnprocessableEntity)
 	curioso.do("POST", "/api/v1/elements/"+brKey+"/reviews", map[string]any{"type": "dpia_preliminare"}, http.StatusForbidden)
-	if _, facts = reviewsOf(brKey); facts["valutazioni_non_favorevoli"] != 0.0 {
+	if _, facts = reviewsOf(brKey); facts["unfavorable_assessments"] != 0.0 {
 		t.Fatalf("la DPIA sostituita conta ancora: %v", facts)
 	}
 	// Le valutazioni non necessarie le annulla il responsabile del team, con motivazione.
@@ -429,7 +429,7 @@ func TestReviews(t *testing.T) {
 	cancel(admin, got["design_review/"+pay["key"].(string)].key)
 	cancel(sec2, got["security_review/"+pay["key"].(string)].key)
 	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{
-		"condition": "valutazioni_obbligatorie_aperte: 0 valutazioni_non_favorevoli: 0 valutazioni_aperte: 1 prescrizioni: >=3", "element": brKey}, http.StatusOK)
+		"condition": "open_mandatory_assessments: 0 unfavorable_assessments: 0 open_assessments: 1 directives: >=3", "element": brKey}, http.StatusOK)
 	if chk["result"] != true {
 		t.Fatalf("fatti della richiesta: %v", chk["facts"])
 	}

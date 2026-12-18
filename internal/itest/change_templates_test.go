@@ -130,7 +130,7 @@ func TestModelloStandardCicloECheck(t *testing.T) {
 	// Una condizione non valida o con un fatto sconosciuto (il tipo change non c'è: solo la sintassi).
 	e.autore.do("POST", "/api/v1/change-models", map[string]any{"title": "Storto", "condition": "tipo_intervento: >"}, http.StatusUnprocessableEntity)
 	m1 := e.pres.do("POST", "/api/v1/change-models", map[string]any{"title": "Correttivo minore", "description": "Correzioni senza impatto sui dati",
-		"condition": "tipo_intervento: Minor -applicazione.criticita: critical", "valid_until": "2099-12-31", "sample_rate": 10,
+		"condition": "tipo_intervento: Minor -application.criticality: critical", "valid_until": "2099-12-31", "sample_rate": 10,
 		"window": map[string]any{"days": []int{1, 2, 3, 4, 5}, "from": "08:00", "to": "18:00", "timezone": "Europe/Rome"}}, http.StatusCreated)
 	if m1["key"] != "MCS-1" || m1["state"] != "Bozza" || m1["editable"] != true || m1["active"] != false {
 		t.Fatalf("modello creato: %v", m1)
@@ -139,7 +139,7 @@ func TestModelloStandardCicloECheck(t *testing.T) {
 		t.Fatalf("perché non vale: %v", m1["why"])
 	}
 	// Anteprima: «oggi vera per N su M» sugli elementi del tipo indicato (qui le richieste: nessuna).
-	pv := e.admin.do("POST", "/api/v1/change-models/preview", map[string]any{"condition": "stato: Bozza", "type": "business_request"}, http.StatusOK)
+	pv := e.admin.do("POST", "/api/v1/change-models/preview", map[string]any{"condition": "state: Bozza", "type": "business_request"}, http.StatusOK)
 	if pv["ok"] != true || pv["total"] != float64(0) || pv["matched"] != float64(0) {
 		t.Fatalf("anteprima: %v", pv)
 	}
@@ -188,14 +188,14 @@ func TestModelloStandardCicloECheck(t *testing.T) {
 		})
 		return ok, why
 	}
-	minor := map[string]any{"tipo_intervento": "Minor", "applicazione.criticita": "high"}
+	minor := map[string]any{"tipo_intervento": "Minor", "application.criticality": "high"}
 	if ok, why := check(minor, wed); !ok || !strings.Contains(why, "rispetta il modello MCS-1") {
 		t.Fatalf("change conforme: %v %s", ok, why)
 	}
-	if ok, why := check(map[string]any{"tipo_intervento": "Major", "applicazione.criticita": "high"}, wed); ok || !strings.Contains(why, "non rispetta la condizione") {
+	if ok, why := check(map[string]any{"tipo_intervento": "Major", "application.criticality": "high"}, wed); ok || !strings.Contains(why, "non rispetta la condizione") {
 		t.Fatalf("condizione falsa: %v %s", ok, why)
 	}
-	if ok, why := check(map[string]any{"tipo_intervento": "Minor", "applicazione.criticita": "critical"}, wed); ok || !strings.Contains(why, "non rispetta la condizione") {
+	if ok, why := check(map[string]any{"tipo_intervento": "Minor", "application.criticality": "critical"}, wed); ok || !strings.Contains(why, "non rispetta la condizione") {
 		t.Fatalf("applicazione critica: %v %s", ok, why)
 	}
 	if ok, why := check(minor, sat); ok || !strings.Contains(why, "fuori da quella del modello") || !strings.Contains(why, "lunedì–venerdì") {

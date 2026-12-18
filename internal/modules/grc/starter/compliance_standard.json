@@ -6,15 +6,15 @@
   "rules": [
     {"key": "dora_funzioni_critiche", "name": "DORA: applicazioni che supportano funzioni essenziali o importanti",
      "description": "Continuità, backup, test avanzati e clausole contrattuali valgono per le applicazioni a supporto di funzioni critiche.",
-     "framework": "dora", "refs": ["Art. 11", "Art. 12", "Art. 26", "Art. 30"], "scope": "application", "condition": "funzione_critica: sì"},
+     "framework": "dora", "refs": ["Art. 11", "Art. 12", "Art. 26", "Art. 30"], "scope": "application", "condition": "critical_function: sì"},
     {"key": "gdpr_dati_personali", "name": "GDPR: applicazioni che trattano dati personali",
      "description": "Protezione fin dalla progettazione e sicurezza del trattamento per le applicazioni con dati personali.",
      "framework": "gdpr", "refs": ["Art. 25", "Art. 32"], "scope": "application",
-     "condition": "classificazione_dati: personali, particolari, sanitari, finanziari, credenziali"},
+     "condition": "data_classification: personali, particolari, sanitari, finanziari, credenziali"},
     {"key": "gdpr_dpia", "name": "GDPR: valutazione d'impatto per i trattamenti a rischio elevato",
      "description": "Dati personali su applicazioni ad alta criticità: serve la valutazione d'impatto.",
      "framework": "gdpr", "refs": ["Art. 35"], "scope": "application",
-     "condition": "classificazione_dati: personali, particolari, sanitari criticita: alta, critica"}
+     "condition": "data_classification: personali, particolari, sanitari criticality: alta, critica"}
   ],
   "mappings": [
     {"from": "nis2:Art. 21(2)(b)", "to": "dora:Art. 17", "relation": "related"},

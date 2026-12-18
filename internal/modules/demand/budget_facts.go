@@ -14,11 +14,11 @@ import (
 // (bozza → inviato → approvato, finance/budget.go), slegato da quello della richiesta: perché un
 // processo possa aspettarlo, il suo stato diventa un fatto delle condizioni.
 //
-//   - budget_approvato: l'importo approvato in euro (lo stesso che calcola il modulo finanza per le
+//   - approved_budget: l'importo approvato in euro (lo stesso che calcola il modulo finanza per le
 //     richieste, finance.go); per un progetto somma il budget approvato del progetto e delle richieste
-//     da cui nasce. «budget_approvato: >0» vuol dire «c'è un budget approvato».
-//   - budget_stato: lo stato della versione più recente della proposta: bozza, inviato, approvato;
-//     senza budget il fatto manca («budget_stato: assente»).
+//     da cui nasce. «approved_budget: >0» vuol dire «c'è un budget approvato».
+//   - budget_status: lo stato della versione più recente della proposta: bozza, inviato, approvato;
+//     senza budget il fatto manca («budget_status: assente»).
 //
 // I fatti valgono per le richieste e per i progetti.
 
@@ -87,18 +87,18 @@ func budgetFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Fa
 		return err
 	}
 	// Per le richieste lo calcola anche il modulo finanza (stesso valore): qui c'è anche senza di lui.
-	f.Set("budget_approvato", float64(st.ApprovedCents)/100)
-	// Senza budget il fatto manca: «budget_stato: assente» (nelle condizioni «nessuno» vuol dire assente).
+	f.Set("approved_budget", float64(st.ApprovedCents)/100)
+	// Senza budget il fatto manca: «budget_status: assente» (nelle condizioni «nessuno» vuol dire assente).
 	if st.State != BudgetNone {
-		f.Set("budget_stato", st.State)
+		f.Set("budget_status", st.State)
 	}
 	return nil
 }
 
 // budgetFactInfo descrive i fatti nell'editor dei processi.
 var budgetFactInfo = []engine.FactInfo{
-	{Key: "budget_approvato", Name: "Budget approvato (euro; >0 = c'è un budget approvato)", Kind: "number", Example: ">0"},
-	{Key: "budget_stato", Name: "Stato della proposta di budget", Kind: "text", Values: []string{BudgetDraft, BudgetSubmitted, BudgetApproved}},
+	{Key: "approved_budget", Name: "Budget approvato (euro; >0 = c'è un budget approvato)", Kind: "number", Example: ">0"},
+	{Key: "budget_status", Name: "Stato della proposta di budget", Kind: "text", Values: []string{BudgetDraft, BudgetSubmitted, BudgetApproved}},
 }
 
 // registerBudgetFacts collega i fatti del budget alle richieste e ai progetti (l'importo approvato delle

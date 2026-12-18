@@ -18,7 +18,7 @@ import (
 
 // Verifiche dopo il rilascio: nascono quando il change entra in «In osservazione» dall'elenco di partenza
 // dell'organizzazione; ognuna si chiude con un esito. Il passaggio «Consegna all'esercizio» le chiede tutte
-// chiuse e senza esiti negativi (fatti verifiche_aperte e verifiche_ko).
+// chiuse e senza esiti negativi (fatti open_verifications e failed_verifications).
 
 // Esiti ammessi di una verifica.
 var Outcomes = []string{"todo", "ok", "ko", "not_applicable"}

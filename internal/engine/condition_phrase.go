@@ -3,7 +3,7 @@ package engine
 import "strings"
 
 // Phrase rende la condizione a parole per chi non configura: «CVE critiche in produzione è 0»
-// invece di «cve_critiche_produzione: 0». names dà il nome leggibile dei fatti (FactNames); un fatto
+// invece di «production_critical_cves: 0». names dà il nome leggibile dei fatti (FactNames); un fatto
 // senza nome resta con la chiave, con gli spazi al posto dei trattini bassi. In italiano: le frasi dei
 // motivi del gate passano poi dal catalogo delle frasi per l'inglese.
 func (c Condition) Phrase(names map[string]string) string {

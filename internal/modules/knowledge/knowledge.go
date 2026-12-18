@@ -88,7 +88,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.OnTransition(s.afterTransition)
 	eng.Facts(TypePage, s.facts)
 	// Le regole speciali di «Chi approva» dei documenti possono guardare il nome del documento.
-	eng.DescribeFacts(TypePage, engine.FactInfo{Key: "titolo", Name: "Nome del documento", Kind: "text", Example: "Analisi tecnica"})
+	eng.DescribeFacts(TypePage, engine.FactInfo{Key: "title", Name: "Nome del documento", Kind: "text", Example: "Analisi tecnica"})
 	if ap != nil {
 		ap.SeparateRequester(ApprovalSubject)
 		approval.RegisterPreparers(ApprovalSubject, `select v.author_id from page_versions v

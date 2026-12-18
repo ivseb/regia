@@ -36,7 +36,7 @@ import (
 // Knowledge, rifiniture: commenti in linea con ancore che seguono il testo (e diventano
 // orfane se la frase sparisce), thread con risposte, menzioni e stato; conferma di lettura dei
 // documenti controllati con campagne, promemoria, riapertura alla nuova versione approvata e
-// CSV; indicatori della home; fatto «letture_mancanti»; export e import in zip di Markdown
+// CSV; indicatori della home; fatto «missing_readings»; export e import in zip di Markdown
 // con allegati e collegamenti relativi.
 func TestKnowledgePlus(t *testing.T) {
 	d := needDB(t)
@@ -228,7 +228,7 @@ func TestKnowledgePlus(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			n = f["letture_mancanti"][0].(float64)
+			n = f["missing_readings"][0].(float64)
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -249,7 +249,7 @@ func TestKnowledgePlus(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if got := f["titolo"]; len(got) != 1 || got[0] != el.Title {
+		if got := f["title"]; len(got) != 1 || got[0] != el.Title {
 			t.Fatalf("fatto titolo = %v, atteso %q", got, el.Title)
 		}
 		offered, _, err := eng.TypeFacts(ctx, tx, all, "page")
@@ -257,7 +257,7 @@ func TestKnowledgePlus(t *testing.T) {
 			return err
 		}
 		for _, o := range offered {
-			if o.Key == "titolo" && o.Name == "Nome del documento" {
+			if o.Key == "title" && o.Name == "Nome del documento" {
 				return nil
 			}
 		}

@@ -160,21 +160,21 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 
 func describe(eng *engine.Service) {
 	eng.DescribeFacts(TypeWorkPackage,
-		engine.FactInfo{Key: "modo_consegna", Name: "Modo di consegna", Kind: "text", Values: Modes, Example: ModeAgile},
-		engine.FactInfo{Key: "responsabile", Name: "Responsabile del work package (team, persona o fornitore)", Kind: "presence"},
+		engine.FactInfo{Key: "delivery_mode", Name: "Modo di consegna", Kind: "text", Values: Modes, Example: ModeAgile},
+		engine.FactInfo{Key: "owner", Name: "Responsabile del work package (team, persona o fornitore)", Kind: "presence"},
 		engine.FactInfo{Key: "team", Name: "Team responsabile", Kind: "text"},
-		engine.FactInfo{Key: "progetto", Name: "Progetto", Kind: "text"},
-		engine.FactInfo{Key: "fase", Name: "Fase del piano", Kind: "text"},
-		engine.FactInfo{Key: "avanzamento_piano", Name: "Avanzamento nel piano (%)", Kind: "number", Example: "100"},
+		engine.FactInfo{Key: "project", Name: "Progetto", Kind: "text"},
+		engine.FactInfo{Key: "phase", Name: "Fase del piano", Kind: "text"},
+		engine.FactInfo{Key: "plan_progress", Name: "Avanzamento nel piano (%)", Kind: "number", Example: "100"},
 	)
 	// I campi del progetto padre: «progetto.dimensione», «progetto.metodologia»… (parent_facts.go del motore).
-	eng.DescribeParentFacts(TypeWorkPackage, TypeProject, "progetto", "Progetto")
+	eng.DescribeParentFacts(TypeWorkPackage, TypeProject, "project", "Progetto")
 	eng.DescribeFacts(TypeProject,
-		engine.FactInfo{Key: "modello", Name: "Modello di progetto", Kind: "text", Values: Templates, Example: "mixed"},
-		engine.FactInfo{Key: "avanzamento", Name: "Avanzamento del progetto (%)", Kind: "number", Example: "100"},
+		engine.FactInfo{Key: "model", Name: "Modello di progetto", Kind: "text", Values: Templates, Example: "mixed"},
+		engine.FactInfo{Key: "progress", Name: "Avanzamento del progetto (%)", Kind: "number", Example: "100"},
 		engine.FactInfo{Key: "work_package", Name: "Work package", Kind: "number"},
-		engine.FactInfo{Key: "work_package_aperti", Name: "Work package ancora aperti", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "milestone_in_ritardo", Name: "Milestone in ritardo", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "open_work_packages", Name: "Work package ancora aperti", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "late_milestones", Name: "Milestone in ritardo", Kind: "number", Example: "0"},
 	)
 }
 
@@ -324,21 +324,21 @@ func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f 
 			return err
 		}
 	}
-	if err := engine.PrefixedFieldFacts(ctx, tx, projectType, pf, "progetto", f); err != nil {
+	if err := engine.PrefixedFieldFacts(ctx, tx, projectType, pf, "project", f); err != nil {
 		return err
 	}
-	f.Set("modo_consegna", mode)
+	f.Set("delivery_mode", mode)
 	f.Set("team", team)
-	f.Set("progetto", project)
-	f.Set("fase", phase)
-	f.Set("responsabile", team != nil || el.AssigneeID != nil || supplier != nil)
+	f.Set("project", project)
+	f.Set("phase", phase)
+	f.Set("owner", team != nil || el.AssigneeID != nil || supplier != nil)
 	p, err := s.loadPlanByItem(ctx, tx, el.ID)
 	if err != nil || p == nil {
 		return err
 	}
 	for _, it := range p.Items {
 		if it.ID == el.ID {
-			f.Set("avanzamento_piano", it.Progress)
+			f.Set("plan_progress", it.Progress)
 		}
 	}
 	return nil
@@ -352,22 +352,22 @@ func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		}
 		return err
 	}
-	f.Set("modello", tpl)
+	f.Set("model", tpl)
 	p, err := s.loadPlan(ctx, tx, el)
 	if err != nil {
 		return err
 	}
 	n := computeNumbers(p, today())
-	f.Set("avanzamento", n.Progress)
+	f.Set("progress", n.Progress)
 	f.Set("work_package", n.WorkPackages)
-	f.Set("work_package_aperti", n.WorkPackages-n.WorkPackagesDone)
+	f.Set("open_work_packages", n.WorkPackages-n.WorkPackagesDone)
 	late := 0
 	for _, l := range n.Late {
 		if l.Kind == TypeMilestone {
 			late++
 		}
 	}
-	f.Set("milestone_in_ritardo", late)
+	f.Set("late_milestones", late)
 	return nil
 }
 

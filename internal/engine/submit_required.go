@@ -36,7 +36,7 @@ func (s *Service) FactsRequiredOnSend(ctx context.Context, tx pgx.Tx, typeKey st
 		}
 		for _, k := range tr.Gates {
 			if g, ok := w.gate(k); ok && !g.Warn {
-				// «unita: presente»: il fatto è la parte prima dei due punti.
+				// «unit: presente»: il fatto è la parte prima dei due punti.
 				if i := strings.Index(g.Condition, ":"); i > 0 && strings.HasSuffix(strings.TrimSpace(g.Condition), "presente") {
 					out[strings.TrimSpace(g.Condition[:i])] = true
 				}

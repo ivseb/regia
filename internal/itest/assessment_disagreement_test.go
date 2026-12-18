@@ -101,8 +101,8 @@ func TestValutazioneDisaccordo(t *testing.T) {
 
 	// --- Decide il team, chi ha chiesto non è d'accordo: sale al responsabile ------------------------------
 	k, _ := concluded(arch, "no")
-	if fact("valutazioni_obbligatorie_aperte") != 0 || fact("valutazioni_non_favorevoli") != 1 {
-		t.Fatalf("conclusa con esito non favorevole: aperte %v, non favorevoli %v", fact("valutazioni_obbligatorie_aperte"), fact("valutazioni_non_favorevoli"))
+	if fact("open_mandatory_assessments") != 0 || fact("unfavorable_assessments") != 1 {
+		t.Fatalf("conclusa con esito non favorevole: aperte %v, non favorevoli %v", fact("open_mandatory_assessments"), fact("unfavorable_assessments"))
 	}
 	if v := dm.do("GET", "/api/v1/reviews/"+k, nil, http.StatusOK); obj(v["can"])["dispute"] != true || v["dispute"] != nil {
 		t.Fatalf("chi ha chiesto la valutazione può aprire il disaccordo: %v", v["can"])
@@ -129,8 +129,8 @@ func TestValutazioneDisaccordo(t *testing.T) {
 		t.Fatal("il disaccordo deve risultare aperto anche in elenco")
 	}
 	// Finché il livello sopra non decide la valutazione conta come aperta.
-	if fact("valutazioni_obbligatorie_aperte") != 1 {
-		t.Fatalf("con il disaccordo aperto la valutazione conta come aperta: %v", fact("valutazioni_obbligatorie_aperte"))
+	if fact("open_mandatory_assessments") != 1 {
+		t.Fatalf("con il disaccordo aperto la valutazione conta come aperta: %v", fact("open_mandatory_assessments"))
 	}
 	// Il responsabile la trova tra le cose da decidere e in «Da fare»; il team no.
 	if !inQueue(capo, k) || inQueue(arch, k) {
@@ -159,8 +159,8 @@ func TestValutazioneDisaccordo(t *testing.T) {
 	if dis["open"] != false || dis["decision"] != "changed" || dis["previous_label"] != "Non favorevole" || obj(v["review"])["outcome"] != "cond" {
 		t.Fatalf("esito cambiato dal livello sopra: %v, esito %v", dis, obj(v["review"])["outcome"])
 	}
-	if fact("valutazioni_obbligatorie_aperte") != 0 || fact("valutazioni_non_favorevoli") != 0 {
-		t.Fatalf("deciso il disaccordo: aperte %v, non favorevoli %v", fact("valutazioni_obbligatorie_aperte"), fact("valutazioni_non_favorevoli"))
+	if fact("open_mandatory_assessments") != 0 || fact("unfavorable_assessments") != 0 {
+		t.Fatalf("deciso il disaccordo: aperte %v, non favorevoli %v", fact("open_mandatory_assessments"), fact("unfavorable_assessments"))
 	}
 	if inQueue(capo, k) {
 		t.Fatal("deciso il disaccordo, la valutazione esce dalla coda")

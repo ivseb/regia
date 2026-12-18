@@ -28,7 +28,7 @@ func TestChiApprovaCondizioneSenzaTipo(t *testing.T) {
 		keys[f.(map[string]any)["key"].(string)] = true
 	}
 	// Comuni: i dati di base. Non comuni: quelli della sola richiesta (stima, driver).
-	if !keys["stato"] || !keys["categoria"] || keys["stima_max"] || keys["driver"] {
+	if !keys["state"] || !keys["category"] || keys["estimate_max"] || keys["driver"] {
 		t.Fatalf("dati comuni: %v", keys)
 	}
 	url := "/api/v1/approval-policies/" + id
@@ -40,11 +40,11 @@ func TestChiApprovaCondizioneSenzaTipo(t *testing.T) {
 			{"when": map[string]any{}, "steps": []any{}},
 		}}
 	}
-	r := e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("stima_max: >100000")})
+	r := e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("estimate_max: >100000")})
 	if r.status != http.StatusUnprocessableEntity || codiceErrore(r) != "validation.chi_approva.if_fact_not_common" {
 		t.Fatalf("un dato non comune: %d %s", r.status, r.body)
 	}
-	r = e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("categoria: in_progress")})
+	r = e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("category: in_progress")})
 	if r.status != http.StatusOK {
 		t.Fatalf("un dato comune: %d %s", r.status, r.body)
 	}

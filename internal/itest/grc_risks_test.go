@@ -310,7 +310,7 @@ func TestGRCRischi(t *testing.T) {
 		t.Fatalf("export del registro dei rischi: %q", out)
 	}
 	// Fatti del rischio per le condizioni dei processi.
-	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "oltre_soglia: sì livello_residuo: alto funzione_critica: no", "element": r2Key}, http.StatusOK); f["result"] != true {
+	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "over_threshold: sì residual_level: alto critical_function: no", "element": r2Key}, http.StatusOK); f["result"] != true {
 		t.Fatalf("fatti del rischio: %v", f)
 	}
 
@@ -356,10 +356,10 @@ func TestGRCRischi(t *testing.T) {
 	if crit := list(revisore.do("GET", "/api/v1/ict/providers?critical=true", nil, http.StatusOK)["items"]); len(crit) != 1 || obj(crit[0])["key"] != p1Key {
 		t.Fatalf("fornitori critici: %v", crit)
 	}
-	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "critico: sì funzioni_critiche: 1 paese: IT", "element": p1Key}, http.StatusOK); f["result"] != true {
+	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "critical: sì critical_functions: 1 country: IT", "element": p1Key}, http.StatusOK); f["result"] != true {
 		t.Fatalf("fatti del fornitore: %v", f)
 	}
-	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "fornitori_ict: \"Nuvola Calcolo\"", "element": apps["PAG"]}, http.StatusOK); f["result"] != true {
+	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "ict_suppliers: \"Nuvola Calcolo\"", "element": apps["PAG"]}, http.StatusOK); f["result"] != true {
 		t.Fatalf("fatti dell'applicazione: %v", f)
 	}
 	// Un contratto che dichiara una funzione critica rende critico anche il secondo fornitore;
@@ -523,7 +523,7 @@ func TestGRCRischi(t *testing.T) {
 		!ns["nis2/notifica"].due.Equal(detected.Add(72*time.Hour)) || ns["nis2/finale"].due != nil {
 		t.Fatalf("notifiche NIS2 dopo la riclassificazione: %s", jsonString(inc["notifications"]))
 	}
-	if f := im.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "grave: sì classificazione: nis2 notifiche_aperte: 5 funzione_critica: sì", "element": incKey}, http.StatusOK); f["result"] != true {
+	if f := im.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "major: sì classification: nis2 open_notifications: 5 critical_function: sì", "element": incKey}, http.StatusOK); f["result"] != true {
 		t.Fatalf("fatti dell'incidente: %v", f)
 	}
 	// Preavviso (entro 4 ore dalla scadenza) e scadenza passata del preallarme NIS2.
@@ -624,9 +624,9 @@ func TestGRCRischi(t *testing.T) {
 	for k, v := range nis2 {
 		broken[k] = v
 	}
-	broken["when"] = "criteri_soddisfatti:"
+	broken["when"] = "criteria_met:"
 	im.do("PUT", "/api/v1/risk-config/schemes/nis2", broken, http.StatusUnprocessableEntity)
-	broken["when"] = "criteri_soddisfatti: >=1"
+	broken["when"] = "criteria_met: >=1"
 	broken["stages"] = []any{map[string]any{"key": "a", "name": "A", "due": []any{map[string]any{"from": "stage:b", "hours": 4}}}}
 	im.do("PUT", "/api/v1/risk-config/schemes/nis2", broken, http.StatusUnprocessableEntity)
 	pv := im.do("POST", "/api/v1/risk-config/schemes/preview", map[string]any{"scheme": nis2, "incident": incKey}, http.StatusOK)

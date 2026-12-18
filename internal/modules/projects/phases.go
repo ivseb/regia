@@ -450,7 +450,7 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if !ask(*ph) {
 			continue
 		}
-		ph.ChangeAuthorized, _ = cases[ph.ID].Extra["change_autorizzato"].(bool)
+		ph.ChangeAuthorized, _ = cases[ph.ID].Extra["change_authorized"].(bool)
 		ph.Route = paths[ph.ID]
 		if ph.Route == nil || len(ph.Route.Entries) == 0 {
 			continue
@@ -502,7 +502,7 @@ func phaseFacts(ctx context.Context, tx pgx.Tx, projectID, phase string) (approv
 			return approval.Facts{}, err
 		}
 	}
-	return approval.Facts{Extra: map[string]any{"fase_piano": phase, "change_autorizzato": authorized}}, nil
+	return approval.Facts{Extra: map[string]any{"plan_phase": phase, "change_authorized": authorized}}, nil
 }
 
 // bodyMembers: chi fa parte dell'organo, chi vota prima.

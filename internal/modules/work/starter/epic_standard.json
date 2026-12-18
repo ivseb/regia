@@ -15,7 +15,7 @@
     ],
     "initial": "Da fare",
     "gates": [
-      {"key": "story_chiuse", "name": "Story chiuse", "condition": "-figli_aperti: >0", "message": "ci sono ancora story aperte nell'epic"}
+      {"key": "story_chiuse", "name": "Story chiuse", "condition": "-open_children: >0", "message": "ci sono ancora story aperte nell'epic"}
     ],
     "transitions": [
       {"from": ["Da fare"], "to": "In corso", "label": "Avvia"},

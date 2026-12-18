@@ -22,9 +22,9 @@
       {"from": ["Dismesso"], "to": "Bozza", "label": "Riattiva", "roles": ["grc_reviewer"]}
     ],
     "gates": [
-      {"key": "responsabile", "name": "Responsabile indicato", "condition": "responsabile: presente", "message": "Indica il responsabile del controllo."},
-      {"key": "requisiti", "name": "Requisiti collegati", "condition": "requisiti: >0", "message": "Collega almeno un requisito normativo."},
-      {"key": "efficacia", "name": "Efficacia valutata", "condition": "efficacia: efficace, parziale, inefficace", "message": "Valuta l'efficacia prima di chiudere la revisione."}
+      {"key": "responsabile", "name": "Responsabile indicato", "condition": "owner: presente", "message": "Indica il responsabile del controllo."},
+      {"key": "requisiti", "name": "Requisiti collegati", "condition": "requirements: >0", "message": "Collega almeno un requisito normativo."},
+      {"key": "efficacia", "name": "Efficacia valutata", "condition": "effectiveness: efficace, parziale, inefficace", "message": "Valuta l'efficacia prima di chiudere la revisione."}
     ],
     "rules": [
       {"key": "revisori", "name": "La compliance segue il controllo", "on": "create", "actions": [{"kind": "assign_role", "role": "grc_reviewer", "group": "Compliance"}]}

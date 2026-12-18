@@ -53,9 +53,9 @@
           { "value": 5, "label": "Obbligo entro 6 mesi o sanzioni" }
         ],
         "suggest": [
-          { "when": "obbligatoria: sì scadenza_normativa: presente", "value": 4 },
-          { "when": "obbligatoria: sì oppure driver: normativo", "value": 3 },
-          { "when": "obbligatoria: no", "value": 1 }
+          { "when": "mandatory: sì regulatory_deadline: presente", "value": 4 },
+          { "when": "mandatory: sì oppure driver: normativo", "value": 3 },
+          { "when": "mandatory: no", "value": 1 }
         ]
       },
       {
@@ -72,9 +72,9 @@
           { "value": 5, "label": "Molto alto" }
         ],
         "suggest": [
-          { "when": "criticita_max: critica oppure importo: >250k", "value": 4 },
-          { "when": "impatti: >3", "value": 3 },
-          { "when": "importo: <50k", "value": 2 }
+          { "when": "max_criticality: critica oppure amount: >250k", "value": 4 },
+          { "when": "impacts: >3", "value": 3 },
+          { "when": "amount: <50k", "value": 2 }
         ]
       },
       {

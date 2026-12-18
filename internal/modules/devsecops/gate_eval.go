@@ -1164,7 +1164,7 @@ func (s *Service) ruleCondition(ctx context.Context, tx pgx.Tx, g *gateCtx, r Ga
 		}
 		return []GateReason{g.reason(r, "pass", label+".", link)}, nil
 	}
-	// La condizione a parole, con i nomi dei dati, non le chiavi («cve_critiche_produzione: 0»).
+	// La condizione a parole, con i nomi dei dati, non le chiavi («production_critical_cves: 0»).
 	when := p.When
 	if names, err := s.eng.FactNames(ctx, tx, el.TypeKey); err == nil {
 		when = cond.Phrase(names)

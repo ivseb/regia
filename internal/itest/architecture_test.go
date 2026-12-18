@@ -133,7 +133,7 @@ func TestArchitectureAndImpacts(t *testing.T) {
 
 	// I fatti dell'architettura entrano nelle condizioni della richiesta.
 	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{
-		"condition": `asset: "Area riservata" criticita_max: critica funzione_critica: sì impatti: 2 impatti_da_stimare: 2 team: Web`, "element": brKey}, http.StatusOK)
+		"condition": `asset: "Area riservata" max_criticality: critica critical_function: sì impacts: 2 impacts_to_estimate: 2 team: Web`, "element": brKey}, http.StatusOK)
 	if chk["result"] != true {
 		t.Fatalf("fatti della richiesta: %v", chk["facts"])
 	}

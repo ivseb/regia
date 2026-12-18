@@ -42,10 +42,10 @@ type appDatum struct {
 }
 
 var appData = []appDatum{
-	{"applicazione.criticita", "criticita", "Criticità dell'applicazione", []string{QSingle, QText}},
-	{"applicazione.classificazione_dati", "classificazione_dati", "Classificazione dei dati dell'applicazione", []string{QSingle, QMulti, QText}},
+	{"applicazione.criticita", "criticality", "Criticità dell'applicazione", []string{QSingle, QText}},
+	{"applicazione.classificazione_dati", "data_classification", "Classificazione dei dati dell'applicazione", []string{QSingle, QMulti, QText}},
 	{"applicazione.hosting", "hosting", "Hosting dell'applicazione", []string{QSingle, QText}},
-	{"applicazione.funzione_critica", "funzione_critica", "Funzione critica supportata dall'applicazione", []string{QYesNo}},
+	{"applicazione.funzione_critica", "critical_function", "Funzione critica supportata dall'applicazione", []string{QYesNo}},
 }
 
 func appDatumOf(key string) *appDatum {
@@ -866,6 +866,6 @@ func (s *Service) revisitFacts(ctx context.Context, tx pgx.Tx, col, id string, f
 		and superseded_by is null and revisit_at is not null`, id).Scan(&n); err != nil {
 		return err
 	}
-	f.Set("valutazioni_da_rivedere", n)
+	f.Set("assessments_to_review", n)
 	return nil
 }

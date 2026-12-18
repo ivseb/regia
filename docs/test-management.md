@@ -180,7 +180,7 @@ Lo stesso riepilogo da firmare serve per i **documenti controllati**: chi ha sol
 
 ### Nei cancelli e nel gate
 
-- Nei cancelli di fase e nelle condizioni dei progetti, il fatto `accettazione_firmata` dice se un ciclo di accettazione del progetto è firmato. Ci sono anche `cicli_criteri_non_soddisfatti` e `test_falliti_aperti`.
+- Nei cancelli di fase e nelle condizioni dei progetti, il fatto `acceptance_signed` dice se un ciclo di accettazione del progetto è firmato. Ci sono anche `cycles_criteria_unmet` e `open_failed_tests`.
 - La regola **UAT firmato** richiede la versione effettiva del rilascio. Una firma di un’altra versione non passa sul solo numero di change. Per la stessa applicazione e versione il ciclo dello stesso change ha precedenza su quello privo di numero. A parità di corrispondenza conta il ciclo più recente. Una condizione che esclude il percorso resta valida.
 - Alla richiesta di firma si vincolano anche applicazione, versione, ambiente e change. Per ripetere il collaudo su una nuova versione crea un ciclo e riusa il piano precedente. La firma rimane sulla consegna originale.
 

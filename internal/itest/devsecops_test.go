@@ -354,11 +354,11 @@ func TestDevsecops(t *testing.T) {
 	// --- Fatti: sull'applicazione e sulla richiesta.
 	ordKey := apps["ORD"]["key"].(string)
 	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": ordKey,
-		"condition": "cve_critiche_produzione: 2 servizi: 3 servizi_fuori_pipeline: 1 runtime_fuori_supporto: sì ultimo_rilascio_giorni: 11"}, http.StatusOK); chk["result"] != true {
+		"condition": "production_critical_cves: 2 services: 3 services_outside_pipeline: 1 runtime_out_of_support: sì last_release_days: 11"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti dell'applicazione: %v", chk["facts"])
 	}
 	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": brKey,
-		"condition": "rilasci: 1 rilasciata: sì servizi_rilasciati: orders-api ultimo_rilascio: 2026-11-20"}, http.StatusOK); chk["result"] != true {
+		"condition": "releases: 1 released: sì released_services: orders-api last_release: 2026-11-20"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti della richiesta: %v", chk["facts"])
 	}
 
@@ -402,7 +402,7 @@ func TestDevsecops(t *testing.T) {
 	if c := admin.do("PATCH", "/api/v1/devsecops/changes/"+chgID, map[string]any{"request": brKey}, http.StatusOK); c["request_key"] != brKey {
 		t.Fatalf("change collegato a mano: %v", c)
 	}
-	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": brKey, "condition": "rilasci: 3 change: CHG0045120"}, http.StatusOK); chk["result"] != true {
+	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": brKey, "condition": "releases: 3 change: CHG0045120"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("rilasci della richiesta dopo il collegamento: %v", chk["facts"])
 	}
 

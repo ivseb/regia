@@ -573,18 +573,18 @@ func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		return err
 	}
 	if owner != "" {
-		f.Set("responsabile", owner)
+		f.Set("owner", owner)
 	}
-	f.Set("frequenza", frequencies[freq].name)
-	f.Set("efficacia", effectivenessNames[eff])
-	f.Set("requisiti", reqs)
+	f.Set("frequency", frequencies[freq].name)
+	f.Set("effectiveness", effectivenessNames[eff])
+	f.Set("requirements", reqs)
 	vals := make([]any, len(fws))
 	for i, k := range fws {
 		vals[i] = k
 	}
-	f.Set("normative", vals...)
-	f.Set("evidenze_valide", valid)
-	f.Set("evidenze_in_scadenza", expiring)
+	f.Set("regulations", vals...)
+	f.Set("valid_evidence", valid)
+	f.Set("expiring_evidence", expiring)
 	return nil
 }
 
@@ -606,7 +606,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		for i, k := range keys {
 			vals[i] = k
 		}
-		f.Set("normative", vals...)
+		f.Set("regulations", vals...)
 	}
 	return nil
 }

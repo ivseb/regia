@@ -28,7 +28,7 @@ var keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 
 // Class è una classe di deroga: la prima (per ordinale) la cui condizione è vera per il caso si assegna alla
 // richiesta e ne fissa durata massima, rinnovi ammessi e preavviso. Chi decide lo dice «Chi approva», con la
-// condizione classe_deroga.
+// condizione waiver_class.
 type Class struct {
 	ID              string   `json:"id"`
 	Key             string   `json:"key"`
@@ -73,28 +73,28 @@ type Case struct {
 // Facts sono i fatti della condizione di una classe.
 func (c Case) Facts() engine.Facts {
 	f := engine.Facts{}
-	f.Set("tipo", c.Tipo)
+	f.Set("type", c.Tipo)
 	if c.Gravita != "" {
-		f.Set("gravita", c.Gravita)
+		f.Set("severity", c.Gravita)
 	}
 	if c.LivelloRischio != "" {
-		f.Set("livello_rischio", c.LivelloRischio)
+		f.Set("risk_level", c.LivelloRischio)
 	}
 	if c.Criticita != "" {
-		f.Set("criticita", c.Criticita)
+		f.Set("criticality", c.Criticita)
 	}
-	f.Set("rinnovo", c.Rinnovo)
+	f.Set("renewal", c.Rinnovo)
 	return f
 }
 
 // Extra sono i dati della richiesta per «Chi approva» (approval.Facts.Extra): la classe assegnata e il resto.
 func (c Case) Extra(class *Class) map[string]any {
-	m := map[string]any{"tipo_deroga": c.Tipo, "rinnovo": c.Rinnovo}
+	m := map[string]any{"waiver_type": c.Tipo, "renewal": c.Rinnovo}
 	if c.Gravita != "" {
-		m["gravita"] = c.Gravita
+		m["severity"] = c.Gravita
 	}
 	if class != nil {
-		m["classe_deroga"] = class.Key
+		m["waiver_class"] = class.Key
 	}
 	return m
 }

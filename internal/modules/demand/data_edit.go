@@ -29,7 +29,7 @@ import (
 // segnalazione dell'importo oltre l'approvato.
 
 // checkLocks rifiuta i dati che cambiano davvero e sono bloccati nella fase della richiesta. La chiave del
-// blocco è quella del fatto (stima_max, driver, unita…).
+// blocco è quella del fatto (estimate_max, driver, unita…).
 func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element, d Data) error {
 	var cur struct {
 		unit, driver      *string
@@ -64,20 +64,20 @@ func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 			keys = append(keys, key)
 		}
 	}
-	add(d.EstimateLowCents != nil && (cur.low == nil || *d.EstimateLowCents != *cur.low), "stima_min")
-	add(d.EstimateHighCents != nil && (cur.high == nil || *d.EstimateHighCents != *cur.high), "stima_max")
+	add(d.EstimateLowCents != nil && (cur.low == nil || *d.EstimateLowCents != *cur.low), "estimate_min")
+	add(d.EstimateHighCents != nil && (cur.high == nil || *d.EstimateHighCents != *cur.high), "estimate_max")
 	// Svuotare una stima è cambiarla: vale lo stesso blocco.
-	add(d.clears("estimate_low_cents") && cur.low != nil, "stima_min")
-	add(d.clears("estimate_high_cents") && cur.high != nil, "stima_max")
-	add(d.clears("estimate_effort_days") && cur.days != nil, "giornate")
-	add(d.IsMandatory != nil && *d.IsMandatory != cur.mandatory, "obbligatoria")
-	add(str(d.RegulatoryDeadline, cur.deadline), "scadenza_normativa")
+	add(d.clears("estimate_low_cents") && cur.low != nil, "estimate_min")
+	add(d.clears("estimate_high_cents") && cur.high != nil, "estimate_max")
+	add(d.clears("estimate_effort_days") && cur.days != nil, "person_days")
+	add(d.IsMandatory != nil && *d.IsMandatory != cur.mandatory, "mandatory")
+	add(str(d.RegulatoryDeadline, cur.deadline), "regulatory_deadline")
 	add(str(d.Driver, cur.driver), "driver")
-	add(str(d.RequestingUnitID, cur.unit), "unita")
-	add(d.EstimateEffortDays != nil && (cur.days == nil || *d.EstimateEffortDays != *cur.days), "giornate")
-	add(str(d.DesiredDate, cur.desired), "data_desiderata")
+	add(str(d.RequestingUnitID, cur.unit), "unit")
+	add(d.EstimateEffortDays != nil && (cur.days == nil || *d.EstimateEffortDays != *cur.days), "person_days")
+	add(str(d.DesiredDate, cur.desired), "desired_date")
 	add(d.periodChanges(el), lockPeriod)
-	add(d.Currency != nil && *d.Currency != cur.currency, "valuta")
+	add(d.Currency != nil && *d.Currency != cur.currency, "currency")
 	return s.eng.CheckDataLocks(ctx, tx, el, keys...)
 }
 

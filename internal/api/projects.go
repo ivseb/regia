@@ -28,7 +28,7 @@ func (s *Server) projectsInit() {
 		return
 	}
 	s.proj = projects.Register(s.eng, s.approvals)
-	// Regole tra richiesta e progetto: eventi «linked:», create_project, register_in_portfolio, costo_pianificato.
+	// Regole tra richiesta e progetto: eventi «linked:», create_project, register_in_portfolio, planned_cost.
 	s.proj.RegisterLinkedRules(s.retroRequest())
 	s.proj.Budget = s.projectBudget
 	s.proj.Epic = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef string) (*engine.Element, error) {

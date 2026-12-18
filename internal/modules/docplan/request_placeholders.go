@@ -13,7 +13,7 @@ import (
 
 // Segnaposto della richiesta d'origine nei modelli dei documenti: {{richiesta.titolo}},
 // {{richiesta.chiave}}, {{richiesta.descrizione}}, {{richiesta.<campo>}} (chiave di un campo
-// personalizzato) e {{richiesta.<fatto>}} (stima_max, driver, budget_approvato…). Si riferiscono
+// personalizzato) e {{richiesta.<fatto>}} (estimate_max, driver, approved_budget…). Si riferiscono
 // alla prima richiesta d'origine del progetto, la più vecchia. Senza richiesta, o senza il dato,
 // il segnaposto resta vuoto (come quelli del progetto senza valore).
 func (s *Service) requestVars(ctx context.Context, tx pgx.Tx, projectID string, vars map[string]string) error {

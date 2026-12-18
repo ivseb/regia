@@ -22,9 +22,9 @@
             "title": "Contesto",
             "description": "Dati già noti dal catalogo applicativo: conferma o correggi.",
             "questions": [
-              {"key": "criticita", "label": "Criticità dell'applicazione", "type": "single", "required": true, "prefill": "criticita",
+              {"key": "criticita", "label": "Criticità dell'applicazione", "type": "single", "required": true, "prefill": "criticality",
                "options": [{"value": "bassa", "label": "Bassa"}, {"value": "media", "label": "Media"}, {"value": "alta", "label": "Alta"}, {"value": "critica", "label": "Critica"}]},
-              {"key": "classificazione_dati", "label": "Classificazione dei dati trattati", "type": "single", "required": true, "prefill": "classificazione_dati",
+              {"key": "classificazione_dati", "label": "Classificazione dei dati trattati", "type": "single", "required": true, "prefill": "data_classification",
                "options": [{"value": "pubblici", "label": "Pubblici"}, {"value": "aggregati", "label": "Aggregati o anonimi"}, {"value": "contrattuali", "label": "Contrattuali"}, {"value": "personali", "label": "Personali"}, {"value": "particolari", "label": "Categorie particolari"}, {"value": "finanziari", "label": "Finanziari"}, {"value": "credenziali", "label": "Credenziali"}]}
             ]
           },
@@ -156,7 +156,7 @@
             "key": "fornitori",
             "title": "Funzioni e fornitori",
             "questions": [
-              {"key": "funzione_critica", "label": "La richiesta tocca una funzione essenziale o importante?", "type": "yes_no", "required": true, "prefill": "funzione_critica",
+              {"key": "funzione_critica", "label": "La richiesta tocca una funzione essenziale o importante?", "type": "yes_no", "required": true, "prefill": "critical_function",
                "help": "Precompilata dal catalogo applicativo: è vera se almeno un'applicazione impattata supporta una funzione critica."},
               {"key": "nuovo_fornitore", "label": "Coinvolge un fornitore ICT nuovo?", "type": "yes_no", "required": true},
               {"key": "fornitore", "label": "Quale fornitore e per quale servizio?", "type": "text", "required": true, "visible_when": "nuovo_fornitore: sì"},
@@ -193,17 +193,17 @@
       "process": "demand_standard",
       "notes": "Valutazioni: regole di attivazione e gate prima dell'approvazione",
       "gates": [
-        {"key": "valutazioni", "name": "Valutazioni chiuse", "condition": "-valutazioni_obbligatorie_aperte: >0 -valutazioni_non_favorevoli: >0",
+        {"key": "valutazioni", "name": "Valutazioni chiuse", "condition": "-open_mandatory_assessments: >0 -unfavorable_assessments: >0",
          "message": "servono le valutazioni obbligatorie chiuse e nessun esito non favorevole"}
       ],
       "transition_gates": [{"to": "Approvazione", "gate": "valutazioni"}],
       "rules": [
         {"key": "valutazione_privacy", "name": "Dati personali: DPIA preliminare del DPO", "on": "enter:Valutazione",
-         "when": "classificazione_dati: personali, particolari", "actions": [{"kind": "open_review", "ref": "dpia_preliminare"}]},
+         "when": "data_classification: personali, particolari", "actions": [{"kind": "open_review", "ref": "dpia_preliminare"}]},
         {"key": "valutazione_compliance", "name": "Funzione critica: parere della Compliance (DORA)", "on": "enter:Valutazione",
-         "when": "funzione_critica: sì", "actions": [{"kind": "open_review", "ref": "parere_compliance"}]},
+         "when": "critical_function: sì", "actions": [{"kind": "open_review", "ref": "parere_compliance"}]},
         {"key": "valutazione_sicurezza", "name": "Applicazioni a criticità alta o critica: security review", "on": "enter:Valutazione",
-         "when": "criticita_max: alta, critica", "actions": [{"kind": "open_review", "ref": "security_review", "when": "criticita: alta, critica"}]},
+         "when": "max_criticality: alta, critica", "actions": [{"kind": "open_review", "ref": "security_review", "when": "criticality: alta, critica"}]},
         {"key": "valutazione_architettura", "name": "Sempre: design review di ogni applicazione", "on": "enter:Valutazione",
          "actions": [{"kind": "open_review", "ref": "design_review"}]}
       ]

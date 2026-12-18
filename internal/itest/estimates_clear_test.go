@@ -60,11 +60,11 @@ func TestStimeDellaRichiestaSiSvuotano(t *testing.T) {
 	patch(e.dm, map[string]any{"estimate_low_cents": 2_000_000, "estimate_high_cents": 4_000_000, "estimate_effort_days": 30}, http.StatusNoContent)
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
 	n := needed()
-	if max, _ := n["stima_max"].(map[string]any); len(n) != 1 || max["since"] != "Prioritizzazione" || max["until"] != "Valutazione" || max["phase"] != "Prioritizzazione" {
+	if max, _ := n["estimate_max"].(map[string]any); len(n) != 1 || max["since"] != "Prioritizzazione" || max["until"] != "Valutazione" || max["phase"] != "Prioritizzazione" {
 		t.Fatalf("stime necessarie in Prioritizzazione: %v", n)
 	}
 	got := patch(e.dm, map[string]any{"clear": []string{"estimate_high_cents"}}, http.StatusUnprocessableEntity)
-	if got["code"] != "validation.needed_by_phase" || got["field"] != "stima_max" || params(got)["until"] != "Valutazione" ||
+	if got["code"] != "validation.needed_by_phase" || got["field"] != "estimate_max" || params(got)["until"] != "Valutazione" ||
 		params(got)["since"] != "Prioritizzazione" || params(got)["remedy"] != "correct_phase" || params(got)["key"] != key {
 		t.Fatalf("stima massima svuotata in Prioritizzazione: %v", got)
 	}
@@ -74,7 +74,7 @@ func TestStimeDellaRichiestaSiSvuotano(t *testing.T) {
 		t.Fatalf("stima cambiata in Prioritizzazione: %v", d)
 	}
 	// L'amministratore la toglie lo stesso, d'ufficio: resta nella storia.
-	if a := e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["demand"].(map[string]any)["needed"].(map[string]any)["stima_max"].(map[string]any); a["by_admin"] != true {
+	if a := e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["demand"].(map[string]any)["needed"].(map[string]any)["estimate_max"].(map[string]any); a["by_admin"] != true {
 		t.Fatalf("stima necessaria vista dall'amministratore: %v", a)
 	}
 	before := auditCount(t, e, "admin.by_admin")

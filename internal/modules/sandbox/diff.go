@@ -13,7 +13,7 @@ import (
 type Change struct {
 	Attr string `json:"attr"`
 	Sub  string `json:"sub,omitempty"`
-	// SubName: il nome leggibile della voce (per i blocchi dei dati: «Stima massima», non «stima_max»).
+	// SubName: il nome leggibile della voce (per i blocchi dei dati: «Stima massima», non «estimate_max»).
 	SubName string `json:"sub_name,omitempty"`
 	Detail  string `json:"detail,omitempty"`
 	Before  any    `json:"before"`

@@ -16,7 +16,7 @@
     ],
     "initial": "Bozza",
     "gates": [
-      {"key": "condizione", "name": "Condizione scritta", "condition": "condizione: presente", "message": "scrivi la condizione che i change devono rispettare"}
+      {"key": "condizione", "name": "Condizione scritta", "condition": "condition: presente", "message": "scrivi la condizione che i change devono rispettare"}
     ],
     "transitions": [
       {"from": ["Bozza"], "to": "In approvazione", "label": "Chiedi l'approvazione del CAB", "gates": ["condizione"], "approval": "change_model"},

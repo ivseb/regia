@@ -12,7 +12,7 @@ import (
 // Regole tra richiesta e progetto, e confronto tra due dati (mossa 3): l'organizzazione scrive nel
 // processo, senza codice, che l'approvazione fa nascere il progetto (create_project), che la richiesta
 // segue il progetto quando va in esecuzione (linked:enter:significato:esecuzione), che il cancello
-// confronta la stima con il budget approvato (stima_max: <= {budget_approvato}), che un progetto
+// confronta la stima con il budget approvato (estimate_max: <= {approved_budget}), che un progetto
 // nato senza richiesta ne ottiene una a ritroso (register_in_portfolio) e che i documenti del piano
 // citano la richiesta d'origine ({{richiesta.titolo}}).
 func TestRegoleCollegati(t *testing.T) {
@@ -44,10 +44,10 @@ func TestRegoleCollegati(t *testing.T) {
 	// Documenti del piano: un modello che cita la richiesta d'origine.
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 	admin.do("POST", "/api/v1/kb/spaces/DOC/templates", map[string]any{"key": "origine", "name": "Origine",
-		"body": "Richiesta d'origine: {{richiesta.titolo}} ({{richiesta.chiave}}). Stima: {{richiesta.stima_max}}. Descrizione: {{richiesta.descrizione}}. Progetto: {{progetto.titolo}}."}, http.StatusCreated)
+		"body": "Richiesta d'origine: {{richiesta.titolo}} ({{richiesta.chiave}}). Stima: {{richiesta.estimate_max}}. Descrizione: {{richiesta.descrizione}}. Progetto: {{progetto.titolo}}."}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{
 		"settings": map[string]any{"space_key": "DOC", "gate_mode": "warn"},
-		"rows":     []map[string]any{{"key": "scheda", "name": "Scheda di origine", "condition": "tipo: project", "template": "origine"}},
+		"rows":     []map[string]any{{"key": "scheda", "name": "Scheda di origine", "condition": "type: project", "template": "origine"}},
 	}, http.StatusOK)
 
 	publish := func(proc string, mut func(def map[string]any), want int) map[string]any {
@@ -67,16 +67,16 @@ func TestRegoleCollegati(t *testing.T) {
 
 	// --- Il confronto tra due dati: un fatto che non esiste si rifiuta alla pubblicazione ---------
 	publish("demand_standard", func(def map[string]any) {
-		def["gates"] = append(def["gates"].([]any), map[string]any{"key": "x", "name": "X", "condition": "stima_max: <= {dato_inventato}", "message": "x"})
+		def["gates"] = append(def["gates"].([]any), map[string]any{"key": "x", "name": "X", "condition": "estimate_max: <= {dato_inventato}", "message": "x"})
 	}, http.StatusUnprocessableEntity)
 	publish("demand_standard", func(def map[string]any) {
-		def["gates"] = append(def["gates"].([]any), map[string]any{"key": "x", "name": "X", "condition": "stima_max: <= {budget_approvato", "message": "x"})
+		def["gates"] = append(def["gates"].([]any), map[string]any{"key": "x", "name": "X", "condition": "estimate_max: <= {budget_approvato", "message": "x"})
 	}, http.StatusUnprocessableEntity)
 
 	// --- Il processo della richiesta e quello del progetto con le regole nuove ---------------------
 	publish("demand_standard", func(def map[string]any) {
 		def["gates"] = append(def["gates"].([]any), map[string]any{"key": "entro_budget", "name": "La stima sta nel budget",
-			"condition": "stima_max: <= {budget_approvato}", "message": "la stima massima supera il budget approvato"})
+			"condition": "estimate_max: <= {approved_budget}", "message": "la stima massima supera il budget approvato"})
 		for _, tr := range def["transitions"].([]any) {
 			m := tr.(map[string]any)
 			if from := m["from"].([]any); len(from) == 1 && from[0] == "Valutazione" && m["to"] == "Prioritizzazione" {

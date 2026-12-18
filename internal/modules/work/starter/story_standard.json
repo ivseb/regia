@@ -16,8 +16,8 @@
     ],
     "initial": "Da fare",
     "gates": [
-      {"key": "assegnatario", "name": "Assegnatario", "condition": "assegnatario: presente", "message": "serve un assegnatario per iniziare"},
-      {"key": "task_chiusi", "name": "Task chiusi", "condition": "-figli_aperti: >0", "message": "ci sono ancora task aperti nella story"}
+      {"key": "assegnatario", "name": "Assegnatario", "condition": "assignee: presente", "message": "serve un assegnatario per iniziare"},
+      {"key": "task_chiusi", "name": "Task chiusi", "condition": "-open_children: >0", "message": "ci sono ancora task aperti nella story"}
     ],
     "transitions": [
       {"from": ["Da fare"], "to": "In corso", "label": "Inizia", "gates": ["assegnatario"]},

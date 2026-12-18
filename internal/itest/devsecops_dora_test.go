@@ -211,7 +211,7 @@ func TestDevsecopsDora(t *testing.T) {
 
 	// --- Fatti sull'applicazione (ultimi 30 giorni dal 1° dicembre).
 	if chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"element": ordKey,
-		"condition": "frequenza_rilascio: >1 change_failure_rate: >30 mttr_ore: 4 lead_time_giorni: <2"}, http.StatusOK); chk["result"] != true {
+		"condition": "release_frequency: >1 change_failure_rate: >30 mttr_hours: 4 lead_time_days: <2"}, http.StatusOK); chk["result"] != true {
 		t.Fatalf("fatti DORA dell'applicazione: %v", chk["facts"])
 	}
 

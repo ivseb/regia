@@ -101,7 +101,7 @@ test("eventi e regole in italiano", async () => {
       tr,
       {
         on: "change:priorita",
-        when: "prima.priorita: bassa",
+        when: "before.priorita: bassa",
         actions: [{ kind: "notify", group: "Ops", params: { message: "Priorità cambiata" } }],
       },
       refs,
@@ -160,17 +160,17 @@ test("azioni delle automazioni in italiano", async () => {
   assert.ok(a({ kind: "add_comment", params: { text: "x".repeat(100) } }).endsWith("…»"));
 });
 
-test("fatti «prima.» per gli eventi change", async () => {
+test("fatti «before.» per gli eventi change", async () => {
   await setLang("it", false);
   const facts = [
     { key: "priorita", name: "Priorità", kind: "text" as const, source: "campo" as const, values: ["alta", "bassa"] },
   ];
   assert.deepEqual(changeFacts(tr, "change:priorita", facts, names), [
-    { key: "prima.priorita", name: "Priorità (prima)", kind: "text", values: ["alta", "bassa"], source: "campo" },
+    { key: "before.priorita", name: "Priorità (prima)", kind: "text", values: ["alta", "bassa"], source: "campo" },
   ]);
   assert.deepEqual(
     changeFacts(tr, "change:titolo", facts, names).map((f) => f.key),
-    ["titolo", "prima.titolo"],
+    ["title", "before.title"],
   );
   assert.deepEqual(changeFacts(tr, "create", facts, names), []);
 });

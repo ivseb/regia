@@ -348,7 +348,7 @@ func TestAvvioProgettoSenzaBudget(t *testing.T) {
 	def := admin.do("GET", proc, nil, http.StatusOK)["current"].(map[string]any)
 	for _, g := range def["gates"].([]any) {
 		if m := g.(map[string]any); m["key"] == "budget_avvio" {
-			m["condition"] = "budget_approvato: >0"
+			m["condition"] = "approved_budget: >0"
 		}
 	}
 	admin.do("PUT", proc+"/draft", map[string]any{"definition": def, "notes": "come prima"}, http.StatusOK)

@@ -185,7 +185,7 @@ func TestScorecardAndRanking(t *testing.T) {
 	}
 	dmU.do("POST", "/api/v1/demand/requests/"+aKey+"/evaluation", map[string]any{"values": votes(2, nil)}, http.StatusCreated) // 37,5 circa
 	// Il punteggio diventa il fatto "punteggio" delle condizioni.
-	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "punteggio: >50", "element": dKey}, http.StatusOK)
+	chk := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "score: >50", "element": dKey}, http.StatusOK)
 	if chk["result"] != true {
 		t.Fatalf("fatto punteggio: %v", chk)
 	}

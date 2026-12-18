@@ -39,36 +39,36 @@ var remedyKinds = map[string]bool{"project": true, "field": true, "estimate": tr
 
 // remedyFacts: fatti noti e dove si rimedia.
 var remedyFacts = map[string]Remedy{
-	"stima_min":          {Kind: "estimate"},
-	"stima_max":          {Kind: "estimate"},
-	"importo":            {Kind: "estimate"},
-	"giornate":           {Kind: "estimate"},
-	"impatti":            {Kind: "tab", Target: "analysis"},
-	"impatti_da_stimare": {Kind: "impacts"},
-	"budget_approvato":   {Kind: "budget"},
-	"budget_stato":       {Kind: "budget"},
-	"punteggio":          {Kind: "tab", Target: "assessments"},
-	"driver":             {Kind: "estimate"},
-	"unita":              {Kind: "estimate"},
-	"obbligatoria":       {Kind: "estimate"},
-	"scadenza_normativa": {Kind: "estimate"},
-	"data_desiderata":    {Kind: "estimate"},
-	"inizio_previsto":    {Kind: "estimate"},
-	"fine_prevista":      {Kind: "estimate"},
+	"estimate_min":        {Kind: "estimate"},
+	"estimate_max":        {Kind: "estimate"},
+	"amount":              {Kind: "estimate"},
+	"person_days":         {Kind: "estimate"},
+	"impacts":             {Kind: "tab", Target: "analysis"},
+	"impacts_to_estimate": {Kind: "impacts"},
+	"approved_budget":     {Kind: "budget"},
+	"budget_status":       {Kind: "budget"},
+	"score":               {Kind: "tab", Target: "assessments"},
+	"driver":              {Kind: "estimate"},
+	"unit":                {Kind: "estimate"},
+	"mandatory":           {Kind: "estimate"},
+	"regulatory_deadline": {Kind: "estimate"},
+	"desired_date":        {Kind: "estimate"},
+	"planned_start":       {Kind: "estimate"},
+	"planned_end":         {Kind: "estimate"},
 	// Regole tra richiesta e progetto (modules/projects): dati calcolati, non campi da compilare.
-	"progetti_avviati":   {Kind: "project"},
-	"progetti_aperti":    {Kind: "project"},
-	"costo_pianificato":  {Kind: "tab", Target: "plan"},
-	"parti_da_accettare": {Kind: "tab", Target: "wp"},
+	"started_projects": {Kind: "project"},
+	"open_projects":    {Kind: "project"},
+	"planned_cost":     {Kind: "tab", Target: "plan"},
+	"parts_to_accept":  {Kind: "tab", Target: "wp"},
 	// Ciclo del rischio (modules/risk, riskFacts): si rimedia nel modulo «Valuta e tratta».
-	"punteggio_inerente":   {Kind: "risk_assessment"},
-	"punteggio_residuo":    {Kind: "risk_assessment"},
-	"trattamento":          {Kind: "risk_assessment"},
-	"piano_trattamento":    {Kind: "risk_assessment"},
-	"scadenza_trattamento": {Kind: "risk_assessment"},
+	"inherent_score": {Kind: "risk_assessment"},
+	"residual_score": {Kind: "risk_assessment"},
+	"treatment":      {Kind: "risk_assessment"},
+	"treatment_plan": {Kind: "risk_assessment"},
+	"treatment_due":  {Kind: "risk_assessment"},
 	// Chiusura dell'incidente (modules/risk): postmortem e notifiche normative stanno nella scheda «Dettagli».
-	"postmortem":       {Kind: "incident_postmortem"},
-	"notifiche_aperte": {Kind: "incident_notifications"},
+	"postmortem":         {Kind: "incident_postmortem"},
+	"open_notifications": {Kind: "incident_notifications"},
 }
 
 // remedyChecks: i controlli scritti nel codice dei moduli.
@@ -103,8 +103,8 @@ func gateRemedy(g Gate) *Remedy {
 	return remedyFromCondition(g.Condition)
 }
 
-// remedyFromCondition guarda il primo fatto della condizione («ruolo.sponsor: presente»,
-// «-impatti_da_stimare: >0», «stima_max: presente», «canale: presente»…).
+// remedyFromCondition guarda il primo fatto della condizione («role.sponsor: presente»,
+// «-impacts_to_estimate: >0», «estimate_max: presente», «canale: presente»…).
 func remedyFromCondition(cond string) *Remedy {
 	cond = strings.TrimSpace(cond)
 	if cond == "" {
@@ -117,11 +117,11 @@ func remedyFromCondition(cond string) *Remedy {
 	fact := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(head), "-!"))
 	fact = strings.ToLower(fact)
 	switch {
-	case strings.HasPrefix(fact, "ruolo."):
-		return &Remedy{Kind: "roles", Target: strings.TrimPrefix(fact, "ruolo.")}
-	case strings.HasPrefix(fact, "requisiti"):
+	case strings.HasPrefix(fact, "role."):
+		return &Remedy{Kind: "roles", Target: strings.TrimPrefix(fact, "role.")}
+	case strings.Contains(fact, "requirements"):
 		return &Remedy{Kind: "tab", Target: "requirements"}
-	case strings.HasPrefix(fact, "valutazion"):
+	case strings.HasPrefix(fact, "assessment.") || strings.Contains(fact, "assessments"):
 		return &Remedy{Kind: "tab", Target: "assessments"}
 	}
 	if r, ok := remedyFacts[fact]; ok {

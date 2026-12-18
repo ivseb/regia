@@ -290,7 +290,7 @@ func (s *Service) afterDecision(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // PostReviewState: l'esito della revisione a posteriori di un elemento, dall'ultima seduta che l'ha decisa.
 // «» se non è mai stato un punto di revisione, «da fare» se il punto non è ancora deciso, poi «confermata»,
-// «negativa» (non confermata) o «da fare» se rinviata. Alimenta il fatto «revisione_a_posteriori».
+// «negativa» (non confermata) o «da fare» se rinviata. Alimenta il fatto «post_review».
 func PostReviewState(ctx context.Context, tx pgx.Tx, elementID string) (string, error) {
 	var outcome *string
 	err := tx.QueryRow(ctx, `select i.outcome from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id

@@ -15,7 +15,7 @@ type ApplicationChangedEvent struct {
 	ApplicationID  string
 	ApplicationKey string
 	Before, After  Facts    // i fatti dell'applicazione prima e dopo
-	Changed        []string // chiavi dei fatti cambiati (criticita, classificazione_dati, hosting, funzione_critica)
+	Changed        []string // chiavi dei fatti cambiati (criticita, data_classification, hosting, critical_function)
 	Actor          Actor
 }
 

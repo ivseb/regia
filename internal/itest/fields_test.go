@@ -293,7 +293,7 @@ func TestCustomFields(t *testing.T) {
 	}
 	man.doRaw("GET", "/api/v1/elements?q="+url.QueryEscape("gruppo: Inesistenti"), nil).expect(t, http.StatusUnprocessableEntity)
 	chk := man.do("POST", "/api/v1/conditions/check", map[string]any{"element": key,
-		"condition": "canale: Email gruppo: PMO budget: >1000 budget.valuta: EUR collegata: " + other["key"].(string) + " esterno: sì fase: Triage referente_it: \"Persona dm\""}, http.StatusOK)
+		"condition": "canale: Email gruppo: PMO budget: >1000 budget.currency: EUR collegata: " + other["key"].(string) + " esterno: sì phase: Triage referente_it: \"Persona dm\""}, http.StatusOK)
 	if chk["result"] != true {
 		t.Fatalf("fatti dei campi nelle condizioni: %v", chk)
 	}

@@ -199,7 +199,7 @@ func TestSonarConnector(t *testing.T) {
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", policy(quality(map[string]any{"max_age_days": -1})), http.StatusUnprocessableEntity)
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", policy(quality(map[string]any{"forse": true})), http.StatusUnprocessableEntity)
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", policy(quality(map[string]any{"require_analysis": true}),
-		map[string]any{"kind": "condition", "enabled": true, "level": "warn", "label": "Copertura Sonar", "params": map[string]any{"when": "sonar_copertura: >=80"}}), http.StatusOK)
+		map[string]any{"kind": "condition", "enabled": true, "level": "warn", "label": "Copertura Sonar", "params": map[string]any{"when": "sonar_coverage: >=80"}}), http.StatusOK)
 	gateTok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "Gate", "scopes": []string{"devsecops.gate"}}, http.StatusCreated)["token"].(string)
 	gate := func(app string, want int) (map[string]any, map[string]string) {
 		t.Helper()
@@ -230,7 +230,7 @@ func TestSonarConnector(t *testing.T) {
 	}
 	// Età massima dell'analisi: quella di Ordini web è di ieri.
 	admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", policy(quality(map[string]any{"max_age_days": 0}),
-		map[string]any{"kind": "condition", "enabled": true, "level": "block", "params": map[string]any{"when": "sonar_gate_superato: sì sonar_analisi_giorni: <=1"}}), http.StatusOK)
+		map[string]any{"kind": "condition", "enabled": true, "level": "block", "params": map[string]any{"when": "sonar_gate_passed: sì sonar_analysis_days: <=1"}}), http.StatusOK)
 	if g, _ := gate("ORDW", http.StatusOK); g["result"] != "pass" {
 		t.Fatalf("condizione sui fatti di Sonar: %v", g)
 	}

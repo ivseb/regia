@@ -98,7 +98,7 @@ func (e *respEnv) group(name string, members ...string) string {
 	return g
 }
 
-// viewers prepara i membri di prova: «nome» ha solo il ruolo viewer (element.read), «nome:ruolo» un altro ruolo.
+// viewers prepara i membri di prova: «nome» ha solo il ruolo viewer (element.read), «name:ruolo» un altro ruolo.
 func viewers(names ...string) map[string]tenant.MemberInput {
 	out := map[string]tenant.MemberInput{}
 	for _, n := range names {

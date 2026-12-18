@@ -376,15 +376,15 @@ func (s *Service) writeOutputs(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	// Le regole «review:<tipo>» e «review:*» del processo della richiesta o del progetto.
 	facts := engine.Facts{}
-	facts.Set("valutazione.tipo", r.TypeKey, r.TypeName)
-	facts.Set("valutazione.esito", o.Key, o.Label)
-	facts.Set("valutazione.polarita", o.Polarity)
+	facts.Set("assessment.type", r.TypeKey, r.TypeName)
+	facts.Set("assessment.outcome", o.Key, o.Label)
+	facts.Set("assessment.polarity", o.Polarity)
 	if proposed != "" {
-		facts.Set("valutazione.proposto", proposed)
+		facts.Set("assessment.proposed", proposed)
 	}
 	if ev != nil && ev.Scored {
-		facts.Set("valutazione.punteggio", ev.Score)
-		facts.Set("valutazione.percentuale", ev.Percent)
+		facts.Set("assessment.score", ev.Score)
+		facts.Set("assessment.percentage", ev.Percent)
 	}
 	events := []string{"review:" + r.TypeKey, "review:*"}
 	if err := s.eng.RunEvent(ctx, tx, actor, r.RequestID, events, facts); err != nil {

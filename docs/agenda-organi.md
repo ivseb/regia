@@ -37,7 +37,7 @@ A seduta svolta, il presidente o il segretario dell'organo dichiara entro quando
 - si vede sull'elemento;
 - è in **Da fare** del presidente e del segretario;
 - diventa una milestone del piano, se l'elemento è un progetto con un piano;
-- è un dato che regole e cancelli possono usare: `organo.esito_atteso` e `organo.esito_in_ritardo`.
+- è un dato che regole e cancelli possono usare: `board.outcome_due` e `board.outcome_late`.
 
 Regia manda un sollecito il giorno prima della scadenza e il giorno dopo, se l'esito non è ancora arrivato.
 

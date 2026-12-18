@@ -22,7 +22,7 @@ import (
 // modelli lo leggono con lo stesso nome.
 const FieldIntervention = "tipo_intervento"
 
-// ConnectModels imposta ModelCheck su questo servizio: da qui il fatto modello_standard_valido e il passaggio
+// ConnectModels imposta ModelCheck su questo servizio: da qui il fatto standard_model_valid e il passaggio
 // «Autorizza con il modello standard» consultano il catalogo dei modelli. Va chiamato una volta, all'avvio.
 func (s *Service) ConnectModels() {
 	ModelCheck = s.checkModel
@@ -83,7 +83,7 @@ func (s *Service) condFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 }
 
 // conditionFacts calcola i fatti dei modelli: applicazione.criticita e applicazione.esposizione (una voce per
-// applicazione toccata), cve_bloccanti_aperte, deroghe_aperte, controlli_pipeline_verdi, revisione_a_posteriori.
+// applicazione toccata), open_blocking_cves, open_waivers, green_pipeline_controls, post_review.
 // tipo_intervento è un campo del change e arriva con gli altri campi.
 func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, set func(key string, vals ...any)) error {
 	rows, err := tx.Query(ctx, `select r.target_id::text, coalesce(a.criticality, '') from relations r
@@ -111,7 +111,7 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	set("applicazione.criticita", crit...)
+	set("application.criticality", crit...)
 	var expField *string
 	var expValues []string
 	if err := tx.QueryRow(ctx, `select exposure_field, exposure_values from vuln_policy`).Scan(&expField, &expValues); err != nil && err != pgx.ErrNoRows {
@@ -135,15 +135,15 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 		}
 		expo = append(expo, v)
 	}
-	set("applicazione.esposizione", expo...)
+	set("application.exposure", expo...)
 	var cves, waivers int
 	if err := tx.QueryRow(ctx, `select
 		(select count(*) from findings where application_element_id::text = any($1) and status = 'open' and severity in ('critical', 'high')),
 		(select count(*) from vuln_exceptions where application_id::text = any($1) and status in ('pending', 'approved'))`, appIDs).Scan(&cves, &waivers); err != nil {
 		return err
 	}
-	set("cve_bloccanti_aperte", cves)
-	set("deroghe_aperte", waivers)
+	set("open_blocking_cves", cves)
+	set("open_waivers", waivers)
 	// Controlli della pipeline: l'ultimo esito di ogni servizio delle applicazioni è «passed» (ce n'è almeno uno).
 	var tot, green int
 	if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where verdict = 'passed') from (
@@ -151,13 +151,13 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 			where sv.application_element_id::text = any($1) order by sv.id, c.at desc) x`, appIDs).Scan(&tot, &green); err != nil {
 		return err
 	}
-	set("controlli_pipeline_verdi", tot > 0 && tot == green)
+	set("green_pipeline_controls", tot > 0 && tot == green)
 	st, err := governance.PostReviewState(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
 	if st != "" {
-		set("revisione_a_posteriori", st)
+		set("post_review", st)
 	}
 	return nil
 }
@@ -165,11 +165,11 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 func describeModelFacts(eng *engine.Service) {
 	yn := []string{"sì", "no"}
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "applicazione.criticita", Name: "Criticità delle applicazioni toccate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}},
-		engine.FactInfo{Key: "applicazione.esposizione", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"esposta", "interna"}},
-		engine.FactInfo{Key: "cve_bloccanti_aperte", Name: "Vulnerabilità gravi ancora aperte nelle applicazioni toccate", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "deroghe_aperte", Name: "Deroghe alle vulnerabilità ancora aperte", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "controlli_pipeline_verdi", Name: "Gli ultimi controlli della pipeline sono tutti passati", Kind: "bool", Values: yn},
-		engine.FactInfo{Key: "revisione_a_posteriori", Name: "Esito della revisione a posteriori del CAB", Kind: "text", Values: []string{"da fare", "confermata", "negativa"}},
+		engine.FactInfo{Key: "application.criticality", Name: "Criticità delle applicazioni toccate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}},
+		engine.FactInfo{Key: "application.exposure", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"esposta", "interna"}},
+		engine.FactInfo{Key: "open_blocking_cves", Name: "Vulnerabilità gravi ancora aperte nelle applicazioni toccate", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "open_waivers", Name: "Deroghe alle vulnerabilità ancora aperte", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "green_pipeline_controls", Name: "Gli ultimi controlli della pipeline sono tutti passati", Kind: "bool", Values: yn},
+		engine.FactInfo{Key: "post_review", Name: "Esito della revisione a posteriori del CAB", Kind: "text", Values: []string{"da fare", "confermata", "negativa"}},
 	)
 }

@@ -284,13 +284,13 @@ func (s *Service) Coverage(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 }
 
 func setCoverageFacts(f engine.Facts, sum Summary) {
-	f.Set("requisiti", sum.Total)
-	f.Set("requisiti_aperti", sum.Open)
-	f.Set("requisiti_da_verificare", sum.ToVerify)
-	f.Set("requisiti_verificati", sum.Verified)
-	f.Set("requisiti_in_deroga", sum.Waived)
-	f.Set("deroghe_scadute", sum.ExpiredExceptions)
-	f.Set("pronto_al_rilascio", sum.Ready)
+	f.Set("requirements", sum.Total)
+	f.Set("open_requirements", sum.Open)
+	f.Set("requirements_to_verify", sum.ToVerify)
+	f.Set("verified_requirements", sum.Verified)
+	f.Set("waived_requirements", sum.Waived)
+	f.Set("expired_waivers", sum.ExpiredExceptions)
+	f.Set("release_ready", sum.Ready)
 }
 
 type previewSummaries struct{}
@@ -350,11 +350,11 @@ func (s *Service) requirementFacts(ctx context.Context, tx pgx.Tx, el *engine.El
 	if err != nil {
 		return err
 	}
-	f.Set("stadio", stage)
-	f.Set("ambito", scope, map[string]string{"project": "progetto", "application": "applicazione"}[scope])
-	f.Set("origine", origin, originNames[origin])
-	f.Set("categoria", category)
-	f.Set("verifica", method, map[string]string{"manual": "manuale", "evidence": "evidenza", "pentest": "pentest", "audit": "audit"}[method])
+	f.Set("stage", stage)
+	f.Set("scope", scope, map[string]string{"project": "progetto", "application": "applicazione"}[scope])
+	f.Set("origin", origin, originNames[origin])
+	f.Set("category", category)
+	f.Set("verification", method, map[string]string{"manual": "manuale", "evidence": "evidenza", "pentest": "pentest", "audit": "audit"}[method])
 	return nil
 }
 

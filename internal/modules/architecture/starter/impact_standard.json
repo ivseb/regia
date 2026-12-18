@@ -18,7 +18,7 @@
     ],
     "initial": "Da analizzare",
     "gates": [
-      {"key": "stima", "name": "Stima dell'impatto", "condition": "giornate: presente", "message": "serve la stima in giornate prima di passarlo al team"},
+      {"key": "stima", "name": "Stima dell'impatto", "condition": "person_days: presente", "message": "serve la stima in giornate prima di passarlo al team"},
       {"key": "team", "name": "Team owner", "condition": "team: presente", "message": "serve il team owner dell'applicazione"}
     ],
     "transitions": [

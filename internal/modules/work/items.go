@@ -289,25 +289,25 @@ func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	if err != nil {
 		return err
 	}
-	f.Set("assegnatario", assignee)
-	f.Set("figli", children)
-	f.Set("figli_aperti", open)
+	f.Set("assignee", assignee)
+	f.Set("children", children)
+	f.Set("open_children", open)
 	f.Set("sprint", sprint)
-	f.Set("ore_registrate", float64(minutes)/60)
+	f.Set("logged_hours", float64(minutes)/60)
 	if el.TypeKey == TypeEpic {
 		p, err := progressOf(ctx, tx, []string{el.ID})
 		if err != nil {
 			return err
 		}
-		f.Set("avanzamento", p.Percent)
+		f.Set("progress", p.Percent)
 	}
 	return nil
 }
 
 // sprintFacts: date, altri sprint attivi nello spazio, elementi pianificati.
 func (s *Service) sprintFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	f.Set("inizio", el.StartAt)
-	f.Set("fine", el.DueAt)
+	f.Set("start", el.StartAt)
+	f.Set("end", el.DueAt)
 	var active, items, open int
 	err := tx.QueryRow(ctx, `
 		select (select count(*) from elements e
@@ -324,9 +324,9 @@ func (s *Service) sprintFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err != nil {
 		return err
 	}
-	f.Set("sprint_attivi", active)
-	f.Set("elementi", items)
-	f.Set("elementi_aperti", open)
+	f.Set("active_sprints", active)
+	f.Set("items", items)
+	f.Set("open_items", open)
 	return nil
 }
 

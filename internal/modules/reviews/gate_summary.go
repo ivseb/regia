@@ -148,7 +148,7 @@ func (s *Service) recordByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Act
 // esamina il team Architetture: Marco Gallo». Le persone ricevono l'avviso se chi amministra scavalca il
 // cancello d'ufficio.
 func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, g engine.Gate) ([]engine.GateItem, error) {
-	if !strings.Contains(g.Condition, "valutazioni") {
+	if !strings.Contains(g.Condition, "assessments") {
 		return nil, nil
 	}
 	col := map[string]string{RequestType: "request_id", ImpactType: "impact_id", ProjectType: "project_id", WorkPackageType: "work_package_id"}[el.TypeKey]

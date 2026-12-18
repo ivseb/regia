@@ -18,7 +18,7 @@ test("uscite cambiate: avviso nell'editor e proposta nell'anteprima", async ({ p
     name,
     type: "business_request",
     priority: 7,
-    applies_when: `stima_max: >${soglia} stima_max: <${soglia + 2}`,
+    applies_when: `estimate_max: >${soglia} estimate_max: <${soglia + 2}`,
     copy_from: "demand_standard",
   });
   const p = await call<{ draft?: Def; current?: Def }>(page.request, "GET", `/api/v1/processes/${key}`);

@@ -527,9 +527,9 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	// Una stima che il processo dell'impatto chiede per una fase già raggiunta si cambia, non si toglie.
 	clear := []string{}
 	for _, name := range in.Clear {
-		had, label, fact := cur.EffortDays != nil, "Stima in giornate", "giornate"
+		had, label, fact := cur.EffortDays != nil, "Stima in giornate", "person_days"
 		if name == "estimate_cost_cents" {
-			had, label, fact = cur.CostCents != nil, "Stima di costo", "costo"
+			had, label, fact = cur.CostCents != nil, "Stima di costo", "cost"
 		}
 		if !had {
 			continue
@@ -640,15 +640,15 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	if err != nil {
 		return err
 	}
-	f.Set("applicazioni", toAny(apps)...)
+	f.Set("applications", toAny(apps)...)
 	f.Set("team", toAny(teams)...)
-	f.Set("classificazione_dati", dataFacts(classes...)...)
+	f.Set("data_classification", dataFacts(classes...)...)
 	if crit != nil {
-		f.Set("criticita_max", *crit, critNames[*crit])
+		f.Set("max_criticality", *crit, critNames[*crit])
 	}
-	f.Set("funzione_critica", critical)
-	f.Set("impatti", total)
-	f.Set("impatti_da_stimare", toEstimate)
+	f.Set("critical_function", critical)
+	f.Set("impacts", total)
+	f.Set("impacts_to_estimate", toEstimate)
 	return nil
 }
 
@@ -657,25 +657,25 @@ func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err != nil || i == nil {
 		return err
 	}
-	f.Set("applicazione", i.Application, i.ApplicationKey)
+	f.Set("application", i.Application, i.ApplicationKey)
 	f.Set("team", i.Team)
 	f.Set("tipo_intervento", i.ChangeKind, changeKinds[i.ChangeKind])
-	f.Set("giornate", i.EffortDays)
+	f.Set("person_days", i.EffortDays)
 	if i.CostCents != nil {
-		f.Set("costo", float64(*i.CostCents)/100)
+		f.Set("cost", float64(*i.CostCents)/100)
 	}
 	if i.Criticality != nil {
-		f.Set("criticita", *i.Criticality, critNames[*i.Criticality])
+		f.Set("criticality", *i.Criticality, critNames[*i.Criticality])
 	}
-	f.Set("funzione_critica", i.CriticalFunc)
-	f.Set("richiesta", i.RequestKey)
+	f.Set("critical_function", i.CriticalFunc)
+	f.Set("request", i.RequestKey)
 	// Classificazione dei dati dell'applicazione: serve, per esempio, alle precompilazioni
 	// dei questionari di valutazione per applicazione.
 	var class *string
 	if err := tx.QueryRow(ctx, "select data_classification from ext_application where element_id = $1", i.ApplicationID).Scan(&class); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	f.Set("classificazione_dati", dataFacts(sqlval.Deref(class))...)
+	f.Set("data_classification", dataFacts(sqlval.Deref(class))...)
 	return nil
 }
 
@@ -702,12 +702,12 @@ func (s *Service) appPreview(ctx context.Context, tx pgx.Tx, ids []string, byID 
 	return nil
 }
 func setAppFacts(f engine.Facts, a *Application) {
-	f.Set("codice", a.Code)
+	f.Set("code", a.Code)
 	if a.Criticality != nil {
-		f.Set("criticita", *a.Criticality, critNames[*a.Criticality])
+		f.Set("criticality", *a.Criticality, critNames[*a.Criticality])
 	}
-	f.Set("funzione_critica", a.CriticalFunction)
-	f.Set("classificazione_dati", dataFacts(sqlval.Deref(a.DataClassification))...)
+	f.Set("critical_function", a.CriticalFunction)
+	f.Set("data_classification", dataFacts(sqlval.Deref(a.DataClassification))...)
 	f.Set("hosting", a.Hosting)
 	f.Set("team", a.Team)
 	f.Set("asset", toAny(a.Assets)...)

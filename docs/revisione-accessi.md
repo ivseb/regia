@@ -84,7 +84,7 @@ Lo stesso indirizzo accetta anche un CSV, nel corpo (`Content-Type: text/csv`) o
 - **Chiudi la campagna.** Le voci non decise si mantengono o si revocano secondo la regola. Poi si registra l'**evidenza automatica** della conformità.
   - L'evidenza è una per campagna su Regia, e una per applicazione nelle campagne sulle applicazioni, legata all'applicazione.
   - Il collettore è `iam.access_review`. I controlli iscritti a quel collettore la ricevono da soli; altri si possono indicare alla creazione della campagna.
-  - Il fatto `giorni_riesame_accessi` delle regole di efficacia dei controlli parte da qui.
+  - Il fatto `access_review_days` delle regole di efficacia dei controlli parte da qui.
 - **Dopo la chiusura** la campagna non cambia più. Le revoche già decise seguono il loro corso: applicazione, IdP, import.
 - **Esporta CSV** dà una riga per voce, con la decisione, chi l'ha presa, la nota e l'esito.
 

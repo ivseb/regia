@@ -29,8 +29,8 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		return nil
 	}
 	r := m.required(a)
-	setInt(f, "rto_richiesto_minuti", r.RTO)
-	setInt(f, "rpo_richiesto_minuti", r.RPO)
+	setInt(f, "required_rto_minutes", r.RTO)
+	setInt(f, "required_rpo_minutes", r.RPO)
 	issues := m.appIssues(a)
 	incoherent := false
 	for _, i := range issues {
@@ -39,13 +39,13 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 			incoherent = true
 		}
 	}
-	f.Set("rto_incoerente", incoherent)
-	f.Set("continuita_problemi", len(issues))
+	f.Set("rto_inconsistent", incoherent)
+	f.Set("continuity_issues", len(issues))
 	if t := m.lastDone(append([]string{a.ID}, r.Caps...)...); t != nil {
-		f.Set("ultimo_test_giorni", m.daysSince(*t.Executed))
+		f.Set("last_test_days", m.daysSince(*t.Executed))
 	}
-	f.Set("piano_continuita", m.approvedPlan(append([]string{a.ID}, r.Caps...)...))
-	f.Set("funzione_critica_bia", r.Critical)
+	f.Set("continuity_plan", m.approvedPlan(append([]string{a.ID}, r.Caps...)...))
+	f.Set("bia_critical_function", r.Critical)
 	return nil
 }
 
@@ -58,10 +58,10 @@ func (s *Service) capabilityFacts(ctx context.Context, tx pgx.Tx, el *engine.Ele
 	if bn == nil || bn.Approved == nil {
 		return nil
 	}
-	f.Set("bia_critica", bn.Approved.Critical)
-	setInt(f, "mtpd_minuti", bn.Approved.MTPD)
-	setInt(f, "rto_richiesto_minuti", bn.Approved.RTO)
-	f.Set("bia_giorni", m.daysSince(bn.Approved.At))
+	f.Set("bia_critical", bn.Approved.Critical)
+	setInt(f, "mtpd_minutes", bn.Approved.MTPD)
+	setInt(f, "required_rto_minutes", bn.Approved.RTO)
+	f.Set("bia_days", m.daysSince(bn.Approved.At))
 	return nil
 }
 
@@ -75,10 +75,10 @@ func (s *Service) biaFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		}
 		return err
 	}
-	f.Set("critica", crit)
-	setInt(f, "mtpd_minuti", mtpd)
-	setInt(f, "rto_minuti", rto)
-	setInt(f, "rpo_minuti", rpo)
+	f.Set("critical", crit)
+	setInt(f, "mtpd_minutes", mtpd)
+	setInt(f, "rto_minutes", rto)
+	setInt(f, "rpo_minutes", rpo)
 	return nil
 }
 
@@ -94,41 +94,41 @@ func (s *Service) testFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		}
 		return err
 	}
-	f.Set("tipo_test", typ)
-	f.Set("esito", outcome)
-	setInt(f, "rto_misurato_minuti", rto)
-	setInt(f, "rpo_misurato_minuti", rpo)
+	f.Set("test_type", typ)
+	f.Set("outcome", outcome)
+	setInt(f, "measured_rto_minutes", rto)
+	setInt(f, "measured_rpo_minutes", rpo)
 	return nil
 }
 
 func describeFacts(eng *engine.Service) {
 	yesNo := []string{"sì", "no"}
 	eng.DescribeFacts(AppType,
-		engine.FactInfo{Key: "rto_richiesto_minuti", Name: "RTO richiesto dalle BIA (minuti)", Kind: "number", Example: "240"},
-		engine.FactInfo{Key: "rpo_richiesto_minuti", Name: "RPO richiesto dalle BIA (minuti)", Kind: "number", Example: "60"},
-		engine.FactInfo{Key: "rto_incoerente", Name: "RTO o RPO incoerente con BIA o dipendenze", Kind: "bool", Values: yesNo},
-		engine.FactInfo{Key: "continuita_problemi", Name: "Incoerenze della continuità", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "ultimo_test_giorni", Name: "Giorni dall'ultimo test di resilienza", Kind: "number", Example: "365"},
-		engine.FactInfo{Key: "piano_continuita", Name: "Piano di continuità approvato", Kind: "bool", Values: yesNo},
-		engine.FactInfo{Key: "funzione_critica_bia", Name: "Funzione critica secondo la BIA", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "required_rto_minutes", Name: "RTO richiesto dalle BIA (minuti)", Kind: "number", Example: "240"},
+		engine.FactInfo{Key: "required_rpo_minutes", Name: "RPO richiesto dalle BIA (minuti)", Kind: "number", Example: "60"},
+		engine.FactInfo{Key: "rto_inconsistent", Name: "RTO o RPO incoerente con BIA o dipendenze", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "continuity_issues", Name: "Incoerenze della continuità", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "last_test_days", Name: "Giorni dall'ultimo test di resilienza", Kind: "number", Example: "365"},
+		engine.FactInfo{Key: "continuity_plan", Name: "Piano di continuità approvato", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "bia_critical_function", Name: "Funzione critica secondo la BIA", Kind: "bool", Values: yesNo},
 	)
 	eng.DescribeFacts(CapabilityType,
-		engine.FactInfo{Key: "bia_critica", Name: "Funzione critica o importante (BIA)", Kind: "bool", Values: yesNo},
-		engine.FactInfo{Key: "mtpd_minuti", Name: "MTPD della BIA (minuti)", Kind: "number", Example: "1440"},
-		engine.FactInfo{Key: "rto_richiesto_minuti", Name: "RTO richiesto dalla BIA (minuti)", Kind: "number", Example: "240"},
-		engine.FactInfo{Key: "bia_giorni", Name: "Giorni dall'approvazione della BIA", Kind: "number", Example: "200"},
+		engine.FactInfo{Key: "bia_critical", Name: "Funzione critica o importante (BIA)", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "mtpd_minutes", Name: "MTPD della BIA (minuti)", Kind: "number", Example: "1440"},
+		engine.FactInfo{Key: "required_rto_minutes", Name: "RTO richiesto dalla BIA (minuti)", Kind: "number", Example: "240"},
+		engine.FactInfo{Key: "bia_days", Name: "Giorni dall'approvazione della BIA", Kind: "number", Example: "200"},
 	)
 	eng.DescribeFacts(BIAType,
-		engine.FactInfo{Key: "critica", Name: "Funzione critica o importante", Kind: "bool", Values: yesNo},
-		engine.FactInfo{Key: "mtpd_minuti", Name: "MTPD (minuti)", Kind: "number", Example: "1440"},
-		engine.FactInfo{Key: "rto_minuti", Name: "RTO (minuti)", Kind: "number", Example: "240"},
-		engine.FactInfo{Key: "rpo_minuti", Name: "RPO (minuti)", Kind: "number", Example: "60"},
+		engine.FactInfo{Key: "critical", Name: "Funzione critica o importante", Kind: "bool", Values: yesNo},
+		engine.FactInfo{Key: "mtpd_minutes", Name: "MTPD (minuti)", Kind: "number", Example: "1440"},
+		engine.FactInfo{Key: "rto_minutes", Name: "RTO (minuti)", Kind: "number", Example: "240"},
+		engine.FactInfo{Key: "rpo_minutes", Name: "RPO (minuti)", Kind: "number", Example: "60"},
 	)
 	eng.DescribeFacts(ResTestType,
-		engine.FactInfo{Key: "tipo_test", Name: "Tipo di test", Kind: "text"},
-		engine.FactInfo{Key: "esito", Name: "Esito del test", Kind: "text", Values: outcomes},
-		engine.FactInfo{Key: "rto_misurato_minuti", Name: "RTO misurato (minuti)", Kind: "number", Example: "180"},
-		engine.FactInfo{Key: "rpo_misurato_minuti", Name: "RPO misurato (minuti)", Kind: "number", Example: "30"},
+		engine.FactInfo{Key: "test_type", Name: "Tipo di test", Kind: "text"},
+		engine.FactInfo{Key: "outcome", Name: "Esito del test", Kind: "text", Values: outcomes},
+		engine.FactInfo{Key: "measured_rto_minutes", Name: "RTO misurato (minuti)", Kind: "number", Example: "180"},
+		engine.FactInfo{Key: "measured_rpo_minutes", Name: "RPO misurato (minuti)", Kind: "number", Example: "30"},
 	)
 }
 

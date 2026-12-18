@@ -72,7 +72,7 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
   await scegli(frase.getByLabel("Campo che cambia"), "Titolo");
   await scegli(frase.getByLabel("Aggiungi un'azione…"), "Manda una notifica");
   await frase.getByLabel("Testo della notifica").fill("Prima era: ");
-  await scegli(frase.getByLabel("Inserisci un dato"), { value: "prima.titolo" });
+  await scegli(frase.getByLabel("Inserisci un dato"), { value: "before.title" });
   await frase.getByLabel("Chi segue l'elemento").check();
   await expect(page.getByTestId("regola-frase-elenco").last()).toContainText("Quando cambia il campo «Titolo»");
 
@@ -94,7 +94,7 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
     .toMatchObject([
       {
         on: "change:titolo",
-        actions: [{ kind: "notify", params: { message: "Prima era: {{prima.titolo}}", followers: "true" } }],
+        actions: [{ kind: "notify", params: { message: "Prima era: {{before.title}}", followers: "true" } }],
       },
       { on: "every:week:1", actions: [{ kind: "add_comment", params: { text: "Giro settimanale" } }] },
     ]);

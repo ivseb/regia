@@ -729,24 +729,24 @@ func (s *Service) doraFacts(ctx context.Context, tx pgx.Tx, appID string, f engi
 	if v.Attempts == 0 && v.MTTRN == 0 {
 		return nil
 	}
-	f.Set("frequenza_rilascio", v.Freq)
+	f.Set("release_frequency", v.Freq)
 	if v.Lead != nil {
-		f.Set("lead_time_giorni", *v.Lead)
+		f.Set("lead_time_days", *v.Lead)
 	}
 	if v.CFR != nil {
 		f.Set("change_failure_rate", *v.CFR)
 	}
 	if v.MTTR != nil {
-		f.Set("mttr_ore", *v.MTTR)
+		f.Set("mttr_hours", *v.MTTR)
 	}
 	return nil
 }
 
 func (s *Service) registerDoraFacts(eng *engine.Service, appType string) {
 	eng.DescribeFacts(appType,
-		engine.FactInfo{Key: "frequenza_rilascio", Name: "Rilasci in produzione a settimana (ultimi giorni configurati)", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "lead_time_giorni", Name: "Lead time delle modifiche, mediana in giorni", Kind: "number", Example: "3"},
+		engine.FactInfo{Key: "release_frequency", Name: "Rilasci in produzione a settimana (ultimi giorni configurati)", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "lead_time_days", Name: "Lead time delle modifiche, mediana in giorni", Kind: "number", Example: "3"},
 		engine.FactInfo{Key: "change_failure_rate", Name: "Tasso di fallimento dei rilasci in produzione (%)", Kind: "number", Example: "12"},
-		engine.FactInfo{Key: "mttr_ore", Name: "Tempo di ripristino degli incidenti, mediana in ore", Kind: "number", Example: "4"},
+		engine.FactInfo{Key: "mttr_hours", Name: "Tempo di ripristino degli incidenti, mediana in ore", Kind: "number", Example: "4"},
 	)
 }

@@ -282,7 +282,7 @@ func TestFasiCancelli(t *testing.T) {
 	}
 	role := map[string]any{"role": "sponsor"}
 	member := map[string]any{"member": tech.member}
-	save(rule(`fase_piano: "Analisi tecnica" modello: mixed`, member), rule(`fase_piano: "Test e accettazione"`, map[string]any{"group": group}, role), rule(`fase_piano: Deployment change_autorizzato: si`, member), rule("", role))
+	save(rule(`plan_phase: "Analisi tecnica" model: mixed`, member), rule(`plan_phase: "Test e accettazione"`, map[string]any{"group": group}, role), rule(`plan_phase: Deployment change_authorized: si`, member), rule("", role))
 	newGate := func(name string) string {
 		t.Helper()
 		return "/api/v1/plan-phases/" + admin.do("POST", "/api/v1/projects/"+key+"/phases", map[string]any{"name": name, "gate_enabled": true}, 201)["id"].(string)

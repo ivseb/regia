@@ -14,7 +14,7 @@ async function controlWithRule(req: APIRequestContext, title: string, rule: Reco
   });
   await call(req, "PUT", `/api/v1/grc/controls/${c.key}/proposal/rule`, {
     name: "Regola dei test",
-    effective_when: "rilasci_senza_sbom: >=0",
+    effective_when: "releases_without_sbom: >=0",
     at_risk_when: "",
     sources: ["release", "gate", "sbom", "rule"],
     active: true,

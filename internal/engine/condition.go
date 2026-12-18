@@ -12,9 +12,9 @@ import (
 // valutato in memoria sui fatti di un elemento. Si usa per gate, regole, passaggi e
 // applicabilità dei processi. Esempi:
 //
-//	stima_max: >50000 driver: normativo
-//	ruolo.sponsor: presente -stato: Sospesa
-//	obbligatoria: sì oppure scadenza_normativa: <2027-01-01
+//	estimate_max: >50000 driver: normativo
+//	role.sponsor: presente -state: Sospesa
+//	mandatory: sì oppure regulatory_deadline: <2027-01-01
 //
 // Clausole separate da spazi: tutte vere (e). "oppure" / "or" separa alternative.
 // Più valori separati da virgola: almeno uno vero. "-" o "non" davanti nega la clausola.
@@ -22,7 +22,7 @@ import (
 //
 // Il valore di un confronto può essere un altro fatto dell'elemento, scritto tra graffe:
 //
-//	stima_max: <= {budget_approvato}    costo: > {budget_approvato}    fine: >= {inizio}
+//	estimate_max: <= {approved_budget}    cost: > {approved_budget}    end: >= {start}
 //
 // vale per >, >=, <, <= e per l'uguaglianza. Se manca uno dei due fatti la clausola è falsa (e
 // vera con la negazione, come per le costanti).
@@ -153,7 +153,7 @@ func ParseCondition(src string) (Condition, error) {
 				return c, fmt.Errorf("%s: manca il valore", cl.key)
 			}
 			if !q && (v == ">" || v == ">=" || v == "<" || v == "<=") {
-				// "stima_max: > 50000": l'operatore staccato dal valore.
+				// "estimate_max: > 50000": l'operatore staccato dal valore.
 				sc.skipSpace()
 				next, _, err := sc.word()
 				if err != nil {
@@ -264,7 +264,7 @@ func parseRef(s string) (string, bool, error) {
 		return "", false, nil
 	}
 	if len(s) < 3 || !strings.HasPrefix(s, "{") || !strings.HasSuffix(s, "}") {
-		return "", true, fmt.Errorf("%q: il fatto va scritto tra graffe, es. {budget_approvato}", s)
+		return "", true, fmt.Errorf("%q: il fatto va scritto tra graffe, es. {approved_budget}", s)
 	}
 	k := strings.ToLower(strings.TrimSpace(s[1 : len(s)-1]))
 	if !validKey(k) {

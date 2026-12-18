@@ -11,8 +11,8 @@ import (
 
 // Fatti delle vulnerabilità per le condizioni dei processi: su un'applicazione contano le sue
 // vulnerabilità, su una richiesta quelle delle applicazioni toccate dai suoi impatti. Per
-// esempio un gate può dire «vuln_scadute: 0» prima di un rilascio, o una regola può aprire un
-// rischio se «vuln_eccezioni» supera una soglia.
+// esempio un gate può dire «vuln_overdue: 0» prima di un rilascio, o una regola può aprire un
+// rischio se «vuln_exceptions» supera una soglia.
 
 func (s *Service) registerVuln(eng *engine.Service) {
 	// Nel linguaggio di query: le applicazioni con vulnerabilità da correggere
@@ -29,14 +29,14 @@ func (s *Service) registerVuln(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.vulnAppFacts)
 	eng.Facts(architecture.RequestType, s.vulnRequestFacts)
 	eng.DescribeFacts(architecture.AppType,
-		engine.FactInfo{Key: "vuln_scadute", Name: "Vulnerabilità da correggere oltre la scadenza", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "vuln_in_scadenza", Name: "Vulnerabilità da correggere in scadenza (giorni del preavviso della politica)", Kind: "number", Example: "3"},
-		engine.FactInfo{Key: "vuln_eccezioni", Name: "Eccezioni sulle vulnerabilità in vigore", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "vuln_overdue", Name: "Vulnerabilità da correggere oltre la scadenza", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "vuln_due_soon", Name: "Vulnerabilità da correggere in scadenza (giorni del preavviso della politica)", Kind: "number", Example: "3"},
+		engine.FactInfo{Key: "vuln_exceptions", Name: "Eccezioni sulle vulnerabilità in vigore", Kind: "number", Example: "1"},
 	)
 	eng.DescribeFacts(architecture.RequestType,
-		engine.FactInfo{Key: "vuln_scadute", Name: "Vulnerabilità scadute nelle applicazioni toccate dagli impatti", Kind: "number", Example: "0"},
-		engine.FactInfo{Key: "vuln_in_scadenza", Name: "Vulnerabilità in scadenza nelle applicazioni toccate dagli impatti", Kind: "number", Example: "3"},
-		engine.FactInfo{Key: "vuln_eccezioni", Name: "Eccezioni in vigore sulle applicazioni toccate dagli impatti", Kind: "number", Example: "1"},
+		engine.FactInfo{Key: "vuln_overdue", Name: "Vulnerabilità scadute nelle applicazioni toccate dagli impatti", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "vuln_due_soon", Name: "Vulnerabilità in scadenza nelle applicazioni toccate dagli impatti", Kind: "number", Example: "3"},
+		engine.FactInfo{Key: "vuln_exceptions", Name: "Eccezioni in vigore sulle applicazioni toccate dagli impatti", Kind: "number", Example: "1"},
 	)
 }
 
@@ -47,9 +47,9 @@ var vulnFactsSQL = `
 
 func (s *Service) setVulnFacts(ctx context.Context, tx pgx.Tx, apps []string, f engine.Facts) error {
 	if len(apps) == 0 {
-		f.Set("vuln_scadute", 0)
-		f.Set("vuln_in_scadenza", 0)
-		f.Set("vuln_eccezioni", 0)
+		f.Set("vuln_overdue", 0)
+		f.Set("vuln_due_soon", 0)
+		f.Set("vuln_exceptions", 0)
 		return nil
 	}
 	pol, err := loadVulnPolicy(ctx, tx)
@@ -60,9 +60,9 @@ func (s *Service) setVulnFacts(ctx context.Context, tx pgx.Tx, apps []string, f 
 	if err := tx.QueryRow(ctx, vulnFactsSQL, apps, s.now(), pol.SoonDays).Scan(&over, &soon, &exc); err != nil {
 		return err
 	}
-	f.Set("vuln_scadute", over)
-	f.Set("vuln_in_scadenza", soon)
-	f.Set("vuln_eccezioni", exc)
+	f.Set("vuln_overdue", over)
+	f.Set("vuln_due_soon", soon)
+	f.Set("vuln_exceptions", exc)
 	return nil
 }
 

@@ -22,8 +22,8 @@ import (
 // Chiave del gate e condizioni (fatti di demand/budget_facts.go).
 const (
 	BudgetGateKey    = "budget_approvato"
-	budgetCondSoft   = "budget_approvato: >0 oppure budget_stato: assente"
-	budgetCondStrict = "budget_approvato: >0"
+	budgetCondSoft   = "approved_budget: >0 oppure budget_status: assente"
+	budgetCondStrict = "approved_budget: >0"
 )
 
 // Modi del controllo.

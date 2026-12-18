@@ -3,11 +3,11 @@ package architecture
 // Fatti dell'architettura enterprise per le condizioni di processi e regole.
 //
 // Applicazione: capability (nomi e codici, comprese le capability che le contengono),
-// dipendenti (applicazioni che ne dipendono, a tutti i livelli), dipendenti_diretti,
-// dipende_da (nomi e codici degli elementi da cui dipende direttamente), time,
-// fine_supporto_giorni (giorni alla fine supporto più vicina tra le sue tecnologie).
-// Impatto: dipendenti, time e fine_supporto_giorni della sua applicazione.
-// Richiesta: dipendenti_max tra le applicazioni impattate.
+// dipendenti (applicazioni che ne dipendono, a tutti i livelli), direct_dependents,
+// depends_on (nomi e codici degli elementi da cui dipende direttamente), time,
+// end_of_support_days (giorni alla fine supporto più vicina tra le sue tecnologie).
+// Impatto: dipendenti, time e end_of_support_days della sua applicazione.
+// Richiesta: max_dependents tra le applicazioni impattate.
 // Esempio di regola: "dipendenti: >=5" sull'impatto apre una design review.
 
 import (
@@ -108,17 +108,17 @@ func loadAppEA(ctx context.Context, tx pgx.Tx, id string) (*appEA, error) {
 }
 
 func (a *appEA) set(f engine.Facts, withLists bool) {
-	f.Set("dipendenti", a.dependents)
+	f.Set("dependents", a.dependents)
 	if a.time != nil {
 		f.Set("time", *a.time, timeNames[*a.time])
 	}
 	if a.eosDays != nil {
-		f.Set("fine_supporto_giorni", *a.eosDays)
+		f.Set("end_of_support_days", *a.eosDays)
 	}
 	if withLists {
-		f.Set("dipendenti_diretti", a.direct)
+		f.Set("direct_dependents", a.direct)
 		f.Set("capability", a.caps...)
-		f.Set("dipende_da", a.dependsOn...)
+		f.Set("depends_on", a.dependsOn...)
 	}
 }
 
@@ -169,7 +169,7 @@ func (s *Service) eaRequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 			max = n
 		}
 	}
-	f.Set("dipendenti_max", max)
+	f.Set("max_dependents", max)
 	return nil
 }
 
@@ -180,20 +180,20 @@ func registerEA(s *Service, eng *engine.Service) {
 	times := []string{"tollerare", "investire", "migrare", "eliminare"}
 	eng.DescribeFacts(AppType,
 		engine.FactInfo{Key: "capability", Name: "Capability supportate (anche quelle che le contengono)", Kind: "text"},
-		engine.FactInfo{Key: "dipendenti", Name: "Applicazioni che ne dipendono (tutti i livelli)", Kind: "number", Example: "5"},
-		engine.FactInfo{Key: "dipendenti_diretti", Name: "Applicazioni che ne dipendono direttamente", Kind: "number", Example: "2"},
-		engine.FactInfo{Key: "dipende_da", Name: "Elementi da cui dipende direttamente", Kind: "text"},
+		engine.FactInfo{Key: "dependents", Name: "Applicazioni che ne dipendono (tutti i livelli)", Kind: "number", Example: "5"},
+		engine.FactInfo{Key: "direct_dependents", Name: "Applicazioni che ne dipendono direttamente", Kind: "number", Example: "2"},
+		engine.FactInfo{Key: "depends_on", Name: "Elementi da cui dipende direttamente", Kind: "text"},
 		engine.FactInfo{Key: "time", Name: "Valutazione TIME", Kind: "text", Values: times},
-		engine.FactInfo{Key: "fine_supporto_giorni", Name: "Giorni alla fine supporto delle tecnologie", Kind: "number", Example: "90"},
+		engine.FactInfo{Key: "end_of_support_days", Name: "Giorni alla fine supporto delle tecnologie", Kind: "number", Example: "90"},
 	)
 	eng.DescribeFacts(ImpactType,
-		engine.FactInfo{Key: "dipendenti", Name: "Applicazioni che dipendono dall'applicazione impattata", Kind: "number", Example: "5"},
+		engine.FactInfo{Key: "dependents", Name: "Applicazioni che dipendono dall'applicazione impattata", Kind: "number", Example: "5"},
 		engine.FactInfo{Key: "capability", Name: "Capability dell'applicazione impattata", Kind: "text"},
 		engine.FactInfo{Key: "time", Name: "Valutazione TIME dell'applicazione", Kind: "text", Values: times},
-		engine.FactInfo{Key: "fine_supporto_giorni", Name: "Giorni alla fine supporto dell'applicazione", Kind: "number", Example: "90"},
+		engine.FactInfo{Key: "end_of_support_days", Name: "Giorni alla fine supporto dell'applicazione", Kind: "number", Example: "90"},
 	)
 	eng.DescribeFacts(RequestType,
-		engine.FactInfo{Key: "dipendenti_max", Name: "Massimo di applicazioni dipendenti tra quelle impattate", Kind: "number", Example: "5"},
+		engine.FactInfo{Key: "max_dependents", Name: "Massimo di applicazioni dipendenti tra quelle impattate", Kind: "number", Example: "5"},
 	)
 	raw, err := starters.ReadFile("starter/capability_standard.json")
 	if err != nil {

@@ -33,11 +33,11 @@ func (s *Service) FactsModule(module string, fn FactsFunc) {
 //   - i fatti del modulo del tipo.
 func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *Element) (Facts, error) {
 	f := Facts{}
-	f.Set("tipo", el.TypeKey, el.TypeName)
-	f.Set("stato", el.State)
-	f.Set("fase", el.State) // stesso fatto, col nome usato nelle condizioni di visibilità dei campi
-	f.Set("categoria", el.StateCategory)
-	f.Set("spazio", el.SpaceKey)
+	f.Set("type", el.TypeKey, el.TypeName)
+	f.Set("state", el.State)
+	f.Set("phase", el.State) // stesso fatto, col nome usato nelle condizioni di visibilità dei campi
+	f.Set("category", el.StateCategory)
+	f.Set("space", el.SpaceKey)
 	if len(el.Fields) > 0 {
 		defs, err := loadTypeFields(ctx, tx, el.TypeID)
 		if err != nil {
@@ -66,7 +66,7 @@ func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *Element) (Fac
 		return nil, err
 	}
 	for k, v := range roles {
-		f.Set("ruolo."+k, v...)
+		f.Set("role."+k, v...)
 	}
 	fns := s.hooks.Facts[el.TypeKey]
 	if len(fns) == 0 && len(s.hooks.ModuleFacts) > 0 {

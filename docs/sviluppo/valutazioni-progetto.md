@@ -34,10 +34,10 @@ Nell'editor a frase (`RuleSentence.tsx`) il menu dei tipi mostra solo quelli ada
 
 ## Fatti per i cancelli
 
-- **Work package:** gli stessi conteggi dell'impatto (`valutazioni`, `valutazioni_aperte`, `valutazioni_obbligatorie_aperte`, `valutazioni_non_favorevoli`, `valutazioni_in_ritardo`, `prescrizioni`, `team_valutatori`), più `applicazione`, `criticita`, `funzione_critica` e `classificazione_dati` dell'applicazione, per le condizioni delle regole.
+- **Work package:** gli stessi conteggi dell'impatto (`valutazioni`, `open_assessments`, `open_mandatory_assessments`, `unfavorable_assessments`, `late_assessments`, `prescrizioni`, `reviewer_teams`), più `applicazione`, `criticita`, `critical_function` e `data_classification` dell'applicazione, per le condizioni delle regole.
 - **Progetto:** i conteggi di progetto e work package insieme, come la richiesta con i suoi impatti, più due coppie separate:
-  - `valutazioni_progetto_obbligatorie_aperte`, `valutazioni_progetto_non_favorevoli`: il progetto nell'insieme;
-  - `valutazioni_work_package_obbligatorie_aperte`, `valutazioni_work_package_non_favorevoli`: tutti i work package.
+  - `open_mandatory_project_assessments`, `unfavorable_project_assessments`: il progetto nell'insieme;
+  - `open_mandatory_work_package_assessments`, `unfavorable_work_package_assessments`: tutti i work package.
 
 Un cancello è un gate del processo con queste condizioni, come quello della richiesta. I cancelli di fase del piano (`plan_phases`, con l'approvazione) non cambiano.
 

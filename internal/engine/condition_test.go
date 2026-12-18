@@ -4,26 +4,26 @@ import "testing"
 
 func TestConditions(t *testing.T) {
 	f := Facts{}
-	f.Set("stima_max", 120000.0)
+	f.Set("estimate_max", 120000.0)
 	f.Set("driver", "regulatory", "normativo")
-	f.Set("obbligatoria", true)
-	f.Set("stato", "Valutazione")
-	f.Set("scadenza_normativa", "2026-12-31")
-	f.Set("ruolo.sponsor", "Sara Sponsor")
-	f.Set("unita", "Area Clienti")
+	f.Set("mandatory", true)
+	f.Set("state", "Valutazione")
+	f.Set("regulatory_deadline", "2026-12-31")
+	f.Set("role.sponsor", "Sara Sponsor")
+	f.Set("unit", "Area Clienti")
 
 	cases := []struct {
 		src  string
 		want bool
 	}{
 		{"", true},
-		{"stima_max: >50000", true},
-		{"stima_max: > 50000", true},
-		{"stima_max: >=120000", true},
-		{"stima_max: <100k", false},
-		{"stima_max: presente", true},
-		{"stima_min: assente", true},
-		{"stima_min: presente", false},
+		{"estimate_max: >50000", true},
+		{"estimate_max: > 50000", true},
+		{"estimate_max: >=120000", true},
+		{"estimate_max: <100k", false},
+		{"estimate_max: presente", true},
+		{"estimate_min: assente", true},
+		{"estimate_min: presente", false},
 		{"driver: normativo", true},
 		{"driver: Strategic, normativo", true},
 		{"driver: strategic", false},
@@ -31,18 +31,18 @@ func TestConditions(t *testing.T) {
 		{"-driver: strategic, altro", true},
 		{"-driver: strategic, normativo", false},
 		{"non driver: normativo", false},
-		{"obbligatoria: sì", true},
-		{"obbligatoria: no", false},
-		{"stato: Valutazione ruolo.sponsor: presente", true},
-		{"stato: Triage ruolo.sponsor: presente", false},
-		{"stato: Triage oppure ruolo.sponsor: presente", true},
-		{"stato: Triage or stima_max: <10", false},
-		{"scadenza_normativa: <2027-01-01", true},
-		{"scadenza_normativa: >2027-01-01", false},
-		{`unita: "Area Clienti"`, true},
-		{`unita: "area clienti", Altro`, true},
-		{"stima_max: 120.000", true},
-		{"stima_max: 120000 e driver: normativo", true},
+		{"mandatory: sì", true},
+		{"mandatory: no", false},
+		{"state: Valutazione role.sponsor: presente", true},
+		{"state: Triage role.sponsor: presente", false},
+		{"state: Triage oppure role.sponsor: presente", true},
+		{"state: Triage or estimate_max: <10", false},
+		{"regulatory_deadline: <2027-01-01", true},
+		{"regulatory_deadline: >2027-01-01", false},
+		{`unit: "Area Clienti"`, true},
+		{`unit: "area clienti", Altro`, true},
+		{"estimate_max: 120.000", true},
+		{"estimate_max: 120000 e driver: normativo", true},
 	}
 	for _, c := range cases {
 		cond, err := ParseCondition(c.src)
@@ -55,13 +55,13 @@ func TestConditions(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"stima_max", "stima_max:", "oppure stato: X", "stato: X oppure", `stato: "aperta`, "stima_max: >abc", "non", "stato: X Y"} {
+	for _, bad := range []string{"estimate_max", "estimate_max:", "oppure state: X", "state: X oppure", `state: "aperta`, "estimate_max: >abc", "non", "state: X Y"} {
 		if _, err := ParseCondition(bad); err == nil {
 			t.Errorf("%q: atteso un errore", bad)
 		}
 	}
 
-	if keys := MustCondition("stato: A ruolo.sponsor: presente oppure stato: B").Keys(); len(keys) != 2 {
+	if keys := MustCondition("state: A role.sponsor: presente oppure state: B").Keys(); len(keys) != 2 {
 		t.Errorf("chiavi: %v", keys)
 	}
 }
