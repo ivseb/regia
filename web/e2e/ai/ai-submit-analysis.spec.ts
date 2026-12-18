@@ -45,7 +45,7 @@ async function submit(req: APIRequestContext, title: string, unit: string): Prom
 }
 
 async function openAnalysis(page: Page, key: string) {
-  await page.goto(`/e/${key}?tab=analisi`);
+  await page.goto(`/e/${key}?tab=analysis`);
   return page.getByRole("tabpanel", { name: "Analisi" });
 }
 

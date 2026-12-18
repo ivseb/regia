@@ -136,7 +136,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(s.page.getByRole("link", { name: s.t("New request", "Nuova richiesta"), exact: true }).first());
-      await s.click(s.page.locator('a[href="/portal/new?tipo=business_request"]').first());
+      await s.click(s.page.locator('a[href="/portal/new?kind=business_request"]').first());
       const again = s.page.getByRole("button", { name: s.t("Start a new request", "Inizia una richiesta nuova") });
       const cosa = s.page.getByRole("heading", { name: s.t("What you need", "Cosa ti serve"), level: 2 });
       await again.or(cosa).first().waitFor();

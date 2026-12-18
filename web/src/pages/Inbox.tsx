@@ -87,7 +87,7 @@ export function Inbox() {
                           ? ({
                               to: "/e/$key",
                               params: { key: it.element_key },
-                              search: { tab: "approvazioni" },
+                              search: { tab: "approvals" },
                             } as const)
                           : ({ to: "/budget" } as const))}
                         className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline"

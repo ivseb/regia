@@ -15,12 +15,12 @@ import (
 // link passa da elementLinkOf, che tace la scheda quando il tipo non la ha. La tabella va tenuta
 // uguale a tabsFor di web/src/pages/ElementPage.tsx: lo controlla web/test/gate-link.test.ts.
 var GateLinkTabs = map[string][]string{
-	"application":      {"gate", "produzione", "sintesi"},
-	"business_request": {"gate", "requisiti", "piano", "stato"},
-	"impact":           {"requisiti"},
-	"change":           {"gate", "dettagli"},
-	"security_test":    {"dettagli"},
-	"requirement":      {"dettagli"},
+	"application":      {"gate", "production", "summary"},
+	"business_request": {"gate", "requirements", "plan", "status"},
+	"impact":           {"requirements"},
+	"change":           {"gate", "details"},
+	"security_test":    {"details"},
+	"requirement":      {"details"},
 }
 
 // elementLinkOf è il link a un elemento di quel tipo, sulla scheda indicata se il tipo ce l'ha;
@@ -40,11 +40,11 @@ func (s *Service) requisitiLink(ctx context.Context, tx pgx.Tx, requestKey, impa
 	err := tx.QueryRow(ctx, `select t.key from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = element_ref_id($1)`, requestKey).Scan(&typeKey)
 	if err == nil && typeKey == "business_request" {
-		return s.elementLinkOf("business_request", requestKey, "requisiti")
+		return s.elementLinkOf("business_request", requestKey, "requirements")
 	}
 	err = tx.QueryRow(ctx, `select t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = element_ref_id($1)`, impactKey).Scan(&typeKey)
 	if err == nil && typeKey != "impact" && len(missing) > 0 {
-		return s.elementLinkOf("requirement", missing[0].Key, "dettagli")
+		return s.elementLinkOf("requirement", missing[0].Key, "details")
 	}
-	return s.elementLinkOf("impact", impactKey, "requisiti")
+	return s.elementLinkOf("impact", impactKey, "requirements")
 }

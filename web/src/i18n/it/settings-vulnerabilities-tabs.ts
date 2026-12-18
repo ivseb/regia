@@ -7,12 +7,12 @@ export default {
   "settings.vuln.schede.titolo": "Parti della configurazione",
   "settings.vuln.schede.intro":
     "Qui decidi come Regia tratta le vulnerabilità: entro quando vanno corrette, chi approva le eccezioni, come si preparano le correzioni, cosa può avviare nel CI e come si aggiornano le dipendenze. Ogni scheda è una parte a sé: si salva da sola e non serve farle tutte insieme.",
-  "settings.vuln.scheda.scadenze": "Scadenze",
-  "settings.vuln.scheda.eccezioni": "Eccezioni",
-  "settings.vuln.scheda.correzioni": "Correzioni",
-  "settings.vuln.scheda.azioni": "Azioni nel CI",
+  "settings.vuln.scheda.deadlines": "Scadenze",
+  "settings.vuln.scheda.exceptions": "Eccezioni",
+  "settings.vuln.scheda.fixes": "Correzioni",
+  "settings.vuln.scheda.actions": "Azioni nel CI",
   "settings.vuln.scheda.renovate": "Renovate",
-  "settings.vuln.scheda.storico": "Storico",
+  "settings.vuln.scheda.history": "Storico",
 
   "settings.vuln.punto.titolo": "A che punto sei",
   "settings.vuln.punto.scadenze_default": "valori di partenza, non ancora salvati",
@@ -28,34 +28,34 @@ export default {
   "settings.vuln.apre.cosa": "A cosa serve",
   "settings.vuln.apre.quando": "Quando toccarla",
   "settings.vuln.apre.chi": "Chi la tocca",
-  "settings.vuln.apre.scadenze.cosa":
+  "settings.vuln.apre.deadlines.cosa":
     "Dice entro quanti giorni va corretta una vulnerabilità, secondo quanto è grave e quanto conta l'applicazione, e chi viene avvisato quando la scadenza si avvicina o passa.",
-  "settings.vuln.apre.scadenze.quando":
+  "settings.vuln.apre.deadlines.quando":
     "All'inizio, per fissare le regole; poi solo se cambia la politica di sicurezza. Prima di salvare vedi quante vulnerabilità di oggi scadrebbero.",
-  "settings.vuln.apre.scadenze.chi": "Chi amministra DevSecOps.",
-  "settings.vuln.apre.eccezioni.cosa":
+  "settings.vuln.apre.deadlines.chi": "Chi amministra DevSecOps.",
+  "settings.vuln.apre.exceptions.cosa":
     "Un'eccezione è la decisione di non correggere (per ora) una vulnerabilità. Qui scegli chi deve approvarla, anche diversamente secondo la gravità.",
-  "settings.vuln.apre.eccezioni.quando":
+  "settings.vuln.apre.exceptions.quando":
     "Una volta, quando decidete chi si prende la responsabilità dei rischi accettati.",
-  "settings.vuln.apre.eccezioni.chi": "Chi amministra DevSecOps, d'accordo con la sicurezza.",
-  "settings.vuln.apre.correzioni.cosa":
+  "settings.vuln.apre.exceptions.chi": "Chi amministra DevSecOps, d'accordo con la sicurezza.",
+  "settings.vuln.apre.fixes.cosa":
     "Una correzione può aggiornare solo il lockfile, salire di versione o forzare un pacchetto. Qui dici quali strade sono ammesse da sole e quali vanno giudicate, secondo l'applicazione.",
-  "settings.vuln.apre.correzioni.quando":
+  "settings.vuln.apre.fixes.quando":
     "Quando le prime correzioni arrivano e volete decidere quanto lasciare fare in automatico.",
-  "settings.vuln.apre.correzioni.chi": "La sicurezza.",
-  "settings.vuln.apre.azioni.cosa":
+  "settings.vuln.apre.fixes.chi": "La sicurezza.",
+  "settings.vuln.apre.actions.cosa":
     "Regia può avviare due lavori nel CI, mai in produzione: «Rilancia l'analisi» (rifà SBOM e scansione di un servizio) e «Prepara la correzione» (apre una proposta di correzione). Qui dici quale workflow usare e approvi il suo contenuto: se il file cambia, l'azione si ferma finché non lo riapprovi.",
-  "settings.vuln.apre.azioni.quando":
+  "settings.vuln.apre.actions.quando":
     "Quando vuoi che i team possano rilanciare l'analisi o farsi preparare la correzione da Regia; e ogni volta che un file del workflow cambia.",
-  "settings.vuln.apre.azioni.chi":
+  "settings.vuln.apre.actions.chi":
     "La sicurezza approva i file; chi amministra l'integrazione fornisce la credenziale di avvio.",
   "settings.vuln.apre.renovate.cosa":
     "Renovate e Dependabot aprono da soli le pull request che aggiornano le dipendenze. Qui decidi quanto aspettare prima di proporre una versione nuova e cosa si può unire da solo, secondo la criticità; Regia genera il file di Renovate per ogni repository.",
   "settings.vuln.apre.renovate.quando":
     "Quando cominciate a usare Renovate, o se gli aggiornamenti automatici sono troppi o troppo pochi.",
   "settings.vuln.apre.renovate.chi": "La sicurezza, sentiti i team.",
-  "settings.vuln.apre.storico.cosa":
+  "settings.vuln.apre.history.cosa":
     "Le ultime modifiche a questa configurazione: chi, quando, cosa. Da qui si può anche tornare a valori di prima.",
-  "settings.vuln.apre.storico.quando": "Quando qualcosa si comporta diversamente da ieri.",
-  "settings.vuln.apre.storico.chi": "Chiunque possa vedere la configurazione.",
+  "settings.vuln.apre.history.quando": "Quando qualcosa si comporta diversamente da ieri.",
+  "settings.vuln.apre.history.chi": "Chiunque possa vedere la configurazione.",
 } satisfies Source;

@@ -103,7 +103,7 @@ export function EvidenceLink({ e }: { e: EvidenceRef }) {
       <Link
         to="/e/$key"
         params={{ key: e.key }}
-        search={{ tab: "dettagli" }}
+        search={{ tab: "details" }}
         className="font-mono text-[12px] font-medium"
       >
         {e.key}

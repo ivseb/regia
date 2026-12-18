@@ -40,7 +40,7 @@ function Row({ it }: { it: OpenApproval }) {
         ) : (
           <Link
             {...(it.element_key
-              ? ({ to: "/e/$key", params: { key: it.element_key }, search: { tab: "approvazioni" } } as const)
+              ? ({ to: "/e/$key", params: { key: it.element_key }, search: { tab: "approvals" } } as const)
               : ({ to: "/budget" } as const))}
             className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline"
           >

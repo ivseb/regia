@@ -6,7 +6,7 @@ import { expectNoHorizontalScroll, login } from "../fixtures";
 
 test("chi fa cosa: copertura per l'amministratore, anche a 375 px", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/settings/people?tab=compiti");
+  await page.goto("/settings/people?tab=duties");
   const pagina = page.getByTestId("chi-fa-cosa");
   await expect(pagina).toBeVisible();
   await expect(page.getByRole("tab", { name: "Chi fa cosa" })).toHaveAttribute("aria-selected", "true");

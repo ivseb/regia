@@ -41,7 +41,7 @@ test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si le
   // In Valutazione il demand manager vota: il voto proposto dice il perché a parole.
   await advance(dm.req, id, "Valutazione");
   await dm.req.dispose();
-  await page.goto(`/e/${key}?tab=dettagli`);
+  await page.goto(`/e/${key}?tab=details`);
   const ev = page.getByRole("region", { name: "Valutazione" });
   await ev.getByRole("button", { name: "Valuta", exact: true }).click();
   await expect(ev.getByText(/proposto \d+ perché /).first()).toBeVisible();
@@ -172,13 +172,13 @@ test("PMO: dal portafoglio (anche dal vecchio indirizzo) «Stato dei progetti» 
 
 test("richiesta con progetto: la scheda è «Impatti nel tempo» e porta al piano del progetto", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/e/DEM-3?tab=piano");
+  await page.goto("/e/DEM-3?tab=plan");
   await expect(page.getByRole("tab", { name: "Impatti nel tempo" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Piano", exact: true })).toHaveCount(0);
   const banner = page.getByTestId("progetto-della-richiesta");
   await expect(banner.getByRole("link", { name: "Apri il piano del progetto" })).toBeVisible();
   await banner.getByRole("link", { name: "Apri il piano del progetto" }).click();
-  await expect(page).toHaveURL(/\/e\/PRJ-\d+\?tab=piano/);
+  await expect(page).toHaveURL(/\/e\/PRJ-\d+\?tab=plan/);
   await expect(page.getByRole("tab", { name: "Piano", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -204,7 +204,7 @@ test("PM: il work package affidato a un fornitore dice di sceglierlo, e il contr
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?tab=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=details`);
   const choose = page.getByTestId("scegli-fornitore");
   await expect(choose).toContainText("Scegli il fornitore per coinvolgerlo");
   await choose.getByRole("button", { name: "Scegli il fornitore" }).click();
@@ -256,7 +256,7 @@ test("sotto i commenti un aiuto comprensibile; il team lead dei dati demo scrive
   expect(items.length).toBeGreaterThan(0);
 
   await login(page, "lead");
-  await page.goto(`/e/${items[0].key}?tab=attivita`);
+  await page.goto(`/e/${items[0].key}?tab=activity`);
   await expect(page.getByText("Puoi leggere i commenti, ma non hai il permesso di scriverne")).toHaveCount(0);
   await expect(page.getByText(/Puoi incollare link, fare elenchi con «-» e citare qualcuno con @/)).toBeVisible();
   await expect(page.getByText("**grassetto**", { exact: false })).toHaveCount(0);

@@ -25,8 +25,8 @@ import { useNarrow } from "../timeline";
 import { InstallationsList } from "./InstallationsList";
 import { Azione, Gravi, Mono, NomeServizio, Pannello, Scelta, Sezione, giorno, quando } from "./parts";
 
-type Tipo = "produzione" | "altri" | "tutti";
-export type AmbientiSearch = { kind?: Tipo; app?: string; view?: "installazioni" };
+type Tipo = "production" | "others" | "all";
+export type AmbientiSearch = { kind?: Tipo; app?: string; view?: "installations" };
 
 const FONTE: Record<string, () => string> = {
   gitops: () => tr("panels.qa.gitops"),
@@ -344,10 +344,10 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
     queryKey: ["devsecops", "env-matrix", f],
     queryFn: () => envApi.matrix(f),
     placeholderData: keepPreviousData,
-    enabled: search.view !== "installazioni",
+    enabled: search.view !== "installations",
   });
   const d = q.data;
-  if (search.view === "installazioni") {
+  if (search.view === "installations") {
     return (
       <Pannello title={tr("panels.ambienti")} testid="pannello-ambienti">
         <p className="m-0">
@@ -364,8 +364,8 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
   const conProd = !!d?.envs.some((e) => e.production);
   const conAltri = !!d?.envs.some((e) => !e.production);
   // Aperta su un'applicazione precisa si vede tutto il suo percorso; altrimenti si parte dalla produzione.
-  const tipo: Tipo = conProd && conAltri ? (search.kind ?? (search.app ? "tutti" : "produzione")) : "tutti";
-  const envs = (d?.envs ?? []).filter((e) => tipo === "tutti" || e.production === (tipo === "produzione"));
+  const tipo: Tipo = conProd && conAltri ? (search.kind ?? (search.app ? "all" : "production")) : "all";
+  const envs = (d?.envs ?? []).filter((e) => tipo === "all" || e.production === (tipo === "production"));
   const inVista = (d?.apps ?? [])
     .map((a) => ({ ...a, services: a.services.filter((s) => envs.some((e) => s.cells[e.name])) }))
     .filter((a) => a.services.length > 0);
@@ -376,7 +376,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
   const senza = (d?.apps ?? []).flatMap((a) =>
     a.services.filter((s) => Object.keys(s.cells).length === 0).map((s) => ({ a, s })),
   );
-  const temp = tipo === "produzione" ? [] : (d?.temporary ?? []);
+  const temp = tipo === "production" ? [] : (d?.temporary ?? []);
   return (
     <Pannello aiuto={tr("panels.amb.intro")} title={tr("panels.ambienti")} testid="pannello-ambienti">
       <div className="flex flex-col gap-4">
@@ -388,9 +388,9 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
               onChange={(t) => onSearch({ ...search, kind: t })}
               testid="ambienti-tipo"
               options={[
-                { key: "produzione", label: tr("panels.amb.produzione") },
-                { key: "altri", label: tr("panels.amb.altri") },
-                { key: "tutti", label: tr("panels.amb.tutti") },
+                { key: "production", label: tr("panels.amb.produzione") },
+                { key: "others", label: tr("panels.amb.altri") },
+                { key: "all", label: tr("panels.amb.tutti") },
               ]}
             />
           )}
@@ -441,7 +441,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
               {tr("panels.amb.come")}
             </button>
             {". "}
-            <Link to="/devsecops/environments" search={{ view: "installazioni" }} data-testid="vai-installazioni">
+            <Link to="/devsecops/environments" search={{ view: "installations" }} data-testid="vai-installazioni">
               {tr("panels.amb.indirizzi")}
             </Link>
           </p>

@@ -16,13 +16,13 @@ import { ImportTab as CostsImport } from "./Finance";
 import { csvModel, downloadCsv, type CsvKind } from "../casa/csvModels";
 
 export type ImportWhat = CsvKind;
-export const IMPORT_KINDS: ImportWhat[] = ["lavoro", "applicazioni", "costi", "organizzazione"];
+export const IMPORT_KINDS: ImportWhat[] = ["work", "applications", "costs", "organization"];
 
 const NEED: Record<ImportWhat, string[]> = {
-  lavoro: ["tenant.admin"],
-  applicazioni: ["architecture.write", "tenant.admin"],
-  costi: ["finance.write", "tenant.admin"],
-  organizzazione: ["finance.write", "tenant.admin"],
+  work: ["tenant.admin"],
+  applications: ["architecture.write", "tenant.admin"],
+  costs: ["finance.write", "tenant.admin"],
+  organization: ["finance.write", "tenant.admin"],
 };
 
 export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }) {
@@ -44,7 +44,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
             <Link
               key={k}
               to="/settings/import"
-              search={{ what: k === "lavoro" ? undefined : k }}
+              search={{ what: k === "work" ? undefined : k }}
               aria-current={current === k ? "page" : undefined}
               className={`btn no-underline ${current === k ? "border-accent bg-sel font-semibold" : ""}`}
             >
@@ -54,18 +54,18 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
         </nav>
         <ModelloCsv kind={current} />
       </div>
-      {current === "lavoro" && <ImportPage embedded />}
-      {current === "applicazioni" && (
+      {current === "work" && <ImportPage embedded />}
+      {current === "applications" && (
         <div className="px-4 pb-12 md:px-7">
           <ApplicationsImport />
         </div>
       )}
-      {current === "costi" && (
+      {current === "costs" && (
         <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
           <CostsPanel />
         </div>
       )}
-      {current === "organizzazione" && (
+      {current === "organization" && (
         <div className="px-4 pb-12 md:px-7">
           <OrgImport />
         </div>
@@ -108,7 +108,7 @@ function CostsPanel() {
           k="casa.import.costsNote"
           slots={{
             link: (
-              <Link to="/finance" search={{ tab: "costi" }}>
+              <Link to="/finance" search={{ tab: "costs" }}>
                 {t("casa.import.costsLink")}
               </Link>
             ),
@@ -140,7 +140,7 @@ function ApplicationsImport() {
     },
   });
   return (
-    <section className="flex flex-col gap-3" aria-label={t("casa.import.kind.applicazioni")}>
+    <section className="flex flex-col gap-3" aria-label={t("casa.import.kind.applications")}>
       <SectionTitle>{t("casa.import.apps.title")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("casa.import.apps.help")}</p>
       <div className="flex flex-wrap items-center gap-2">

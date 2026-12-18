@@ -39,41 +39,40 @@ import { tr } from "../i18n/core";
 import { SospensioneConConsegne } from "./Handover";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
-export type AdminTab =
-  "membri" | "ruoli" | "compiti" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
+export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
 export const ADMIN_TABS: AdminTab[] = [
-  "membri",
-  "ruoli",
-  "compiti",
-  "gruppi",
-  "oggetti",
-  "responsabili",
-  "identita",
-  "sicurezza",
+  "members",
+  "roles",
+  "duties",
+  "groups",
+  "objects",
+  "owners",
+  "identity",
+  "security",
 ];
 const TAB_LABELS: Record<AdminTab, string> = {
-  get membri() {
+  get members() {
     return tr("settings.admin.tab.membri");
   },
-  get ruoli() {
+  get roles() {
     return tr("settings.admin.tab.ruoli");
   },
-  get compiti() {
+  get duties() {
     return tr("whoDoesWhat.tab");
   },
-  get gruppi() {
+  get groups() {
     return tr("settings.admin.tab.gruppi");
   },
-  get oggetti() {
+  get objects() {
     return tr("settings.admin.tab.oggetti");
   },
-  get responsabili() {
+  get owners() {
     return tr("owners.tab");
   },
-  get identita() {
+  get identity() {
     return tr("identity.tab");
   },
-  get sicurezza() {
+  get security() {
     return tr("settings.admin.tab.sicurezza");
   },
 };
@@ -161,23 +160,23 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
           ))}
         </div>
       </TabRail>
-      {tab === "membri" && !selected && (
+      {tab === "members" && !selected && (
         <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
           <span>{t("whoDoesWhat.question")}</span>
-          <Link to="/settings/people" search={{ tab: "compiti" }} className="text-accent underline max-md:py-2.5">
+          <Link to="/settings/people" search={{ tab: "duties" }} className="text-accent underline max-md:py-2.5">
             {t("whoDoesWhat.explore")}
           </Link>
         </div>
       )}
-      {tab === "membri" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
-      {(tab === "ruoli" || tab === "gruppi") && !selected && <Responsibilities groups={tab === "gruppi"} />}
-      {tab === "ruoli" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
-      {tab === "compiti" && <ChiFaCosaTab />}
-      {tab === "gruppi" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
-      {tab === "oggetti" && <StakeholderTab />}
-      {tab === "responsabili" && <ResponsabiliTab />}
-      {tab === "identita" && <IdentityTab />}
-      {tab === "sicurezza" && <SecurityTab />}
+      {tab === "members" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
+      {(tab === "roles" || tab === "groups") && !selected && <Responsibilities groups={tab === "groups"} />}
+      {tab === "roles" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
+      {tab === "duties" && <ChiFaCosaTab />}
+      {tab === "groups" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
+      {tab === "objects" && <StakeholderTab />}
+      {tab === "owners" && <ResponsabiliTab />}
+      {tab === "identity" && <IdentityTab />}
+      {tab === "security" && <SecurityTab />}
     </>
   );
 }

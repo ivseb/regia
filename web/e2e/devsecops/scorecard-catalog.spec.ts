@@ -74,7 +74,7 @@ test("scorecard: i problemi del server stanno accanto al criterio", async ({ pag
 test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", async ({ page }) => {
   const key = `prova_${Date.now().toString(36)}`;
   await login(page, "admin");
-  await page.goto(`/settings/requirements?tab=cataloghi&catalog=${key}`);
+  await page.goto(`/settings/requirements?tab=catalogs&catalog=${key}`);
   const editor = page.getByRole("region", { name: /^(Bozza|Nuova versione)/ });
   await expect(editor).toBeVisible();
   await expect(page.getByTestId("avanzato-json")).not.toHaveAttribute("open", "");
@@ -147,7 +147,7 @@ test.describe("telefono", () => {
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
     await login(page, "admin");
-    await page.goto(`/settings/requirements?tab=cataloghi&catalog=telefono_${Date.now().toString(36)}`);
+    await page.goto(`/settings/requirements?tab=catalogs&catalog=telefono_${Date.now().toString(36)}`);
     await expect(page.getByTestId("voce").first()).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);

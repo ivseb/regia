@@ -75,7 +75,7 @@ func TestCondizioniAllAvvioDellaRichiesta(t *testing.T) {
 		!strings.Contains(g["message"].(string), "«Parere del DPO» (responsabile sponsor, entro il 31/01/2099)") {
 		t.Fatalf("avviso delle condizioni: %v", g)
 	}
-	if rm := g["remedy"].(map[string]any); rm["kind"] != "tab" || rm["target"] != "approvazioni" {
+	if rm := g["remedy"].(map[string]any); rm["kind"] != "tab" || rm["target"] != "approvals" {
 		t.Fatalf("rimedio dell'avviso: %v", rm)
 	}
 	r := e.pmo.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "In esecuzione"}, http.StatusUnprocessableEntity)

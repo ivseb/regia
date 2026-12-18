@@ -356,7 +356,7 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 			out.Delivery = &pcDelivery{Epics: dv.Epics, Progress: dv.Progress}
 		}
 		if dv.CanCreateEpic {
-			out.Todo = append(out.Todo, pcTodo{Kind: "create_epic", Mine: true, Key: el.Key, Tab: "piano"})
+			out.Todo = append(out.Todo, pcTodo{Kind: "create_epic", Mine: true, Key: el.Key, Tab: "plan"})
 		}
 	}
 
@@ -700,7 +700,7 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 	out := []pcTodo{}
 	for _, a := range o.Approvals {
 		if a.CanDecide {
-			out = append(out, pcTodo{Kind: "decide", Mine: true, Key: key, Detail: a.Stage, Tab: "approvazioni"})
+			out = append(out, pcTodo{Kind: "decide", Mine: true, Key: key, Detail: a.Stage, Tab: "approvals"})
 		}
 	}
 	for _, rv := range o.Reviews {
@@ -718,9 +718,9 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 			continue
 		}
 		if len(n.Blocked) == 0 {
-			out = append(out, pcTodo{Kind: "advance", Mine: true, Key: key, Detail: n.To, Tab: "attivita"})
+			out = append(out, pcTodo{Kind: "advance", Mine: true, Key: key, Detail: n.To, Tab: "activity"})
 		} else {
-			out = append(out, pcTodo{Kind: "unblock", Mine: true, Key: key, Detail: n.To, Tab: "attivita"})
+			out = append(out, pcTodo{Kind: "unblock", Mine: true, Key: key, Detail: n.To, Tab: "activity"})
 		}
 		break
 	}
@@ -730,9 +730,9 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 		switch {
 		case a.CanDecide:
 		case a.CanNudge:
-			out = append(out, pcTodo{Kind: "nudge_approval", Mine: true, Key: key, Detail: a.Stage, Who: strings.Join(a.Waiting, ", "), Tab: "approvazioni"})
+			out = append(out, pcTodo{Kind: "nudge_approval", Mine: true, Key: key, Detail: a.Stage, Who: strings.Join(a.Waiting, ", "), Tab: "approvals"})
 		default:
-			out = append(out, pcTodo{Kind: "wait_approval", Key: key, Detail: a.Stage, Who: strings.Join(a.Waiting, ", "), Tab: "approvazioni"})
+			out = append(out, pcTodo{Kind: "wait_approval", Key: key, Detail: a.Stage, Who: strings.Join(a.Waiting, ", "), Tab: "approvals"})
 		}
 	}
 	open, teams := 0, []string{}
@@ -745,7 +745,7 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 		}
 	}
 	if open > 0 {
-		out = append(out, pcTodo{Kind: "wait_review", Key: key, Count: open, Who: strings.Join(teams, ", "), Tab: "valutazioni"})
+		out = append(out, pcTodo{Kind: "wait_review", Key: key, Count: open, Who: strings.Join(teams, ", "), Tab: "assessments"})
 	}
 	if typ == "business_request" {
 		pend, tm := 0, []string{}
@@ -758,11 +758,11 @@ func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
 			}
 		}
 		if pend > 0 {
-			out = append(out, pcTodo{Kind: "wait_team", Key: key, Count: pend, Who: strings.Join(tm, ", "), Tab: "piano"})
+			out = append(out, pcTodo{Kind: "wait_team", Key: key, Count: pend, Who: strings.Join(tm, ", "), Tab: "plan"})
 		}
 	}
 	if o.Delivery != nil && o.Delivery.Progress != nil && o.Delivery.Progress.Total > 0 && o.Delivery.Progress.Done < o.Delivery.Progress.Total {
-		out = append(out, pcTodo{Kind: "wait_work", Key: key, Count: o.Delivery.Progress.Total - o.Delivery.Progress.Done, Tab: "piano"})
+		out = append(out, pcTodo{Kind: "wait_work", Key: key, Count: o.Delivery.Progress.Total - o.Delivery.Progress.Done, Tab: "plan"})
 	}
 	if len(out) == 0 {
 		out = append(out, pcTodo{Kind: "nothing", Key: key})

@@ -362,7 +362,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
           value={filter}
           placeholder={t("releases.scope.type")}
           onChange={(e) =>
-            navigate({ search: { view: "pianificazione", filter: e.target.value || undefined }, replace: true })
+            navigate({ search: { view: "planning", filter: e.target.value || undefined }, replace: true })
           }
         />
         {manage !== undefined && <PlanButton canPlan={manage} />}
@@ -396,7 +396,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
               className="block text-sm"
               to="/releases"
               search={{
-                view: "pianificazione",
+                view: "planning",
                 filter: filter || undefined,
                 piano: selected === p.id ? undefined : p.id,
               }}

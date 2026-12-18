@@ -34,13 +34,13 @@ import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber, fmtTime } from "../i18n/format";
 
-export type GiteaTab = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
-export const GITEA_TABS: GiteaTab[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
+export type GiteaTab = "integrations" | "repository" | "profiles" | "syncs";
+export const GITEA_TABS: GiteaTab[] = ["integrations", "repository", "profiles", "syncs"];
 const TAB_LABELS: Record<GiteaTab, Key> = {
-  integrazioni: "gitea.tab.integrazioni",
+  integrations: "gitea.tab.integrazioni",
   repository: "gitea.tab.repository",
-  profili: "gitea.tab.profili",
-  sincronizzazioni: "gitea.tab.sincronizzazioni",
+  profiles: "gitea.tab.profili",
+  syncs: "gitea.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/gitea";
@@ -81,7 +81,7 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
         path={t("gitea.path")}
         title="Gitea" /* i18n-ok: nome del prodotto */
         actions={
-          tab === "integrazioni" ? (
+          tab === "integrations" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
               {t("gitea.newIntegration")}
             </button>
@@ -114,16 +114,16 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
         </p>
       )}
       <ErrorNote error={list.error} />
-      {tab === "integrazioni" && list.data && (
+      {tab === "integrations" && list.data && (
         <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />
       )}
-      {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
+      {tab !== "integrations" && tab !== "profiles" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
             k="gitea.noIntegrationYet"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
+                <Link to={PATH} search={{ tab: "integrations", sel: NEW }}>
                   {t("gitea.tab.integrazioni")}
                 </Link>
               ),
@@ -136,12 +136,12 @@ export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: stri
           <ReposTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "sincronizzazioni" && current && (
+      {tab === "syncs" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "profili" && <ProfilesTab integrations={items} selected={sel} onSelect={(s) => go({ sel: s })} />}
+      {tab === "profiles" && <ProfilesTab integrations={items} selected={sel} onSelect={(s) => go({ sel: s })} />}
     </>
   );
 }
@@ -486,7 +486,7 @@ function IntegrationForm({
             k="gitea.profileHelp"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "profili" }}>
+                <Link to={PATH} search={{ tab: "profiles" }}>
                   {t("gitea.profileHelpLink")}
                 </Link>
               ),
@@ -625,7 +625,7 @@ function Steps({ it, tested }: { it: GTIntegration; tested: GTTestResult | null 
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
       label: t("gitea.step.synced"),
-      to: { tab: "sincronizzazioni" },
+      to: { tab: "syncs" },
       hint: t("gitea.step.syncedHint"),
     },
   ];
@@ -710,7 +710,7 @@ function IntegrationPanel({
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "repository", integration: it.id }}>
           {t("gitea.tab.repository")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
           {t("gitea.tab.sincronizzazioni")}
         </Link>
       </div>

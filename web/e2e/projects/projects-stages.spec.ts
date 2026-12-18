@@ -26,7 +26,7 @@ test("Piano: aggiungi, rinomina, sposta ed elimina una fase", async ({ page, pla
   });
   const prima = (await fasi(req, p.key)).map((f) => f.name);
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?tab=piano`);
+  await page.goto(`/e/${p.key}?tab=plan`);
 
   const panel = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(panel).toBeVisible();
@@ -111,7 +111,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const fase = fs[0];
 
   await login(page, "admin");
-  await page.goto(`/e/${pk}?tab=piano`);
+  await page.goto(`/e/${pk}?tab=plan`);
   const panel = page.getByRole("region", { name: "Fasi e cancelli" });
   const riga = panel.getByRole("listitem", { name: fase.name });
   await expect(riga).toContainText("Si passa alla fase successiva senza approvazione.");
@@ -126,12 +126,12 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   await expect.poll(async () => (await inbox()).some((i) => i.element_key === pk)).toBe(true);
 
   // La Panoramica mostra il cancello in attesa nel semaforo; le fasi con i cancelli e chi decide stanno nel Piano.
-  await page.goto(`/e/${pk}?tab=panoramica`);
+  await page.goto(`/e/${pk}?tab=overview`);
   await expect(page.getByTestId("semaforo-cancelli")).toContainText(
     `Cancello «${fase.name}» in attesa di approvazione`,
   );
   await expect(page.getByTestId("semaforo-cancelli")).toContainText("decide Marta Ferri");
-  await page.goto(`/e/${pk}?tab=piano`);
+  await page.goto(`/e/${pk}?tab=plan`);
   const blocco = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(blocco.getByRole("listitem", { name: fase.name })).toContainText("In approvazione: decide Marta Ferri.");
   await expect(blocco.getByRole("button", { name: "+ Fase" })).toBeVisible();

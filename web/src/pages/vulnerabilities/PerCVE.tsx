@@ -183,7 +183,7 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
       return (
         <Link
           to="/devsecops/vulnerabilities"
-          search={{ view: "correzioni", fx: fx.code }}
+          search={{ view: "fixes", fx: fx.code }}
           className="block text-[12.5px] text-accent underline"
           data-testid="vai-correzione"
         >
@@ -195,7 +195,7 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
       return (
         <Link
           to="/devsecops/vulnerabilities"
-          search={{ view: "operazioni", op: op.code }}
+          search={{ view: "operations", op: op.code }}
           className="block text-[12.5px] text-accent underline"
           data-testid="vai-richiesta"
         >
@@ -261,7 +261,7 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
             >
               <Link
                 to="/devsecops/vulnerabilities"
-                search={{ view: "operazioni", op: o.code }}
+                search={{ view: "operations", op: o.code }}
                 className="font-mono font-semibold text-accent underline"
               >
                 {o.code}
@@ -272,7 +272,7 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
               {o.fix_code && (
                 <Link
                   to="/devsecops/vulnerabilities"
-                  search={{ view: "correzioni", fx: o.fix_code }}
+                  search={{ view: "fixes", fx: o.fix_code }}
                   className="font-mono font-semibold text-accent underline"
                 >
                   {o.fix_code}
@@ -384,7 +384,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                           <Link
                             to="/e/$key"
                             params={{ key: it.application_key }}
-                            search={{ tab: "produzione" }}
+                            search={{ tab: "production" }}
                             className="font-medium"
                           >
                             {it.application}

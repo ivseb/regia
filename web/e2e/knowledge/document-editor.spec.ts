@@ -22,7 +22,7 @@ test("blocchi con «/», spostamento con Alt+↓, grassetto dalla barra, salvata
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const key = await newPage(req, uniq("Pagina a blocchi"));
   await login(page, "admin");
-  await page.goto(`/documents/${key}?view=modifica`);
+  await page.goto(`/documents/${key}?view=edit`);
   const ed = editor(page);
   await expect(ed).toBeVisible();
 
@@ -66,7 +66,7 @@ test("blocchi con «/», spostamento con Alt+↓, grassetto dalla barra, salvata
     .toBe("# Registro degli accessi\n\n- Secondo\n- Primo\n\n> [!ATTENZIONE] **Fermare** il job");
 
   // Modo Markdown e ritorno ai blocchi.
-  await page.goto(`/documents/${key}?view=modifica`);
+  await page.goto(`/documents/${key}?view=edit`);
   await page.getByRole("button", { name: "Markdown", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: /Testo della pagina|Corpo/ }).or(page.locator("textarea").first()),
@@ -89,7 +89,7 @@ test("Backspace all'inizio unisce al blocco precedente; il menu del blocco cambi
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const key = await newPage(req, uniq("Pagina unire"), "Alfa\n\nBeta");
   await login(page, "admin");
-  await page.goto(`/documents/${key}?view=modifica`);
+  await page.goto(`/documents/${key}?view=edit`);
   const ed = editor(page);
   const beta = ed.getByRole("textbox", { name: "Paragrafo" }).nth(1);
   await expect(beta).toHaveText("Beta");
@@ -171,7 +171,7 @@ test("telefono a 375 px: blocchi a tutta larghezza, pulsante menu del blocco da 
   );
   await login(page, "admin");
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`/documents/${key}?view=modifica`);
+  await page.goto(`/documents/${key}?view=edit`);
   const ed = editor(page);
   await expect(ed).toBeVisible();
   await expect(ed.getByRole("button", { name: /trascina per spostare/ })).toHaveCount(0);

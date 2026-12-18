@@ -83,7 +83,7 @@ test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel pe
     title: shared,
     target: "https://esempio.test/standard",
   });
-  await page.goto("/e/DEM-5?tab=sintesi");
+  await page.goto("/e/DEM-5?tab=summary");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel.getByRole("link", { name: shared })).toBeVisible();
   await call(page.request, "DELETE", `/api/v1/processes/demand_standard/guides/${g.id}`);

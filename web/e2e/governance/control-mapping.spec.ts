@@ -94,7 +94,7 @@ test("rischio: i controlli di trattamento collegati con efficacia ed evidenze", 
   expect(view.controls.map((c) => c.key)).toContain(key);
 
   await login(page, "conformita");
-  await page.goto(`/e/${risk.key}?tab=dettagli`);
+  await page.goto(`/e/${risk.key}?tab=details`);
   const panel = page.getByRole("region", { name: "Controlli di trattamento" });
   await expect(panel.getByRole("link", { name: new RegExp(key) })).toBeVisible();
   await expect(panel.getByText("Efficacia:")).toBeVisible();
@@ -113,7 +113,7 @@ test("mappatura guidata: scelgo i requisiti, il controllo e li associo in blocco
     text: "Piani di continuità e ripristino delle funzioni critiche.",
   });
   await login(page, "conformita");
-  await page.goto("/compliance?tab=mappatura");
+  await page.goto("/compliance?tab=mapping");
   await expect(page.getByRole("heading", { name: "Mappatura guidata" })).toBeVisible();
   const left = page.getByTestId("map-left");
   const right = page.getByTestId("map-right");
@@ -154,7 +154,7 @@ test("telefono a 375 px: proposta e mappatura senza scorrimento orizzontale, una
   }
   await expectNoHorizontalScroll(page);
 
-  await page.goto("/compliance?tab=mappatura");
+  await page.goto("/compliance?tab=mapping");
   const left = page.getByTestId("map-left");
   const right = page.getByTestId("map-right");
   await expect(left).toBeVisible();

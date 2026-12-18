@@ -40,7 +40,7 @@ function useCreateFromObserved(obs: ObservedPipelines) {
   const navigate = useNavigate();
   return () => {
     sessionStorage.setItem(PREFILL_KEY, JSON.stringify(obs.draft));
-    void navigate({ to: "/settings/devsecops/policy", search: { tab: "matrice" } });
+    void navigate({ to: "/settings/devsecops/policy", search: { tab: "matrix" } });
   };
 }
 
@@ -126,7 +126,7 @@ function ServiceName({ s }: { s: ObservedService }) {
     <span className="flex min-w-0 flex-col">
       <span className="font-medium break-words">{s.name}</span>
       {s.application && s.application_key && s.application !== s.name && (
-        <Link to="/e/$key" params={{ key: s.application_key }} search={{ tab: "produzione" }} className="text-[12px]">
+        <Link to="/e/$key" params={{ key: s.application_key }} search={{ tab: "production" }} className="text-[12px]">
           {s.application}
         </Link>
       )}

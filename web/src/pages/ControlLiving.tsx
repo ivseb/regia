@@ -90,7 +90,7 @@ function FactLink({ k, children }: { k: string; children: React.ReactNode }) {
       </Link>
     );
   return (
-    <Link to="/compliance" search={{ tab: "evidenze" }} className={cls}>
+    <Link to="/compliance" search={{ tab: "evidence" }} className={cls}>
       {children}
     </Link>
   );

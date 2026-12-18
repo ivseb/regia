@@ -8,9 +8,9 @@ export default {
   "settings.avvio.path": "configuration / start here",
   "settings.avvio.title": "Start here",
   "settings.avvio.nav": "Start here",
-  "settings.avvio.tab.passi": "Steps",
-  "settings.avvio.tab.modelli": "Templates",
-  "settings.avvio.tab.applicato": "What is applied",
+  "settings.avvio.tab.steps": "Steps",
+  "settings.avvio.tab.models": "Templates",
+  "settings.avvio.tab.applied": "What is applied",
 
   "settings.avvio.intro":
     "The steps to set the organization up. The system works out the status of each step from what is really there: there is nothing to tick.",

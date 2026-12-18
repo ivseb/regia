@@ -101,7 +101,7 @@ function LinkIntegrazione({ kind, id, children }: { kind: string; id?: string | 
   const to = paginaIntegrazione(kind);
   if (to === "/settings/integrations/gitlab")
     return (
-      <Link to={to} search={{ tab: "progetti", ...(id ? { integration: id } : {}) }} className="btn no-underline">
+      <Link to={to} search={{ tab: "projects", ...(id ? { integration: id } : {}) }} className="btn no-underline">
         {children}
       </Link>
     );
@@ -160,7 +160,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       if (s.reason === "profile_ready") return null;
       if (!v.can_policy) return nota("release_scan");
       return (
-        <Link to="/settings/devsecops/policy" search={{ tab: "adozione" }} className="btn self-start no-underline">
+        <Link to="/settings/devsecops/policy" search={{ tab: "adoption" }} className="btn self-start no-underline">
           {tr("prepare.azione.pipeline")}
         </Link>
       );
@@ -174,7 +174,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
     case "actions":
       if (!v.can_actions) return nota("actions");
       return (
-        <Link to="/settings/vulnerabilities" search={{ tab: "azioni" }} className="btn self-start no-underline">
+        <Link to="/settings/vulnerabilities" search={{ tab: "actions" }} className="btn self-start no-underline">
           {tr("prepare.azione.azioni")}
         </Link>
       );
@@ -183,7 +183,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
         <Link
           to="/e/$key"
           params={{ key: app.application_key }}
-          search={{ tab: "produzione" }}
+          search={{ tab: "production" }}
           className="btn self-start no-underline"
         >
           {tr("prepare.azione.renovate")}

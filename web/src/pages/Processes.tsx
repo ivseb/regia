@@ -745,7 +745,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
   const [shown, setShown] = useState<number | null>(null);
   // Dopo «Riporta la vN in bozza» l'editor riparte dalla bozza nuova.
   const [editorGen, setEditorGen] = useState(0);
-  // «Chi approva» si apre anche dal link dell'editor (?view=chi-approva&policy=<id>).
+  // «Chi approva» si apre anche dal link dell'editor (?view=who-approves&policy=<id>).
   const search = useSearch({ strict: false }) as { view?: string; policy?: string };
   const [view, setView] = useState<View>(search.view === "chi-approva" ? "who" : "editor");
   useEffect(() => {

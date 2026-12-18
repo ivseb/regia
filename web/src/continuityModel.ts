@@ -364,7 +364,7 @@ export function issueText(i: Issue): string {
 }
 
 export type ActionLink =
-  | { to: "/e/$key"; params: { key: string }; search?: { tab: "dettagli" }; hash?: string }
+  | { to: "/e/$key"; params: { key: string }; search?: { tab: "details" }; hash?: string }
   | { to: "/documents"; params?: undefined; search?: undefined }
   | { to: "/architecture/continuity/test"; params?: undefined; search: { year?: number; row?: string } }
   | { to: "/architecture/continuity/bia"; params?: undefined; search: { capability?: string } };
@@ -381,14 +381,14 @@ export function actionLink(a: Issue["action"], year = new Date().getFullYear()):
     // RTO, RPO e funzione critica si scrivono sull'applicazione: la scheda si apre sui dettagli con il
     // modulo di modifica sul campo giusto (ApplicationFacts.tsx).
     case "set_rto":
-      return { to: "/e/$key", params: { key: a.target }, search: { tab: "dettagli" }, hash: "modifica-rto" };
+      return { to: "/e/$key", params: { key: a.target }, search: { tab: "details" }, hash: "modifica-rto" };
     case "set_rpo":
-      return { to: "/e/$key", params: { key: a.target }, search: { tab: "dettagli" }, hash: "modifica-rpo" };
+      return { to: "/e/$key", params: { key: a.target }, search: { tab: "details" }, hash: "modifica-rpo" };
     case "set_critical":
       return {
         to: "/e/$key",
         params: { key: a.target },
-        search: { tab: "dettagli" },
+        search: { tab: "details" },
         hash: "modifica-funzione-critica",
       };
     default:

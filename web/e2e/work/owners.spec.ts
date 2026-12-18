@@ -18,7 +18,7 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
 
     // L'amministratore assegna dalla pagina Persone → Responsabili.
     await login(page, "admin");
-    await page.goto("/settings/people?tab=responsabili");
+    await page.goto("/settings/people?tab=owners");
     await expect(page.getByRole("heading", { name: "Responsabili della configurazione" })).toBeVisible();
     await page.getByTestId("responsabili-area-processes").click();
     const form = page.getByTestId("responsabili-aggiungi");
@@ -62,7 +62,7 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
 
     // L'amministratore toglie il responsabile: l'accesso sparisce.
     await login(page, "admin");
-    await page.goto("/settings/people?tab=responsabili");
+    await page.goto("/settings/people?tab=owners");
     await page.getByTestId("responsabili-area-processes").click();
     const r2 = page.getByTestId("responsabili-oggetto").filter({ hasText: nome });
     await r2.getByRole("button", { name: "Togli", exact: true }).click();

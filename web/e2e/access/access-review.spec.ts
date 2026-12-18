@@ -142,13 +142,13 @@ test("scadenza dell'accesso dalla scheda del membro", async ({ page }) => {
   await login(page, "admin");
   const tag = Date.now().toString(36);
   const id = await newMember(page, tag, "Consulente");
-  await page.goto(`/settings/people?tab=membri&sel=${id}`);
+  await page.goto(`/settings/people?tab=members&sel=${id}`);
   await expect(page.getByText("Nessuna scadenza.")).toBeVisible();
   const d = new Date(Date.now() + 10 * 86_400_000);
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   await page.getByLabel("Data di scadenza").fill(day);
   await page.getByRole("button", { name: "Imposta", exact: true }).click();
   await expect(page.getByText(/Accesso fino al/)).toBeVisible();
-  await page.goto("/settings/access-reviews?tab=scadenze");
+  await page.goto("/settings/access-reviews?tab=deadlines");
   await expect(page.getByRole("link", { name: `Consulente ${tag}` })).toBeVisible();
 });

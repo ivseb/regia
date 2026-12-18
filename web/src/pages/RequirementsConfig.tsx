@@ -30,14 +30,14 @@ import { CatalogEditor } from "./configEditors/CatalogEditor";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { LatestChanges } from "../casa/LatestChanges";
 
-export type RequirementsConfigTab = "cataloghi" | "deroghe";
+export type RequirementsConfigTab = "catalogs" | "waivers";
 
 export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConfigTab; catalog?: string }) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["requirement-config"], queryFn: requirementsApi.config });
   const tabs: [RequirementsConfigTab, string][] = [
-    ["cataloghi", t("settings.requirements.tabCatalogs")],
-    ["deroghe", t("settings.requirements.tabWaivers")],
+    ["catalogs", t("settings.requirements.tabCatalogs")],
+    ["waivers", t("settings.requirements.tabWaivers")],
   ];
   return (
     <>
@@ -72,8 +72,8 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
       </TabRail>
       <div className="px-4 py-5 md:px-7">
         <ErrorNote error={cfg.error} />
-        {cfg.data && tab === "cataloghi" && <Catalogs cfg={cfg.data} selected={catalog} />}
-        {cfg.data && tab === "deroghe" && <Exceptions cfg={cfg.data} />}
+        {cfg.data && tab === "catalogs" && <Catalogs cfg={cfg.data} selected={catalog} />}
+        {cfg.data && tab === "waivers" && <Exceptions cfg={cfg.data} />}
         {cfg.data && <RequirementsRecent cfg={cfg.data} tab={tab} catalog={catalog} />}
       </div>
     </>
@@ -90,7 +90,7 @@ function RequirementsRecent({
   tab: RequirementsConfigTab;
   catalog?: string;
 }) {
-  if (tab === "cataloghi") {
+  if (tab === "catalogs") {
     const key = catalog ?? cfg.catalogs[0]?.key;
     const can = cfg.catalogs.find((c) => c.key === key)?.can_edit ?? cfg.can_edit;
     return (
@@ -129,7 +129,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
           <Link
             key={c.key}
             to="/settings/requirements"
-            search={{ tab: "cataloghi", catalog: c.key }}
+            search={{ tab: "catalogs", catalog: c.key }}
             className={`flex flex-col border px-3 py-2 no-underline ${c.key === key ? "border-accent bg-sel text-fg" : "border-hair text-fg hover:border-rule"}`}
           >
             <span className="font-semibold">{c.name}</span>
@@ -148,7 +148,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              window.location.assign(`/settings/requirements?tab=cataloghi&catalog=${encodeURIComponent(newKey)}`);
+              window.location.assign(`/settings/requirements?tab=catalogs&catalog=${encodeURIComponent(newKey)}`);
             }}
           >
             <label className="flex flex-col gap-1">

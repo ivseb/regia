@@ -757,7 +757,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/e/$key"
           params={{ key: n.element_key }}
-          search={{ tab: "approvazioni" }}
+          search={{ tab: "approvals" }}
           className={cls}
           onClick={() => onOpen(n)}
         >
@@ -767,7 +767,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/e/$key"
           params={{ key: n.element_key }}
-          search={{ tab: "stato" }}
+          search={{ tab: "status" }}
           className={cls}
           onClick={() => onOpen(n)}
         >

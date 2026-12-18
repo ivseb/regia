@@ -47,13 +47,13 @@ import { WhoCanDoIt } from "./WhoCanDoIt";
 const RiskConfig = lazy(() => import("./RiskConfig"));
 const EntitiesTab = lazy(() => import("./RiskEntities"));
 
-export type RiskTab = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
-export const RISK_TABS: RiskTab[] = ["cruscotto", "rischi", "fornitori", "entita", "incidenti", "configurazione"];
+export type RiskTab = "dashboard" | "risks" | "providers" | "entities" | "incidents" | "settings";
+export const RISK_TABS: RiskTab[] = ["dashboard", "risks", "providers", "entities", "incidents", "settings"];
 
 /** La lettura che serve per ogni scheda (reads.ts); le altre si aprono a chiunque arrivi alla pagina. */
 const TAB_READ: Partial<Record<RiskTab, { perm: ModuleRead; name: Key }>> = {
-  fornitori: { perm: "provider.read", name: "reads.perm.provider" },
-  entita: { perm: "provider.read", name: "reads.perm.provider" },
+  providers: { perm: "provider.read", name: "reads.perm.provider" },
+  entities: { perm: "provider.read", name: "reads.perm.provider" },
 };
 
 export function RisksPage({ tab: asked }: { tab: RiskTab }) {
@@ -61,20 +61,20 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
   const norme = useNorme();
   // Il cruscotto è di chi legge almeno un registro: agli altri la pagina si apre sui loro rischi.
   const dashboard = reads(perms, "risk.read") || reads(perms, "incident.read") || reads(perms, "provider.read");
-  const tab: RiskTab = asked === "cruscotto" && !dashboard ? "rischi" : asked;
+  const tab: RiskTab = asked === "dashboard" && !dashboard ? "risks" : asked;
   const denied = TAB_READ[tab] && !reads(perms, TAB_READ[tab]!.perm) ? TAB_READ[tab] : undefined;
   const all: { id: RiskTab; label: string }[] = [
-    { id: "cruscotto", label: tr("governance.risks.cruscotto") },
-    { id: "rischi", label: tr("governance.risks.rischi") },
-    { id: "fornitori", label: tr("governance.risks.fornitori_ict") },
-    { id: "entita", label: tr("entities.tab") },
-    { id: "incidenti", label: tr("governance.risks.incidenti") },
-    { id: "configurazione", label: tr("governance.risks.configurazione") },
+    { id: "dashboard", label: tr("governance.risks.cruscotto") },
+    { id: "risks", label: tr("governance.risks.rischi") },
+    { id: "providers", label: tr("governance.risks.fornitori_ict") },
+    { id: "entities", label: tr("entities.tab") },
+    { id: "incidents", label: tr("governance.risks.incidenti") },
+    { id: "settings", label: tr("governance.risks.configurazione") },
   ];
   // Il registro delle entità è DORA: senza la norma la scheda si nasconde (resta raggiungibile se aperta).
   const tabs = all
-    .filter((x) => x.id !== "entita" || norme.dora || !norme.ready || tab === "entita")
-    .filter((x) => (x.id !== "cruscotto" || dashboard) && (!TAB_READ[x.id] || reads(perms, TAB_READ[x.id]!.perm)));
+    .filter((x) => x.id !== "entities" || norme.dora || !norme.ready || tab === "entities")
+    .filter((x) => (x.id !== "dashboard" || dashboard) && (!TAB_READ[x.id] || reads(perms, TAB_READ[x.id]!.perm)));
   return (
     <>
       <PageHeader path={crumbs("governance", "risksIncidents")} title={tr("governance.risks.rischi_e_incidenti")} />
@@ -87,7 +87,7 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
                 role="tab"
                 aria-selected={tab === t.id}
                 to="/risks"
-                search={{ tab: t.id === "cruscotto" || (!dashboard && t.id === "rischi") ? undefined : t.id }}
+                search={{ tab: t.id === "dashboard" || (!dashboard && t.id === "risks") ? undefined : t.id }}
                 className={subTabClass(tab === t.id)}
               >
                 {t.label}
@@ -98,20 +98,20 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
       />
       <div className="flex min-w-0 flex-col gap-8 px-4 py-6 md:px-7">
         {denied && <p className="m-0 max-w-3xl text-muted">{tr("reads.tab.denied", { perm: tr(denied.name) })}</p>}
-        {tab === "cruscotto" && <DashboardTab />}
-        {tab === "rischi" && (
+        {tab === "dashboard" && <DashboardTab />}
+        {tab === "risks" && (
           <RisksTab
             canCreate={hasPerm(perms, "risk.admin") || hasPerm(perms, "element.write") || hasPerm(perms, "risk.report")}
             admin={hasPerm(perms, "risk.admin")}
           />
         )}
-        {tab === "fornitori" && !denied && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
-        {tab === "entita" && !denied && (
+        {tab === "providers" && !denied && <ProvidersTab canEdit={hasPerm(perms, "risk.admin")} />}
+        {tab === "entities" && !denied && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <EntitiesTab />
           </Suspense>
         )}
-        {tab === "incidenti" && (
+        {tab === "incidents" && (
           <IncidentsTab
             canReport={
               hasPerm(perms, "element.write") || hasPerm(perms, "incident.manage") || hasPerm(perms, "risk.report")
@@ -119,7 +119,7 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
             manage={hasPerm(perms, "incident.manage")}
           />
         )}
-        {tab === "configurazione" && (
+        {tab === "settings" && (
           <Suspense fallback={<Loading className="text-muted" />}>
             <RiskConfig />
           </Suspense>
@@ -170,7 +170,7 @@ function DashboardTab() {
     <>
       {d.can.report_risk && (
         <div>
-          <Link to="/risks" search={{ tab: "rischi", report: true }} className="btn btn-primary no-underline">
+          <Link to="/risks" search={{ tab: "risks", report: true }} className="btn btn-primary no-underline">
             {tr("risks.page.segnala")}
           </Link>
         </div>
@@ -280,7 +280,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.rischi_oltre_la_soglia")}>
             <SectionTitle
               aside={
-                <Link to="/risks" search={{ tab: "rischi", over: true }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "risks", over: true }} className="text-[12px] text-accent">
                   {tr("governance.risks.registro")}
                 </Link>
               }
@@ -310,7 +310,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.incidenti_aperti")}>
             <SectionTitle
               aside={
-                <Link to="/risks" search={{ tab: "incidenti" }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "incidents" }} className="text-[12px] text-accent">
                   {tr("governance.risks.tutti")}
                 </Link>
               }
@@ -325,7 +325,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.fornitori_critici")}>
             <SectionTitle
               aside={
-                <Link to="/risks" search={{ tab: "fornitori" }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "providers" }} className="text-[12px] text-accent">
                   {tr("governance.risks.fornitori", { count: d.providers })}
                 </Link>
               }
@@ -785,7 +785,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
         return;
       }
       onDone();
-      navigate({ to: "/e/$key", params: { key: r.key }, search: { tab: "dettagli" } });
+      navigate({ to: "/e/$key", params: { key: r.key }, search: { tab: "details" } });
     },
   });
   if (reported)

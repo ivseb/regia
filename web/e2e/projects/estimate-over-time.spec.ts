@@ -21,7 +21,7 @@ test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei da
   const anno = new Date().getFullYear() + 1;
 
   await login(page, "dm");
-  await page.goto(`/e/${key}?tab=dettagli`);
+  await page.goto(`/e/${key}?tab=details`);
   const sezione = page.locator('[data-rimedio="estimate"]');
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(sezione.locator("dl")).toContainText("Periodo previsto—");
@@ -38,11 +38,11 @@ test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei da
   await expect(sezione.locator("dl")).toContainText(`Periodo previstoT2 – T4 ${anno}`);
 
   // Nella sintesi, accanto alla scadenza.
-  await page.goto(`/e/${key}?tab=sintesi`);
+  await page.goto(`/e/${key}?tab=summary`);
   await expect(page.getByTestId("sintesi-periodo")).toHaveText(`previsto T2 – T4 ${anno}`);
 
   // Si toglie svuotando l'inizio: la fine lo segue.
-  await page.goto(`/e/${key}?tab=dettagli`);
+  await page.goto(`/e/${key}?tab=details`);
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
   await scegli(tempo.getByLabel("Dal trimestre"), { index: 0 });
   expect(await valoreScelto(tempo.getByLabel(/^Al trimestre/))).toBe("");

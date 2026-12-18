@@ -72,7 +72,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
               <Link to="/finance" search={{ request: key }} className="text-[12px] text-accent underline">
                 {t("budget.reqfin.detail")}
               </Link>
-              <Link to="/finance" search={{ tab: "costi", request: key }} className="text-[12px] text-accent underline">
+              <Link to="/finance" search={{ tab: "costs", request: key }} className="text-[12px] text-accent underline">
                 {t("selectors.budget.costi")}
               </Link>
             </span>
@@ -260,7 +260,7 @@ function ProjectCosts({ requestKey, actual, currency }: { requestKey: string; ac
           <Link
             to="/e/$key"
             params={{ key }}
-            search={{ tab: "panoramica" }}
+            search={{ tab: "overview" }}
             className="font-semibold text-accent underline"
           >
             {t("projects.contesto.costi", { key })}

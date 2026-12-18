@@ -25,7 +25,7 @@ import { CreateAssistant } from "./CreateAssistant";
 // applicazioni con il team owner, team. Le richieste citano gli asset; l'analisi
 // tecnica crea gli impatti sulle applicazioni.
 
-type Tab = "asset" | "applicazioni" | "team";
+type Tab = "asset" | "applications" | "team";
 
 // Metriche di consegna DORA del team (DevSecOps, fase 5a), caricate solo quando si aprono.
 const DoraCard = lazy(() => import("./Dora").then((m) => ({ default: m.DoraCard })));
@@ -37,14 +37,14 @@ export function Architecture({ tab: fromRoute }: { tab: Tab }) {
   // compiti): la rotta passa ancora «asset» come scheda predefinita, quindi qui si guarda
   // se la scheda è davvero nell'indirizzo.
   const asked = (useSearch({ strict: false }) as { tab?: Tab }).tab;
-  const tab: Tab = asked ? fromRoute : "applicazioni";
+  const tab: Tab = asked ? fromRoute : "applications";
   return (
     <>
       <PageHeader path={crumbs("governance", "architecture")} title={tr("governance.architecture.architettura")} />
       <AreaTabs catalog={tab} />
       <div className="flex flex-col gap-8 px-4 md:px-7 py-6">
         {tab === "asset" && <Assets canWrite={canWrite} />}
-        {tab === "applicazioni" && (
+        {tab === "applications" && (
           <>
             <Quality />
             <Applications canWrite={canWrite} />

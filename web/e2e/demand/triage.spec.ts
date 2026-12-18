@@ -188,7 +188,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
 
   // --- Vulnerabilità: resta da correggere solo quella dell'applicazione B, con la barra delle fasi.
   await page.getByRole("button", { name: "Elenco completo" }).click();
-  await expect(page).toHaveURL(/view=elenco/);
+  await expect(page).toHaveURL(/view=list/);
   const voci = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await expect(voci).toHaveCount(1);
   const voce = voci.filter({ hasText: nameB });

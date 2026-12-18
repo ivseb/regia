@@ -26,7 +26,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   baseURL,
 }) => {
   await login(page, "finanza");
-  await page.goto("/finance?tab=struttura");
+  await page.goto("/finance?tab=structure");
   const budget = page.getByRole("region", { name: "Budget", exact: true });
   await expect(budget.getByTestId("chi-approva-gestisce")).toContainText("Lo gestisce: Finanza");
   const soglie = budget.getByTestId("chi-approva-soglia");
@@ -52,7 +52,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   // Quattro occhi: la modifica è una proposta, l'iter resta com'è finché un secondo responsabile non approva.
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
   await approvaProposte(playwright, baseURL!);
-  await page.goto("/finance?tab=struttura");
+  await page.goto("/finance?tab=structure");
   await expect(soglie).toHaveCount(prima + 1);
 
   // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita (chi ha approvato).
@@ -75,7 +75,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await cambia.getByRole("button", { name: "Pubblica" }).click();
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
   await approvaProposte(playwright, baseURL!);
-  await page.goto("/finance?tab=struttura");
+  await page.goto("/finance?tab=structure");
   await expect(soglie).toHaveCount(prima);
 });
 
@@ -104,8 +104,8 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await expect(cambia).toHaveCount(0);
   await expect(politica.getByRole("button", { name: "Modifica" })).toBeVisible();
 
-  // Il link dell'editor (?view=chi-approva&policy=<id>) apre questa scheda.
-  await page.goto("/processes/demand_standard?view=chi-approva");
+  // Il link dell'editor (?view=who-approves&policy=<id>) apre questa scheda.
+  await page.goto("/processes/demand_standard?view=who-approves");
   await expect(page.getByRole("tab", { name: "Chi approva" })).toHaveAttribute("aria-selected", "true");
   await expect(politica).toBeVisible();
 });
@@ -173,7 +173,7 @@ test("processo: una regola può avere una condizione («Solo se…»), scritta c
 
 test("chi non gestisce l'area vede chi approva in sola lettura", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/risks?tab=configurazione");
+  await page.goto("/risks?tab=settings");
   const politica = page.getByTestId("chi-approva-politica").first();
   await expect(politica).toBeVisible();
   await expect(politica.getByTestId("chi-approva-gestisce")).toContainText("Sola lettura");
@@ -203,7 +203,7 @@ test.describe("telefono", () => {
 
   test("375 px: le soglie vanno a capo, nessuno scorrimento orizzontale", async ({ page }) => {
     await login(page, "finanza");
-    await page.goto("/finance?tab=struttura");
+    await page.goto("/finance?tab=structure");
     const budget = page.getByRole("region", { name: "Budget", exact: true });
     await expect(budget.getByTestId("chi-approva-soglia").first()).toBeVisible();
     await expectNoHorizontalScroll(page);

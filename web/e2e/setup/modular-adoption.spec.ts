@@ -35,11 +35,11 @@ test("Moduli · 25 viste isolate, pagine complementari e ripristino", async ({ p
   await only("knowledge");
   await post("kb/spaces", { key: "ADMOD", name: "Procedure" });
   const doc = (await post("kb/spaces/ADMOD/pages", { title: "Guida rinnovi", body: "Procedura operativa." })).page;
-  const docTab = "/e/" + pj.key + "?tab=documenti";
+  const docTab = "/e/" + pj.key + "?tab=documents";
   const workPackage = "/e/" + wp.key;
   const paths: Record<string, string[]> = {
     discovery: ["/discovery"],
-    projects: ["/projects", docTab, "/e/" + pj.key + "?tab=requisiti", workPackage],
+    projects: ["/projects", docTab, "/e/" + pj.key + "?tab=requirements", workPackage],
     knowledge: ["/documents", "/documents/" + doc.key],
     work: ["/delivery/board", "/delivery/backlog"],
     demand: ["/requests", "/requests/new", "/governance"],
@@ -277,7 +277,7 @@ test("Navigazione · profili combinati, admin escluso e nessun nuovo permesso", 
   await page.goto("/settings/modules");
   await expect(page.getByRole("link", { name: /Personalizza il menu/ })).toBeVisible();
   await expect(page.getByTestId("cve-profile")).toHaveCount(0);
-  await page.goto("/settings/people?tab=gruppi&sel=" + a);
+  await page.goto("/settings/people?tab=groups&sel=" + a);
   const card = page.getByTestId("group-navigation");
   await card.getByLabel("Progetti", { exact: true }).check();
   await card.getByRole("button", { name: "Salva menu" }).click();

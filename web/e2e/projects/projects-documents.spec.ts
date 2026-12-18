@@ -42,7 +42,7 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
     date: "2031-06-30",
   });
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?tab=documenti`);
+  await page.goto(`/e/${p.key}?tab=documents`);
   const tab = page.getByTestId("progetto-documenti");
   await expect(page.getByRole("tab", { name: "Documenti" })).toBeVisible();
   await expect(tab.getByText("Nessun documento collegato")).toBeVisible();
@@ -86,7 +86,7 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
   ).toBeVisible();
   await foto(page, "documento-scheda");
 
-  await page.goto(`/e/${p.key}?tab=documenti`);
+  await page.goto(`/e/${p.key}?tab=documents`);
   const elenco = page.getByTestId("progetto-documenti-elenco");
   await expect(elenco.getByRole("link", { name: new RegExp(`${titolo}: scheda di progetto`) })).toBeVisible();
   await expect(elenco).toContainText(/aggiornata (il |l')/);
@@ -106,7 +106,7 @@ test("collega una pagina esistente dalla scheda Documenti", async ({ page, playw
     no_phases: true,
   });
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?tab=documenti`);
+  await page.goto(`/e/${p.key}?tab=documents`);
   const tab = page.getByTestId("progetto-documenti");
   await tab.getByRole("button", { name: "Collega una pagina esistente" }).click();
   await foto(page, "documenti-collega");

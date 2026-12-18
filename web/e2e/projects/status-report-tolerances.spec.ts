@@ -29,7 +29,7 @@ test("il PM scrive lo status report del progetto partendo dai numeri; la Panoram
   });
 
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?tab=stato`);
+  await page.goto(`/e/${p.key}?tab=status`);
   await page.getByRole("button", { name: "Nuovo status report" }).click();
   const data = page.getByTestId("report-dati-progetto").first();
   await expect(data).toContainText("Work package chiusi");
@@ -43,7 +43,7 @@ test("il PM scrive lo status report del progetto partendo dai numeri; la Panoram
   await expect(page.getByRole("button", { name: "Nuovo status report" })).toBeVisible();
   await expect(page.getByText("Avvio regolare, nessun problema aperto.").first()).toBeVisible();
 
-  await page.goto(`/e/${p.key}?tab=panoramica`);
+  await page.goto(`/e/${p.key}?tab=overview`);
   await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-report");
   await expect(box).toContainText("Avvio regolare");
@@ -93,7 +93,7 @@ test("tolleranze del progetto dall'interfaccia; un work package aggiunto dopo la
   await expect(cr).toContainText("Variazione del perimetro");
   await expect(cr.locator('[data-kind="scope_added"]')).toContainText("aggiunta dopo la baseline");
 
-  await page.goto(`/e/${p.key}?tab=panoramica`);
+  await page.goto(`/e/${p.key}?tab=overview`);
   await expect(page.getByTestId("panoramica-perimetro")).toContainText(wp.key);
   await req.dispose();
 });

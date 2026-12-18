@@ -72,7 +72,7 @@ test("la richiesta confluita nel progetto mostra l'ultimo status report del prog
   await admin.req.dispose();
 
   await login(page, "dm");
-  await page.goto(`/e/${key}?tab=stato`);
+  await page.goto(`/e/${key}?tab=status`);
   const box = page.getByTestId("stato-progetto");
   await expect(box).toContainText(`La richiesta è confluita nel progetto ${project.key}`);
   await expect(box).toContainText("Il progetto parte con il piano approvato.");
@@ -80,7 +80,7 @@ test("la richiesta confluita nel progetto mostra l'ultimo status report del prog
   await expect(page.getByRole("button", { name: "Nuovo status report" })).toHaveCount(0);
   await expect(page.getByText("Report della richiesta, prima del progetto")).toBeVisible();
   await box.getByRole("link", { name: "Apri lo status report del progetto" }).click();
-  await expect(page).toHaveURL(new RegExp(`/e/${project.key}\\?tab=stato`));
+  await expect(page).toHaveURL(new RegExp(`/e/${project.key}\\?tab=status`));
   await expect(page.getByText("Il progetto parte con il piano approvato.").first()).toBeVisible();
 });
 
@@ -130,7 +130,7 @@ test("la scheda «Progetti» dell'applicazione mostra i work package nel tempo e
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/e/${app.key}?tab=progetti`);
+  await page.goto(`/e/${app.key}?tab=projects`);
   const tab = page.getByTestId("applicazione-progetti");
   await expect(tab.getByTestId("applicazione-wp")).toHaveCount(2);
   await expect(tab).toContainText("Secondo fattore");
@@ -194,7 +194,7 @@ test("dipendenza da una milestone di un altro progetto: il piano la mostra, lo s
   await call(req, "PUT", `/api/v1/plan-items/${ms.id}/schedule`, { start: "2031-09-26", end: "2031-09-26" });
   await page.reload();
   await expect(panel.getByTestId("dipendenza")).toContainText("in ritardo di 4 giorni lavorativi");
-  await page.goto(`/e/${b.key}?tab=panoramica`);
+  await page.goto(`/e/${b.key}?tab=overview`);
   await expect(page.getByTestId("semaforo")).toContainText(
     "Una milestone di un altro progetto arriva dopo la data che serve",
   );
@@ -203,7 +203,7 @@ test("dipendenza da una milestone di un altro progetto: il piano la mostra, lo s
   await page.goto(`/projects/${a.key}/plan`);
   await expect(page.getByTestId("dipendenti")).toContainText(b.key);
   // La roadmap del programma mostra la dipendenza in ritardo.
-  await page.goto(`/e/${pg.key}?tab=panoramica`);
+  await page.goto(`/e/${pg.key}?tab=overview`);
   const roadmap = page.getByRole("group", { name: /Roadmap/ });
   await expect(roadmap.getByTestId("roadmap-dipendenza")).toHaveAttribute(
     "aria-label",
@@ -315,7 +315,7 @@ test("il work package del fornitore si collega a un contratto del registro ICT e
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?tab=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=details`);
   const reg = page.getByTestId("contratto-registro");
   await scegli(reg.getByRole("combobox", { name: "Contratto", exact: true }), new RegExp(ref));
   await reg.getByRole("button", { name: "Collega" }).click();

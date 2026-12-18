@@ -51,7 +51,7 @@ test("approvazioni: il link apre la scheda giusta, con la decisione in vista", a
   await login(page, "sponsor");
   await page.goto("/approvals");
   await page.getByRole("link", { name: title }).click();
-  await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvazioni`));
+  await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvals`));
   // La riga in testata, la scheda «Approvazioni» aperta e il pulsante già in vista.
   await expect(page.getByRole("status").filter({ hasText: "Aspetta la tua decisione" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
@@ -76,7 +76,7 @@ test.describe("approvazione dal telefono (375 px)", () => {
     const link = page.getByRole("link", { name: title });
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvazioni`));
+    await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvals`));
     await expect(page.getByRole("status").filter({ hasText: "Aspetta la tua decisione" })).toBeVisible();
     const approva = page.getByRole("button", { name: "Approva", exact: true });
     await expect(approva).toBeInViewport();

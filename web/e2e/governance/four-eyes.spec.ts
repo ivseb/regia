@@ -27,7 +27,7 @@ test("una responsabile prepara, l'altra la trova nel Da fare e approva", async (
     await expect(page.getByTestId("modifica-approva")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Ritira" })).toBeVisible();
     // La riga sulla pagina dell'oggetto.
-    await page.goto("/risks?tab=configurazione");
+    await page.goto("/risks?tab=settings");
     await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
 
     // L'altra responsabile: la proposta è nel suo «Da fare».

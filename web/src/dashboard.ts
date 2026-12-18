@@ -68,7 +68,7 @@ export type Cruscotto = {
 
 export const PERIODI = [30, 90, 360] as const;
 export type Periodo = (typeof PERIODI)[number];
-export const SOLO = ["critiche", "alte", "controlli", "fermi", "analisi"] as const;
+export const SOLO = ["critical", "high", "controls", "stalled", "analysis"] as const;
 export type Solo = (typeof SOLO)[number];
 export type Gruppo = "area" | "asset" | "app";
 
@@ -79,11 +79,11 @@ export const bloccata = (x: InstallazioneOggi) => x.checks === "failed" || x.che
 export const daAnalizzare = (x: InstallazioneOggi) => !x.today || x.old_scan;
 
 const PROVA: Record<Solo, (x: InstallazioneOggi) => boolean> = {
-  critiche: (x) => (x.today?.critical ?? 0) > 0,
-  alte: (x) => (x.today?.high ?? 0) > 0,
-  controlli: bloccata,
-  fermi: (x) => x.stale,
-  analisi: daAnalizzare,
+  critical: (x) => (x.today?.critical ?? 0) > 0,
+  high: (x) => (x.today?.high ?? 0) > 0,
+  controls: bloccata,
+  stalled: (x) => x.stale,
+  analysis: daAnalizzare,
 };
 
 /** L'indirizzo della pagina: i filtri, come raggruppare la griglia e il periodo. */

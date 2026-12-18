@@ -34,7 +34,7 @@ function useEnter(to: string, guide = false) {
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
       qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
-      if (guide) navigate({ to: "/settings/setup", search: { tab: "guida" } });
+      if (guide) navigate({ to: "/settings/setup", search: { tab: "guide" } });
       else navigate({ to: to as never });
     },
   });

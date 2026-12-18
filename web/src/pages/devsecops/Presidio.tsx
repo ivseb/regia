@@ -331,7 +331,7 @@ export function PipelinesPage() {
         <span className="text-muted">{tr("oversight.passedHelp")}</span>
         {pathVisible(me, "/settings/links") && <Link to="/settings/links">{tr("oversight.guide")}</Link>}
         {me?.active_tenant?.permissions.some((x) => x === "*" || x === "tenant.admin" || x === "devsecops.admin") && (
-          <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }}>
+          <Link to="/settings/devsecops/policy" search={{ tab: "adherence" }}>
             {tr("oversight.policy")}
           </Link>
         )}

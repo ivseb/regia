@@ -173,7 +173,7 @@ function AmbitoProve({ c }: { c: Certification }) {
       {earlierDecision && <span>{t("testing.qa.pastGate")}</span>}
       <span className="text-muted">
         {t("testing.qa.time")}{" "}
-        <Link to="/devsecops/environments" search={{ kind: "tutti" }}>
+        <Link to="/devsecops/environments" search={{ kind: "all" }}>
           {t("testing.qa.checkEnv")}
         </Link>
       </span>

@@ -208,7 +208,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               <Link
                 to="/e/$key"
                 params={{ key: x.application_key }}
-                search={{ tab: "produzione" }}
+                search={{ tab: "production" }}
                 className="self-start text-[12.5px]"
               >
                 {tr("governance.vulnerabilities.apri_in_produzione", { application: x.application ?? "" })}
@@ -497,7 +497,7 @@ function Row({
               <Link
                 to="/e/$key"
                 params={{ key: it.application_key }}
-                search={{ tab: "produzione" }}
+                search={{ tab: "production" }}
                 className="font-medium no-underline"
               >
                 {it.application}
@@ -1059,7 +1059,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
               <Link
                 to="/e/$key"
                 params={{ key: e.application_key }}
-                search={{ tab: "approvazioni" }}
+                search={{ tab: "approvals" }}
                 className="font-medium"
               >
                 {e.application}
@@ -1234,14 +1234,14 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
 
 const PAGE = 25;
 
-type Vista = "elenco" | "cve" | "correzioni" | "eccezioni" | "campagne" | "operazioni";
+type Vista = "list" | "cve" | "fixes" | "exceptions" | "campaigns" | "operations";
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
 type PageSearch = { q?: string; view?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
 
 /** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventions.tsx), che dice che cosa fare. */
 const SCHEDE: { key: Vista; label: string }[] = [
   {
-    key: "elenco",
+    key: "list",
     get label() {
       return tr("panels.vul.vai.elenco");
     },
@@ -1253,25 +1253,25 @@ const SCHEDE: { key: Vista; label: string }[] = [
     },
   },
   {
-    key: "correzioni",
+    key: "fixes",
     get label() {
       return tr("panels.vul.vai.correzioni");
     },
   },
   {
-    key: "eccezioni",
+    key: "exceptions",
     get label() {
       return tr("panels.vul.vai.eccezioni");
     },
   },
   {
-    key: "campagne",
+    key: "campaigns",
     get label() {
       return tr("panels.vul.vai.campagne");
     },
   },
   {
-    key: "operazioni",
+    key: "operations",
     get label() {
       return tr("panels.vul.vai.operazioni");
     },
@@ -1291,13 +1291,13 @@ export function VulnerabilitiesPage() {
   const canRead = reads(tenant?.permissions ?? [], "vuln.read");
   const leadsTeam = !canRead && !!tenant?.leads_team;
   const view: Vista =
-    only && search.view === "operazioni"
-      ? "elenco"
+    only && search.view === "operations"
+      ? "list"
       : canRead
-        ? (search.view ?? "elenco")
-        : leadsTeam && search.view === "eccezioni"
-          ? "eccezioni"
-          : "elenco";
+        ? (search.view ?? "list")
+        : leadsTeam && search.view === "exceptions"
+          ? "exceptions"
+          : "list";
   const openCve = search.cve ?? "";
   const openFx = search.fx ?? "";
   const openCmp = search.cmp ?? "";
@@ -1309,9 +1309,9 @@ export function VulnerabilitiesPage() {
         q: search.q,
         view: v,
         cve: v === "cve" && open ? open : undefined,
-        fx: v === "correzioni" && open ? open : undefined,
-        op: v === "operazioni" && open ? open : undefined,
-        cmp: v === "campagne" && open ? open : undefined,
+        fx: v === "fixes" && open ? open : undefined,
+        op: v === "operations" && open ? open : undefined,
+        cmp: v === "campaigns" && open ? open : undefined,
       },
     });
   const setView = (v: Vista) => {
@@ -1365,7 +1365,7 @@ export function VulnerabilitiesPage() {
   const list = useQuery({
     queryKey: ["vuln", "items", listF],
     queryFn: () => vulnApi.items(listF),
-    enabled: view === "elenco",
+    enabled: view === "list",
   });
   const d: Dashboard | undefined = dash.data;
   const soon = d?.kpis.soon_days ?? 7;
@@ -1380,7 +1380,7 @@ export function VulnerabilitiesPage() {
     setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
   const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== origineBase);
-  const conFiltri = view === "elenco" || view === "cve";
+  const conFiltri = view === "list" || view === "cve";
   // Con una CVE aperta il titolo è il suo codice, non quello dello strumento di ricerca.
   // Chi vede solo le sue non ha un «elenco completo»: il titolo è quello della pagina.
   const titolo = !canRead
@@ -1408,7 +1408,7 @@ export function VulnerabilitiesPage() {
               {tr("panels.vul.torna")}
             </Link>
             {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
-            {view === "elenco" && d?.can_secure && (
+            {view === "list" && d?.can_secure && (
               <NuovoRilievo onDone={(r) => setMsg(tr("findings.registrato", { code: r.cve }))} />
             )}
           </div>
@@ -1419,8 +1419,8 @@ export function VulnerabilitiesPage() {
             className="flex flex-wrap gap-1.5"
             data-testid="vulnerabilita-viste"
           >
-            {SCHEDE.filter((s) => !only || s.key !== "operazioni")
-              .filter((s) => canRead || s.key === "elenco" || s.key === "eccezioni")
+            {SCHEDE.filter((s) => !only || s.key !== "operations")
+              .filter((s) => canRead || s.key === "list" || s.key === "exceptions")
               .map(({ key, label }) => (
                 <button
                   key={key}
@@ -1429,9 +1429,9 @@ export function VulnerabilitiesPage() {
                   onClick={() => setView(key)}
                   className={`cursor-pointer border px-2.5 py-1 text-[13.5px] max-md:min-h-[44px] ${view === key ? "border-fg bg-fg font-semibold text-bg" : "border-hair bg-transparent text-fg hover:bg-sel"}`}
                 >
-                  {!canRead && key === "elenco"
+                  {!canRead && key === "list"
                     ? tr("reads.vulns.tab.followed")
-                    : !canRead && key === "eccezioni"
+                    : !canRead && key === "exceptions"
                       ? tr("reads.vulns.tab.teamExceptions")
                       : label}
                 </button>
@@ -1553,7 +1553,7 @@ export function VulnerabilitiesPage() {
                   </button>
                 )}
               </div>
-              {view === "elenco" && (
+              {view === "list" && (
                 <div className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
                   <AmbienteScelto env={env} setEnv={setEnv} envs={envs} />
                   <p className="m-0 text-[12.5px] text-muted" data-testid="numeri-di" aria-live="polite">
@@ -1569,7 +1569,7 @@ export function VulnerabilitiesPage() {
           </>
         )}
 
-        {view === "eccezioni" && (
+        {view === "exceptions" && (
           <div className="flex flex-col gap-8">
             <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="decisioni-spiega">
               {canRead ? tr("vulnerabilities.schede.decisioni_spiega") : tr("reads.vulns.exceptions.team")}
@@ -1578,23 +1578,23 @@ export function VulnerabilitiesPage() {
             {canRead && <StatementsRegistry />}
           </div>
         )}
-        {view === "correzioni" && (
+        {view === "fixes" && (
           <Fixes
             base={{ application: app, q: text }}
             stage={fixStage}
             setStage={setFixStage}
             openFx={openFx}
-            onOpen={(fx) => go("correzioni", fx)}
+            onOpen={(fx) => go("fixes", fx)}
           />
         )}
-        {view === "operazioni" && (
+        {view === "operations" && (
           <Operations
             base={{ application: app, q: text }}
             openOp={search.op ?? ""}
-            onOpen={(op) => go("operazioni", op)}
+            onOpen={(op) => go("operations", op)}
           />
         )}
-        {view === "campagne" && <VulnCampaigns openCmp={openCmp} onOpen={(c) => go("campagne", c)} />}
+        {view === "campaigns" && <VulnCampaigns openCmp={openCmp} onOpen={(c) => go("campaigns", c)} />}
         {view === "cve" && (
           <PerCVE
             base={{ ...base, kev }}
@@ -1610,7 +1610,7 @@ export function VulnerabilitiesPage() {
           />
         )}
 
-        {view === "elenco" && (
+        {view === "list" && (
           <section
             className="flex min-w-0 flex-col gap-2"
             aria-label={tr("governance.vulnerabilities.elenco_delle_vulnerabilita")}
@@ -1715,7 +1715,7 @@ export function VulnerabilitiesPage() {
         )}
       </div>
       <BulkBar
-        ids={view === "elenco" ? sel : []}
+        ids={view === "list" ? sel : []}
         canAct={!!d?.can_act}
         canSecure={!!d?.can_secure}
         stage={stage}

@@ -39,7 +39,7 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   const step = data.approvals[0].steps[0];
   await expect(step.approver).toContain("Paolo Riva");
   expect(step.can_decide).toBe(true);
-  const registry = "/change/calendar?view=registro";
+  const registry = "/change/calendar?view=log";
   await page.goto(registry + "&filter=miei&q=" + c.key);
   const mine = page.getByTestId("change-register");
   await expect(mine).toContainText("creato da un collega");

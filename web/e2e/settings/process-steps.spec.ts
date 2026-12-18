@@ -147,7 +147,7 @@ test("mappa dei processi: miniatura, versione e stato di migrazione", async ({ p
 
 test("accettazione del rischio e scadenze degli incidenti a righe e menu", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/risks?tab=configurazione");
+  await page.goto("/risks?tab=settings");
   // «Chi approva»: passi e approvatori sono menu, il testo grezzo sta in «Opzioni avanzate» chiuso.
   const politica = page.getByTestId("chi-approva-politica").first();
   const regole = politica.getByTestId("chi-approva-soglia");
@@ -191,7 +191,7 @@ test.describe("telefono", () => {
       if (r) expect(r.height, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);
     }
     await expectNoHorizontalScroll(page);
-    await page.goto("/risks?tab=configurazione");
+    await page.goto("/risks?tab=settings");
     await expect(page.getByTestId("chi-approva-soglia").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
   });

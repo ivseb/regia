@@ -39,13 +39,13 @@ import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
 
-export type AlmTab = "integrazioni" | "unita" | "testset" | "sincronizzazioni";
-export const ALM_TABS: AlmTab[] = ["integrazioni", "unita", "testset", "sincronizzazioni"];
+export type AlmTab = "integrations" | "units" | "testset" | "syncs";
+export const ALM_TABS: AlmTab[] = ["integrations", "units", "testset", "syncs"];
 const TAB_LABELS: Record<AlmTab, Key> = {
-  integrazioni: "alm.tab.integrazioni",
-  unita: "alm.tab.unita",
+  integrations: "alm.tab.integrazioni",
+  units: "alm.tab.unita",
   testset: "alm.tab.testset",
-  sincronizzazioni: "alm.tab.sincronizzazioni",
+  syncs: "alm.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/alm";
@@ -106,7 +106,7 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
         path={t("alm.path")}
         title={TITLE}
         actions={
-          tab === "integrazioni" ? (
+          tab === "integrations" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
               {t("alm.newIntegration")}
             </button>
@@ -134,16 +134,16 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
         </div>
       </TabRail>
       <ErrorNote error={list.error} />
-      {tab === "integrazioni" && list.data && (
+      {tab === "integrations" && list.data && (
         <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />
       )}
-      {tab !== "integrazioni" && list.data && items.length === 0 && (
+      {tab !== "integrations" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
             k="alm.noIntegrationYet"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
+                <Link to={PATH} search={{ tab: "integrations", sel: NEW }}>
                   {t("alm.tab.integrazioni")}
                 </Link>
               ),
@@ -151,7 +151,7 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
           />
         </p>
       )}
-      {tab === "unita" && current && (
+      {tab === "units" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <UnitsTab key={current.id} it={current} />
         </IntegrationPicker>
@@ -161,7 +161,7 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
           <TestSetsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "sincronizzazioni" && current && (
+      {tab === "syncs" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
@@ -761,17 +761,17 @@ function Steps({ it, tested }: { it: ALMIntegration; tested: ALMTestResult | nul
   const steps: { done: boolean; label: string; to?: AlmTab; hint: string }[] = [
     { done: creds, label: t("alm.step.creds"), hint: t("alm.step.credsHint") },
     { done: !!tested?.ok, label: t("alm.step.tested"), hint: t("alm.step.testedHint") },
-    { done: it.units.total > 0, label: t("alm.step.found"), to: "unita", hint: t("alm.step.foundHint") },
+    { done: it.units.total > 0, label: t("alm.step.found"), to: "units", hint: t("alm.step.foundHint") },
     {
       done: it.units.confirmed > 0,
       label: t("alm.step.linked"),
-      to: "unita",
+      to: "units",
       hint: t("alm.step.linkedHint"),
     },
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
       label: t("alm.step.synced"),
-      to: "sincronizzazioni",
+      to: "syncs",
       hint: t("alm.step.syncedHint"),
     },
   ];
@@ -946,13 +946,13 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("alm.testing") : t("alm.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "unita", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "units", integration: it.id }}>
           {t("alm.tab.unita")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "testset", integration: it.id }}>
           {t("alm.tab.testset")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
           {t("alm.tab.sincronizzazioni")}
         </Link>
       </div>

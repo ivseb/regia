@@ -96,7 +96,7 @@ test("il release manager pianifica un rilascio, aggiunge due elementi e genera l
   await expect(page.getByTestId("elenco-rilasci")).toContainText(version);
   await test.step("La richiesta misura la riduzione dei tempi e conserva la decisione dello sponsor", async () => {
     await login(page, "admin");
-    await page.goto("/e/" + r.key + "?tab=sintesi#benefici");
+    await page.goto("/e/" + r.key + "?tab=summary#benefici");
     const goal = page.getByTestId("benefici");
     await goal.getByRole("button", { name: "Definisci obiettivo" }).click();
     for (const [name, value] of Object.entries({

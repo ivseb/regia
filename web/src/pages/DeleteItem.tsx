@@ -22,15 +22,15 @@ const q = encodeURIComponent;
 function elencoDi(type: string | undefined) {
   switch (type) {
     case "application":
-      return { to: "/architecture", search: { tab: "applicazioni" } } as const;
+      return { to: "/architecture", search: { tab: "applications" } } as const;
     case "logical_asset":
       return { to: "/architecture", search: { tab: "asset" } } as const;
     case "risk":
-      return { to: "/risks", search: { tab: "rischi" } } as const;
+      return { to: "/risks", search: { tab: "risks" } } as const;
     case "ict_provider":
-      return { to: "/risks", search: { tab: "fornitori" } } as const;
+      return { to: "/risks", search: { tab: "providers" } } as const;
     case "control":
-      return { to: "/compliance", search: { tab: "controlli" } } as const;
+      return { to: "/compliance", search: { tab: "controls" } } as const;
     default:
       return { to: "/" } as const;
   }

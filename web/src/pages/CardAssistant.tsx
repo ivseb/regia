@@ -46,7 +46,7 @@ function GapLink({ g, onTab }: { g: CardGap; onTab: (t: TabKey) => void }) {
         type="button"
         className="touch-44 text-[12.5px] text-accent underline"
         onClick={() => {
-          onTab("attivita");
+          onTab("activity");
           reveal(`c-${g.comment_id}`);
         }}
       >

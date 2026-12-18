@@ -675,7 +675,7 @@ function RagPanel({ d }: { d: Dash }) {
                 <Link
                   to="/e/$key"
                   params={{ key: it.key }}
-                  search={{ tab: "stato" }}
+                  search={{ tab: "status" }}
                   className="font-mono text-accent no-underline hover:underline"
                 >
                   {it.key}

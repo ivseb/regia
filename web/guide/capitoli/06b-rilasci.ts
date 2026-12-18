@@ -311,7 +311,7 @@ film(F, async (s) => {
       it: "In Configurazione, la politica della pipeline dice quali controlli servono e chi li esegue davvero.",
     },
     async () => {
-      await page.goto("/settings/devsecops/policy?tab=aderenza");
+      await page.goto("/settings/devsecops/policy?tab=adherence");
       await s.settle();
       const head = page.getByText(/^(Which checks are missing|Quali controlli mancano)$/i).first();
       const sec = head.locator("xpath=ancestor::section[1]");

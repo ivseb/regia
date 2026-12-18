@@ -37,7 +37,7 @@ test("il PM registra un SAL del fornitore, lo accetta e l'avanzamento sale; cons
   });
 
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?tab=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=details`);
   await expect(page.getByTestId("fornitore-contratto")).toBeVisible();
   // Primo SAL: dichiarato e lasciato da accettare.
   const form = page.getByTestId("sal-form");
@@ -54,7 +54,7 @@ test("il PM registra un SAL del fornitore, lo accetta e l'avanzamento sale; cons
   // L'avanzamento della parte, sul cruscotto, dice da dove viene.
   await page.goto(`/e/${wp.key}`);
   await expect(page.getByText("dai SAL accettati").first()).toBeVisible();
-  await page.goto(`/e/${wp.key}?tab=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=details`);
 
   // Secondo SAL inserito e accettato insieme.
   await page.getByTestId("sal-percent").fill("55");
@@ -121,7 +121,7 @@ test("due progetti sulla stessa applicazione nello stesso periodo: il piano e la
   });
 
   await login(page, "admin");
-  await page.goto(`/e/${a.key}?tab=panoramica`);
+  await page.goto(`/e/${a.key}?tab=overview`);
   const box = page.getByTestId("panoramica-conflitti");
   await expect(box).toContainText(b.key);
   await expect(box).toContainText(`Applicazione ${code}`);

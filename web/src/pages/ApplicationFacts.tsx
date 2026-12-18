@@ -429,7 +429,7 @@ function ApplicationProviders({ app }: { app: App }) {
               {t("application.providers.link")}
             </button>
           </form>
-          <Link to="/risks" search={{ tab: "fornitori" }} className="text-[12.5px] text-accent underline">
+          <Link to="/risks" search={{ tab: "providers" }} className="text-[12.5px] text-accent underline">
             {t("application.providers.new")}
           </Link>
         </>

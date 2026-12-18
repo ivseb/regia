@@ -18,7 +18,7 @@ const tools: Partial<Record<ModuleKey, Record<string, string>>> = {
   work: { board: "/time/team" },
   knowledge: { docs: "/documents", templates: "/documents/common-templates" },
   architecture: { applications: "/architecture", map: "/architecture/map" },
-  grc: { frameworks: "/compliance?tab=cataloghi", risks: "/risks" },
+  grc: { frameworks: "/compliance?tab=catalogs", risks: "/risks" },
   continuity: { bia: "/architecture/continuity/bia", recovery: "/architecture/continuity/test" },
   devsecops: { connect: "/settings/links", prepare: "/devsecops/vulnerabilities/prepare" },
 };

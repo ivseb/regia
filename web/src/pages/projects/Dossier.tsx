@@ -175,7 +175,7 @@ export function FascicoloPage() {
               <Link
                 to="/e/$key"
                 params={{ key: d.project.key }}
-                search={{ tab: "documenti" }}
+                search={{ tab: "documents" }}
                 className="text-accent underline"
               >
                 {d.project.key} · {d.project.title}

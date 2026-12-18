@@ -56,7 +56,7 @@ test.describe("SDLC regolato", () => {
 
   test("organizzazione vuota: il modello si applica dall'anteprima", async ({ page }) => {
     await login(page, "admin", slug);
-    await page.goto("/settings/setup?tab=modelli");
+    await page.goto("/settings/setup?tab=models");
     const scheda = page.getByTestId("modello-sdlc_regolato");
     await expect(scheda).toContainText("SDLC regolato");
     await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
@@ -169,13 +169,13 @@ test.describe("SDLC regolato", () => {
     expect(nomi).not.toContain("Valutazione d'impatto sulla privacy"); // niente dati personali
 
     await login(page, "admin", slug);
-    await page.goto(`/e/${progetto.key}?tab=documenti`);
+    await page.goto(`/e/${progetto.key}?tab=documents`);
     const doc = page.getByTestId("piano-documentale");
     await expect(doc.getByTestId("piano-documento")).toHaveCount(piano.items.length);
     await expect(doc.getByText("Strategia di test")).toBeVisible();
 
     // Il cancello della prima fase resta bloccato finché il documento richiesto non è completo.
-    await page.goto(`/e/${progetto.key}?tab=piano`);
+    await page.goto(`/e/${progetto.key}?tab=plan`);
     const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
     const requisiti = fasi.getByRole("listitem", { name: "Requisiti" });
     await requisiti.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
@@ -201,11 +201,11 @@ test.describe("SDLC regolato", () => {
     // Una firma sola: quella dello sponsor, che è l'approvatore del documento.
     expect(await approva(sp.req, rb.page_key), "la firma dello sponsor").toBeGreaterThan(0);
     await sp.req.dispose();
-    await page.goto(`/e/${progetto.key}?tab=documenti`);
+    await page.goto(`/e/${progetto.key}?tab=documents`);
     await expect(doc.getByTestId("piano-documento").filter({ hasText: "Requisiti di business" })).toContainText(
       "Approvato",
     );
-    await page.goto(`/e/${progetto.key}?tab=piano`);
+    await page.goto(`/e/${progetto.key}?tab=plan`);
     await requisiti.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
     await expect(requisiti).toContainText("In approvazione");
     // Il progetto è grande: due firme, lo sponsor e poi il PMO.
@@ -435,14 +435,14 @@ test.describe("SDLC regolato", () => {
       "Note di rilascio della correzione",
     ]);
     await login(page, "admin", slug);
-    await page.goto(`/e/${correttivo.key}?tab=documenti`);
+    await page.goto(`/e/${correttivo.key}?tab=documents`);
     const richiesti = page
       .getByTestId("piano-documentale")
       .getByTestId("piano-documento")
       .filter({ hasNotText: "Non più richiesto" });
     await expect(richiesti).toHaveCount(4);
     await expect(richiesti.filter({ hasText: "Requisiti di business" })).toHaveCount(0);
-    await page.goto(`/e/${correttivo.key}?tab=piano`);
+    await page.goto(`/e/${correttivo.key}?tab=plan`);
     await expect(page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem")).toHaveCount(4);
   });
 
@@ -714,9 +714,9 @@ test.describe("SDLC regolato", () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await login(page, "admin", slug);
     const pagine: [string, string][] = [
-      [`/e/${progetto.key}?tab=documenti`, "piano-documentale"],
-      [`/e/${progetto.key}?tab=piano`, ""],
-      [`/e/${correttivo.key}?tab=documenti`, "piano-documentale"],
+      [`/e/${progetto.key}?tab=documents`, "piano-documentale"],
+      [`/e/${progetto.key}?tab=plan`, ""],
+      [`/e/${correttivo.key}?tab=documents`, "piano-documentale"],
       [`/e/${cambioNormale}`, "change-section"],
       ["/governance/meetings", ""],
     ];

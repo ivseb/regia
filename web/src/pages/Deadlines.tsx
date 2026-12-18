@@ -154,7 +154,7 @@ function Row({ it }: { it: DeadlineItem }) {
         {it.kind === "exception" || it.kind === "remediation_plan" || it.kind === "step" ? (
           <Link
             to="/devsecops/vulnerabilities"
-            search={{ view: "eccezioni" }}
+            search={{ view: "exceptions" }}
             className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline"
           >
             {it.key}

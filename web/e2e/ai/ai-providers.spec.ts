@@ -167,7 +167,7 @@ test.describe("AI: fornitori nativi", () => {
     );
     const m = cfg.matrices.find((x) => x.is_default) ?? cfg.matrices[0];
     const lik = m.likelihood[m.likelihood.length - 1];
-    await page.goto("/risks?tab=rischi");
+    await page.goto("/risks?tab=risks");
     await page
       .getByRole("button", { name: /rischio$/i })
       .first()

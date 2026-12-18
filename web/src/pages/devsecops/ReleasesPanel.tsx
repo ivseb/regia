@@ -235,7 +235,7 @@ function CorpoRilascio({
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
             to="/devsecops/environments"
-            search={{ kind: "tutti" }}
+            search={{ kind: "all" }}
           >
             {tr("testing.qa.compare")}
           </Link>
@@ -591,7 +591,7 @@ export function ReleasesPanel({
           className="btn no-underline aria-[current=page]:bg-sel"
           aria-current={planning ? "page" : undefined}
           to="/releases"
-          search={{ view: "pianificazione" }}
+          search={{ view: "planning" }}
         >
           {tr("releases.scope.plan")}
         </Link>

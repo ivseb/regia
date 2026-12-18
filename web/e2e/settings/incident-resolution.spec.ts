@@ -35,7 +35,7 @@ test("incidente: si apre su «Dettagli» con la banda della prossima notifica", 
   await expect(band.getByRole("timer")).toContainText(/mancano|scaduta/);
   // La scheda «Attività» resta raggiungibile e la scelta si ricorda nell'indirizzo.
   await page.getByRole("tab", { name: "Attività" }).click();
-  await expect(page).toHaveURL(/tab=attivita/);
+  await expect(page).toHaveURL(/tab=activity/);
   await expect(page.getByRole("tab", { name: "Attività" })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -245,7 +245,7 @@ test("architettura: codice di catalogo in evidenza, chiave piccola accanto, vali
       .first(),
   ).toHaveText(el.key);
 
-  await page.goto("/architecture?tab=applicazioni");
+  await page.goto("/architecture?tab=applications");
   const row = page.getByRole("row").filter({ hasText: "APP-MOB" });
   await expect(row).toBeVisible();
   await expect(row.getByTitle(/Chiave dell'elemento/)).toHaveText(el.key);

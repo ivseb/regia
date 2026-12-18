@@ -182,7 +182,7 @@ test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e
   const s = await setup(req);
   await call(req, "POST", "/api/v1/finance/budgets", { element: s.key, fiscal_year_id: s.fyId, kind: "requested" });
   await login(page, "finanza");
-  await page.goto(`/e/${s.key}?tab=dettagli`);
+  await page.goto(`/e/${s.key}?tab=details`);
   const box = page.getByRole("region", { name: "Budget e nodo da cui attinge" });
   const src = box.getByRole("region", { name: "Attinge da" });
   await expect(src).toHaveAttribute("data-linked", "no");

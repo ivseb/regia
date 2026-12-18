@@ -121,14 +121,14 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
   test.skip(!integration, "serve l'integrazione del test precedente");
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  for (const search of [`tab=integrazioni&sel=${integration}`, "tab=unita", "tab=testset", "tab=sincronizzazioni"]) {
+  for (const search of [`tab=integrations&sel=${integration}`, "tab=units", "tab=testset", "tab=syncs"]) {
     await page.goto(`${PATH}?${search}&integration=${integration}`);
     await expect(page.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
   // La prova da telefono: un elenco al posto della tabella.
-  await page.goto(`${PATH}?tab=integrazioni&sel=${integration}`);
+  await page.goto(`${PATH}?tab=integrations&sel=${integration}`);
   await page.getByRole("button", { name: "Prova la connessione" }).click();
   await expect(page.getByRole("list", { name: /Collezioni lette di QUALITA\/Ordini_online/ })).toBeVisible();
   await expect(page.getByRole("table")).toBeHidden();

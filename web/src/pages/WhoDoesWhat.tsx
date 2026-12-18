@@ -227,7 +227,7 @@ function DutyRow({ d }: { d: DutyCoverage }) {
           </button>
         )}
         {d.roles.length === 0 && (
-          <Link to="/settings/people" search={{ tab: "ruoli" }}>
+          <Link to="/settings/people" search={{ tab: "roles" }}>
             {t("whoDoesWhat.createRole")}
           </Link>
         )}

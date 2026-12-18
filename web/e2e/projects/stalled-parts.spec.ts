@@ -54,7 +54,7 @@ test("parti ferme al cancello: quante, per quale fase, e il passo che le sblocca
   ).toHaveAttribute("href", "/e/" + parte.key);
   await expect(ferme).toContainText("Una è già stata accettata dalla sua area.");
   await ferme.getByRole("button", { name: "Chiedi l’approvazione" }).click();
-  await expect(page).toHaveURL(/tab=piano/);
+  await expect(page).toHaveURL(/tab=plan/);
   await expect(
     page.getByRole("listitem", { name: phases[0].name, exact: true }).locator("[data-rimedio^=project_gate]").first(),
   ).toBeFocused();

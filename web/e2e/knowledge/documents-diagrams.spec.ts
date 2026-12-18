@@ -27,7 +27,7 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
   });
   const route = "/documents/" + doc.key;
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
-  await page.goto(route + "?view=modifica");
+  await page.goto(route + "?view=edit");
   await btn("Diagramma").click();
   const dialog = page.getByRole("dialog", { name: "Inserisci un diagramma di architettura" });
   await dialog.getByRole("searchbox").fill(name);
@@ -65,7 +65,7 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
     expect(file.includes(Buffer.from(ext === "DOCX" ? "word/media/" : "/Subtype /Image"))).toBe(true);
     await expect(modal).toHaveCount(0);
   }
-  await page.goto(route + "?view=modifica");
+  await page.goto(route + "?view=edit");
   await btn("Aggiorna o cambia diagramma").click();
   await dialog.getByRole("radio", { name: /Copia salvata/ }).check();
   await btn("Aggiorna la copia").click();
@@ -73,7 +73,7 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
   await btn("Salva la versione").click();
   await expect(inline).toContainText("Copia salvata · v2");
   await expect(inline.getByRole("img")).toHaveAttribute("src", /^\/api\/v1\/attachments/);
-  await page.goto(route + "?view=modifica");
+  await page.goto(route + "?view=edit");
   await btn("Aggiorna o cambia diagramma").click();
   await dialog.getByRole("radio", { name: /Vista aggiornata/ }).check();
   await btn("Aggiorna la copia").click();

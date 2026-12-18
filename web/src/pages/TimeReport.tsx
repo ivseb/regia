@@ -403,7 +403,7 @@ function Numbers({
           {g.cost_missing_minutes ? (
             <Link
               to="/finance"
-              search={{ tab: "tariffe" } as never}
+              search={{ tab: "rates" } as never}
               className="block whitespace-nowrap font-sans text-[11.5px] text-muted underline"
               title={t("work.minori.tempo.senzaTariffaAiuto", { hours: hoursText(g.cost_missing_minutes) })}
             >

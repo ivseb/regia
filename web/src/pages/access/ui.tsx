@@ -6,7 +6,7 @@ import { fmtDate } from "../../i18n/format";
 import { Tag } from "../adminUi";
 import { daysTo, type Campaign, type Item, type Outcome } from "../../accessApi";
 
-export type ReviewsTab = "campagne" | "applicazioni" | "scadenze";
+export type ReviewsTab = "campaigns" | "applications" | "deadlines";
 
 /** Sotto-navigazione di Revisione degli accessi. */
 export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "applicazione" }) {
@@ -14,12 +14,12 @@ export function ReviewsNav({ active }: { active: ReviewsTab | "campagna" | "appl
   const cls = (on: boolean) =>
     `shrink-0 pb-2.5 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
   const tabs: { k: ReviewsTab; label: string }[] = [
-    { k: "campagne", label: t("access.nav.campaigns") },
-    { k: "applicazioni", label: t("access.nav.applications") },
-    { k: "scadenze", label: t("access.nav.expiring") },
+    { k: "campaigns", label: t("access.nav.campaigns") },
+    { k: "applications", label: t("access.nav.applications") },
+    { k: "deadlines", label: t("access.nav.expiring") },
   ];
   const on = (k: ReviewsTab) =>
-    active === k || (k === "campagne" && active === "campagna") || (k === "applicazioni" && active === "applicazione");
+    active === k || (k === "campaigns" && active === "campagna") || (k === "applications" && active === "applicazione");
   return (
     <nav aria-label={t("access.nav.label")} className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7">
       {tabs.map((x) => (

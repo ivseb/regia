@@ -29,12 +29,12 @@ import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
 
-export type SonarTab = "integrazioni" | "progetti" | "sincronizzazioni";
-export const SONAR_TABS: SonarTab[] = ["integrazioni", "progetti", "sincronizzazioni"];
+export type SonarTab = "integrations" | "projects" | "syncs";
+export const SONAR_TABS: SonarTab[] = ["integrations", "projects", "syncs"];
 const TAB_LABELS: Record<SonarTab, Key> = {
-  integrazioni: "sonar.tab.integrazioni",
-  progetti: "sonar.tab.progetti",
-  sincronizzazioni: "sonar.tab.sincronizzazioni",
+  integrations: "sonar.tab.integrazioni",
+  projects: "sonar.tab.progetti",
+  syncs: "sonar.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/sonar";
@@ -75,7 +75,7 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
         path={t("sonar.path")}
         title={TITLE}
         actions={
-          tab === "integrazioni" ? (
+          tab === "integrations" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
               {t("sonar.newIntegration")}
             </button>
@@ -103,16 +103,16 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
         </div>
       </TabRail>
       <ErrorNote error={list.error} />
-      {tab === "integrazioni" && list.data && (
+      {tab === "integrations" && list.data && (
         <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />
       )}
-      {tab !== "integrazioni" && list.data && items.length === 0 && (
+      {tab !== "integrations" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
             k="sonar.noIntegrationYet"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
+                <Link to={PATH} search={{ tab: "integrations", sel: NEW }}>
                   {t("sonar.tab.integrazioni")}
                 </Link>
               ),
@@ -120,12 +120,12 @@ export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: stri
           />
         </p>
       )}
-      {tab === "progetti" && current && (
+      {tab === "projects" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <ProjectsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "sincronizzazioni" && current && (
+      {tab === "syncs" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
@@ -500,19 +500,19 @@ function Steps({ it, tested }: { it: SonarIntegration; tested: SonarTestResult |
     {
       done: it.projects.total > 0,
       label: t("sonar.step.found"),
-      to: "progetti",
+      to: "projects",
       hint: t("sonar.step.foundHint"),
     },
     {
       done: it.projects.confirmed > 0,
       label: t("sonar.step.linked"),
-      to: "progetti",
+      to: "projects",
       hint: t("sonar.step.linkedHint"),
     },
     {
       done: it.records.read > 0,
       label: t("sonar.step.synced"),
-      to: "sincronizzazioni",
+      to: "syncs",
       hint: t("sonar.step.syncedHint"),
     },
   ];
@@ -630,10 +630,10 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("sonar.testing") : t("sonar.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "progetti", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "projects", integration: it.id }}>
           {t("sonar.tab.progetti")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
           {t("sonar.tab.sincronizzazioni")}
         </Link>
       </div>

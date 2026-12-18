@@ -31,7 +31,7 @@ test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta
   await expect(page.getByRole("button", { name: "Valuta", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Compila il campo" })).toHaveCount(0);
   await page.getByRole("button", { name: "Apri «Valuta e tratta»" }).first().click();
-  await expect(page).toHaveURL(/tab=dettagli/);
+  await expect(page).toHaveURL(/tab=details/);
   const prob = page.getByRole("combobox", { name: "Probabilità inerente" });
   await expect(prob).toBeVisible();
   await scegli(prob, /^3 · /);
@@ -52,7 +52,7 @@ test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta
 
 test("chi segnala un rischio sa chi lo prende in carico", async ({ page }) => {
   await login(page, "dev");
-  await page.goto("/risks?tab=rischi&report=true");
+  await page.goto("/risks?tab=risks&report=true");
   const titolo = uniq("Chiavette USB non cifrate");
   await page.getByRole("textbox", { name: "Rischio", exact: true }).fill(titolo);
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
@@ -151,7 +151,7 @@ test("DPO: notifica al Garante nella vista di crisi, chi apre le violazioni, nes
   await expect(gdpr).toContainText("72 ore è passato");
   await expect(page.getByText("Nessuna notifica normativa da inviare")).toHaveCount(0);
   await gdpr.getByRole("link", { name: "Apri la Vista DPO" }).click();
-  await expect(page).toHaveURL(/\/privacy\?tab=violazioni/);
+  await expect(page).toHaveURL(/\/privacy\?tab=breaches/);
   // Il DPO non apre incidenti: la scheda dice chi li apre, per nome.
   await expect(page.getByTestId("violazione-chi-apre")).toContainText("Stefano Longo");
   await expect(page.getByRole("button", { name: "Segnala una violazione" })).toHaveCount(0);
@@ -167,7 +167,7 @@ test("DPO: notifica al Garante nella vista di crisi, chi apre le violazioni, nes
 
 test("chi tiene la privacy e apre incidenti registra la violazione dalla Vista DPO", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/privacy?tab=violazioni");
+  await page.goto("/privacy?tab=breaches");
   await page.getByRole("button", { name: "Segnala una violazione" }).click();
   const form = page.getByRole("form", { name: "Segnala una violazione" });
   const titolo = uniq("Fascicoli dei dipendenti in una cartella condivisa");
@@ -201,7 +201,7 @@ test("compliance: dal requisito senza controlli si collega un controllo esistent
   const c = await call<{ key: string }>(conf.req, "POST", "/api/v1/grc/controls", { title: titolo });
   try {
     await login(page, "conformita");
-    await page.goto(`/compliance?tab=normative&regulation=${fw}&requirement=${req!.id}`);
+    await page.goto(`/compliance?tab=regulations&regulation=${fw}&requirement=${req!.id}`);
     const box = page.getByTestId("requisito-controlli");
     await expect(box).toContainText("Nessun controllo collegato.");
     await box.getByRole("button", { name: "Collega un controllo esistente" }).click();

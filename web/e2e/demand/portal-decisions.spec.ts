@@ -119,7 +119,7 @@ test("nel portale si consulta il progetto e si firma soltanto il passo assegnato
     gate_enabled: true,
   });
   await login(page, "richiedente");
-  await page.goto(`/e/${project.key}?tab=piano`);
+  await page.goto(`/e/${project.key}?tab=plan`);
   const card = page.getByTestId("portale-firme-progetto");
   await expect(card.getByTestId("portale-progetto-nessuna-firma")).toBeVisible();
   await expect(card.getByRole("button")).toHaveCount(0);
@@ -140,7 +140,7 @@ test("nel portale si consulta il progetto e si firma soltanto il passo assegnato
   await page.setViewportSize({ width: 375, height: 812 });
   await box.getByRole("button", { name: "Approva", exact: true }).click();
   await expect(page.getByTestId("decisione-registrata")).toContainText("Hai approvato");
-  await page.goto(`/e/${project.key}?tab=piano`);
+  await page.goto(`/e/${project.key}?tab=plan`);
   await expect(page.getByRole("heading", { name: /Firma progetto/ })).toBeVisible();
   await expect(box).toHaveCount(0);
   await expect(page.getByRole("link", { name: /in Regia/ })).toHaveCount(0);

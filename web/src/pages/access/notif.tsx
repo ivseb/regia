@@ -69,7 +69,7 @@ export function AccessNotifLink({
     return (
       <Link
         to="/settings/people"
-        search={{ tab: "membri", sel: str(payload.member_id) || undefined }}
+        search={{ tab: "members", sel: str(payload.member_id) || undefined }}
         className={className}
         onClick={onClick}
       >

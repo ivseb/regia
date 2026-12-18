@@ -119,7 +119,7 @@ export function LaunchChecks({ draft, go }: { draft: LaunchDraft; go: (step: num
         <a className="btn" href="/settings/sandbox">
           {t("setupGuide.sandbox")}
         </a>
-        <a className="btn" href="/settings/people?tab=membri">
+        <a className="btn" href="/settings/people?tab=members">
           {t("setupGuide.simulate")}
         </a>
         <a className="btn" href="/settings/audit">

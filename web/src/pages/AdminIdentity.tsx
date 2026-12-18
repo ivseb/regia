@@ -54,7 +54,7 @@ export function IdentityTab() {
       {x.only_viewer > 0 && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]" role="note">
           {t("identity.onlyViewer", { count: x.only_viewer })}{" "}
-          <Link to="/settings/people" search={{ tab: "membri" }} className="text-accent">
+          <Link to="/settings/people" search={{ tab: "members" }} className="text-accent">
             {t("identity.onlyViewerLink")}
           </Link>
         </p>

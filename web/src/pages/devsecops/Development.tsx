@@ -21,7 +21,7 @@ import { Dialog } from "../work-ui";
 import { Apri, Azione, Mono, NomeServizio, Pannello, Scelta, Sezione, giorno, quando } from "./parts";
 import { nomeAmbiente } from "../../environments";
 
-export type SviluppoSearch = { view?: "aggiornamenti"; app?: string; who?: "persone" | "robot"; attention?: boolean };
+export type SviluppoSearch = { view?: "updates"; app?: string; who?: "people" | "bots"; attention?: boolean };
 
 // i18n-ok: nomi di prodotti.
 const PROVIDER: Record<string, string> = {
@@ -480,7 +480,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
       ...s,
       branches: s.branches.filter(
         (b) =>
-          (!search.who || (search.who === "robot") === (b.origin === "bot")) && (!search.attention || !!b.attention),
+          (!search.who || (search.who === "bots") === (b.origin === "bot")) && (!search.attention || !!b.attention),
       ),
     }))
     .filter((s) => s.branches.length > 0);
@@ -499,7 +499,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
           <Scelta
             label={tr("panels.vista")}
             value={vista}
-            onChange={(v) => onSearch({ ...search, view: v === "aggiornamenti" ? v : undefined })}
+            onChange={(v) => onSearch({ ...search, view: v === "updates" ? v : undefined })}
             testid="sviluppo-vista"
             options={[
               { key: "rami", label: tr("panels.svi.vista.rami") },
@@ -550,7 +550,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
           )}
         </div>
       </div>
-      {vista === "aggiornamenti" ? (
+      {vista === "updates" ? (
         <VistaAggiornamenti app={app} />
       ) : (
         <div className="flex min-w-0 flex-col gap-3">

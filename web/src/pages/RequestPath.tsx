@@ -395,7 +395,7 @@ function AddImpact({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => vo
         type="button"
         className="btn touch-44"
         onClick={() => {
-          onTab("analisi");
+          onTab("analysis");
           announceRemedy({ kind: "add_impact" });
         }}
       >

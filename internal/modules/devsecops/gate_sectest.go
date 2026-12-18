@@ -90,7 +90,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 	if msg != "" {
 		return nil, engine.Invalid("params", "%s", msg)
 	}
-	link := s.elementLinkOf("application", g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "production")
 	if p.When != "" {
 		cond, err := engine.ParseCondition(p.When)
 		if err != nil {

@@ -252,7 +252,7 @@ export function Azione({
         )}{" "}
         <Link
           to="/devsecops/vulnerabilities"
-          search={{ view: "operazioni", op: m.data.code }}
+          search={{ view: "operations", op: m.data.code }}
           className="font-mono font-semibold"
         >
           {m.data.code}

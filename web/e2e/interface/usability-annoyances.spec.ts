@@ -108,7 +108,7 @@ test.describe("telefono (375 px)", () => {
     await dm.req.dispose();
 
     await login(page, "sponsor");
-    await page.goto(`/e/${key}?tab=approvazioni`);
+    await page.goto(`/e/${key}?tab=approvals`);
     const approva = page.getByRole("button", { name: "Approva", exact: true });
     await expect(approva).toBeVisible();
     // Le parti sopra la decisione si caricano dopo: si aspetta che la pagina si assesti.

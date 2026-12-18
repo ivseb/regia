@@ -51,7 +51,7 @@ test("stessa condizione visuale in applicabilità GRC, filtro dei webhook e «Vi
 }) => {
   await login(page, "admin");
   // Applicabilità delle norme: il conteggio dei perimetri sostituisce il pulsante «Prova».
-  await page.goto("/compliance?tab=regole");
+  await page.goto("/compliance?tab=rules");
   const regola = page.getByRole("group", { name: "Si applica solo se" }).first();
   await expect(regola).toBeVisible();
   await expect(regola.getByTestId("cond-conteggio")).toContainText(/Oggi la condizione è vera per \d+ su \d+/);
@@ -203,7 +203,7 @@ test("gate di rilascio: bozza dell'ambiente con «Cosa cambia»", async ({ page 
 
 test("tipo di valutazione: «Quando si apre» con le regole dei processi, esiti e ruoli come righe", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/settings/assessments?tab=tipi");
+  await page.goto("/settings/assessments?tab=types");
   const quando = page.getByTestId("quando-si-apre").first();
   await expect(quando).toBeVisible();
   // Almeno un tipo ha una regola di apertura nel processo della domanda.

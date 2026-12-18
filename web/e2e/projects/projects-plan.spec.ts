@@ -84,7 +84,7 @@ test("Piano: aggiungi un work package a cascata in linea e un'attività sotto", 
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { key, phase } = await progetto(req);
   await login(page, "admin");
-  await page.goto(`/e/${key}?tab=piano`);
+  await page.goto(`/e/${key}?tab=plan`);
 
   const titolo = uniq("Collaudo");
   await page
@@ -144,7 +144,7 @@ test("Piano: sul telefono è un elenco per fase senza scorrimento orizzontale", 
   });
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto(`/e/${key}?tab=piano`);
+  await page.goto(`/e/${key}?tab=plan`);
   await expect(
     page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem", { name: phase.name }),
   ).toBeVisible();

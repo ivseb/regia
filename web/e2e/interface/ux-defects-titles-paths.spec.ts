@@ -117,7 +117,7 @@ test("gruppi: il sottogruppo mostra i ruoli ereditati dal gruppo padre", async (
   const sec = await call(req, "GET", "/api/v1/admin/security");
   await req.dispose();
   await login(page, "admin");
-  await page.goto(`/settings/people?tab=gruppi&sel=${figlio.id}`);
+  await page.goto(`/settings/people?tab=groups&sel=${figlio.id}`);
   await expect(page.getByRole("heading", { name: nome, level: 2 })).toBeVisible();
   if (sec.group_inheritance) {
     await expect(page.getByText(/ereditato da Padre/)).toBeVisible();

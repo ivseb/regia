@@ -53,7 +53,7 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const pc = await call<Pc>(req, "GET", "/api/v1/elements/DEM-5/path");
   await login(page, "admin");
-  await page.goto("/e/DEM-5?tab=sintesi");
+  await page.goto("/e/DEM-5?tab=summary");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("list", { name: "Fasi del processo" }).locator("li[aria-current=step]")).toHaveCount(1);
@@ -70,7 +70,7 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
 
 test("spiegazione dei termini: mouse, tastiera e Esc, con aria-describedby", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/e/DEM-5?tab=sintesi");
+  await page.goto("/e/DEM-5?tab=summary");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   const term = panel.locator("button[data-term=valutazione]").first();
   await term.hover();
@@ -115,13 +115,13 @@ test("impatto: il percorso funziona anche sull'impatto e la richiesta elenca l'i
   expect(onImp.type).toBe("impact");
   expect(onImp.request_key).toBe(r.key);
   await login(page, "dm");
-  await page.goto(`/e/${onReq.impacts[0].key}?tab=attivita`);
+  await page.goto(`/e/${onReq.impacts[0].key}?tab=activity`);
   const panel = page.getByRole("region", { name: "Percorso dell'impatto" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("link", { name: `Fa parte della richiesta ${r.key}` })).toBeVisible();
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
   // Sulla richiesta l'impatto compare con il suo team.
-  await page.goto(`/e/${r.key}?tab=sintesi`);
+  await page.goto(`/e/${r.key}?tab=summary`);
   // Con il team già coinvolto e nessuna valutazione aperta, «Chi è coinvolto» è chiuso con il conteggio.
   await apriSezione(page, "Chi è coinvolto");
   await expect(
@@ -136,7 +136,7 @@ test("impatto: il percorso funziona anche sull'impatto e la richiesta elenca l'i
 test("telefono a 375 px: il percorso si legge senza scorrere di lato", async ({ page }) => {
   await page.setViewportSize(MOBILE);
   await login(page, "admin");
-  await page.goto("/e/DEM-5?tab=attivita");
+  await page.goto("/e/DEM-5?tab=activity");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
   await expect(panel).toBeVisible();
   // Chiuso: una riga con la fase e cosa tocca a te; la scheda sotto resta in vista.
@@ -157,7 +157,7 @@ test.describe("in inglese", () => {
   test.use({ locale: "en-US" });
   test("pannello e glossario", async ({ page }) => {
     await login(page, "admin");
-    await page.goto("/e/DEM-5?tab=sintesi");
+    await page.goto("/e/DEM-5?tab=summary");
     const panel = page.getByRole("region", { name: "Path", exact: true });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("region", { name: "What do I do now" })).toBeVisible();

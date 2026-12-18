@@ -57,7 +57,7 @@ export function AreasWork({ refKey }: { refKey: string }) {
               key={r.id}
               to="/e/$key"
               params={{ key: r.key }}
-              search={{ tab: "analisi" }}
+              search={{ tab: "analysis" }}
               className="touch-44 inline-flex items-center gap-2 font-semibold text-accent hover:underline"
             >
               {t("ux.estimate", { key: r.key })} <span aria-hidden="true">→</span>

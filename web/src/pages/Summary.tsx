@@ -41,7 +41,7 @@ const ContinuityBlock = lazy(() =>
 const AssignedTo = lazy(() => import("./suppliers/AssignedTo").then((m) => ({ default: m.AssignedTo })));
 
 /** Il TabKey di ElementPage che questa sintesi sa aprire (dichiarato qui per non importare la pagina). */
-export type SummaryTab = "dettagli" | "analisi" | "valutazioni" | "requisiti" | "approvazioni" | "produzione" | "gate";
+export type SummaryTab = "details" | "analysis" | "assessments" | "requirements" | "approvals" | "production" | "gate";
 
 const link = "inline-flex min-h-[44px] items-center text-accent underline md:min-h-0";
 const keyCls = "font-mono text-[11.5px] font-medium text-accent";
@@ -309,7 +309,7 @@ function RequestSummaryBody({
           <button
             type="button"
             className={`btn touch-44 ${decision.can_decide ? "btn-primary" : ""}`}
-            onClick={() => onTab("approvazioni")}
+            onClick={() => onTab("approvals")}
           >
             {decision.can_decide ? t("summary.req.decide") : t("summary.req.openDecision")}
           </button>
@@ -519,7 +519,7 @@ function RequestSummaryBody({
               <button
                 type="button"
                 className="text-[12.5px] text-accent underline"
-                onClick={() => onTab("valutazioni")}
+                onClick={() => onTab("assessments")}
               >
                 {t("summary.req.reviewsAll")}
               </button>
@@ -575,7 +575,11 @@ function RequestSummaryBody({
             title={t("summary.req.requirements")}
             attention={s.requirements.to_accept + s.requirements.open + s.requirements.to_verify > 0}
             aside={
-              <button type="button" className="text-[12.5px] text-accent underline" onClick={() => onTab("requisiti")}>
+              <button
+                type="button"
+                className="text-[12.5px] text-accent underline"
+                onClick={() => onTab("requirements")}
+              >
                 {t("summary.req.reqsAll")}
               </button>
             }
@@ -627,7 +631,7 @@ function RequestSummaryBody({
           <Block title={detail.project_led ? t("summary.req.areas") : t("summary.req.impactsOpen")}>
             <p className="m-0 flex flex-wrap items-center gap-x-4">
               <span>{t("summary.req.impacts", { count: s.impacts })}</span>
-              <button type="button" className="text-accent underline" onClick={() => onTab("analisi")}>
+              <button type="button" className="text-accent underline" onClick={() => onTab("analysis")}>
                 {t("summary.open")}
               </button>
             </p>
@@ -674,13 +678,13 @@ function Application360Body({
       case "vuln_critical":
       case "vuln_kev":
         return (
-          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: name }} className="btn no-underline">
+          <Link to="/devsecops/vulnerabilities" search={{ view: "list", q: name }} className="btn no-underline">
             {t("summary.open")}
           </Link>
         );
       case "pipeline_gap":
         return (
-          <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }} className="btn no-underline">
+          <Link to="/settings/devsecops/policy" search={{ tab: "adherence" }} className="btn no-underline">
             {t("summary.open")}
           </Link>
         );
@@ -707,7 +711,7 @@ function Application360Body({
         return (
           <Link
             to="/compliance"
-            search={{ tab: "applicazioni", perimeter: `application:${s.key}` }}
+            search={{ tab: "applications", perimeter: `application:${s.key}` }}
             className="btn no-underline"
           >
             {t("summary.open")}
@@ -738,7 +742,7 @@ function Application360Body({
         title={t("summary.app.vulns")}
         attention={vulnAttn}
         aside={
-          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: name }} className="text-[12.5px]">
+          <Link to="/devsecops/vulnerabilities" search={{ view: "list", q: name }} className="text-[12.5px]">
             {t("summary.app.vulnAll")}
           </Link>
         }
@@ -764,7 +768,7 @@ function Application360Body({
               <li key={i.id} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
                 <Link
                   to="/devsecops/vulnerabilities"
-                  search={{ view: "elenco", q: i.cve }}
+                  search={{ view: "list", q: i.cve }}
                   className={`${keyCls} no-underline`}
                 >
                   {i.cve}
@@ -798,7 +802,7 @@ function Application360Body({
         title={t("summary.app.releases")}
         attention={relAttn}
         aside={
-          <button type="button" className="text-[12.5px] text-accent underline" onClick={() => onTab("produzione")}>
+          <button type="button" className="text-[12.5px] text-accent underline" onClick={() => onTab("production")}>
             {t("summary.app.releasesAll")}
           </button>
         }
@@ -889,7 +893,7 @@ function Application360Body({
         title={t("summary.app.pipeline")}
         attention={pipeAttn}
         aside={
-          <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }} className="text-[12.5px]">
+          <Link to="/settings/devsecops/policy" search={{ tab: "adherence" }} className="text-[12.5px]">
             {t("summary.app.pipelineAll")}
           </Link>
         }
@@ -930,7 +934,7 @@ function Application360Body({
         aside={
           <Link
             to="/compliance"
-            search={{ tab: "applicazioni", perimeter: `application:${s.key}` }}
+            search={{ tab: "applications", perimeter: `application:${s.key}` }}
             className="text-[12.5px]"
           >
             {t("summary.app.complianceAll")}

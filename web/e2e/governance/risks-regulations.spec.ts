@@ -45,14 +45,14 @@ test.describe("Norme dell'organizzazione", () => {
     await login(page, "admin", TENANT);
     // Un'organizzazione nuova parte con lo schema DORA attivo: la norma vale.
     expect((await call<{ dora: boolean }>(req, "GET", "/api/v1/regulations")).dora).toBe(true);
-    await page.goto("/risks?tab=configurazione");
+    await page.goto("/risks?tab=settings");
     const sez = page.getByRole("region", { name: "A quali norme è soggetta l'organizzazione" });
     await expect(sez).toBeVisible();
     const dora = sez.getByRole("checkbox");
     await expect(dora).toBeChecked();
     await shots(page, "norme-config");
 
-    await page.goto("/risks?tab=incidenti");
+    await page.goto("/risks?tab=incidents");
     await page
       .getByRole("button", { name: /Segnala|Nuovo|Apri/ })
       .first()
@@ -60,7 +60,7 @@ test.describe("Norme dell'organizzazione", () => {
     await expect(page.getByText("DORA", { exact: true }).first()).toBeVisible();
 
     // Si spegne: resta «Funzione critica», senza il nome della norma, e lo schema DORA si disattiva.
-    await page.goto("/risks?tab=configurazione");
+    await page.goto("/risks?tab=settings");
     await sez.getByRole("checkbox").uncheck();
     await sez.getByRole("button", { name: "Salva la scelta" }).click();
     await expect(sez.getByText("Scelta salvata.")).toBeVisible();
@@ -69,7 +69,7 @@ test.describe("Norme dell'organizzazione", () => {
     expect(schemes.schemes.find((s) => s.key === "dora")?.active).toBe(false);
     await shots(page, "norme-config-spenta");
 
-    await page.goto("/risks?tab=incidenti");
+    await page.goto("/risks?tab=incidents");
     await page
       .getByRole("button", { name: /Segnala|Nuovo|Apri/ })
       .first()

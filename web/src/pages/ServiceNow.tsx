@@ -31,13 +31,13 @@ import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
 
-export type ServiceNowTab = "integrazioni" | "servizi" | "incidenti" | "sincronizzazioni";
-export const SERVICENOW_TABS: ServiceNowTab[] = ["integrazioni", "servizi", "incidenti", "sincronizzazioni"];
+export type ServiceNowTab = "integrations" | "services" | "incidents" | "syncs";
+export const SERVICENOW_TABS: ServiceNowTab[] = ["integrations", "services", "incidents", "syncs"];
 const TAB_LABELS: Record<ServiceNowTab, Key> = {
-  integrazioni: "servicenow.tab.integrazioni",
-  servizi: "servicenow.tab.servizi",
-  incidenti: "servicenow.tab.incidenti",
-  sincronizzazioni: "servicenow.tab.sincronizzazioni",
+  integrations: "servicenow.tab.integrazioni",
+  services: "servicenow.tab.servizi",
+  incidents: "servicenow.tab.incidenti",
+  syncs: "servicenow.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/servicenow";
@@ -87,7 +87,7 @@ export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; 
         path={t("servicenow.path")}
         title="ServiceNow" /* i18n-ok: nome del prodotto */
         actions={
-          tab === "integrazioni" ? (
+          tab === "integrations" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
               {t("servicenow.newIntegration")}
             </button>
@@ -115,16 +115,16 @@ export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; 
         </div>
       </TabRail>
       <ErrorNote error={list.error} />
-      {tab === "integrazioni" && list.data && (
+      {tab === "integrations" && list.data && (
         <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />
       )}
-      {tab !== "integrazioni" && list.data && items.length === 0 && (
+      {tab !== "integrations" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
             k="servicenow.noIntegrationYet"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
+                <Link to={PATH} search={{ tab: "integrations", sel: NEW }}>
                   {t("servicenow.tab.integrazioni")}
                 </Link>
               ),
@@ -132,17 +132,17 @@ export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; 
           />
         </p>
       )}
-      {tab === "servizi" && current && (
+      {tab === "services" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <ServicesTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "incidenti" && current && (
+      {tab === "incidents" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <RecordsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "sincronizzazioni" && current && (
+      {tab === "syncs" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
@@ -700,19 +700,19 @@ function Steps({ it, tested }: { it: SNIntegration; tested: SNTestResult | null 
     {
       done: it.services.total > 0,
       label: t("servicenow.step.found"),
-      to: "servizi",
+      to: "services",
       hint: t("servicenow.step.foundHint"),
     },
     {
       done: it.services.confirmed > 0,
       label: t("servicenow.step.linked"),
-      to: "servizi",
+      to: "services",
       hint: t("servicenow.step.linkedHint"),
     },
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
       label: t("servicenow.step.synced"),
-      to: "sincronizzazioni",
+      to: "syncs",
       hint: t("servicenow.step.syncedHint"),
     },
   ];
@@ -870,13 +870,13 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("servicenow.testing") : t("servicenow.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "servizi", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "services", integration: it.id }}>
           {t("servicenow.tab.servizi")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "incidenti", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "incidents", integration: it.id }}>
           {t("servicenow.tab.incidenti")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
           {t("servicenow.tab.sincronizzazioni")}
         </Link>
       </div>
@@ -1230,7 +1230,7 @@ function RecordsTab({ it }: { it: SNIntegration }) {
             params={{ count: it.records.pending }}
             slots={{
               link: (
-                <Link to="/risks" search={{ tab: "incidenti" }}>
+                <Link to="/risks" search={{ tab: "incidents" }}>
                   {t("servicenow.pendingLink")}
                 </Link>
               ),
@@ -1246,7 +1246,7 @@ function RecordsTab({ it }: { it: SNIntegration }) {
             params={{ count: it.records.held }}
             slots={{
               link: (
-                <Link to="/risks" search={{ tab: "incidenti" }}>
+                <Link to="/risks" search={{ tab: "incidents" }}>
                   {t("servicenow.pendingLink")}
                 </Link>
               ),

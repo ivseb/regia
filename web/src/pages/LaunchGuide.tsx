@@ -53,7 +53,7 @@ function Wizard({ initial, models }: { initial: LaunchDraft; models: Models }) {
   const steps = [0, 1, 2, 3, 4, 5];
   return (
     <div className="grid min-w-0 gap-5">
-      <nav className="flex flex-wrap gap-1" aria-label={t("settings.avvio.tab.guida")}>
+      <nav className="flex flex-wrap gap-1" aria-label={t("settings.avvio.tab.guide")}>
         {steps.map((n) => (
           <button
             key={n}

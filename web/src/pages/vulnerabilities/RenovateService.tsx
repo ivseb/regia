@@ -76,7 +76,7 @@ export function RenovateSection({ services }: { services: { id: string; name: st
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
         {tr("vulnerabilities.rnv.servizio.spiega")}{" "}
-        <Link to="/devsecops/development" search={{ view: "aggiornamenti" }}>
+        <Link to="/devsecops/development" search={{ view: "updates" }}>
           {tr("vulnerabilities.rnv.tutti")}
         </Link>
       </p>

@@ -103,7 +103,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await dlg.getByRole("button", { name: "Apri la campagna" }).click();
 
   // --- La campagna: l'indirizzo la ricorda; due servizi da fare, la ricetta, scadenza a 48 ore dalla prima rilevazione.
-  await expect(page).toHaveURL(/view=campagne.*cmp=CMP-\d+|cmp=CMP-\d+.*view=campagne/);
+  await expect(page).toHaveURL(/view=campaigns.*cmp=CMP-\d+|cmp=CMP-\d+.*view=campaigns/);
   const cmp = new URL(page.url()).searchParams.get("cmp")!;
   const riga = page.getByTestId("riga-campagna").filter({ hasText: cmp });
   await expect(riga).toHaveCount(1);
@@ -200,7 +200,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
     `/api/v1/devsecops/renovate/services/${ups.items[0].service_id}`,
   );
   await req.dispose();
-  await page.goto(`/e/${view.application_key}?tab=produzione`);
+  await page.goto(`/e/${view.application_key}?tab=production`);
   const rnv = page.getByTestId("renovate-servizio");
   await scegli(rnv.getByRole("combobox", { name: "Servizio" }), svcB);
   const primo = rnv.getByTestId("aggiornamento").first();
@@ -218,7 +218,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
 
   // --- Tutti gli aggiornamenti in un posto: Sviluppo → Aggiornamenti e immagini, una riga per servizio.
   await rnv.getByRole("link", { name: "Gli aggiornamenti di tutte le applicazioni" }).click();
-  await expect(page).toHaveURL(/\/devsecops\/development\?view=aggiornamenti/);
+  await expect(page).toHaveURL(/\/devsecops\/development\?view=updates/);
   const aggiornamenti = page.getByTestId("tabella-aggiornamenti").getByRole("row").filter({ hasText: svcB });
   await expect(aggiornamenti).toContainText("Renovate");
   await aggiornamenti.getByText("2 proposte aperte").click();

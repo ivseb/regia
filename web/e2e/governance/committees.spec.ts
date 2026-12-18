@@ -211,7 +211,7 @@ test("chi approva: gli organi si scelgono uno per uno e un tipo ambiguo è segna
     }
     await route.fulfill({ response: res, json: body });
   });
-  await page.goto("/processes/demand_standard?view=chi-approva");
+  await page.goto("/processes/demand_standard?view=who-approves");
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
   await expect(politica.getByTestId("chi-approva-ambiguo")).toContainText(

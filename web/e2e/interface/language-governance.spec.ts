@@ -119,7 +119,7 @@ test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline"
   await page.goto("/devsecops/metrics");
   await expect(page.getByRole("heading", { name: "Delivery metrics" })).toBeVisible();
   await noItalian(page, "metriche DORA");
-  await page.goto("/settings/devsecops/policy?tab=aderenza");
+  await page.goto("/settings/devsecops/policy?tab=adherence");
   await expect(page.getByRole("heading", { name: "Pipeline policy", exact: true })).toBeVisible();
   await reteFerma(page);
   await noItalian(page, "aderenza");
@@ -130,7 +130,7 @@ test("rischio, requisiti, architettura e politica della pipeline in inglese", as
   const risks = await call<{ items: { key: string }[] }>(req, "GET", "/api/v1/risks");
   expect(risks.items.length).toBeGreaterThan(0);
   await login(page, "admin");
-  await page.goto(`/e/${risks.items[0].key}?tab=dettagli`);
+  await page.goto(`/e/${risks.items[0].key}?tab=details`);
   await expect(page.getByText("Inherent", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Treatment due date")).toBeVisible();
   // La cornice della pagina (schede, campi) è di un'altra area: si guarda solo la scheda dei dettagli.

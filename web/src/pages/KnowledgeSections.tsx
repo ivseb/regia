@@ -135,7 +135,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                       key={p.at}
                       to="/documents/$key"
                       params={{ key: d.key }}
-                      search={{ view: "storia", v: p.revision }}
+                      search={{ view: "history", v: p.revision }}
                     >
                       {t(p.decision ? "sandbox.decision" : "sandbox.link", {
                         n: p.revision,
@@ -154,7 +154,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
                           key={i}
                           to="/documents/$key"
                           params={{ key: d.key }}
-                          search={{ view: "storia", v: p.revision }}
+                          search={{ view: "history", v: p.revision }}
                         >
                           {t(p.decision ? "sandbox.decision" : "sandbox.link", {
                             n: p.revision,

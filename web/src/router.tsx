@@ -95,16 +95,16 @@ const planRoute = createRoute({
   },
 });
 
-type ArchTab = "asset" | "applicazioni" | "team";
+type ArchTab = "asset" | "applications" | "team";
 const architectureRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture",
   validateSearch: (s: Record<string, unknown>): { tab?: ArchTab } => ({
-    tab: s.tab === "applicazioni" || s.tab === "team" || s.tab === "asset" ? s.tab : undefined,
+    tab: s.tab === "applications" || s.tab === "team" || s.tab === "asset" ? s.tab : undefined,
   }),
   component: function ArchitecturePage() {
     const { tab } = architectureRoute.useSearch();
-    return <Architecture tab={tab ?? "applicazioni"} />;
+    return <Architecture tab={tab ?? "applications"} />;
   },
 });
 
@@ -130,13 +130,13 @@ const processRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/processes/$key",
   // Dalle valutazioni: ?rule=<chiave> apre una regola, ?create=open_review:<tipo> ne prepara una nuova.
-  // Dall'editor: ?view=chi-approva apre la scheda «Chi approva», ?policy=<id> la porta in vista.
+  // Dall'editor: ?view=who-approves apre la scheda «Chi approva», ?policy=<id> la porta in vista.
   validateSearch: (
     s: Record<string, unknown>,
-  ): { rule?: string; create?: string; view?: "chi-approva"; policy?: string } => ({
+  ): { rule?: string; create?: string; view?: "who-approves"; policy?: string } => ({
     rule: typeof s.rule === "string" && s.rule ? s.rule : undefined,
     create: typeof s.create === "string" && s.create ? s.create : undefined,
-    view: s.view === "chi-approva" ? "chi-approva" : undefined,
+    view: s.view === "who-approves" ? "who-approves" : undefined,
     policy: typeof s.policy === "string" && s.policy ? s.policy : undefined,
   }),
   component: function ProcessPage() {
@@ -248,8 +248,8 @@ const portfolioRoutes = [rankingRoute, cabinaRoute, governanceRoute, meetingRout
 
 // Budget e costi: pagina riservata a finance.read, caricata alla prima visita.
 const Finance = lazyRouteComponent(() => import("./pages/Finance"), "Finance");
-type FinTabKey = "budget" | "costi" | "import" | "tariffe" | "ev" | "struttura";
-const FIN_TABS: FinTabKey[] = ["budget", "costi", "import", "tariffe", "ev", "struttura"];
+type FinTabKey = "budget" | "costs" | "import" | "rates" | "ev" | "structure";
+const FIN_TABS: FinTabKey[] = ["budget", "costs", "import", "rates", "ev", "structure"];
 export const financeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/finance",
@@ -303,12 +303,12 @@ const reviewRoute = createRoute({
     return <ReviewPage key={key} reviewKey={key} />;
   },
 });
-type ReviewConfigTab = "team" | "tipi" | "modelli";
+type ReviewConfigTab = "team" | "types" | "models";
 const reviewConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/assessments",
   validateSearch: (s: Record<string, unknown>): { tab?: ReviewConfigTab; model?: string } => ({
-    tab: s.tab === "team" || s.tab === "tipi" || s.tab === "modelli" ? s.tab : undefined,
+    tab: s.tab === "team" || s.tab === "types" || s.tab === "models" ? s.tab : undefined,
     model: typeof s.model === "string" ? s.model : undefined,
   }),
   component: function ReviewConfigRoute() {
@@ -331,17 +331,17 @@ const verifyInboxRoute = createRoute({
     </>
   ),
 });
-type RequirementsConfigTab = "cataloghi" | "deroghe";
+type RequirementsConfigTab = "catalogs" | "waivers";
 const requirementsConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/requirements",
   validateSearch: (s: Record<string, unknown>): { tab?: RequirementsConfigTab; catalog?: string } => ({
-    tab: s.tab === "cataloghi" || s.tab === "deroghe" ? s.tab : undefined,
+    tab: s.tab === "catalogs" || s.tab === "waivers" ? s.tab : undefined,
     catalog: typeof s.catalog === "string" && s.catalog ? s.catalog : undefined,
   }),
   component: function RequirementsConfigRoute() {
     const { tab, catalog: catalogo } = requirementsConfigRoute.useSearch();
-    return <RequirementsConfigPage tab={tab ?? "cataloghi"} catalog={catalogo} />;
+    return <RequirementsConfigPage tab={tab ?? "catalogs"} catalog={catalogo} />;
   },
 });
 const requirementRoutes = [verifyInboxRoute, requirementsConfigRoute];
@@ -382,10 +382,10 @@ const sviluppoRoute = createRoute({
   path: "/devsecops/development",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { view?: "aggiornamenti"; app?: string; who?: "persone" | "robot"; attention?: boolean } => ({
-    view: s.view === "aggiornamenti" ? s.view : undefined,
+  ): { view?: "updates"; app?: string; who?: "people" | "bots"; attention?: boolean } => ({
+    view: s.view === "updates" ? s.view : undefined,
     app: testo(s.app),
-    who: s.who === "persone" || s.who === "robot" ? s.who : undefined,
+    who: s.who === "people" || s.who === "bots" ? s.who : undefined,
     attention: vero(s.attention),
   }),
   component: function SviluppoRoute() {
@@ -399,10 +399,10 @@ const ambientiRoute = createRoute({
   path: "/devsecops/environments",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { kind?: "produzione" | "altri" | "tutti"; app?: string; view?: "installazioni" } => ({
-    kind: s.kind === "produzione" || s.kind === "altri" || s.kind === "tutti" ? s.kind : undefined,
+  ): { kind?: "production" | "others" | "all"; app?: string; view?: "installations" } => ({
+    kind: s.kind === "production" || s.kind === "others" || s.kind === "all" ? s.kind : undefined,
     app: testo(s.app),
-    view: s.view === "installazioni" ? s.view : undefined,
+    view: s.view === "installations" ? s.view : undefined,
   }),
   component: function AmbientiRoute() {
     const search = ambientiRoute.useSearch();
@@ -517,11 +517,9 @@ const certificationRoute = createRoute({
 const changeCalendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/change/calendar",
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): { create?: boolean; view?: "registro"; filter?: string; q?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { create?: boolean; view?: "log"; filter?: string; q?: string } => ({
     create: vero(s.create),
-    view: s.view === "registro" ? "registro" : undefined,
+    view: s.view === "log" ? "log" : undefined,
     filter: typeof s.filter === "string" ? s.filter : undefined,
     q: typeof s.q === "string" ? s.q.slice(0, 140) : undefined,
   }),
@@ -566,13 +564,13 @@ const releasesRoute = createRoute({
     q?: string;
     rilascio?: string;
     giorno?: string;
-    view?: "pianificazione";
+    view?: "planning";
     filter?: string;
     piano?: string;
   } => {
     const str = testo;
     return {
-      view: s.view === "pianificazione" ? "pianificazione" : undefined,
+      view: s.view === "planning" ? "planning" : undefined,
       filter: str(s.filter),
       piano: str(s.piano),
       elenco: vero(s.elenco),
@@ -610,7 +608,7 @@ const releasesRoute = createRoute({
       return (
         <ReleasesPanel
           aperto={search.rilascio}
-          planning={search.view === "pianificazione"}
+          planning={search.view === "planning"}
           filter={search.filter}
           selected={search.piano}
         />
@@ -662,8 +660,8 @@ const VulnerabilityConfigPage = lazyRouteComponent(
 );
 // «Prepara le vulnerabilità»: per ogni applicazione i passi perché Regia veda e governi le vulnerabilità.
 const PreparaVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilities/Prepare"), "PreparaPage");
-type VistaVuln = "elenco" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne";
-const VISTE_VULN: VistaVuln[] = ["elenco", "cve", "correzioni", "eccezioni", "operazioni", "campagne"];
+type VistaVuln = "list" | "cve" | "fixes" | "exceptions" | "operations" | "campaigns";
+const VISTE_VULN: VistaVuln[] = ["list", "cve", "fixes", "exceptions", "operations", "campaigns"];
 type VulnSearch = {
   view?: VistaVuln;
   q?: string;
@@ -682,20 +680,16 @@ const vulnerabilityRoutes = [
     // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
     // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
     validateSearch: (s: Record<string, unknown>): VulnSearch => {
-      const vista = VISTE_VULN.includes(s.view as VistaVuln)
-        ? (s.view as VistaVuln)
-        : testo(s.q)
-          ? "elenco"
-          : undefined;
+      const vista = VISTE_VULN.includes(s.view as VistaVuln) ? (s.view as VistaVuln) : testo(s.q) ? "list" : undefined;
       return {
         ...(vista ? { view: vista } : {}),
         ...(testo(s.q) ? { q: testo(s.q) } : {}),
         ...(!vista && testo(s.app) ? { app: testo(s.app) } : {}),
         ...(!vista && vero(s.all) ? { all: true } : {}),
         ...(vista === "cve" && testo(s.cve) ? { cve: testo(s.cve) } : {}),
-        ...(vista === "correzioni" && testo(s.fx) ? { fx: testo(s.fx) } : {}),
-        ...(vista === "operazioni" && testo(s.op) ? { op: testo(s.op) } : {}),
-        ...(vista === "campagne" && testo(s.cmp) ? { cmp: testo(s.cmp) } : {}),
+        ...(vista === "fixes" && testo(s.fx) ? { fx: testo(s.fx) } : {}),
+        ...(vista === "operations" && testo(s.op) ? { op: testo(s.op) } : {}),
+        ...(vista === "campaigns" && testo(s.cmp) ? { cmp: testo(s.cmp) } : {}),
       };
     },
     // Indirizzi di prima: la vista per ambiente è Ambienti, gli aggiornamenti dei robot sono in Sviluppo.
@@ -703,8 +697,7 @@ const vulnerabilityRoutes = [
       const prima =
         (location.search as Record<string, unknown>).view ?? new URLSearchParams(location.searchStr).get("view");
       if (prima === "ambienti") throw redirect({ to: "/devsecops/environments" });
-      if (prima === "aggiornamenti")
-        throw redirect({ to: "/devsecops/development", search: { view: "aggiornamenti" } });
+      if (prima === "aggiornamenti") throw redirect({ to: "/devsecops/development", search: { view: "updates" } });
     },
     component: function VulnRoute() {
       const search = useSearch({ strict: false }) as VulnSearch;
@@ -740,8 +733,8 @@ const vulnerabilityRoutes = [
 
 // DevSecOps fase 3: politica centrale della pipeline (Configurazione) e aderenza (Governo).
 const PipelinePolicyPage = lazyRouteComponent(() => import("./pages/PipelinePolicy"), "PipelinePolicyPage");
-type PolicyTabKey = "matrice" | "versioni" | "adozione" | "aderenza";
-const POLICY_TAB_KEYS: PolicyTabKey[] = ["matrice", "versioni", "adozione", "aderenza"];
+type PolicyTabKey = "matrix" | "versions" | "adoption" | "adherence";
+const POLICY_TAB_KEYS: PolicyTabKey[] = ["matrix", "versions", "adoption", "adherence"];
 export const pipelinePolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/devsecops/policy",
@@ -751,7 +744,7 @@ export const pipelinePolicyRoute = createRoute({
   }),
   component: function PipelinePolicyRoute() {
     const { tab, from: da } = pipelinePolicyRoute.useSearch();
-    return <PipelinePolicyPage tab={tab ?? "matrice"} from={da} />;
+    return <PipelinePolicyPage tab={tab ?? "matrix"} from={da} />;
   },
 });
 // Indirizzi di prima (segnalibri, avvisi già inviati): portano alla pagina che ha preso il loro posto.
@@ -765,9 +758,9 @@ const rimando = (path: string, to: string, search?: Record<string, string>) =>
   });
 const pipelineRoutes = [
   pipelinePolicyRoute,
-  rimando("/devsecops/adherence", "/settings/devsecops/policy", { tab: "aderenza" }),
+  rimando("/devsecops/adherence", "/settings/devsecops/policy", { tab: "adherence" }),
   rimando("/devsecops/applications", "/devsecops/environments"),
-  rimando("/devsecops/installations", "/devsecops/environments", { view: "installazioni" }),
+  rimando("/devsecops/installations", "/devsecops/environments", { view: "installations" }),
 ];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
@@ -1165,16 +1158,16 @@ const AuditLog = lazyRouteComponent(() => import("./pages/AuditLog"), "AuditLog"
 const WebhooksPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/Webhooks")), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/PublicLinks"), "PasswordPage");
-type AdminTabKey = "membri" | "ruoli" | "compiti" | "gruppi" | "oggetti" | "responsabili" | "identita" | "sicurezza";
+type AdminTabKey = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
 const ADMIN_TAB_KEYS: AdminTabKey[] = [
-  "membri",
-  "ruoli",
-  "compiti",
-  "gruppi",
-  "oggetti",
-  "responsabili",
-  "identita",
-  "sicurezza",
+  "members",
+  "roles",
+  "duties",
+  "groups",
+  "objects",
+  "owners",
+  "identity",
+  "security",
 ];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1185,7 +1178,7 @@ export const adminRoute = createRoute({
   }),
   component: function AdminRoute() {
     const { tab, sel } = adminRoute.useSearch();
-    return <AdminPage tab={tab ?? "membri"} selected={sel} />;
+    return <AdminPage tab={tab ?? "members"} selected={sel} />;
   },
 });
 // ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
@@ -1248,7 +1241,7 @@ const modulesRoute = createRoute({
 });
 // Primo avvio guidato: «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
 const AvvioPage = lazyRouteComponent(() => import("./pages/Setup"), "AvvioPage");
-const AVVIO_TABS = ["guida", "passi", "modelli", "applicato"] as const;
+const AVVIO_TABS = ["guide", "steps", "models", "applied"] as const;
 const avvioRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/setup",
@@ -1257,7 +1250,7 @@ const avvioRoute = createRoute({
   }),
   component: function AvvioRoute() {
     const { tab } = avvioRoute.useSearch();
-    return <AvvioPage tab={tab ?? "passi"} />;
+    return <AvvioPage tab={tab ?? "steps"} />;
   },
 });
 // Ambiente di prova e promuovi: tenant di prova collegato, confronto e promozione.
@@ -1275,7 +1268,7 @@ const guidaAdminRoutes = [
     getParentRoute: () => rootRoute,
     path: "/settings/path",
     beforeLoad: () => {
-      throw redirect({ to: "/settings/setup", search: { tab: "passi" } as never });
+      throw redirect({ to: "/settings/setup", search: { tab: "steps" } as never });
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/process-map", component: ProcessMapPage }),
@@ -1293,7 +1286,7 @@ const ReviewsPage = lazyRouteComponent(() => import("./pages/access/ReviewsPage"
 const CampaignPage = lazyRouteComponent(() => import("./pages/access/CampaignPage"), "CampaignPage");
 const AppAccountsPage = lazyRouteComponent(() => import("./pages/access/AppAccountsPage"), "AppAccountsPage");
 const MyReviewsPage = lazyRouteComponent(() => import("./pages/access/MyReviewsPage"), "MyReviewsPage");
-const REVIEW_TABS = ["campagne", "applicazioni", "scadenze"] as const;
+const REVIEW_TABS = ["campaigns", "applications", "deadlines"] as const;
 type ReviewTab = (typeof REVIEW_TABS)[number];
 const accessReviewsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1303,7 +1296,7 @@ const accessReviewsRoute = createRoute({
   }),
   component: function AccessReviewsRoute() {
     const { tab } = accessReviewsRoute.useSearch();
-    return <ReviewsPage tab={tab ?? "campagne"} />;
+    return <ReviewsPage tab={tab ?? "campaigns"} />;
   },
 });
 const accessCampaignRoute = createRoute({
@@ -1343,7 +1336,7 @@ const accessRoutes = [
 ];
 // Governance → Rischi e incidenti (piano, passo 20): cruscotto, registri e configurazione.
 const RisksPage = lazyRouteComponent(() => import("./pages/Risks"), "RisksPage");
-type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" | "configurazione";
+type RiskTabKey = "dashboard" | "risks" | "providers" | "entities" | "incidents" | "settings";
 export type RisksSearch = {
   tab?: RiskTabKey;
   q?: string;
@@ -1359,7 +1352,7 @@ export type RisksSearch = {
   /** Elemento (progetto o richiesta) a cui il rischio nuovo si collega fin dall'inizio. */
   element?: string;
 };
-const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "entita", "incidenti", "configurazione"];
+const RISK_TAB_KEYS: RiskTabKey[] = ["risks", "providers", "entities", "incidents", "settings"];
 export const risksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/risks",
@@ -1382,7 +1375,7 @@ export const risksRoute = createRoute({
   }),
   component: function RisksRoute() {
     const { tab } = risksRoute.useSearch();
-    return <RisksPage tab={tab ?? "cruscotto"} />;
+    return <RisksPage tab={tab ?? "dashboard"} />;
   },
 });
 
@@ -1465,7 +1458,7 @@ const kbSettingsRoute = createRoute({
     );
   },
 });
-type KbPageSearch = { view?: "storia" | "modifica"; v?: number; from?: number; to?: number; approved?: boolean };
+type KbPageSearch = { view?: "history" | "edit"; v?: number; from?: number; to?: number; approved?: boolean };
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
   return Number.isInteger(n) && n > 0 ? n : undefined;
@@ -1474,7 +1467,7 @@ const kbPageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents/$key",
   validateSearch: (s: Record<string, unknown>): KbPageSearch => ({
-    view: s.view === "storia" || s.view === "modifica" ? s.view : undefined,
+    view: s.view === "history" || s.view === "edit" ? s.view : undefined,
     v: num(s.v),
     from: num(s.from),
     to: num(s.to),
@@ -1763,8 +1756,8 @@ const testingRoutes = [
 
 // DevSecOps: connettore GitHub e profili di pipeline (Configurazione → Integrazioni → GitHub).
 const GitHubPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/GitHub")), "GitHubPage");
-type GitHubTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
-const GITHUB_TAB_KEYS: GitHubTabKey[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
+type GitHubTabKey = "integrations" | "repository" | "profiles" | "syncs";
+const GITHUB_TAB_KEYS: GitHubTabKey[] = ["integrations", "repository", "profiles", "syncs"];
 export const githubRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/github",
@@ -1785,7 +1778,7 @@ export const githubRoute = createRoute({
     const open = sel ?? (app && tab === undefined ? integrazione : undefined);
     return (
       <GitHubPage
-        tab={tab ?? "integrazioni"}
+        tab={tab ?? "integrations"}
         sel={open}
         integration={integrazione}
         ret={{ app, reason: motivo, kind: tipo }}
@@ -1796,8 +1789,8 @@ export const githubRoute = createRoute({
 
 // DevSecOps: connettore GitLab (Configurazione → Integrazioni → GitLab).
 const GitLabPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/GitLab")), "GitLabPage");
-type GitLabTabKey = "integrazioni" | "progetti" | "profili" | "sincronizzazioni";
-const GITLAB_TAB_KEYS: GitLabTabKey[] = ["integrazioni", "progetti", "profili", "sincronizzazioni"];
+type GitLabTabKey = "integrations" | "projects" | "profiles" | "syncs";
+const GITLAB_TAB_KEYS: GitLabTabKey[] = ["integrations", "projects", "profiles", "syncs"];
 export const gitlabRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/gitlab",
@@ -1808,14 +1801,14 @@ export const gitlabRoute = createRoute({
   }),
   component: function GitLabRoute() {
     const { tab, sel, integration: integrazione } = gitlabRoute.useSearch();
-    return <GitLabPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+    return <GitLabPage tab={tab ?? "integrations"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
 // DevSecOps: connettore Gitea (Configurazione → Integrazioni → Gitea).
 const GiteaPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/Gitea")), "GiteaPage");
-type GiteaTabKey = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
-const GITEA_TAB_KEYS: GiteaTabKey[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
+type GiteaTabKey = "integrations" | "repository" | "profiles" | "syncs";
+const GITEA_TAB_KEYS: GiteaTabKey[] = ["integrations", "repository", "profiles", "syncs"];
 export const giteaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/gitea",
@@ -1826,14 +1819,14 @@ export const giteaRoute = createRoute({
   }),
   component: function GiteaRoute() {
     const { tab, sel, integration: integrazione } = giteaRoute.useSearch();
-    return <GiteaPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+    return <GiteaPage tab={tab ?? "integrations"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
 // DevSecOps: connettore ServiceNow in sola lettura (Configurazione → Integrazioni → ServiceNow).
 const ServiceNowPage = lazyRouteComponent(() => import("./pages/ServiceNow"), "ServiceNowPage");
-type ServiceNowTabKey = "integrazioni" | "servizi" | "incidenti" | "sincronizzazioni";
-const SERVICENOW_TAB_KEYS: ServiceNowTabKey[] = ["integrazioni", "servizi", "incidenti", "sincronizzazioni"];
+type ServiceNowTabKey = "integrations" | "services" | "incidents" | "syncs";
+const SERVICENOW_TAB_KEYS: ServiceNowTabKey[] = ["integrations", "services", "incidents", "syncs"];
 export const servicenowRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/servicenow",
@@ -1844,14 +1837,14 @@ export const servicenowRoute = createRoute({
   }),
   component: function ServiceNowRoute() {
     const { tab, sel, integration: integrazione } = servicenowRoute.useSearch();
-    return <ServiceNowPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+    return <ServiceNowPage tab={tab ?? "integrations"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
 // DevSecOps: connettore ALM / Quality Center in sola lettura (Configurazione → Integrazioni → ALM).
 const AlmPage = lazyRouteComponent(() => import("./pages/Alm"), "AlmPage");
-type AlmTabKey = "integrazioni" | "unita" | "testset" | "sincronizzazioni";
-const ALM_TAB_KEYS: AlmTabKey[] = ["integrazioni", "unita", "testset", "sincronizzazioni"];
+type AlmTabKey = "integrations" | "units" | "testset" | "syncs";
+const ALM_TAB_KEYS: AlmTabKey[] = ["integrations", "units", "testset", "syncs"];
 export const almRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/alm",
@@ -1862,14 +1855,14 @@ export const almRoute = createRoute({
   }),
   component: function AlmRoute() {
     const { tab, sel, integration: integrazione } = almRoute.useSearch();
-    return <AlmPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+    return <AlmPage tab={tab ?? "integrations"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
 // DevSecOps: connettore SonarQube in sola lettura (Configurazione → Integrazioni → SonarQube).
 const SonarPage = lazyRouteComponent(() => import("./pages/Sonar"), "SonarPage");
-type SonarTabKey = "integrazioni" | "progetti" | "sincronizzazioni";
-const SONAR_TAB_KEYS: SonarTabKey[] = ["integrazioni", "progetti", "sincronizzazioni"];
+type SonarTabKey = "integrations" | "projects" | "syncs";
+const SONAR_TAB_KEYS: SonarTabKey[] = ["integrations", "projects", "syncs"];
 export const sonarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/sonar",
@@ -1880,7 +1873,7 @@ export const sonarRoute = createRoute({
   }),
   component: function SonarRoute() {
     const { tab, sel, integration: integrazione } = sonarRoute.useSearch();
-    return <SonarPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
+    return <SonarPage tab={tab ?? "integrations"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
@@ -1888,14 +1881,14 @@ export const sonarRoute = createRoute({
 // normativa, requisito aperto, perimetro e stato delle evidenze stanno nella query.
 const CompliancePage = lazy(() => import("./pages/Compliance").then((m) => ({ default: m.Compliance }))); // i18n-ok: codice TypeScript letto come testo
 const COMPLIANCE_TAB_KEYS = [
-  "panoramica",
-  "normative",
-  "applicazioni",
-  "controlli",
-  "mappatura",
-  "evidenze",
-  "cataloghi",
-  "regole",
+  "overview",
+  "regulations",
+  "applications",
+  "controls",
+  "mapping",
+  "evidence",
+  "catalogs",
+  "rules",
 ] as const;
 type ComplianceTabKey = (typeof COMPLIANCE_TAB_KEYS)[number];
 export const complianceRoute = createRoute({
@@ -1934,7 +1927,7 @@ export const auditSpaceRoute = createRoute({
 const PrivacyPage = lazy(() =>
   withTexts("privacy", import("./pages/Privacy")).then((m) => ({ default: m.PrivacyPage })),
 ); // i18n-ok: codice TypeScript letto come testo
-const PRIVACY_TABS = ["trattamenti", "dpia", "violazioni", "flussi"] as const;
+const PRIVACY_TABS = ["processing", "dpia", "breaches", "flows"] as const;
 export const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/privacy",
@@ -1947,7 +1940,7 @@ export const privacyRoute = createRoute({
     const { tab: scheda } = privacyRoute.useSearch();
     return (
       <Suspense fallback={workLoading}>
-        <PrivacyPage tab={scheda ?? "panoramica"} />
+        <PrivacyPage tab={scheda ?? "overview"} />
       </Suspense>
     );
   },
@@ -1955,7 +1948,7 @@ export const privacyRoute = createRoute({
 const grcRoutes = [complianceRoute, auditSpaceRoute, privacyRoute];
 // Import di progetti da Jira, YouTrack e CSV (docs/import.md); si carica alla prima visita.
 const ImportHub = lazyRouteComponent(() => withTexts("imports", import("./pages/ImportHub")), "ImportHub");
-const IMPORT_WHAT = ["lavoro", "applicazioni", "costi", "organizzazione"] as const;
+const IMPORT_WHAT = ["work", "applications", "costs", "organization"] as const;
 export const importRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/import",

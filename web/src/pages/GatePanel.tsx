@@ -123,19 +123,19 @@ function derogaTarget(
   if (kind === "requirements" && req && !(requestKey && message.includes(`${requestKey}, impatto`)))
     return {
       to: `/e/${req}`,
-      search: { tab: "dettagli" },
+      search: { tab: "details" },
       label: tr("governance.gatepanel.chiedi_deroga_requisito"),
     };
   if (kind === "requirements" && requestKey)
     return {
       to: `/e/${requestKey}`,
-      search: { tab: "requisiti" },
+      search: { tab: "requirements" },
       label: tr("governance.gatepanel.chiedi_deroga_requisito"),
     };
   if (kind === "vulnerabilities")
     return {
       to: "/devsecops/vulnerabilities",
-      search: { view: "elenco" },
+      search: { view: "list" },
       label: tr("governance.gatepanel.chiedi_deroga_vulnerabilita"),
     };
   return null;
@@ -1013,7 +1013,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
               <Link
                 to="/e/$key"
                 params={{ key: o.application.key }}
-                search={{ tab: "approvazioni" }}
+                search={{ tab: "approvals" }}
                 className="self-start text-[12px]"
               >
                 {tr("governance.gatepanel.vedi_l_approvazione")}

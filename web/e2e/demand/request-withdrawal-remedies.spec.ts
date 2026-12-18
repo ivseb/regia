@@ -48,7 +48,7 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   await expect(page.getByText("Fase attuale: Approvazione")).toBeVisible();
 
   // ritiro con motivazione; la richiesta torna in Prioritizzazione.
-  await page.goto(`/e/${key}?tab=approvazioni`);
+  await page.goto(`/e/${key}?tab=approvals`);
   await page.getByRole("button", { name: "Ritira la richiesta di approvazione" }).click();
   const ritira = page.getByRole("button", { name: "Ritira", exact: true });
   await expect(ritira).toBeDisabled();
@@ -96,7 +96,7 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   });
 
   await login(page, "admin");
-  await page.goto(`/e/${key}?tab=sintesi`);
+  await page.goto(`/e/${key}?tab=summary`);
   await expect(page.getByTestId("budget-non-approvato")).toContainText("Budget non approvato.");
   await expect(page.getByTestId("budget-non-approvato")).toContainText("ancora in bozza");
   // Il blocco porta al budget; il controllo del processo si vede (senza cambiarlo: il tenant è condiviso).
@@ -116,7 +116,7 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   await admin.req.dispose();
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto(`/e/${key}?tab=approvazioni`);
+  await page.goto(`/e/${key}?tab=approvals`);
   const panel = page.getByTestId("budget-in-decisione").first();
   await panel.getByRole("button", { name: "Vedi le righe del budget" }).click();
   await expect(panel.getByRole("table")).toContainText("25.000 €");

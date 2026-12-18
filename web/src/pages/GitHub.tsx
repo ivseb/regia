@@ -31,13 +31,13 @@ import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber, fmtTime } from "../i18n/format";
 
-export type GitHubTab = "integrazioni" | "repository" | "profili" | "sincronizzazioni";
-export const GITHUB_TABS: GitHubTab[] = ["integrazioni", "repository", "profili", "sincronizzazioni"];
+export type GitHubTab = "integrations" | "repository" | "profiles" | "syncs";
+export const GITHUB_TABS: GitHubTab[] = ["integrations", "repository", "profiles", "syncs"];
 const TAB_LABELS: Record<GitHubTab, Key> = {
-  integrazioni: "github.tab.integrazioni",
+  integrations: "github.tab.integrazioni",
   repository: "github.tab.repository",
-  profili: "github.tab.profili",
-  sincronizzazioni: "github.tab.sincronizzazioni",
+  profiles: "github.tab.profili",
+  syncs: "github.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/github";
@@ -91,7 +91,7 @@ export function GitHubPage({
         path={t("github.path")}
         title="GitHub" /* i18n-ok: nome del prodotto */
         actions={
-          tab === "integrazioni" ? (
+          tab === "integrations" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
               {t("github.newIntegration")}
             </button>
@@ -130,16 +130,16 @@ export function GitHubPage({
         onClose={() => navigate({ to: PATH, search: { tab, integration: integration, sel } })}
       />
       <ErrorNote error={list.error} />
-      {tab === "integrazioni" && list.data && (
+      {tab === "integrations" && list.data && (
         <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />
       )}
-      {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
+      {tab !== "integrations" && tab !== "profiles" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
             k="github.noIntegrationYet"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
+                <Link to={PATH} search={{ tab: "integrations", sel: NEW }}>
                   {t("github.tab.integrazioni")}
                 </Link>
               ),
@@ -152,12 +152,12 @@ export function GitHubPage({
           <ReposTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "sincronizzazioni" && current && (
+      {tab === "syncs" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "profili" && <ProfilesTab integrations={items} selected={sel} onSelect={(s) => go({ sel: s })} />}
+      {tab === "profiles" && <ProfilesTab integrations={items} selected={sel} onSelect={(s) => go({ sel: s })} />}
     </>
   );
 }
@@ -704,7 +704,7 @@ function IntegrationPanel({
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "repository", integration: it.id }}>
           {t("github.tab.repository")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
           {t("github.tab.sincronizzazioni")}
         </Link>
       </div>

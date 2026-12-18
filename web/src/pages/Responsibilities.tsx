@@ -180,7 +180,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
                   <Link
                     className="font-semibold text-accent underline"
                     to="/settings/people"
-                    search={{ tab: "gruppi", sel: g.id }}
+                    search={{ tab: "groups", sel: g.id }}
                   >
                     {g.name}
                   </Link>

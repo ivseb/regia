@@ -24,7 +24,7 @@ export function RoleNote({ text }: { text: string }) {
   );
 }
 
-export type TestTab = "piano" | "cicli" | "migrazione";
+export type TestTab = "plan" | "cicli" | "migrazione";
 
 /** Schede della gestione dei test. */
 export function TestNav({ active }: { active: TestTab }) {
@@ -35,7 +35,7 @@ export function TestNav({ active }: { active: TestTab }) {
     `border-b-2 px-1 pb-1 no-underline ${on ? "border-mc font-semibold text-fg" : "border-transparent text-muted hover:text-fg"}`;
   return (
     <nav className="flex gap-4 text-[13.5px]" aria-label={t("testing.nav.label")}>
-      <Link to="/test" className={cls(active === "piano")} aria-current={active === "piano" ? "page" : undefined}>
+      <Link to="/test" className={cls(active === "plan")} aria-current={active === "plan" ? "page" : undefined}>
         {t("testing.nav.plan")}
       </Link>
       <Link

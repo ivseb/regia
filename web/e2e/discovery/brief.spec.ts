@@ -89,7 +89,7 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   );
   await expect(page.getByRole("textbox", { name: /^Obiettivi/ })).toHaveValue(/Confrontare i movimenti/);
   const br = await call<{ key: string }>(req, "POST", "/api/v1/demand/requests", { title: "Riepilogo pagamenti" });
-  await page.goto(`/e/${br.key}?tab=analisi`);
+  await page.goto(`/e/${br.key}?tab=analysis`);
   await open();
   await upload({ packet, answer });
   const action = box.getByRole("button", { name: /Registra da decidere/ });

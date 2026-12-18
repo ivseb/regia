@@ -15,7 +15,7 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
   await budgetApprovato(playwright, baseURL!, r.key); // 10.000 €
 
   await login(page, "admin");
-  await page.goto("/finance?tab=costi");
+  await page.goto("/finance?tab=costs");
   await page.getByRole("button", { name: "Nuova voce" }).click();
   const form = page.locator("form").filter({ hasText: "Nuova voce di costo" });
   await scegli(form.getByRole("combobox", { name: "Richiesta" }), new RegExp(r.key), { cerca: r.key });
@@ -28,7 +28,7 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
   await expect(avviso).toContainText("oltre il budget approvato");
   await page.screenshot({ path: test.info().outputPath("voce-sforamento.png"), fullPage: true });
 
-  await page.goto(`/e/${r.key}?tab=dettagli`);
+  await page.goto(`/e/${r.key}?tab=details`);
   await expect(page.getByTestId("richiesta-sforamento")).toContainText(/superano il budget approvato di .*2\.500/);
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByTestId("richiesta-sforamento")).toBeVisible();

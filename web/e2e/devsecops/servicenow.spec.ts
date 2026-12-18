@@ -111,7 +111,7 @@ test("percorso in cinque passi e proposta di incidente", async ({ page }) => {
   await expect(page.getByText("INC0010003")).toHaveCount(0);
 
   // Proposta da ServiceNow in Rischi e incidenti: il modulo già compilato crea l'incidente di Regia.
-  await page.goto("/risks?tab=incidenti");
+  await page.goto("/risks?tab=incidents");
   const proposals = page.getByRole("region", { name: "Proposte da ServiceNow" });
   await expect(proposals).toBeVisible();
   await expect(proposals.getByText(/La classificazione DORA e NIS2/)).toBeVisible();
@@ -131,24 +131,19 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
   test.skip(!integration, "serve l'integrazione del test precedente");
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  for (const search of [
-    `tab=integrazioni&sel=${integration}`,
-    "tab=servizi",
-    "tab=incidenti",
-    "tab=sincronizzazioni",
-  ]) {
+  for (const search of [`tab=integrations&sel=${integration}`, "tab=services", "tab=incidents", "tab=syncs"]) {
     await page.goto(`${PATH}?${search}&integration=${integration}`);
     await expect(page.getByRole("heading", { name: "ServiceNow", exact: true })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
   // La prova da telefono: un elenco al posto della tabella.
-  await page.goto(`${PATH}?tab=integrazioni&sel=${integration}`);
+  await page.goto(`${PATH}?tab=integrations&sel=${integration}`);
   await page.getByRole("button", { name: "Prova la connessione" }).click();
   await expect(page.getByRole("list", { name: "Tabelle lette" })).toBeVisible();
   await expect(page.getByRole("table")).toBeHidden();
   await expectNoHorizontalScroll(page);
-  await page.goto("/risks?tab=incidenti");
+  await page.goto("/risks?tab=incidents");
   await expect(page.getByRole("region", { name: "Proposte da ServiceNow" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

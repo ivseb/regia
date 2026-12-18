@@ -40,7 +40,7 @@ export function ProcessMapPage() {
         actions={
           <>
             {admin && (
-              <Link to="/settings/setup" search={{ tab: "passi" }} className="btn no-underline">
+              <Link to="/settings/setup" search={{ tab: "steps" }} className="btn no-underline">
                 {t("path.inizia")}
               </Link>
             )}
@@ -271,7 +271,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
     return (
       <Link
         to="/settings/assessments"
-        search={{ tab: "tipi" } as never}
+        search={{ tab: "types" } as never}
         className={`${cls} hover:border-accent`}
         data-testid={id}
         aria-label={t("map.apri", { name: title })}

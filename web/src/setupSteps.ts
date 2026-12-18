@@ -12,7 +12,7 @@ export const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, st
   process: { to: "/processes" },
   assessments: { to: "/settings/assessments" },
   bodies: { to: "/governance" },
-  regulations: { to: "/compliance", search: { tab: "cataloghi" } },
+  regulations: { to: "/compliance", search: { tab: "catalogs" } },
   code: { to: "/devsecops/vulnerabilities/prepare" },
   request: { to: "/requests/new" },
 };

@@ -15,14 +15,14 @@ test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli ogg
   await expect(page.getByTestId("ruoli-nota-pm")).toContainText("«Editor»");
   await expect(page.getByText("Governance → Organi e sedute")).toBeVisible();
 
-  await page.goto("/settings/people?tab=compiti");
+  await page.goto("/settings/people?tab=duties");
   const guida = page.getByTestId("compito-guidare-progetto");
   await expect(guida).toBeVisible();
   await expect(guida).toContainText("Guidare un progetto");
   await expect(guida).toContainText("si sceglie in ogni progetto");
   await expect(guida.getByRole("link", { name: "Vai ai progetti" })).toBeVisible();
 
-  await page.goto("/settings/people?tab=oggetti");
+  await page.goto("/settings/people?tab=objects");
   await expect(page.getByTestId("ruoli-oggetto-come")).toContainText("«Persone»");
 });
 

@@ -43,7 +43,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
 
   // --- Senza ordine: nessun numero, una riga lo dice a chi può darlo ---------------------------------
   await login(page, "dm");
-  await page.goto(`/e/${key}?tab=analisi`);
+  await page.goto(`/e/${key}?tab=analysis`);
   const nota = page.getByTestId("aree-senza-ordine");
   await expect(nota).toContainText("L'ordine di priorità non è ancora stato dato");
   await expect(page.getByTestId("area-priorita")).toHaveCount(0);
@@ -90,7 +90,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
 
   // --- Chi legge soltanto vede il posto di ogni area, senza pulsanti ---------------------------------
   await login(page, "sponsor");
-  await page.goto(`/e/${key}?tab=analisi`);
+  await page.goto(`/e/${key}?tab=analysis`);
   await expect(righe).toContainText([PAY, API, IAM]);
   await expect(tabella.getByTestId("area-priorita")).toHaveText(["1", "2", "3"]);
   await expect(page.getByRole("button", { name: /^Sposta (su|giù):/ })).toHaveCount(0);
@@ -148,7 +148,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await page.screenshot({ path: testInfo.outputPath("parti-priorita-1400.png"), fullPage: true });
   // Nella scheda dei dati della parte: «Priorità per il business».
   const prima = parts.parts[0];
-  await page.goto(`/e/${prima.key}?tab=dettagli`);
+  await page.goto(`/e/${prima.key}?tab=details`);
   await expect(page.getByText("Priorità per il business")).toBeVisible();
   await expect(page.getByTestId("voce-priorita")).toHaveText("1");
   await page.setViewportSize({ width: 375, height: 812 });

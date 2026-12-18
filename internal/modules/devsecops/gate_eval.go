@@ -141,7 +141,7 @@ func (s *Service) elementRefByID(ctx context.Context, tx pgx.Tx, id string) (Gat
 	// Applicazione e richiesta si aprono sul gate; un change sulla sua scheda (la finestra e l'autorizzazione stanno lì).
 	tab := "gate"
 	if typeKey == "change" {
-		tab = "dettagli"
+		tab = "details"
 	}
 	g.URL = s.elementLinkOf(typeKey, g.Key, tab)
 	return g, nil
@@ -607,7 +607,7 @@ func (s *Service) unappliedReason(ctx context.Context, tx pgx.Tx, g *gateCtx, r 
 	if n == 1 {
 		msg = fmt.Sprintf("%s: 1 requisito senza applicazione, cioè non collegato a nessun impatto: il gate non lo può verificare.", g.req.Key)
 	}
-	return []GateReason{g.reason(r, "fail", msg, s.elementLinkOf("business_request", g.req.Key, "requisiti"))}, nil
+	return []GateReason{g.reason(r, "fail", msg, s.elementLinkOf("business_request", g.req.Key, "requirements"))}, nil
 }
 
 func altriImpatti(n int) string {
@@ -632,7 +632,7 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 	if p.OnlyFixable {
 		what += " con correzione disponibile"
 	}
-	link := s.elementLinkOf("application", g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "production")
 	if (p.RequireDigest || p.MaxAgeDays > 0 || len(p.Sources) > 0) && (g.in.Version == "" || len(g.svcIDs) != 1) {
 		return []GateReason{g.reason(r, "fail", "Per verificare le prove indica un singolo servizio e la versione da installare.", link)}, nil
 	}
@@ -1185,7 +1185,7 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	if err != nil {
 		return nil, err
 	}
-	link := s.elementLinkOf("application", g.app.Key, "produzione")
+	link := s.elementLinkOf("application", g.app.Key, "production")
 	if len(g.svcIDs) == 0 {
 		return []GateReason{g.reason(r, "fail", "Nessun servizio dell'applicazione è sulla pipeline: nessun esito dei controlli.", link)}, nil
 	}

@@ -13,10 +13,10 @@ import { canWriteEA } from "../../eaApi";
 import { moduleOn, type ModuleKey } from "../../modules";
 
 export type EaTab = "mappa" | "capability" | "dipendenze" | "razionalizzazione" | "diagrammi" | "continuita";
-export type CatalogTab = "applicazioni" | "asset" | "team";
+export type CatalogTab = "applications" | "asset" | "team";
 
 export const CATALOG_TABS: { id: CatalogTab; label: Key }[] = [
-  { id: "applicazioni", label: "ea.tabs.applications" },
+  { id: "applications", label: "ea.tabs.applications" },
   { id: "asset", label: "ea.tabs.assets" },
   { id: "team", label: "ea.tabs.teams" },
 ];

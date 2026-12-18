@@ -50,7 +50,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await expect(page.getByTestId("parte-numeri")).toContainText("Avanzamento");
   await expect(page.getByTestId("parte-rischi").getByRole("button", { name: "Collega un rischio" })).toBeVisible();
 
-  await page.goto(`/e/${wp.key}?tab=conti`);
+  await page.goto(`/e/${wp.key}?tab=finance`);
   const conti = page.getByTestId("parte-conti");
   const stima = conti.getByRole("spinbutton", { name: "Stima di costo" });
   await stima.fill("12000");
@@ -63,7 +63,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await expect(conti.getByRole("spinbutton", { name: "Quota di budget" })).toHaveCount(0);
   await expect(page.getByTestId("parte-conti-vuoti")).toBeVisible();
 
-  await page.goto(`/e/${wp.key}?tab=piano`);
+  await page.goto(`/e/${wp.key}?tab=plan`);
   const ms = page.getByTestId("parte-milestone");
   await ms.getByLabel("Nome della milestone").fill("Collaudo dell'area");
   await ms.getByLabel("Data").fill("2027-03-31");
@@ -72,7 +72,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   // La parte nel tempo mostra la milestone; i deliverable della parte li aggiunge chi la segue.
   await expect(page.getByTestId("parte-tempo").getByRole("link", { name: /Collaudo dell'area/ })).toBeVisible();
   await expect(page.getByTestId("parte-deliverable")).toBeVisible();
-  await page.goto(`/e/${wp.key}?tab=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=details`);
   await expect(page.getByTestId("voce-elimina")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   // In testa a Progetti chi segue la parte la ritrova, con la prossima milestone.
@@ -90,7 +90,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
 
   // Chi coordina assegna la quota sulla parte e la ritrova nel quadro del progetto.
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?tab=conti`);
+  await page.goto(`/e/${wp.key}?tab=finance`);
   const quota = page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Quota di budget" });
   await expect(page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Stima di costo" })).toHaveValue(
     "12000",

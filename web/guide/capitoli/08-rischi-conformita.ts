@@ -90,7 +90,7 @@ film(F, async (s) => {
   }
 
   // ---- Ripresa ----
-  await s.login("incidenti", "/risks?tab=incidenti");
+  await s.login("incidenti", "/risks?tab=incidents");
   await opening(s, F);
 
   // 1. L'incidente
@@ -169,7 +169,7 @@ film(F, async (s) => {
       it: "Federica, la risk manager, vede il nodo: un solo fornitore regge tutti i bonifici istantanei. Registra il rischio.",
     },
     async () => {
-      await s.login("rischi", "/risks?tab=rischi");
+      await s.login("rischi", "/risks?tab=risks");
       await s.click(s.page.getByRole("button", { name: s.t(/new ict risk/i, /nuovo rischio ict/i) }));
     },
   );
@@ -278,7 +278,7 @@ film(F, async (s) => {
       it: "Laura, la compliance officer, apre Conformità: lo stesso controllo ora risponde a un rischio e a DORA.",
     },
     async () => {
-      await s.login("conformita", "/compliance?tab=controlli");
+      await s.login("conformita", "/compliance?tab=controls");
       await s.spot(s.page.getByRole("link", { name: /GRC-6/ }).first());
     },
   );
@@ -326,7 +326,7 @@ film(F, async (s) => {
       it: "Regimi, criteri e scadenze delle notifiche sono di questa organizzazione: si cambiano in Configurazione.",
     },
     async () => {
-      await s.login("rischi", "/risks?tab=configurazione");
+      await s.login("rischi", "/risks?tab=settings");
       await s.settle();
       const norms = s.page
         .getByText(s.t("Which regulations apply to the organization", "A quali norme è soggetta l'organizzazione"))

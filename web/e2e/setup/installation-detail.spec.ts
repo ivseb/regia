@@ -51,7 +51,7 @@ test("scheda dell'applicazione: installazioni con change ed esposizione, dismiss
 
   await login(page, "admin");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/e/${app.key}?tab=produzione`);
+  await page.goto(`/e/${app.key}?tab=production`);
   const prod = page.getByTestId(`installazione-${svc}-prod`);
   await expect(prod).toContainText("1.0.0");
   await expect(prod).toContainText("approvata da Bruno Verdi");

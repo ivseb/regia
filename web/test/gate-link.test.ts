@@ -56,5 +56,5 @@ test("il change ha la scheda del gate (R2) e il progetto ha i requisiti ma non i
   const rows = pageTabs();
   assert.ok(rows.some((r) => r.tab === "gate" && r.types.includes("change")));
   assert.ok(!rows.some((r) => r.tab === "gate" && r.types.includes("project")));
-  assert.ok(rows.some((r) => r.tab === "requisiti" && r.types.includes("project")));
+  assert.ok(rows.some((r) => r.tab === "requirements" && r.types.includes("project")));
 });

@@ -96,7 +96,7 @@ function Strip({ me }: { me: Me }) {
       </Link>
       <Link
         to="/settings/setup"
-        search={{ tab: "guida" }}
+        search={{ tab: "guide" }}
         className="touch-44 inline-flex items-center text-[13px] text-accent underline"
       >
         {t("setupGuide.return")}

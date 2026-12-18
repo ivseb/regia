@@ -17,15 +17,15 @@ const risoluzioni = [
   [350, 700],
 ];
 const viste = [
-  "/settings/setup?tab=guida",
-  "/change/calendar?view=registro",
-  "/change/calendar?view=registro&filter=decisioni",
-  "/releases?view=pianificazione",
+  "/settings/setup?tab=guide",
+  "/change/calendar?view=log",
+  "/change/calendar?view=log&filter=decisioni",
+  "/releases?view=planning",
   "/e/PRJ-1",
-  "/e/PRJ-1?tab=piano",
+  "/e/PRJ-1?tab=plan",
   "/e/ARC-6",
-  "/e/DEM-3?tab=analisi",
-  "/e/DEM-3?tab=requisiti",
+  "/e/DEM-3?tab=analysis",
+  "/e/DEM-3?tab=requirements",
   "/e/DEM-5",
   "/e/WEB-1",
   "/e/RIS-1",
@@ -33,8 +33,8 @@ const viste = [
   "/e/CHG-1",
   "/processes/demand_standard",
   "/requests/DEM-3/plan",
-  "/compliance?tab=controlli",
-  "/compliance?tab=evidenze",
+  "/compliance?tab=controls",
+  "/compliance?tab=evidence",
   "/releases?elenco=true",
   "/documents/spaces/DOC",
   "/documents/DOC-1",
@@ -111,7 +111,7 @@ async function apri(page: Page, path: string) {
   );
   if (path === "/discovery")
     await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
-  if (path === "/settings/setup?tab=guida")
+  if (path === "/settings/setup?tab=guide")
     await expect(page.getByRole("button", { name: /1 · Obiettivi/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
 }

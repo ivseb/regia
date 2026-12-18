@@ -152,7 +152,7 @@ export function SbloccaCon({ reason }: { reason: OpAvailability }) {
       return (
         <Link
           to="/settings/vulnerabilities"
-          search={{ tab: "azioni" }}
+          search={{ tab: "actions" }}
           className="text-[12px] text-accent underline"
           data-testid="sblocca-azioni"
         >
@@ -286,7 +286,7 @@ function Collegamenti({ op }: { op: OpItem }) {
       {op.fix_code && (
         <Link
           to="/devsecops/vulnerabilities"
-          search={{ view: "correzioni", fx: op.fix_code }}
+          search={{ view: "fixes", fx: op.fix_code }}
           className="font-mono font-semibold"
         >
           {op.fix_code}
@@ -390,7 +390,7 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
         <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
             to="/devsecops/vulnerabilities"
-            search={{ view: "operazioni", op: last.code }}
+            search={{ view: "operations", op: last.code }}
             className="font-mono font-semibold"
           >
             {last.code}
@@ -465,7 +465,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
             {tr("vulnerabilities.op.conferma.in_corso", { code: a.running.code })}{" "}
             <Link
               to="/devsecops/vulnerabilities"
-              search={{ view: "operazioni", op: a.running.code }}
+              search={{ view: "operations", op: a.running.code }}
               className="text-accent underline"
             >
               {tr("vulnerabilities.op.conferma.vedi")}
@@ -477,7 +477,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
             {tr("vulnerabilities.op.conferma.ripetibile", { code: a.last.code })}{" "}
             <Link
               to="/devsecops/vulnerabilities"
-              search={{ view: "operazioni", op: a.last.code }}
+              search={{ view: "operations", op: a.last.code }}
               className="text-accent underline"
             >
               {tr("vulnerabilities.op.conferma.vedi")}
@@ -530,7 +530,7 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
             <Link
               to="/e/$key"
               params={{ key: op.application_key }}
-              search={{ tab: "produzione" }}
+              search={{ tab: "production" }}
               className="font-medium"
             >
               {op.application}

@@ -67,7 +67,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
 
   // Pubblicata, compare in «Quando si apre» del tipo, con il link alla regola.
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "regola a frase" });
-  await page.goto("/settings/assessments?tab=tipi");
+  await page.goto("/settings/assessments?tab=types");
   const quando = page
     .getByTestId("quando-si-apre-regola")
     .filter({ hasText: /solo se .*alta.*apri la valutazione «Security review»/ })
@@ -89,7 +89,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
   // Il processo di prova ha la priorità più alta: va archiviato anche se il test fallisce, altrimenti
   // al nuovo tentativo vince lui (stessa priorità, chiave prima in ordine alfabetico).
   try {
-    await page.goto("/settings/assessments?tab=tipi");
+    await page.goto("/settings/assessments?tab=types");
     const tipo = page
       .getByRole("listitem")
       .filter({ hasText: "Parere compliance e DORA" })
@@ -191,7 +191,7 @@ test("375 px: la frase va a capo per parti, bersagli da 44 px, niente scorriment
     expect(box && box.height, "bersaglio da almeno 44 px").toBeGreaterThanOrEqual(43.5);
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
   }
-  await page.goto("/settings/assessments?tab=tipi");
+  await page.goto("/settings/assessments?tab=types");
   await expect(page.getByTestId("quando-si-apre").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   const bottone = page.getByRole("button", { name: "Aggiungi una regola" }).first();

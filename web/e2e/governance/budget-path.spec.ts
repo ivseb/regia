@@ -40,7 +40,7 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   const { req } = await apiAs(playwright, baseURL!, "finanza");
   const s = await setup(req, (await apiAs(playwright, baseURL!, "admin")).req);
   await login(page, "finanza");
-  await page.goto(`/e/${s.key}?tab=dettagli`);
+  await page.goto(`/e/${s.key}?tab=details`);
   const go = page.getByTestId("prepara-budget");
   await expect(go).toHaveText("Prepara il budget");
   await go.click();
@@ -67,7 +67,7 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   expect(items[0].total_cents).toBe(150_000);
 
   // Con il budget in approvazione il pulsante non c'è più.
-  await page.goto(`/e/${s.key}?tab=dettagli`);
+  await page.goto(`/e/${s.key}?tab=details`);
   await expect(page.getByRole("region", { name: "Budget e costi" })).toBeVisible();
   await expect(page.getByTestId("prepara-budget")).toHaveCount(0);
 });
@@ -89,7 +89,7 @@ test("una bozza lasciata a metà si riapre dalla richiesta, pronta da inviare", 
   });
 
   await login(page, "finanza");
-  await page.goto(`/e/${s.key}?tab=dettagli`);
+  await page.goto(`/e/${s.key}?tab=details`);
   const go = page.getByTestId("prepara-budget");
   await expect(go).toHaveText("Completa il budget");
   await go.click();

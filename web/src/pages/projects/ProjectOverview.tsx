@@ -96,7 +96,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           title={t("projects.overview.emptyTitle")}
           text={t("projects.overview.emptyText")}
           action={
-            <button type="button" className="btn btn-primary" onClick={() => onTab("piano")}>
+            <button type="button" className="btn btn-primary" onClick={() => onTab("plan")}>
               {t("projects.overview.openPlan")}
             </button>
           }
@@ -225,7 +225,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                   <button
                     type="button"
                     className="btn btn-quiet self-start px-0 underline"
-                    onClick={() => onTab("piano")}
+                    onClick={() => onTab("plan")}
                   >
                     {t("projects.baseline.openPlan")}
                   </button>
@@ -689,7 +689,7 @@ function CurrentPhase({ data, onTab }: { data: Overview; onTab: (t: TabKey) => v
       <span className="label text-muted">{t("projects.overview.currentPhase")}</span>
       <span className="font-semibold">{cur.name}</span>
       <span className="tabular text-muted">{Math.round(cur.progress)}%</span>
-      <button type="button" className="text-accent underline" onClick={() => onTab("piano")}>
+      <button type="button" className="text-accent underline" onClick={() => onTab("plan")}>
         {t("projects.overview.phasesInPlan", { count: phases.length })}
       </button>
     </p>
@@ -922,7 +922,7 @@ function ReportsBlock({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) =>
           </p>
         )}
         <ErrorNote error={q.error} />
-        <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("stato")}>
+        <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("status")}>
           {q.data?.can_edit ? t("projects.passo5.report.write") : t("projects.passo5.report.open")}
         </button>
       </div>

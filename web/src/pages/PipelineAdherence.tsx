@@ -284,7 +284,7 @@ export function Aderenza() {
                         <Link
                           to="/e/$key"
                           params={{ key: a.key }}
-                          search={{ tab: "produzione" }}
+                          search={{ tab: "production" }}
                           className="text-[12.5px]"
                         >
                           {tr("governance.pipelineadherence.scheda")}
@@ -333,7 +333,7 @@ export function Aderenza() {
                       <Link
                         to="/e/$key"
                         params={{ key: a.key }}
-                        search={{ tab: "produzione" }}
+                        search={{ tab: "production" }}
                         className="font-medium no-underline"
                       >
                         {a.name}
@@ -387,11 +387,11 @@ export function PipelineSection({ refKey }: { refKey: string }) {
       <SectionTitle
         aside={
           <span className="flex gap-3 text-[12.5px]">
-            <Link to="/settings/devsecops/policy" search={{ tab: "aderenza" }}>
+            <Link to="/settings/devsecops/policy" search={{ tab: "adherence" }}>
               {tr("governance.pipelineadherence.aderenza")}
             </Link>
             {v.can_configure && (
-              <Link to="/settings/devsecops/policy" search={{ tab: "matrice" }}>
+              <Link to="/settings/devsecops/policy" search={{ tab: "matrix" }}>
                 {tr("governance.pipelineadherence.politica")}
               </Link>
             )}
@@ -438,13 +438,13 @@ function ItemAction({
       ) : null;
     case "policy":
       return canConfigure ? (
-        <Link to="/settings/devsecops/policy" search={{ tab: "matrice" }} className="text-[12.5px]">
+        <Link to="/settings/devsecops/policy" search={{ tab: "matrix" }} className="text-[12.5px]">
           {tr("governance.pipelineadherence.definisci_la_politica")}
         </Link>
       ) : null;
     case "template":
       return canConfigure ? (
-        <Link to="/settings/devsecops/policy" search={{ tab: "adozione" }} className="text-[12.5px]">
+        <Link to="/settings/devsecops/policy" search={{ tab: "adoption" }} className="text-[12.5px]">
           {tr("governance.pipelineadherence.configura_i_template")}
         </Link>
       ) : null;
@@ -453,7 +453,7 @@ function ItemAction({
       return canConfigure ? (
         <Link
           to="/settings/integrations/github"
-          search={{ tab: item.action === "github" ? "integrazioni" : "repository" }}
+          search={{ tab: item.action === "github" ? "integrations" : "repository" }}
           className="text-[12.5px]"
         >
           {item.action === "github"
@@ -481,7 +481,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
         <Link
           to="/e/$key"
           params={{ key: app.key }}
-          search={{ tab: "produzione" }}
+          search={{ tab: "production" }}
           className="font-semibold no-underline"
         >
           {app.name}
@@ -760,7 +760,7 @@ export function AdoptionWizard({
                 k="governance.pipelineadherence.nessun_profilo_di_pipeline_ha_template"
                 slots={{
                   link: (
-                    <Link to="/settings/devsecops/policy" search={{ tab: "adozione" }} onClick={onClose}>
+                    <Link to="/settings/devsecops/policy" search={{ tab: "adoption" }} onClick={onClose}>
                       {tr("governance.pipelineadherence.politica_della_pipeline_adozione")}
                     </Link>
                   ),

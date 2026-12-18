@@ -299,7 +299,7 @@ film(F, async (s) => {
   );
 
   // ---- Giulia Bassi, Finanza
-  await s.login("finanza", `/budget?periodo=${per.id}`);
+  await s.login("finanza", `/budget?period=${per.id}`);
   await s.page
     .getByRole("heading", { level: 1, name: s.t("Budget by area", "Budget per area"), exact: true })
     .waitFor();

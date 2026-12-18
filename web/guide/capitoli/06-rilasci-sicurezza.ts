@@ -318,7 +318,7 @@ film(F, async (s) => {
       it: "Perché blocca: prima di un rilascio la pipeline chiede a Regia. Con una critica correggibile la risposta è no.",
     },
     async () => {
-      await page.goto(`/e/${appKey}?scheda=gate`);
+      await page.goto(`/e/${appKey}?tab=gate`);
       await s.settle();
       await mostra(page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).last());
     },
@@ -428,7 +428,7 @@ film(F, async (s) => {
       expect(mine, "passo della responsabile dei rischi").toBeTruthy();
       await call(fed, "POST", `/api/v1/approvals/steps/${mine!.step_id}/decision`, { decision: "approved" });
       await fed.dispose();
-      await s.login("sicurezza", "/devsecops/vulnerabilities?vista=eccezioni");
+      await s.login("sicurezza", "/devsecops/vulnerabilities?view=exceptions");
       await mostra(eccezione());
     },
   );
@@ -509,7 +509,7 @@ film(F, async (s) => {
       it: "Nessuno l'ha dovuta chiudere: la nuova analisi non la trova più, quindi Regia l'ha chiusa da sola.",
     },
     async () => {
-      await page.goto("/devsecops/vulnerabilities?vista=elenco");
+      await page.goto("/devsecops/vulnerabilities?view=list");
       await s.settle();
       await s.click(page.getByRole("button", { name: t("Closed and resolved", "Chiuse e risolte"), exact: true }));
       await s.type(page.getByRole("searchbox", { name: t("Search", "Cerca"), exact: true }), cveCrit);

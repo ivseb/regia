@@ -498,7 +498,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("palette.page.backlog"), "/delivery/backlog"],
       [t("palette.page.mywork"), "/delivery/my-work"],
       [t("palette.page.archAssets"), "/architecture", { tab: "asset" }],
-      [t("palette.page.archApps"), "/architecture", { tab: "applicazioni" }],
+      [t("palette.page.archApps"), "/architecture", { tab: "applications" }],
       [t("palette.page.archTeams"), "/architecture", { tab: "team" }],
       [t("palette.page.notifications"), "/notifications"],
       [t("palette.page.documents"), "/documents"],
@@ -510,11 +510,11 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       ...(seesRiskArea(perms) || me?.active_tenant?.own_risks
         ? ([
             [t("palette.page.risks"), "/risks"],
-            [t("palette.page.incidents"), "/risks", { tab: "incidenti" }],
+            [t("palette.page.incidents"), "/risks", { tab: "incidents" }],
           ] as typeof pages)
         : []),
       ...(reads(perms, "provider.read")
-        ? ([[t("palette.page.providers"), "/risks", { tab: "fornitori" }]] as typeof pages)
+        ? ([[t("palette.page.providers"), "/risks", { tab: "providers" }]] as typeof pages)
         : []),
       [t("palette.page.devsecops"), "/devsecops"],
       [t("panels.cru.palette"), "/devsecops/dashboard"],
@@ -525,7 +525,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
         ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilities"]] as typeof pages)
         : []),
-      [t("palette.page.adherence"), "/settings/devsecops/policy", { tab: "aderenza" }],
+      [t("palette.page.adherence"), "/settings/devsecops/policy", { tab: "adherence" }],
       [t("palette.page.profile"), "/profile"],
       [t("palette.page.timesheet"), "/time"],
       [t("palette.page.timeReport"), "/time/report"],

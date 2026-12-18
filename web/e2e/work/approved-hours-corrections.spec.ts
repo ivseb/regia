@@ -146,7 +146,7 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   });
 
   await login(page, "sicurezza");
-  await page.goto("/devsecops/vulnerabilities?view=elenco");
+  await page.goto("/devsecops/vulnerabilities?view=list");
   await page.getByRole("button", { name: "Chiuse e risolte" }).click();
   await page
     .getByRole("checkbox", { name: new RegExp(scelta.cve) })

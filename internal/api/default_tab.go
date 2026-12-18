@@ -262,7 +262,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 			}
 			out.Decision = d
 			who := strings.Join(d.Waiting, ", ")
-			out.Missing = append(out.Missing, SummaryAction{Kind: "decision", Detail: ar.Stage, Who: who, Tab: "approvazioni", Mine: d.CanDecide})
+			out.Missing = append(out.Missing, SummaryAction{Kind: "decision", Detail: ar.Stage, Who: who, Tab: "approvals", Mine: d.CanDecide})
 			break
 		}
 	}
@@ -313,11 +313,11 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 	led := s.projectLed(ctx, tx, el)
 	if out.Score == nil || out.Score.Value == nil {
 		if !closed && !led {
-			out.Missing = append(out.Missing, SummaryAction{Kind: "score", Tab: "dettagli"})
+			out.Missing = append(out.Missing, SummaryAction{Kind: "score", Tab: "details"})
 		}
 	}
 	if !closed && dv.EstimateLowCents == nil && dv.EstimateHighCents == nil {
-		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate", Tab: "dettagli"})
+		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate", Tab: "details"})
 	}
 
 	// Valutazioni (questionari).
@@ -355,7 +355,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 						teams = append(teams, it.Team)
 					}
 				}
-				out.Missing = append(out.Missing, SummaryAction{Kind: "reviews", Count: rv.Open, Who: strings.Join(teams, ", "), Tab: "valutazioni"})
+				out.Missing = append(out.Missing, SummaryAction{Kind: "reviews", Count: rv.Open, Who: strings.Join(teams, ", "), Tab: "assessments"})
 			}
 		}
 	}
@@ -378,13 +378,13 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 		rq.Open -= rq.Accept
 		out.Requirements = rq
 		if rq.Accept > 0 {
-			out.Missing = append(out.Missing, SummaryAction{Kind: "req_accept", Count: rq.Accept, Tab: "requisiti"})
+			out.Missing = append(out.Missing, SummaryAction{Kind: "req_accept", Count: rq.Accept, Tab: "requirements"})
 		}
 		if rq.Open > 0 {
-			out.Missing = append(out.Missing, SummaryAction{Kind: "req_open", Count: rq.Open, Tab: "requisiti"})
+			out.Missing = append(out.Missing, SummaryAction{Kind: "req_open", Count: rq.Open, Tab: "requirements"})
 		}
 		if rq.ToVerify > 0 {
-			out.Missing = append(out.Missing, SummaryAction{Kind: "req_verify", Count: rq.ToVerify, Tab: "requisiti"})
+			out.Missing = append(out.Missing, SummaryAction{Kind: "req_verify", Count: rq.ToVerify, Tab: "requirements"})
 		}
 	} else if _, e := soft(err); e != nil {
 		return nil, e
@@ -435,9 +435,9 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 				case g.Remedy != nil && g.Remedy.Kind == "tab":
 					a.Tab = g.Remedy.Target
 				case g.Remedy != nil && (g.Remedy.Kind == "field" || g.Remedy.Kind == "estimate"):
-					a.Tab = "dettagli"
+					a.Tab = "details"
 				case g.Remedy == nil && (g.Key == "campi" || g.Key == "campi_esito"):
-					a.Tab = "dettagli"
+					a.Tab = "details"
 				}
 				out.Missing = append(out.Missing, a)
 			}
@@ -850,7 +850,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 		}
 	}
 	if out.Team == nil && len(out.Owners) == 0 {
-		add(SummaryAction{Kind: "no_owner", Tab: "dettagli"})
+		add(SummaryAction{Kind: "no_owner", Tab: "details"})
 	}
 
 	// Dipendenze: un livello in ciascun verso, la mappa piccola.
@@ -943,7 +943,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			}
 			out.Vulns = v
 			if v.Overdue > 0 {
-				add(SummaryAction{Kind: "vuln_overdue", Count: v.Overdue, Tab: "produzione"})
+				add(SummaryAction{Kind: "vuln_overdue", Count: v.Overdue, Tab: "production"})
 			}
 			// Il software di terze parti non si corregge da noi: il numero delle critiche è rumore
 			// (la scheda dell'applicazione dice cosa fare); conta solo ciò che è usato in attacchi nel mondo.
@@ -954,10 +954,10 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			switch {
 			case origin == "third_party":
 				if v.KEVOpen > 0 {
-					add(SummaryAction{Kind: "vuln_kev", Count: v.KEVOpen, Tab: "produzione"})
+					add(SummaryAction{Kind: "vuln_kev", Count: v.KEVOpen, Tab: "production"})
 				}
 			case v.CriticalOpen > 0:
-				add(SummaryAction{Kind: "vuln_critical", Count: v.CriticalOpen, Tab: "produzione"})
+				add(SummaryAction{Kind: "vuln_critical", Count: v.CriticalOpen, Tab: "production"})
 			}
 		}
 		panel, err := s.dso.Panel(ctx, tx, actor, el.ID)
@@ -980,7 +980,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			}
 			out.Releases = rl
 			if rl.Services == 0 {
-				add(SummaryAction{Kind: "no_service", Tab: "produzione"})
+				add(SummaryAction{Kind: "no_service", Tab: "production"})
 			}
 		}
 		gp, err := s.dso.GatePanel(ctx, tx, actor, el.ID)
@@ -1033,7 +1033,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			}
 			out.Pipeline = pl
 			if pl.Configured && (a.Status == devsecops.StOff || a.Status == devsecops.StPartial) {
-				add(SummaryAction{Kind: "pipeline_gap", Count: len(pl.Missing), Detail: strings.Join(pl.Missing, ", "), Tab: "produzione"})
+				add(SummaryAction{Kind: "pipeline_gap", Count: len(pl.Missing), Detail: strings.Join(pl.Missing, ", "), Tab: "production"})
 			}
 		}
 	}
@@ -1086,10 +1086,10 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 			}
 			out.Compliance = c
 			if c.Invalid > 0 {
-				add(SummaryAction{Kind: "controls_invalid", Count: c.Invalid, Tab: "dettagli"})
+				add(SummaryAction{Kind: "controls_invalid", Count: c.Invalid, Tab: "details"})
 			}
 			if c.Gaps > 0 && c.Invalid == 0 {
-				add(SummaryAction{Kind: "compliance_gap", Count: c.Gaps, Tab: "dettagli"})
+				add(SummaryAction{Kind: "compliance_gap", Count: c.Gaps, Tab: "details"})
 			}
 		}
 		// Rischi e incidenti legati all'applicazione.

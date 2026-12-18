@@ -311,7 +311,7 @@ film(F, async (s) => {
       it: "Per rendere obbligatorio un campo c'è un percorso guidato: scegli il processo, la fase da raggiungere e il campo.",
     },
     async () => {
-      await s.page.goto("/settings/actions/campo?oggetto=demand_standard");
+      await s.page.goto("/settings/actions/campo?object=demand_standard");
       await s.settle();
 
       await s.click(s.page.getByRole("combobox", { name: s.t("To enter which phase", "Per entrare in quale fase") }));

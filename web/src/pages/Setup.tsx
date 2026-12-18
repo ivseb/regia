@@ -33,8 +33,8 @@ import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
-export type AvvioTab = "guida" | "passi" | "modelli" | "applicato";
-const TABS: AvvioTab[] = ["guida", "passi", "modelli", "applicato"];
+export type AvvioTab = "guide" | "steps" | "models" | "applied";
+const TABS: AvvioTab[] = ["guide", "steps", "models", "applied"];
 
 /** Passo di «Inizia da qui» a cui appartiene ogni area delle incoerenze. */
 const AREA_STEP: Record<TappaKey, StepKey | null> = {
@@ -53,12 +53,12 @@ const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string
   process_not_published: { to: "/processes" },
   starter_process: { to: "/processes" },
   assessment_team_without_members: { to: "/settings/assessments", search: { tab: "team" } },
-  assessment_without_rule: { to: "/settings/assessments", search: { tab: "tipi" } },
+  assessment_without_rule: { to: "/settings/assessments", search: { tab: "types" } },
   missing_assessment_rule: { to: "/processes" },
   approval_without_policy: { to: "/processes" },
   space_without_owner: { to: "/documents" },
   team_space_without_contact: { to: "/time/team" },
-  uncovered_roles: { to: "/settings/people", search: { tab: "compiti" } },
+  uncovered_roles: { to: "/settings/people", search: { tab: "duties" } },
 };
 
 /** Testi di un passo: i due passi aggiunti con l'unificazione delle guide stanno nelle chiavi «accordatura2.c». */
@@ -91,10 +91,10 @@ export function AvvioPage({ tab }: { tab: AvvioTab }) {
             </Link>
           ))}
         </div>
-        {tab === "guida" && <LaunchGuide models={(k) => <Models key={k} suggested={k} />} />}
-        {tab === "passi" && <Steps />}
-        {tab === "modelli" && <Models />}
-        {tab === "applicato" && <AppliedTab />}
+        {tab === "guide" && <LaunchGuide models={(k) => <Models key={k} suggested={k} />} />}
+        {tab === "steps" && <Steps />}
+        {tab === "models" && <Models />}
+        {tab === "applied" && <AppliedTab />}
       </div>
     </>
   );
@@ -157,7 +157,7 @@ function Steps() {
           const gaps = st.key === "people" && st.reason === "uncovered_roles";
           const title = gaps ? t("settings.avvio.gapsTitle") : t(stepText(st.key, "title"));
           const link = gaps
-            ? { to: "/settings/people", search: { tab: "compiti" } }
+            ? { to: "/settings/people", search: { tab: "duties" } }
             : spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "team_space_without_contact")
               ? { to: "/time/team" }
               : STEP_LINK[st.key];
@@ -291,7 +291,7 @@ function StepZero({ model }: { model: string }) {
           {model ? t("settings.avvio.zero.fatto", { name: t(modelKey(model, "nome")) }) : t("settings.avvio.zero.text")}
         </span>
       </div>
-      <Link to="/settings/setup" search={{ tab: model ? "applicato" : "modelli" }} className="btn no-underline">
+      <Link to="/settings/setup" search={{ tab: model ? "applied" : "models" }} className="btn no-underline">
         {model ? t("settings.avvio.vediApplicato") : t("settings.avvio.zero.scegli")}
       </Link>
     </div>
@@ -529,10 +529,10 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                           {t("settings.persona.fattoVaiBoard")}
                         </Link>
                       )}
-                      <Link to="/settings/setup" search={{ tab: "passi" }} className="btn btn-primary no-underline">
+                      <Link to="/settings/setup" search={{ tab: "steps" }} className="btn btn-primary no-underline">
                         {t("settings.avvio.tornaAiPassi")}
                       </Link>
-                      <Link to="/settings/setup" search={{ tab: "applicato" }} className="btn no-underline">
+                      <Link to="/settings/setup" search={{ tab: "applied" }} className="btn no-underline">
                         {t("settings.avvio.vediApplicato")}
                       </Link>
                     </div>

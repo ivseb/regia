@@ -254,7 +254,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
             {it.fallback && (
               <p className="m-0 text-[12.5px]" data-testid="dafare-ripiego">
                 {t("whoDoesWhat.todo.fallback", { duty: dutyName(it.fallback) })}{" "}
-                <Link to="/settings/people" search={{ tab: "compiti" }}>
+                <Link to="/settings/people" search={{ tab: "duties" }}>
                   {t("whoDoesWhat.todo.assign")}
                 </Link>
               </p>
@@ -295,13 +295,13 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
     case "vuln":
     case "vuln_team":
       return (
-        <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: it.key }} className={className}>
+        <Link to="/devsecops/vulnerabilities" search={{ view: "list", q: it.key }} className={className}>
           {children}
         </Link>
       );
     case "breach":
       return (
-        <Link to="/privacy" search={{ tab: "violazioni" }} className={className}>
+        <Link to="/privacy" search={{ tab: "breaches" }} className={className}>
           {children}
         </Link>
       );
@@ -321,7 +321,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
           </Link>
         );
       return (
-        <Link to="/e/$key" params={{ key: it.key }} search={{ tab: "approvazioni" }} className={className}>
+        <Link to="/e/$key" params={{ key: it.key }} search={{ tab: "approvals" }} className={className}>
           {children}
         </Link>
       );
@@ -346,7 +346,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
       );
     case "update_asked":
       return it.key ? (
-        <Link to="/e/$key" params={{ key: it.key }} search={{ tab: "stato" }} className={className}>
+        <Link to="/e/$key" params={{ key: it.key }} search={{ tab: "status" }} className={className}>
           {children}
         </Link>
       ) : (
@@ -361,7 +361,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
       );
     case "coverage":
       return (
-        <Link to="/settings/people" search={{ tab: "compiti" }} className={className}>
+        <Link to="/settings/people" search={{ tab: "duties" }} className={className}>
           {children}
         </Link>
       );

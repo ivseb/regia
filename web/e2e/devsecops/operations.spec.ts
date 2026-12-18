@@ -115,7 +115,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(avvia).toContainText("Regia qui può solo leggere: manca la credenziale per avviare.");
 
   // --- Configurazione → Vulnerabilità → Azioni consentite: credenziale, verifica, approvazione.
-  await page.goto("/settings/vulnerabilities?tab=azioni");
+  await page.goto("/settings/vulnerabilities?tab=actions");
   const sezione = page.getByTestId("azioni-consentite");
   const azione = sezione.getByTestId("azione-consentita").filter({ hasText: fixName });
   await expect(azione).toHaveAttribute("data-stato", "read_only");
@@ -166,7 +166,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
 
   // --- La cronologia: l'operazione in corso, i dettagli tecnici chiusi; la respinta tra le fermate.
   await avvia.getByRole("link", { name: op }).click();
-  await expect(page).toHaveURL(new RegExp(`view=operazioni.*op=${op}|op=${op}.*view=operazioni`));
+  await expect(page).toHaveURL(new RegExp(`view=operations.*op=${op}|op=${op}.*view=operations`));
   const riga = page.getByTestId("riga-operazione").filter({ hasText: op });
   await expect(riga).toContainText("Prepara la correzione");
   await expect(riga).toContainText("In corso");

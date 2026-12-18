@@ -82,7 +82,7 @@ test("«Chi approva»: «Torna a questa versione» porta le regole nella modific
   const d1 = await call<Det>(adm.req, "PUT", url, { version: d0.version, rules: nuove });
   try {
     await login(page, "admin");
-    await page.goto("/finance?tab=struttura");
+    await page.goto("/finance?tab=structure");
     const budget = page.getByRole("region", { name: "Budget", exact: true });
     await budget.getByTestId("chi-approva-dettagli").locator("summary").first().click();
     await budget.getByTestId("chi-approva-storico").locator("summary").click();
@@ -131,7 +131,7 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     await expect(async () => {
       await scrivi(31);
       await scrivi(32);
-      await page.goto("/settings/vulnerabilities?tab=storico");
+      await page.goto("/settings/vulnerabilities?tab=history");
       await expect(riga.getByTestId("ripristina-valori")).toBeVisible({ timeout: 4_000 });
     }).toPass({ timeout: 30_000 });
     await riga.getByTestId("ripristina-valori").click();

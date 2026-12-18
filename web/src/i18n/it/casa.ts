@@ -177,19 +177,19 @@ export default {
   "casa.review.onExit": "quando esce da «{phase}»",
   "casa.review.perImpact": "per ogni impatto, solo se {condition}",
   "casa.import.what": "Che cosa importi?",
-  "casa.import.kind.lavoro": "Lavoro (Jira, YouTrack, CSV)",
-  "casa.import.kind.applicazioni": "Applicazioni",
-  "casa.import.kind.costi": "Costi",
-  "casa.import.kind.organizzazione": "Organizzazione",
+  "casa.import.kind.work": "Lavoro (Jira, YouTrack, CSV)",
+  "casa.import.kind.applications": "Applicazioni",
+  "casa.import.kind.costs": "Costi",
+  "casa.import.kind.organization": "Organizzazione",
   "casa.import.modelTitle": "Modello CSV",
   "casa.import.download": "Scarica {file}",
-  "casa.import.help.lavoro":
+  "casa.import.help.work":
     "Un foglio con una riga per elemento. Nella mappatura assegni un ruolo a ogni colonna; queste sono le intestazioni di un esempio. Per Jira e YouTrack esporta il CSV dallo strumento d'origine.",
-  "casa.import.help.applicazioni":
+  "casa.import.help.applications":
     "Una riga per applicazione. Serve almeno «nome»; con «codice» le righe già presenti si aggiornano. Team e asset mancanti si creano.",
-  "casa.import.help.costi":
+  "casa.import.help.costs":
     "Una riga per voce di costo. Le intestazioni si collegano ai campi con un profilo di mappatura: il modello usa quelle consigliate.",
-  "casa.import.help.organizzazione":
+  "casa.import.help.organization":
     "Una riga per unità. Il padre si indica con il codice o il nome di un'unità già presente o del file. Prima si vede l'anteprima, poi si conferma.",
   "casa.import.costsNote":
     "I costi si importano con un profilo di mappatura salvato; le voci importate si vedono in {link}.",

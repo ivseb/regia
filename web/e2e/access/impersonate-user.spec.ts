@@ -209,7 +209,7 @@ test("anteprima di ingresso in un gruppo locale senza cambiare la persona", asyn
     const roles = await call(page.request, "GET", "/api/v1/admin/roles");
     const role = roles.items.find((r: { key: string }) => r.key === "finance");
     grant = (await call(page.request, "POST", `/api/v1/admin/roles/${role.id}/assignments`, { group_id: group.id })).id;
-    await page.goto("/settings/people?tab=identita");
+    await page.goto("/settings/people?tab=identity");
     const panel = page.getByTestId("idp-preview");
     const query = page.waitForResponse(
       (response) =>

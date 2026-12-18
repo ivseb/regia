@@ -30,7 +30,7 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   await page.screenshot({ path: test.info().outputPath("testata-1440.png") });
 
   // «Fasi e cancelli» sopra il Gantt.
-  await page.goto(`/e/${p.key}?tab=piano`);
+  await page.goto(`/e/${p.key}?tab=plan`);
   const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(fasi).toBeVisible();
   const primoGantt = page.getByRole("button", { name: "Modifica la fase Analisi" }).nth(1);
@@ -79,7 +79,7 @@ test("fasi con il nome lungo: nel Gantt si leggono per intero; sul telefono una 
     gate_enabled: true,
   });
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?tab=piano`);
+  await page.goto(`/e/${p.key}?tab=plan`);
   // l'etichetta della fase non è tagliata (più righe, nome intero anche nel title).
   const etichetta = page.locator('[title="Analisi funzionale dei processi"]').first();
   await expect(etichetta).toBeVisible();
@@ -89,7 +89,7 @@ test("fasi con il nome lungo: nel Gantt si leggono per intero; sul telefono una 
 
   // a 375 px le fasi compaiono una volta sola.
   await page.setViewportSize({ width: 375, height: 900 });
-  await page.goto(`/e/${p.key}?tab=piano`);
+  await page.goto(`/e/${p.key}?tab=plan`);
   const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(fasi).toBeVisible();
   await expect(fasi.getByRole("listitem")).toHaveCount(7);
@@ -117,7 +117,7 @@ test("cancello in approvazione: da quando, chi decide, e l'elenco dei progetti l
   await call(req, "POST", `/api/v1/plan-phases/${piano.phases[0].id}/gate`);
 
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?tab=piano`);
+  await page.goto(`/e/${p.key}?tab=plan`);
   const riga = page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem", { name: "Analisi" });
   await expect(riga).toContainText("In approvazione: decide Marta Ferri");
   await expect(riga.getByTestId("cancello-attesa")).toContainText("In attesa da oggi");

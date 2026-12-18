@@ -203,7 +203,7 @@ function PeriodBody({ period, cur, finance }: { period: BudgetPeriod; cur: strin
           </button>
         )}
         {finance && period.status === "closed" && <UndoClose period={period} />}
-        <Link to="/finance" search={{ tab: "struttura" }} className="ml-auto text-[12.5px] text-accent underline">
+        <Link to="/finance" search={{ tab: "structure" }} className="ml-auto text-[12.5px] text-accent underline">
           {t("budget.tree.settings")}
         </Link>
       </div>

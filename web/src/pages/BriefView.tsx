@@ -220,7 +220,7 @@ function MyDecision({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKe
       text={t("shortView.decide", { stage: waiting.stage })}
       sub={waiting.amount_cents ? t("shortView.decideAmount", { amount: euro(waiting.amount_cents) }) : undefined}
       action={
-        <button type="button" className="btn btn-primary touch-44" onClick={() => onTab("approvazioni")}>
+        <button type="button" className="btn btn-primary touch-44" onClick={() => onTab("approvals")}>
           {t("shortView.goDecide")}
         </button>
       }
@@ -533,7 +533,7 @@ function ProjectBriefBody({
               <Todo
                 text={t("shortView.claims", { count: toDecide })}
                 action={
-                  <button type="button" className="btn touch-44" onClick={() => onTab("panoramica")}>
+                  <button type="button" className="btn touch-44" onClick={() => onTab("overview")}>
                     {t("shortView.open")}
                   </button>
                 }

@@ -173,19 +173,19 @@ export default {
   "casa.review.onExit": "when it leaves “{phase}”",
   "casa.review.perImpact": "for each impact, only if {condition}",
   "casa.import.what": "What are you importing?",
-  "casa.import.kind.lavoro": "Work (Jira, YouTrack, CSV)",
-  "casa.import.kind.applicazioni": "Applications",
-  "casa.import.kind.costi": "Costs",
-  "casa.import.kind.organizzazione": "Organization",
+  "casa.import.kind.work": "Work (Jira, YouTrack, CSV)",
+  "casa.import.kind.applications": "Applications",
+  "casa.import.kind.costs": "Costs",
+  "casa.import.kind.organization": "Organization",
   "casa.import.modelTitle": "CSV template",
   "casa.import.download": "Download {file}",
-  "casa.import.help.lavoro":
+  "casa.import.help.work":
     "A sheet with one row per item. In the mapping step you assign a role to each column; these are the headers of an example. For Jira and YouTrack, export the CSV from the source tool.",
-  "casa.import.help.applicazioni":
+  "casa.import.help.applications":
     "One row per application. At least “nome” (name) is needed; with “codice” (code) existing rows are updated. Missing teams and assets are created.",
-  "casa.import.help.costi":
+  "casa.import.help.costs":
     "One row per cost entry. Headers are linked to fields with a mapping profile: the template uses the suggested ones.",
-  "casa.import.help.organizzazione":
+  "casa.import.help.organization":
     "One row per unit. The parent is the code or name of a unit that already exists or is in the file. You see a preview first, then confirm.",
   "casa.import.costsNote": "Costs are imported with a saved mapping profile; imported entries show up in {link}.",
   "casa.import.costsLink": "Finance, costs",

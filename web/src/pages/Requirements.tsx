@@ -1632,7 +1632,7 @@ export function VerifyInbox() {
                 <Link
                   to="/e/$key"
                   params={{ key: it.requirement_key }}
-                  search={{ tab: "dettagli" }}
+                  search={{ tab: "details" }}
                   className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-2.5 text-fg no-underline hover:bg-sel/50 md:grid-cols-[96px_minmax(0,1.4fr)_minmax(0,1fr)_130px] md:items-center"
                 >
                   <span className="font-mono text-[12px] font-medium text-accent">{it.requirement_key}</span>

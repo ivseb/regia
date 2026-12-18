@@ -33,7 +33,7 @@ test("menu dati del costruttore: nomi senza chiavi, le chiavi stanno in «Mostra
 
 test("ruoli: l'elenco riassume i permessi per nome", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/settings/people?tab=ruoli");
+  await page.goto("/settings/people?tab=roles");
   const riepiloghi = page.getByTestId("riepilogo-permessi");
   await expect(riepiloghi.first()).toBeVisible();
   const testi = await riepiloghi.allTextContents();

@@ -19,21 +19,21 @@ import { fmtTime } from "../../i18n/format";
 // lavora su una copia, valida dal vivo, salva da solo nella bozza e pubblica con le differenze
 // in chiaro. Il JSON resta come vista avanzata.
 
-type Tab = "struttura" | "punteggio" | "regole" | "anteprima" | "versioni" | "json";
+type Tab = "structure" | "punteggio" | "rules" | "anteprima" | "versions" | "json";
 const TAB_NAMES: Record<Tab, string> = {
-  get struttura() {
+  get structure() {
     return tr("settings.qEditor.tab.struttura");
   },
   get punteggio() {
     return tr("settings.qEditor.tab.punteggio");
   },
-  get regole() {
+  get rules() {
     return tr("settings.qEditor.tab.regole");
   },
   get anteprima() {
     return tr("settings.qEditor.tab.anteprima");
   },
-  get versioni() {
+  get versions() {
     return tr("settings.qEditor.tab.versioni");
   },
   get json() {
@@ -110,7 +110,7 @@ function Editor({
   const [notes, setNotes] = useState(tpl?.draft?.notes ?? "");
   const [history, setHistory] = useState<QDefinition[]>([]);
   const [future, setFuture] = useState<QDefinition[]>([]);
-  const [tab, setTab] = useState<Tab>(canEdit ? "struttura" : "anteprima");
+  const [tab, setTab] = useState<Tab>(canEdit ? "structure" : "anteprima");
   const [open, setOpen] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [autosave, setAutosave] = useState(true);
@@ -256,7 +256,7 @@ function Editor({
     if (m) {
       const s = def.sections[Number(m[1])];
       const q = m[2] !== undefined ? s?.questions[Number(m[2])] : undefined;
-      setTab("struttura");
+      setTab("structure");
       if (q) setOpen(q.key);
       setTimeout(
         () =>
@@ -265,18 +265,18 @@ function Editor({
             ?.scrollIntoView({ behavior: "smooth", block: "center" }),
         60,
       );
-    } else if (path.startsWith("derivations")) setTab("regole");
+    } else if (path.startsWith("derivations")) setTab("rules");
     else if (path.startsWith("scoring")) setTab("punteggio");
   };
   const goQuestion = (key: string) => {
-    setTab("struttura");
+    setTab("structure");
     setOpen(key);
     setTimeout(() => document.getElementById(`dq-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
 
   const tabs: Tab[] = canEdit
-    ? ["struttura", "punteggio", "regole", ...(wide ? [] : (["anteprima"] as Tab[])), "versioni", "json"]
-    : ["anteprima", "versioni"];
+    ? ["structure", "punteggio", "rules", ...(wide ? [] : (["anteprima"] as Tab[])), "versions", "json"]
+    : ["anteprima", "versions"];
   const current = !wide && tab === "anteprima" ? "anteprima" : tab === "anteprima" && wide ? "struttura" : tab;
   const showPreview = canEdit ? wide : false;
 
@@ -328,9 +328,9 @@ function Editor({
       {current === "punteggio" && (
         <ScoringPanel def={def} change={change} outcomes={outcomes} problems={findings} goQuestion={goQuestion} />
       )}
-      {current === "regole" && <RulesPanel def={def} change={change} baseFacts={baseFacts} problems={problems} />}
+      {current === "rules" && <RulesPanel def={def} change={change} baseFacts={baseFacts} problems={problems} />}
       {current === "anteprima" && <Preview def={def} outcomes={outcomes} facts={baseFacts} />}
-      {current === "versioni" && (
+      {current === "versions" && (
         <Versions
           templateKey={templateKey}
           tpl={tpl}
@@ -343,11 +343,11 @@ function Editor({
           outcomeName={outcomeName}
           publish={publish}
           discard={discard}
-          onRestore={(d) => (replace(normalize(d)), setTab("struttura"))}
+          onRestore={(d) => (replace(normalize(d)), setTab("structure"))}
         />
       )}
       {current === "json" && (
-        <JsonView def={def} onApply={(d) => (replace(normalize(d)), setTab("struttura"))} canEdit={canEdit} />
+        <JsonView def={def} onApply={(d) => (replace(normalize(d)), setTab("structure"))} canEdit={canEdit} />
       )}
     </>
   );
@@ -430,7 +430,7 @@ function Editor({
             <button className="btn" disabled={(!dirty && !isNew) || save.isPending} onClick={() => save.mutate()}>
               {t("settings.common.salvaBozza")}
             </button>
-            <button className="btn btn-primary" onClick={() => setTab("versioni")}>
+            <button className="btn btn-primary" onClick={() => setTab("versions")}>
               {t("settings.qEditor.pubblica")}
             </button>
           </span>
@@ -461,7 +461,7 @@ function Editor({
 
       {canEdit &&
         findings.length > 0 &&
-        (current === "struttura" || current === "punteggio" || current === "regole") && (
+        (current === "struttura" || current === "punteggio" || current === "rules") && (
           <FindingList findings={findings} go={go} />
         )}
 
@@ -663,7 +663,7 @@ function Versions({
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["review-config"] });
-      nav({ to: "/settings/assessments", search: { tab: "modelli", model: newKey } });
+      nav({ to: "/settings/assessments", search: { tab: "models", model: newKey } });
     },
   });
   const restore = useMutation({

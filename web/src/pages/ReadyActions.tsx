@@ -169,7 +169,7 @@ function LinkTo({ l }: { l: AzioneLink }) {
       );
     case "template":
       return (
-        <Link to="/settings/assessments" search={{ tab: "modelli", model: l.key }} className={cls}>
+        <Link to="/settings/assessments" search={{ tab: "models", model: l.key }} className={cls}>
           {text}
         </Link>
       );
@@ -187,7 +187,7 @@ function LinkTo({ l }: { l: AzioneLink }) {
       );
     case "requirement":
       return (
-        <Link to="/compliance" search={{ tab: "normative", regulation: l.extra, requirement: l.key }} className={cls}>
+        <Link to="/compliance" search={{ tab: "regulations", regulation: l.extra, requirement: l.key }} className={cls}>
           {text}
         </Link>
       );

@@ -147,7 +147,7 @@ film(F, async (s) => {
   });
   if (!rel.ok()) throw new Error("rilascio: " + (await rel.text()).slice(0, 200));
 
-  await s.login("admin", `/test?spazio=${space}`);
+  await s.login("admin", `/test?space=${space}`);
   await opening(s, F);
   await s.step(
     {
@@ -242,7 +242,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.page.goto(
-        `/test/cycles?stato=all&app=${mobile.id}&versione=3.2.0&change=${encodeURIComponent(change)}&tipo=accettazione`,
+        `/test/cycles?status=all&app=${mobile.id}&version=3.2.0&change=${encodeURIComponent(change)}&kind=accettazione`,
       );
       await s.spot(s.page.getByTestId("release-test-scope"));
     },

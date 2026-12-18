@@ -92,7 +92,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
     fields: { [campo]: "Grande" },
   });
 
-  await page.goto(`/e/${p.key}?tab=documenti`);
+  await page.goto(`/e/${p.key}?tab=documents`);
   const piano = page.getByTestId("piano-documentale");
   await expect(piano.getByTestId("piano-documento")).toHaveCount(1);
   await expect(piano.getByText(`Piano di collaudo ${sfx}`)).toBeVisible();
@@ -131,14 +131,14 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await piano.getByRole("link", { name: `Piano di collaudo ${sfx}` }).click();
   await page.getByRole("button", { name: /Test e rilasci/ }).click();
   await expect(page.getByRole("link", { name: cycle.name })).toHaveAttribute("href", "/test/cycles/" + cycle.id);
-  await page.goto("/documents/" + view.items[0].page_key + "?view=modifica");
+  await page.goto("/documents/" + view.items[0].page_key + "?view=edit");
   await page.getByRole("button", { name: /Inserisci esiti di test/ }).click();
   await page.getByRole("button", { name: "Inserisci riepilogo" }).click();
   await expect(page.getByRole("group", { name: "Editor a blocchi" })).toContainText(cycle.name);
   await page.getByRole("button", { name: "Salva la versione" }).click();
   await expect(page.getByRole("link", { name: "Apri il ciclo e le prove" })).toBeVisible();
   await page.getByTestId("briciola-progetto").click();
-  await expect(page).toHaveURL(new RegExp(`/e/${p.key}\\?tab=documenti`));
+  await expect(page).toHaveURL(new RegExp(`/e/${p.key}\\?tab=documents`));
   await piano.getByRole("button", { name: "Segna completo" }).click();
   await expect(piano.getByText("Completo", { exact: true })).toBeVisible();
   await expect(piano.getByText("Tutti i documenti richiesti sono pronti.")).toBeVisible();

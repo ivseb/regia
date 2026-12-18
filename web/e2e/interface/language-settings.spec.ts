@@ -126,7 +126,7 @@ test("revisione degli accessi in inglese", async ({ page }) => {
   await expect(page.getByText("Roles granted to people")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create draft" })).toBeVisible();
   await senzaItaliano(page);
-  await page.goto("/settings/access-reviews?tab=applicazioni");
+  await page.goto("/settings/access-reviews?tab=applications");
   await expect(page.getByText("Accounts", { exact: true }).first()).toBeVisible();
   await senzaItaliano(page);
   await page.goto("/access-reviews");

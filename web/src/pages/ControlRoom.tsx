@@ -68,11 +68,11 @@ const rangeTitle = (low: number | null, high: number | null) =>
 
 const K = 100_000; // centesimi in un k€
 /** La scheda della richiesta dove si rimedia a ogni avviso della cabina. */
-const RISK_TAB: Record<CabinaRow["risk"][number], "piano" | "dettagli"> = {
-  late: "piano",
-  unplanned: "piano",
-  no_estimate: "dettagli",
-  no_score: "dettagli",
+const RISK_TAB: Record<CabinaRow["risk"][number], "plan" | "details"> = {
+  late: "plan",
+  unplanned: "plan",
+  no_estimate: "details",
+  no_score: "details",
 };
 const pct = (r: number) => `${fmtNumber(Math.round(r * 100))}%`;
 
@@ -994,7 +994,7 @@ function RankList(props: {
                               <Link
                                 to="/e/$key"
                                 params={{ key: it.key }}
-                                search={{ tab: "dettagli" }}
+                                search={{ tab: "details" }}
                                 className="font-semibold text-flag underline"
                               >
                                 {t("work.cabina.row.noSponsor")}
@@ -1008,7 +1008,7 @@ function RankList(props: {
                               key={r}
                               to="/e/$key"
                               params={{ key: it.key }}
-                              search={{ tab: RISK_TAB[r] ?? "dettagli" }}
+                              search={{ tab: RISK_TAB[r] ?? "details" }}
                               className="pillola pillola-flag no-underline hover:underline max-md:min-h-9"
                             >
                               {t(`work.cabina.risk.${r}`)}

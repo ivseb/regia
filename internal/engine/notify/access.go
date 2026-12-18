@@ -65,7 +65,7 @@ func AccessLink(payload map[string]any) string {
 	switch payload["event"] {
 	case "expiry_soon", "expired":
 		if m, _ := payload["member_id"].(string); m != "" {
-			return "/settings/people?tab=membri&sel=" + m
+			return "/settings/people?tab=members&sel=" + m
 		}
 		return "/settings/people"
 	case "review_assigned", "review_reminder":

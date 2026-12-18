@@ -27,7 +27,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await page.keyboard.type("SC-500");
   await expect(list.getByRole("option", { name: /SC-500/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.goto("/change/calendar?view=registro&filter=conclusi");
+  await page.goto("/change/calendar?view=log&filter=conclusi");
   const entries = page.getByTestId("change-register");
   await expect(entries.getByRole("link")).toHaveCount(25);
   await entries.getByRole("button", { name: "Avanti" }).click();
@@ -36,7 +36,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await entries.getByRole("searchbox").press("Enter");
   await expect(entries.getByRole("link")).toHaveCount(1);
   await expect(entries.getByRole("link")).toContainText("CHG-130000");
-  await page.goto("/releases?view=pianificazione&filter=piano-500");
+  await page.goto("/releases?view=planning&filter=piano-500");
   await expect(page.locator("main article")).toContainText("piano-500");
   const exact = await call(page.request, "GET", "/api/v1/devsecops/releases?change=CHG-10050&exact=1");
   expect(exact.items).toHaveLength(0);
@@ -61,7 +61,7 @@ test("il filtro cerca anche oltre la prima pagina di catalogo, progetti e dipend
 
 for (const path of [
   "/releases",
-  "/releases?view=pianificazione",
+  "/releases?view=planning",
   "/architecture",
   "/architecture/dependencies",
   "/architecture/rationalization",

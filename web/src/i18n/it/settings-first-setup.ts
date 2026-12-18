@@ -8,9 +8,9 @@ export default {
   "settings.avvio.path": "configurazione / inizia da qui",
   "settings.avvio.title": "Inizia da qui",
   "settings.avvio.nav": "Inizia da qui",
-  "settings.avvio.tab.passi": "Passi",
-  "settings.avvio.tab.modelli": "Modelli",
-  "settings.avvio.tab.applicato": "Cosa è applicato",
+  "settings.avvio.tab.steps": "Passi",
+  "settings.avvio.tab.models": "Modelli",
+  "settings.avvio.tab.applied": "Cosa è applicato",
 
   "settings.avvio.intro":
     "I passi per mettere in piedi l'organizzazione. Lo stato di ogni passo lo calcola il sistema da ciò che c'è davvero: non devi spuntare niente.",

@@ -516,7 +516,7 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
         aside={
           <Link
             to="/devsecops/vulnerabilities"
-            search={{ view: "elenco", q: s.service }}
+            search={{ view: "list", q: s.service }}
             className="text-[12.5px]"
             data-testid="sicurezza-versione-link"
           >

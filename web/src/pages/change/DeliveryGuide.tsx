@@ -34,7 +34,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
             {change}
             <Link
               to="/change/calendar"
-              search={{ view: "registro" }}
+              search={{ view: "log" }}
               className="touch-44 max-md:inline-flex max-md:items-center text-sm"
             >
               {t("scale.register")}
@@ -49,7 +49,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
           <Link
             className="btn touch-44 no-underline"
             to="/change/calendar"
-            search={{ view: "registro", filter: "decisioni" }}
+            search={{ view: "log", filter: "decisioni" }}
           >
             {t("scale.inbox")}
           </Link>
@@ -66,7 +66,7 @@ export function ChangeGuide({
 }: {
   detail: ElementDetail;
   active: string;
-  onTab: (key: "dettagli" | "approvazioni" | "gate") => void;
+  onTab: (key: "details" | "approvals" | "gate") => void;
 }) {
   const me = useMe().data;
   const t = useT();
@@ -163,12 +163,12 @@ export function ChangeGuide({
       {admin && <span className="text-flag">{t("scale.another")}</span>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {request && !c.scope?.review && active !== "approvazioni" && (
-          <button type="button" className="btn touch-44" onClick={() => onTab("approvazioni")}>
+          <button type="button" className="btn touch-44" onClick={() => onTab("approvals")}>
             {t(mine && !session ? "scale.decision" : "scale.progress")}
           </button>
         )}
         {active !== "dettagli" && (
-          <button type="button" className="touch-44 text-accent underline" onClick={() => onTab("dettagli")}>
+          <button type="button" className="touch-44 text-accent underline" onClick={() => onTab("details")}>
             {t("scale.detail")}
           </button>
         )}

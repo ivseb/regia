@@ -167,7 +167,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
           <Link
             to="/e/$key"
             params={{ key: project }}
-            search={{ tab: "piano" }}
+            search={{ tab: "plan" }}
             className="btn btn-primary no-underline"
           >
             {t("projects.contesto.apri", { key: project })}
@@ -327,7 +327,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                         <Link
                           to="/e/$key"
                           params={{ key: i.key }}
-                          search={{ tab: "dettagli" }}
+                          search={{ tab: "details" }}
                           className="font-semibold text-accent underline"
                         >
                           {t("analysis.chooseAction")}
@@ -337,7 +337,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                         <Link
                           to="/e/$key"
                           params={{ key: i.key }}
-                          search={{ tab: "requisiti" }}
+                          search={{ tab: "requirements" }}
                           className="text-accent underline"
                         >
                           {t("analysis.checks")}

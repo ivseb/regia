@@ -195,7 +195,7 @@ film(F, async (s) => {
       it: "Di nuovo il project manager: l'accettazione ha creato l'epic sulla board del team. È il prossimo passo.",
     },
     async () => {
-      await s.login("pmo", `/e/${d.key}?scheda=wp`);
+      await s.login("pmo", `/e/${d.key}?tab=wp`);
       await s.scroll(520);
       // Il collegamento va a capo su due righe: lo si rende un blocco perché il clic cada sempre sul testo.
       await page

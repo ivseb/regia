@@ -54,15 +54,15 @@ test("senza ambiente vale la produzione; un filtro si può ignorare", () => {
     filtra(items, { env: "tutti", area: "nessuna" }).map((i) => i.service),
     ["a"],
   );
-  assert.equal(filtra(items, { env: "tutti", only: "critiche" }).length, 1);
-  assert.equal(filtra(items, { env: "tutti", only: "critiche" }, ["only"]).length, 2);
+  assert.equal(filtra(items, { env: "tutti", only: "critical" }).length, 1);
+  assert.equal(filtra(items, { env: "tutti", only: "critical" }, ["only"]).length, 2);
 });
 
 test("mai analizzata non è zero", () => {
   const items = [x({ service: "a", c: 2, h: 3 }), x({ service: "b", mai: true, series: [null, null] })];
   assert.deepEqual(somma(items), { critical: 2, high: 3, n: 2, analizzate: 1 });
   assert.deepEqual(andamento(items, 2), [null, { critical: 1, high: 2, analizzate: 1 }]);
-  assert.equal(filtra(items, { only: "analisi" })[0].service, "b");
+  assert.equal(filtra(items, { only: "analysis" })[0].service, "b");
   assert.deepEqual(
     [x({ service: "pulita" }), x({ service: "ignota", mai: true }), x({ service: "grave", c: 1 })]
       .sort(perGravita)

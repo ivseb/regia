@@ -39,7 +39,7 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   const { key } = await newRequest(dm.req, uniq("Portale fornitori"));
   await dm.req.dispose();
   await login(page, "dm");
-  await page.goto(`/e/${key}?tab=dettagli`);
+  await page.goto(`/e/${key}?tab=details`);
   await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await form.getByLabel("Minimo k€").fill("12");
@@ -87,7 +87,7 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
   await call(admin.req, "PATCH", `/api/v1/demand/requests/${r.id}`, { budget_period_id: items[0].id });
 
   await login(page, "finanza");
-  await page.goto(`/e/${r.key}?tab=dettagli`);
+  await page.goto(`/e/${r.key}?tab=details`);
   await page.getByTestId("prepara-budget").click();
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
@@ -132,7 +132,7 @@ test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando s
     end: "2031-05-30",
   });
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?tab=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=details`);
   const contratto = page.getByTestId("fornitore-contratto");
   await contratto.getByLabel("Riferimento del contratto").fill("Ordine 77/B");
   const sal = page.getByTestId("sal-form");
@@ -143,7 +143,7 @@ test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando s
   await expect(sal.getByTestId("sal-percent")).toHaveValue("40");
   await expect(sal.getByLabel("Nota (facoltativa)")).toHaveValue("Primo rilascio");
 
-  await page.goto(`/e/${p.key}?tab=panoramica`);
+  await page.goto(`/e/${p.key}?tab=overview`);
   await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-scadenza");
   await box.getByLabel("Scadenza del progetto").fill("2033-01-15");
@@ -181,7 +181,7 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
   const projects = await call<{ items: { title: string }[] }>(req, "GET", "/api/v1/projects");
   expect(projects.items.filter((x) => x.title === title)).toHaveLength(1);
 
-  await page.goto("/architecture?tab=applicazioni");
+  await page.goto("/architecture?tab=applications");
   await page.getByRole("button", { name: /^Nuova applicazione/ }).click();
   const name = uniq("App doppio clic");
   await page.getByLabel("Nome", { exact: true }).fill(name);
@@ -308,7 +308,7 @@ test("registro dei rischi e degli incidenti: i filtri restano con «indietro»",
   await rischi.req.dispose();
 
   await login(page, "admin");
-  await page.goto("/risks?tab=rischi");
+  await page.goto("/risks?tab=risks");
   await page.getByRole("textbox", { name: "Cerca", exact: true }).fill(title);
   await expect(page).toHaveURL(/[?&]q=/);
   await page.getByRole("link", { name: risk.key, exact: true }).click();
@@ -336,13 +336,13 @@ test("eliminazione di un'applicazione: si torna al catalogo e con «indietro» n
   const name = uniq("Applicazione da eliminare");
   const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", { name });
   await login(page, "admin");
-  await page.goto("/architecture?tab=applicazioni");
+  await page.goto("/architecture?tab=applications");
   await page.goto(`/e/${app.key}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
   const del = page.getByTestId("elimina-elemento");
   await del.getByRole("button", { name: "Elimina" }).click();
   await del.getByRole("button", { name: "Elimina" }).click();
-  await expect(page).toHaveURL(/\/architecture\?tab=applicazioni/);
+  await expect(page).toHaveURL(/\/architecture\?tab=applications/);
   await page.goBack();
   await expect(page).not.toHaveURL(new RegExp(`/e/${app.key}`));
   await expect(page.getByRole("heading", { level: 1, name })).toHaveCount(0);

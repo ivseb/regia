@@ -48,7 +48,7 @@ test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e sug
   page,
 }) => {
   await login(page, "admin");
-  await page.goto("/settings/people?tab=responsabili");
+  await page.goto("/settings/people?tab=owners");
   await page.getByTestId("responsabili-area-approvals").click();
   const nota = page.getByTestId("responsabili-tutta-area");
   await expect(nota).toContainText("tutti gli iter di approvazione");

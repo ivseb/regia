@@ -65,7 +65,7 @@ export function ElementList({
   onSearch: (s: ListSearch) => void;
   actions?: ReactNode;
   renderTitle?: TitleCell;
-  /** Modalità "lista" (se la pagina ne ha una propria); senza, c'è solo la tabella. */
+  /** Modalità "list" (se la pagina ne ha una propria); senza, c'è solo la tabella. */
   renderList?: (ctx: {
     items: Element[];
     labels: Record<string, RefLabel>;
@@ -101,9 +101,9 @@ export function ElementList({
 
   const baseline = active?.query ?? config.baseQuery;
   const query = search.q ?? baseline;
-  const modes: readonly ("lista" | "tabella")[] = renderList ? config.modes : ["tabella"];
-  const kindOf = (k: ViewKind) => (k === "list" && modes.includes("lista") ? "lista" : "tabella");
-  const mode: "lista" | "tabella" =
+  const modes: readonly ("list" | "table")[] = renderList ? config.modes : ["table"];
+  const kindOf = (k: ViewKind) => (k === "list" && modes.includes("list") ? "list" : "table");
+  const mode: "list" | "table" =
     search.view && modes.includes(search.view) ? search.view : active ? kindOf(active.kind) : modes[0];
   const group = search.g === NO_GROUP ? undefined : (search.g ?? active?.settings.group ?? undefined);
 
@@ -142,7 +142,7 @@ export function ElementList({
   };
 
   const settings: ViewSettings = { cols: layout.cols, widths: layout.widths, ...(group ? { group } : {}) };
-  const current = { query, kind: (mode === "lista" ? "list" : "table") as ViewKind, settings };
+  const current = { query, kind: (mode === "list" ? "list" : "table") as ViewKind, settings };
   const modified =
     !!active &&
     (query !== active.query ||
@@ -169,7 +169,7 @@ export function ElementList({
   // Con il raggruppamento servono tutti i risultati (fino a un tetto) perché i conteggi siano veri.
   const { hasNextPage, isFetching, fetchNextPage } = list;
   useEffect(() => {
-    if (group && mode === "tabella" && hasNextPage && !isFetching && items.length < MAX_GROUPED) fetchNextPage();
+    if (group && mode === "table" && hasNextPage && !isFetching && items.length < MAX_GROUPED) fetchNextPage();
   }, [group, mode, hasNextPage, isFetching, fetchNextPage, items.length]);
 
   const tn = useTypeNames();
@@ -338,9 +338,9 @@ export function ElementList({
                 role="tab"
                 aria-selected={on}
                 className={on ? "border-b-2 border-fg pb-2.5 font-semibold" : "pb-2.5 text-muted hover:text-fg"}
-                onClick={() => update({ view: m, ...(m === "lista" ? { g: NO_GROUP } : {}) })}
+                onClick={() => update({ view: m, ...(m === "list" ? { g: NO_GROUP } : {}) })}
               >
-                {m === "lista" ? t("views.modeList") : t("views.modeTable")}
+                {m === "list" ? t("views.modeList") : t("views.modeTable")}
               </button>
             );
           })}
@@ -359,7 +359,7 @@ export function ElementList({
             <div className="py-6">
               {apiErr ? <p className="text-muted">{t("views.fixQuery")}</p> : <ErrorNote error={list.error} />}
             </div>
-          ) : mode === "lista" && renderList ? (
+          ) : mode === "list" && renderList ? (
             renderList({
               items,
               labels,
@@ -379,7 +379,7 @@ export function ElementList({
               onLayout={onLayout}
               defaultCols={config.defaultCols}
               group={group}
-              onGroup={(g) => update({ g: g ?? NO_GROUP, ...(renderList && g ? { vista: "tabella" } : {}) })}
+              onGroup={(g) => update({ g: g ?? NO_GROUP, ...(renderList && g ? { view: "table" } : {}) })}
               states={type.data?.states}
               sel={search.sel}
               empty={!list.isPending && settled && items.length === 0}

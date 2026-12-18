@@ -144,7 +144,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           {canEdit && item.in_baseline && (
             <p className="m-0 mt-2 max-w-3xl text-[12.5px] text-muted" data-testid="parte-variazione">
               {t("projects.cruscotto.change.hint")}{" "}
-              <Link to="/e/$key" params={{ key: item.project.key }} search={{ tab: "piano" }} className="text-accent">
+              <Link to="/e/$key" params={{ key: item.project.key }} search={{ tab: "plan" }} className="text-accent">
                 {t("projects.cruscotto.change.go")}
               </Link>
             </p>

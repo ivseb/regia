@@ -24,7 +24,7 @@ test("tenant vuoto: stati vuoti con una frase e il pulsante giusto, senza la que
   await expect(page.getByText("corrisponde alla query")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: /query/i })).toHaveCount(0);
 
-  await page.goto("/risks?tab=rischi");
+  await page.goto("/risks?tab=risks");
   await pageHas(page, "Nessun rischio aperto");
   await expect(page.getByRole("button", { name: "Registra il primo rischio" })).toBeVisible();
 
@@ -83,7 +83,7 @@ test("modello banca/assicurazione: anteprima prima di applicare, testi normativi
   page,
 }) => {
   await login(page, "avvio", "avvio");
-  await page.goto("/settings/setup?tab=modelli");
+  await page.goto("/settings/setup?tab=models");
 
   // Gli altri modelli ci sono ma sono «in arrivo», senza anteprima.
   const sw = page.getByTestId("modello-software_house");
@@ -143,7 +143,7 @@ test("modello banca/assicurazione: anteprima prima di applicare, testi normativi
   await expect(page.getByTestId("passo-process")).toHaveAttribute("data-starter", "false");
 
   // Cosa è applicato: i cataloghi sono «da verificare» finché una persona non li conferma.
-  await page.goto("/settings/setup?tab=applicato");
+  await page.goto("/settings/setup?tab=applied");
   const cat = page.getByTestId("catalogo-dora");
   await expect(cat).toHaveAttribute("data-unverified", "true");
   await expect(cat.getByText("Da verificare")).toBeVisible();
@@ -180,7 +180,7 @@ test("ripristina il pacchetto di partenza: un processo modificato torna all'orig
   const { req } = await apiAs(playwright, baseURL!, "avvio", "avvio");
   const key = "demand_standard";
   await login(page, "avvio", "avvio");
-  await page.goto("/settings/setup?tab=applicato");
+  await page.goto("/settings/setup?tab=applied");
   await expect(page.getByTestId(`processo-${key}`)).toHaveAttribute("data-state", "original");
   await expect(page.getByTestId(`processo-${key}`).getByRole("button", { name: /Ripristina/ })).toHaveCount(0);
 
@@ -218,13 +218,13 @@ test("telefono a 375 px: niente scorrimento orizzontale e bersagli da 44 px", as
     await expect(page.getByRole("tab", { selected: true })).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
-  await page.goto("/settings/setup?tab=passi");
+  await page.goto("/settings/setup?tab=steps");
   for (const l of await page.getByRole("tab").all())
     expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   for (const l of await page.getByTestId("passo-modules").getByRole("link").all())
     expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   // Anteprima del modello e ripristino sul telefono.
-  await page.goto("/settings/setup?tab=modelli");
+  await page.goto("/settings/setup?tab=models");
   await page
     .getByTestId("modello-banca_assicurazione")
     .getByRole("button", { name: /Vedi cosa crea|Chiudi l'anteprima/ })

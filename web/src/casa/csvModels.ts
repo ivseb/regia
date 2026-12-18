@@ -3,14 +3,14 @@
 // BOM, così Excel lo apre bene. Funzioni pure per il testo; il download è nel browser.
 import { tr } from "../i18n/core.ts";
 
-export type CsvKind = "lavoro" | "applicazioni" | "costi" | "organizzazione";
+export type CsvKind = "work" | "applications" | "costs" | "organization";
 
 export type CsvModel = { file: string; header: string[]; rows: string[][] };
 
 /** Modello di ogni import: nome del file, intestazioni riconosciute e una riga d'esempio. */
 export function csvModel(kind: CsvKind): CsvModel {
   switch (kind) {
-    case "applicazioni":
+    case "applications":
       return {
         file: "modello-applicazioni.csv",
         // i18n-ok: intestazioni del file, quelle che l'import riconosce
@@ -43,7 +43,7 @@ export function csvModel(kind: CsvKind): CsvModel {
           ],
         ],
       };
-    case "costi":
+    case "costs":
       return {
         file: "modello-costi.csv",
         // i18n-ok: intestazioni del file
@@ -76,14 +76,14 @@ export function csvModel(kind: CsvKind): CsvModel {
           ],
         ],
       };
-    case "organizzazione":
+    case "organization":
       return {
         file: "modello-organizzazione.csv",
         // i18n-ok: intestazioni del file
         header: ["nome", "codice", "padre", "tipo", "responsabile", "referente"],
         rows: [[tr("casa.import.sampleUnit"), "AREA-1", "", "area", "", ""]],
       };
-    case "lavoro":
+    case "work":
       return {
         file: "modello-lavoro.csv",
         // i18n-ok: intestazioni del file; nella mappatura si assegna un ruolo a ogni colonna

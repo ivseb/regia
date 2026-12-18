@@ -51,7 +51,7 @@ export function ModulesConfig() {
         <p className="m-0 text-muted">{t("settings.modules.scegliQualiPartiDi")}</p>
         {list.isPending && <Loading />}
         <ErrorNote error={list.error} />
-        <a className="text-accent underline" href="/settings/people?tab=gruppi">
+        <a className="text-accent underline" href="/settings/people?tab=groups">
           {t("adoption.navLink")}
         </a>
         <section aria-label={t("settings.modules.moduliDellOrganizzazione")} className="flex flex-col">

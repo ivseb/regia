@@ -368,7 +368,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
               <FrameworkTag k={r.framework} title={r.framework_name} />
               <Link
                 to="/compliance"
-                search={{ tab: "normative", regulation: r.framework, requirement: r.id }}
+                search={{ tab: "regulations", regulation: r.framework, requirement: r.id }}
                 className="font-mono text-[12px]"
               >
                 {r.req_ref}
@@ -682,7 +682,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
                   <Link
                     to="/e/$key"
                     params={{ key: c.key }}
-                    search={{ tab: "dettagli" }}
+                    search={{ tab: "details" }}
                     className="font-mono text-[12px]"
                   >
                     {c.key}
@@ -835,7 +835,7 @@ export function ApplicationCompliance({ appKey }: { appKey: string }) {
         aside={
           <Link
             to="/compliance"
-            search={{ tab: "applicazioni", perimeter: `application:${appKey}` }}
+            search={{ tab: "applications", perimeter: `application:${appKey}` }}
             className="text-[12.5px]"
           >
             {tr("governance.compliancesections.dettaglio")}
@@ -996,7 +996,7 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
     mutationFn: () => grcApi.createControl({ title: title.trim(), requirements: [{ ref: full }] }),
     onSuccess: (c) => {
       refresh();
-      void navigate({ to: "/e/$key", params: { key: c.key }, search: { tab: "dettagli" } });
+      void navigate({ to: "/e/$key", params: { key: c.key }, search: { tab: "details" } });
     },
   });
   if (!r.assessable)

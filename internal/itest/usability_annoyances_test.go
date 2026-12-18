@@ -101,7 +101,7 @@ func TestPercorsoSollecitoApprovazione(t *testing.T) {
 			t.Fatalf("il demand manager risulta solo in attesa: %v", kinds(dm))
 		}
 	}
-	if nudge == nil || nudge["mine"] != true || nudge["tab"] != "approvazioni" || nudge["detail"] == "" {
+	if nudge == nil || nudge["mine"] != true || nudge["tab"] != "approvals" || nudge["detail"] == "" {
 		t.Fatalf("sollecito del demand manager: %v", dm)
 	}
 	// Il PMO può ritirarla anche lui.

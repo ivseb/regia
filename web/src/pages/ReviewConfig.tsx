@@ -31,15 +31,15 @@ import { tr } from "../i18n/core";
 // modelli di questionario. Il modello si modifica con l'editor visuale (passo 7), con
 // anteprima dal vivo, bozza e pubblicazione; il JSON resta come vista avanzata.
 
-export type ReviewConfigTab = "team" | "tipi" | "modelli";
+export type ReviewConfigTab = "team" | "types" | "models";
 
 export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; template?: string }) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config });
   const tabs: [ReviewConfigTab, string][] = [
     ["team", t("settings.review.tabTeams")],
-    ["tipi", t("settings.review.tabTypes")],
-    ["modelli", t("settings.review.tabTemplates")],
+    ["types", t("settings.review.tabTypes")],
+    ["models", t("settings.review.tabTemplates")],
   ];
   return (
     <>
@@ -51,7 +51,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
             {cfg.data?.templates.some((x) => x.can_edit) && (
               <AzioneLink
                 nome="domanda"
-                oggetto={tab === "modelli" ? template : undefined}
+                oggetto={tab === "models" ? template : undefined}
                 className="btn no-underline"
               />
             )}
@@ -87,8 +87,8 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
       <div className="px-4 py-5 md:px-7">
         <ErrorNote error={cfg.error} />
         {cfg.data && tab === "team" && <Teams cfg={cfg.data} />}
-        {cfg.data && tab === "tipi" && <Types cfg={cfg.data} />}
-        {cfg.data && tab === "modelli" && <Templates cfg={cfg.data} selected={template} />}
+        {cfg.data && tab === "types" && <Types cfg={cfg.data} />}
+        {cfg.data && tab === "models" && <Templates cfg={cfg.data} selected={template} />}
         {cfg.data && <ReviewRecent cfg={cfg.data} tab={tab} template={template} />}
       </div>
     </>
@@ -97,7 +97,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
 
 /** «Ultime modifiche qui»: del modello aperto nella scheda Modelli, di tutta l'area nelle altre. */
 function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTab; template?: string }) {
-  if (tab === "modelli") {
+  if (tab === "models") {
     const key = template ?? cfg.templates[0]?.key;
     const can = cfg.templates.find((x) => x.key === key)?.can_edit ?? cfg.can_edit;
     return (
@@ -362,7 +362,7 @@ function Types({ cfg }: { cfg: Config }) {
                     <span>{scopeLabel(t.scope)}</span>
                     <span>
                       {tr("settings.review.templateLabel")}{" "}
-                      <Link to="/settings/assessments" search={{ tab: "modelli", model: t.template_key }}>
+                      <Link to="/settings/assessments" search={{ tab: "models", model: t.template_key }}>
                         {t.template ?? t.template_key}
                       </Link>
                       {t.template_version ? ` v${t.template_version}` : tr("settings.review.nonPubblicato")}
@@ -850,7 +850,7 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
           <li key={t.key}>
             <Link
               to="/settings/assessments"
-              search={{ tab: "modelli", model: t.key }}
+              search={{ tab: "models", model: t.key }}
               className={`no-underline ${t.key === current ? "font-semibold text-accent" : "text-fg hover:text-accent"}`}
             >
               {t.name}
@@ -870,7 +870,7 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
               onChange={(e) => setNewKey(e.target.value)}
             />
             {newKey && (
-              <Link to="/settings/assessments" search={{ tab: "modelli", model: newKey }} className="text-[12.5px]">
+              <Link to="/settings/assessments" search={{ tab: "models", model: newKey }} className="text-[12.5px]">
                 {t("settings.common.crea")}
               </Link>
             )}

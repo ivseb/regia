@@ -338,7 +338,7 @@ function Done({ r }: { r: CoinvolgiResult }) {
         {r.review && (
           <Link
             to="/settings/assessments"
-            search={{ tab: "modelli", model: r.review.template_key }}
+            search={{ tab: "models", model: r.review.template_key }}
             className="text-accent underline"
           >
             {t("settings.coinvolgi.fatto.modificaQuestionario")}

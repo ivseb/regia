@@ -77,7 +77,7 @@ async function prepara(s: Studio) {
 
 film(F, async (s) => {
   const d = await prepara(s);
-  await s.login("lead", `/delivery/backlog?spazio=${d.spazio}`);
+  await s.login("lead", `/delivery/backlog?space=${d.spazio}`);
   const page = s.page;
   // Gli sprint chiusi dei giri precedenti restano in fondo alla pagina: si tolgono dalla vista prima del cartello.
   await page
@@ -175,7 +175,7 @@ film(F, async (s) => {
       it: "Anna Moretti è sviluppatrice del team. Sulla board le story dello sprint aspettano nella prima colonna.",
     },
     async () => {
-      await s.login("dev", `/delivery/board?spazio=${d.spazio}`);
+      await s.login("dev", `/delivery/board?space=${d.spazio}`);
       await s.spot(page.getByRole("group", { name: /^Da fare: \d+/ }));
     },
   );
@@ -275,7 +275,7 @@ film(F, async (s) => {
       it: "Colonne, limiti e regole sono quelli di questo team: le Impostazioni della board li cambiano, senza sviluppatori.",
     },
     async () => {
-      await s.login("lead", `/delivery/board?spazio=${d.spazio}`);
+      await s.login("lead", `/delivery/board?space=${d.spazio}`);
       await s.click(page.getByRole("button", { name: s.t("Settings", "Impostazioni"), exact: true }));
       await s.pause(3500);
     },

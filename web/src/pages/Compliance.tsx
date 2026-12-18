@@ -46,16 +46,16 @@ import { GrcTabs, subTabClass } from "./portfolio-ui";
 import { RequirementControlActions } from "./ComplianceSections";
 
 export type ComplianceTab =
-  "panoramica" | "normative" | "applicazioni" | "controlli" | "mappatura" | "evidenze" | "cataloghi" | "regole";
+  "overview" | "regulations" | "applications" | "controls" | "mapping" | "evidence" | "catalogs" | "rules";
 export const COMPLIANCE_TABS: ComplianceTab[] = [
-  "panoramica",
-  "normative",
-  "applicazioni",
-  "controlli",
-  "mappatura",
-  "evidenze",
-  "cataloghi",
-  "regole",
+  "overview",
+  "regulations",
+  "applications",
+  "controls",
+  "mapping",
+  "evidence",
+  "catalogs",
+  "rules",
 ];
 export type ComplianceSearch = {
   tab?: ComplianceTab;
@@ -66,28 +66,28 @@ export type ComplianceSearch = {
 };
 
 const TAB_LABELS: Record<ComplianceTab, string> = {
-  get panoramica() {
+  get overview() {
     return tr("governance.compliance.panoramica");
   },
-  get normative() {
+  get regulations() {
     return tr("governance.compliance.normative");
   },
-  get applicazioni() {
+  get applications() {
     return tr("governance.compliance.applicazioni");
   },
-  get controlli() {
+  get controls() {
     return tr("governance.compliance.controlli");
   },
-  get mappatura() {
+  get mapping() {
     return tr("governance.controlli.tab_mappatura");
   },
-  get evidenze() {
+  get evidence() {
     return tr("governance.compliance.evidenze");
   },
-  get cataloghi() {
+  get catalogs() {
     return tr("governance.compliance.cataloghi");
   },
-  get regole() {
+  get rules() {
     return tr("governance.compliance.applicabilita");
   },
 };
@@ -138,7 +138,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
             </button>
             <a
               className="btn btn-primary no-underline"
-              href={grcApi.auditPackUrl(tab === "normative" ? search.regulation : "")}
+              href={grcApi.auditPackUrl(tab === "regulations" ? search.regulation : "")}
               download
             >
               {tr("governance.compliance.pacchetto_per_l_audit")}
@@ -157,7 +157,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
               <Link
                 key={k}
                 to="/compliance"
-                search={{ tab: k === "panoramica" ? undefined : k }}
+                search={{ tab: k === "overview" ? undefined : k }}
                 role="tab"
                 aria-selected={tab === k}
                 className={subTabClass(tab === k)}
@@ -171,15 +171,15 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
       <div className="flex min-w-0 flex-col gap-6 px-4 py-5 pb-10 md:px-7">
         <ErrorNote error={dash.error} />
         {tab === "panoramica" && dash.data && <Overview d={dash.data} />}
-        {tab === "normative" && dash.data && (
+        {tab === "regulations" && dash.data && (
           <Frameworks d={dash.data} selected={search.regulation} open={search.requirement} />
         )}
-        {tab === "applicazioni" && dash.data && <Scopes d={dash.data} selected={search.perimeter} />}
-        {tab === "controlli" && <Controls />}
-        {tab === "mappatura" && <MappingWorkbench />}
-        {tab === "evidenze" && <EvidenceTab status={search.status} admin={admin} />}
-        {tab === "cataloghi" && <Catalogs />}
-        {tab === "regole" && <RulesTab />}
+        {tab === "applications" && dash.data && <Scopes d={dash.data} selected={search.perimeter} />}
+        {tab === "controls" && <Controls />}
+        {tab === "mapping" && <MappingWorkbench />}
+        {tab === "evidence" && <EvidenceTab status={search.status} admin={admin} />}
+        {tab === "catalogs" && <Catalogs />}
+        {tab === "rules" && <RulesTab />}
       </div>
       {printing && dash.data && <PrintReport d={dash.data} onDone={() => setPrinting(false)} />}
     </>
@@ -248,7 +248,7 @@ function Overview({ d }: { d: Dashboard }) {
       >
         <span className="text-[14px]">{tr("testing.qa.meaning")}</span>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <Link to="/compliance" search={{ tab: "controlli" }}>
+          <Link to="/compliance" search={{ tab: "controls" }}>
             {tr("testing.qa.eff", { ok: d.effective_controls, n: d.controls, pending: d.unassessed_controls })}
           </Link>
           <Link to="/deadlines">{tr("testing.qa.deadline")}</Link>
@@ -286,7 +286,7 @@ function Overview({ d }: { d: Dashboard }) {
                   <td data-l={tr("governance.compliance.normativa")} className="py-2 pr-3">
                     <Link
                       to="/compliance"
-                      search={{ tab: "normative", regulation: f.key }}
+                      search={{ tab: "regulations", regulation: f.key }}
                       className="flex flex-col no-underline"
                     >
                       <span className="font-semibold text-fg">{f.name}</span>
@@ -354,7 +354,7 @@ function Overview({ d }: { d: Dashboard }) {
               <span className="flex items-baseline gap-3">
                 <Link
                   to="/compliance"
-                  search={{ tab: "mappatura" }}
+                  search={{ tab: "mapping" }}
                   className="touch-44 inline-flex items-center text-[12.5px] text-accent"
                 >
                   {tr("governance.controlli.map_open")}
@@ -376,7 +376,7 @@ function Overview({ d }: { d: Dashboard }) {
               <li key={r.id} className="border-b border-hair py-1.5">
                 <Link
                   to="/compliance"
-                  search={{ tab: "normative", regulation: r.framework, requirement: r.id }}
+                  search={{ tab: "regulations", regulation: r.framework, requirement: r.id }}
                   className="flex items-baseline gap-2 no-underline max-md:py-2"
                 >
                   <FrameworkTag k={r.framework} />
@@ -412,7 +412,7 @@ function Overview({ d }: { d: Dashboard }) {
                   <Link
                     to="/e/$key"
                     params={{ key: c.key }}
-                    search={{ tab: "dettagli" }}
+                    search={{ tab: "details" }}
                     className="font-mono text-[12px] max-md:py-2"
                   >
                     {c.key}
@@ -484,12 +484,12 @@ function Empty({ canEdit }: { canEdit: boolean }) {
       <p className="m-0 text-muted">{tr("governance.compliance.le_normative_sono_cataloghi_di")}</p>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Link to="/compliance" search={{ tab: "cataloghi" }} className="btn btn-primary self-start no-underline">
+          <Link to="/compliance" search={{ tab: "catalogs" }} className="btn btn-primary self-start no-underline">
             {tr("governance.compliance.vai_ai_cataloghi")}
           </Link>
           <Link
             to="/settings/setup"
-            search={{ tab: "modelli" }}
+            search={{ tab: "models" }}
             className="touch-44 inline-flex items-center text-accent underline"
           >
             {tr("work.vuoti.conformita.modello")}
@@ -521,7 +521,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
                 <td data-l={tr("governance.compliance.perimetro")} className="py-2 pr-3">
                   <Link
                     to="/compliance"
-                    search={{ tab: "applicazioni", perimeter: `${s.kind}:${s.key || s.id}` }}
+                    search={{ tab: "applications", perimeter: `${s.kind}:${s.key || s.id}` }}
                     className="flex flex-col no-underline"
                   >
                     <span className="font-medium text-fg">{s.name}</span>
@@ -566,7 +566,7 @@ function Frameworks({ d, selected, open }: { d: Dashboard; selected?: string; op
         <Select
           className="field"
           value={key}
-          onChange={(e) => navigate({ to: "/compliance", search: { tab: "normative", regulation: e.target.value } })}
+          onChange={(e) => navigate({ to: "/compliance", search: { tab: "regulations", regulation: e.target.value } })}
         >
           {d.frameworks.map((f) => (
             <option key={f.key} value={f.key}>
@@ -736,7 +736,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
                         <Link
                           to="/e/$key"
                           params={{ key: c.key }}
-                          search={{ tab: "dettagli" }}
+                          search={{ tab: "details" }}
                           className="font-mono text-[12px] max-md:py-2"
                         >
                           {c.key}
@@ -820,7 +820,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
                 <Link
                   to="/e/$key"
                   params={{ key: c.key }}
-                  search={{ tab: "dettagli" }}
+                  search={{ tab: "details" }}
                   className="font-mono text-[12px] max-md:py-2"
                 >
                   {c.key}
@@ -976,7 +976,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
                 <span className="flex flex-wrap items-baseline gap-x-3">
                   <Link
                     to="/compliance"
-                    search={{ tab: "normative", regulation: f.key, requirement: it.id }}
+                    search={{ tab: "regulations", regulation: f.key, requirement: it.id }}
                     className="w-24 font-mono text-[12px]"
                   >
                     {it.ref}
@@ -989,7 +989,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
                     <Link
                       to="/e/$key"
                       params={{ key: c.key }}
-                      search={{ tab: "dettagli" }}
+                      search={{ tab: "details" }}
                       className="font-mono text-[12px] max-md:py-2"
                     >
                       {c.key}
@@ -1061,7 +1061,7 @@ function Controls() {
                   <Link
                     to="/e/$key"
                     params={{ key: c.key }}
-                    search={{ tab: "dettagli" }}
+                    search={{ tab: "details" }}
                     className="flex flex-col no-underline"
                   >
                     <span className="text-fg">
@@ -1220,7 +1220,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
           className="field"
           value={status ?? ""}
           onChange={(e) =>
-            navigate({ to: "/compliance", search: { tab: "evidenze", status: e.target.value || undefined } })
+            navigate({ to: "/compliance", search: { tab: "evidence", status: e.target.value || undefined } })
           }
         >
           <option value="">{tr("governance.compliance.tutte")}</option>
@@ -1249,7 +1249,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
             {items.map((e) => (
               <tr key={e.id} className="border-b border-hair">
                 <td data-l={tr("governance.compliance.evidenza")} className="py-2 pr-3">
-                  <Link to="/e/$key" params={{ key: e.key }} search={{ tab: "dettagli" }} className="no-underline">
+                  <Link to="/e/$key" params={{ key: e.key }} search={{ tab: "details" }} className="no-underline">
                     <span className="font-mono text-[12px] text-accent">{e.key}</span>{" "}
                     <span className="text-fg">{e.title}</span>
                   </Link>

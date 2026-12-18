@@ -117,7 +117,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   // Configurazione: la sezione «Cosa scrive sull'elemento» c'è, con la frase e senza scorrimento orizzontale a 375 px.
   await login(page, "admin");
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/settings/assessments?tab=tipi");
+  await page.goto("/settings/assessments?tab=types");
   const tipo = page
     .getByRole("listitem")
     .filter({ hasText: `Dimensione ${id}` })

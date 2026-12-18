@@ -148,7 +148,7 @@ func (s *Service) conditionsWarning(ctx context.Context, tx pgx.Tx, el *engine.E
 		}
 		parts = append(parts, p)
 	}
-	remedy := &engine.Remedy{Kind: "tab", Target: "approvazioni"}
+	remedy := &engine.Remedy{Kind: "tab", Target: "approvals"}
 	if el.TypeKey == TypeProject {
 		remedy = &engine.Remedy{Kind: "link", Target: "/e/" + open[0].Request.Key}
 	}

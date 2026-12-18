@@ -89,10 +89,10 @@ test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", a
   await expect(page).toHaveURL(/q=.*etichetta/);
 
   // Richieste: i chip sotto il titolo, «+N» oltre il limite, il clic filtra.
-  await page.goto("/requests?view=lista");
+  await page.goto("/requests?view=list");
   await expect(page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/requests?view=tabella");
+  await page.goto("/requests?view=table");
   await expect(page.getByRole("button", { name: `Filtra per l'etichetta ${a}` }).first()).toBeVisible();
   await page
     .getByRole("button", { name: `Filtra per l'etichetta ${a}` })
@@ -123,7 +123,7 @@ test("etichette: colonna selezionabile e «+N» nella tabella, intestazione di f
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto("/requests?view=tabella");
+  await page.goto("/requests?view=table");
   await page.getByRole("button", { name: /^Colonne/ }).click();
   await page.getByRole("checkbox", { name: "Etichette" }).check();
   const riga = page.getByRole("row").filter({ hasText: r.key });

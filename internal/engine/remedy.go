@@ -43,11 +43,11 @@ var remedyFacts = map[string]Remedy{
 	"stima_max":          {Kind: "estimate"},
 	"importo":            {Kind: "estimate"},
 	"giornate":           {Kind: "estimate"},
-	"impatti":            {Kind: "tab", Target: "analisi"},
+	"impatti":            {Kind: "tab", Target: "analysis"},
 	"impatti_da_stimare": {Kind: "impacts"},
 	"budget_approvato":   {Kind: "budget"},
 	"budget_stato":       {Kind: "budget"},
-	"punteggio":          {Kind: "tab", Target: "valutazioni"},
+	"punteggio":          {Kind: "tab", Target: "assessments"},
 	"driver":             {Kind: "estimate"},
 	"unita":              {Kind: "estimate"},
 	"obbligatoria":       {Kind: "estimate"},
@@ -58,7 +58,7 @@ var remedyFacts = map[string]Remedy{
 	// Regole tra richiesta e progetto (modules/projects): dati calcolati, non campi da compilare.
 	"progetti_avviati":   {Kind: "project"},
 	"progetti_aperti":    {Kind: "project"},
-	"costo_pianificato":  {Kind: "tab", Target: "piano"},
+	"costo_pianificato":  {Kind: "tab", Target: "plan"},
 	"parti_da_accettare": {Kind: "tab", Target: "wp"},
 	// Ciclo del rischio (modules/risk, riskFacts): si rimedia nel modulo «Valuta e tratta».
 	"punteggio_inerente":   {Kind: "risk_assessment"},
@@ -120,9 +120,9 @@ func remedyFromCondition(cond string) *Remedy {
 	case strings.HasPrefix(fact, "ruolo."):
 		return &Remedy{Kind: "roles", Target: strings.TrimPrefix(fact, "ruolo.")}
 	case strings.HasPrefix(fact, "requisiti"):
-		return &Remedy{Kind: "tab", Target: "requisiti"}
+		return &Remedy{Kind: "tab", Target: "requirements"}
 	case strings.HasPrefix(fact, "valutazion"):
-		return &Remedy{Kind: "tab", Target: "valutazioni"}
+		return &Remedy{Kind: "tab", Target: "assessments"}
 	}
 	if r, ok := remedyFacts[fact]; ok {
 		return &r

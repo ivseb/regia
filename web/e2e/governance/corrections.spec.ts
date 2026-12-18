@@ -107,7 +107,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await login(page, "admin");
   await page.goto(`/devsecops/vulnerabilities?q=${svc}`);
   await page.getByTestId("vulnerabilita-viste").getByRole("button", { name: "Correzioni in corso" }).click();
-  await expect(page).toHaveURL(/view=correzioni/);
+  await expect(page).toHaveURL(/view=fixes/);
   await page.getByRole("group", { name: "Stato delle correzioni" }).getByRole("button", { name: "Da firmare" }).click();
   const riga = page.getByTestId("riga-correzione").filter({ hasText: fx.code });
   await expect(riga).toHaveCount(1);
@@ -180,7 +180,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(corr).toContainText("firmata");
   await expect(voce).toContainText("correzione firmata o respinta");
   await corr.getByRole("link", { name: fx.code }).click();
-  await expect(page).toHaveURL(new RegExp(`view=correzioni.*fx=${fx.code}|fx=${fx.code}.*view=correzioni`));
+  await expect(page).toHaveURL(new RegExp(`view=fixes.*fx=${fx.code}|fx=${fx.code}.*view=fixes`));
   await expect(page.getByTestId("dettaglio-correzione")).toBeVisible();
 
   // --- La pagina della CVE: il titolo è il suo codice, dice come si chiude, porta la linea del tempo della

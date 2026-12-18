@@ -299,7 +299,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
         )}
         <span className="block text-muted">
           {t.application_key ? (
-            <Link to="/e/$key" params={{ key: t.application_key }} search={{ tab: "produzione" }}>
+            <Link to="/e/$key" params={{ key: t.application_key }} search={{ tab: "production" }}>
               {t.application}
             </Link>
           ) : (
@@ -331,7 +331,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
             <span className="flex flex-wrap items-baseline gap-x-2">
               <Link
                 to="/devsecops/vulnerabilities"
-                search={{ view: "correzioni", fx: t.fix.code }}
+                search={{ view: "fixes", fx: t.fix.code }}
                 className="font-mono font-semibold"
               >
                 {t.fix.code}
@@ -700,7 +700,7 @@ export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
   const navigate = useNavigate();
   const items = q.data?.items ?? [];
   const toCampaign = (code: string) =>
-    navigate({ to: "/devsecops/vulnerabilities", search: { view: "campagne", cmp: code } });
+    navigate({ to: "/devsecops/vulnerabilities", search: { view: "campaigns", cmp: code } });
   if (!q.data) return null;
   if (!history.params.offset && items.length === 0 && !q.data.can_manage) return null;
   return (
@@ -715,7 +715,7 @@ export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
         <span key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
             to="/devsecops/vulnerabilities"
-            search={{ view: "campagne", cmp: c.code }}
+            search={{ view: "campaigns", cmp: c.code }}
             className="font-mono font-semibold"
           >
             {c.code}

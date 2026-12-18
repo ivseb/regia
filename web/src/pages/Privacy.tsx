@@ -18,8 +18,8 @@ import { DpiaDialog, DpiaTab, TreatmentDialog, TreatmentsTab, emptyTreatment, us
 import { Block, Check, DataBadges, DpiaBadge, Empty, IssueBadge, TField } from "./privacy-ui";
 import { GrcTabs, subTabClass } from "./portfolio-ui";
 
-export type PrivacyTab = "panoramica" | "trattamenti" | "dpia" | "violazioni" | "flussi";
-const TABS: PrivacyTab[] = ["panoramica", "trattamenti", "dpia", "violazioni", "flussi"];
+export type PrivacyTab = "overview" | "processing" | "dpia" | "breaches" | "flows";
+const TABS: PrivacyTab[] = ["overview", "processing", "dpia", "breaches", "flows"];
 
 /** Finestra aperta: la scheda di un trattamento (nuovo se treatment è null), oppure la sua DPIA. */
 type Open =
@@ -48,7 +48,7 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
               <Link
                 key={k}
                 to="/privacy"
-                search={{ tab: k === "panoramica" ? undefined : k }}
+                search={{ tab: k === "overview" ? undefined : k }}
                 role="tab"
                 aria-selected={tab === k}
                 className={subTabClass(tab === k)}
@@ -60,13 +60,13 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
         }
       />
       <div className="flex min-w-0 flex-col gap-6 px-4 py-5 md:px-7">
-        {tab === "panoramica" && <HomeTab canWrite={canWrite} onEdit={edit} onDpia={dpia} onNew={fresh} />}
-        {tab === "trattamenti" && (
+        {tab === "overview" && <HomeTab canWrite={canWrite} onEdit={edit} onDpia={dpia} onNew={fresh} />}
+        {tab === "processing" && (
           <TreatmentsTab canWrite={canWrite} onEdit={edit} onNew={() => fresh()} onDpia={dpia} />
         )}
         {tab === "dpia" && <DpiaTab canWrite={canWrite} onDpia={dpia} />}
-        {tab === "violazioni" && <BreachesTab canWrite={canWrite} />}
-        {tab === "flussi" && <FlowsTab canWrite={canWrite} onNew={fresh} />}
+        {tab === "breaches" && <BreachesTab canWrite={canWrite} />}
+        {tab === "flows" && <FlowsTab canWrite={canWrite} onNew={fresh} />}
       </div>
       {open?.kind === "treatment" && (
         <TreatmentDialog
@@ -97,7 +97,7 @@ function Tile({ n, label, to, hot }: { n: number; label: string; to: PrivacyTab;
   return (
     <Link
       to="/privacy"
-      search={{ tab: to === "panoramica" ? undefined : to }}
+      search={{ tab: to === "overview" ? undefined : to }}
       className={`flex min-h-[44px] min-w-0 flex-col gap-0.5 border-l pl-3 text-fg no-underline hover:[&>span:last-child]:underline ${hot && n > 0 ? "border-flag" : "border-hair"}`}
     >
       <span className={`text-[26px] font-bold leading-none tabular ${hot && n > 0 ? "text-flag" : ""}`}>{n}</span>
@@ -130,12 +130,12 @@ function HomeTab({
   return (
     <>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-        <Tile n={c.treatments} label={t("governance.privacy.home.treatments")} to="trattamenti" />
-        <Tile n={c.open_breaches} label={t("governance.privacy.home.breaches")} to="violazioni" hot />
-        <Tile n={c.no_basis} label={t("governance.privacy.home.noBasis")} to="trattamenti" hot />
+        <Tile n={c.treatments} label={t("governance.privacy.home.treatments")} to="processing" />
+        <Tile n={c.open_breaches} label={t("governance.privacy.home.breaches")} to="breaches" hot />
+        <Tile n={c.no_basis} label={t("governance.privacy.home.noBasis")} to="processing" hot />
         <Tile n={c.dpia_missing} label={t("governance.privacy.home.dpiaMissing")} to="dpia" hot />
         <Tile n={c.dpia_in_review} label={t("governance.privacy.home.dpiaReview")} to="dpia" hot />
-        <Tile n={c.unlinked_apps} label={t("governance.privacy.home.unlinked")} to="flussi" hot />
+        <Tile n={c.unlinked_apps} label={t("governance.privacy.home.unlinked")} to="flows" hot />
       </div>
       {c.treatments === 0 && (
         <Empty>
@@ -157,7 +157,7 @@ function HomeTab({
               </li>
             ))}
           </ul>
-          <Link to="/privacy" search={{ tab: "violazioni" }} className="inline-flex min-h-[44px] items-center">
+          <Link to="/privacy" search={{ tab: "breaches" }} className="inline-flex min-h-[44px] items-center">
             {t("governance.privacy.home.allBreaches")}
           </Link>
         </Block>
@@ -171,7 +171,7 @@ function HomeTab({
               </li>
             ))}
           </ul>
-          <Link to="/privacy" search={{ tab: "violazioni" }} className="inline-flex min-h-[44px] items-center">
+          <Link to="/privacy" search={{ tab: "breaches" }} className="inline-flex min-h-[44px] items-center">
             {t("privacy.page.valutaOra")}
           </Link>
         </Block>
@@ -220,7 +220,7 @@ function HomeTab({
         <Block title={t("governance.privacy.home.unlinkedTitle")} count={c.unlinked_apps}>
           <UnlinkedRows apps={h.unlinked} canWrite={canWrite} onNew={onNew} />
           {c.unlinked_apps > h.unlinked.length && (
-            <Link to="/privacy" search={{ tab: "flussi" }} className="inline-flex min-h-[44px] items-center">
+            <Link to="/privacy" search={{ tab: "flows" }} className="inline-flex min-h-[44px] items-center">
               {t("governance.privacy.home.allUnlinked", { count: c.unlinked_apps })}
             </Link>
           )}
@@ -520,7 +520,7 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
       <ErrorNote error={q.error} />
       {!q.data && !q.error && <Loading rows={3} />}
       {q.data && violations.length === 0 && <Empty>{t("governance.privacy.breach.empty")}</Empty>}
-      <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("governance.privacy.tab.violazioni")}>
+      <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("governance.privacy.tab.breaches")}>
         {violations.map(row)}
       </ul>
       {toAssess.length > 0 && (

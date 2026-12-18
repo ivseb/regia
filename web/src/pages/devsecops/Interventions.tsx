@@ -418,23 +418,23 @@ export function InterventiPage({
           className="flex flex-wrap gap-x-5 gap-y-1.5"
           data-testid="vulnerabilita-altro"
         >
-          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "list" }}>
             {tr("panels.vul.vai.elenco")}
           </Link>
           <Link to="/devsecops/vulnerabilities" search={{ view: "cve" }}>
             {tr("panels.vul.vai.cve")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ view: "correzioni" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "fixes" }}>
             {tr("panels.vul.vai.correzioni")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ view: "eccezioni" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "exceptions" }}>
             {tr("panels.vul.vai.eccezioni")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ view: "campagne" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "campaigns" }}>
             {tr("panels.vul.vai.campagne")}
           </Link>
           {!only && (
-            <Link to="/devsecops/vulnerabilities" search={{ view: "operazioni" }}>
+            <Link to="/devsecops/vulnerabilities" search={{ view: "operations" }}>
               {tr("panels.vul.vai.operazioni")}
             </Link>
           )}
@@ -462,7 +462,7 @@ export function InterventiPage({
             <Link
               className="inline-flex min-h-11 items-center"
               to="/devsecops/environments"
-              search={{ app: search.app, kind: "tutti" }}
+              search={{ app: search.app, kind: "all" }}
             >
               {tr("panels.qa.compareEnv")}
             </Link>

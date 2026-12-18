@@ -65,7 +65,7 @@ const PageEditor = lazy(() =>
   withTexts("editor", import("./KnowledgeEditor")).then((m) => ({ default: m.PageEditor })),
 );
 
-export type PageSearch = { view?: "storia" | "modifica"; v?: number; from?: number; to?: number; approved?: boolean };
+export type PageSearch = { view?: "history" | "edit"; v?: number; from?: number; to?: number; approved?: boolean };
 
 function AccessBadge({ access }: { access: Space["access"] }) {
   const t = useT();
@@ -204,7 +204,7 @@ function DocumentDesk() {
                   </div>
                 </div>
                 {d.page ? (
-                  <Link className="btn" to="/documents/$key" params={{ key: d.page }} search={{ view: "modifica" }}>
+                  <Link className="btn" to="/documents/$key" params={{ key: d.page }} search={{ view: "edit" }}>
                     {t("knowledge.private.resume")}
                   </Link>
                 ) : (
@@ -2207,7 +2207,7 @@ export function KnowledgePage({
   }, [d]);
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   if (!d) return <PageNotReadable pageKey={pageKey} error={detail.error} />;
-  if (search.view === "modifica" && d.rights.write) {
+  if (search.view === "edit" && d.rights.write) {
     return (
       <Suspense fallback={<p className="px-4 py-6 text-muted md:px-7">{t("knowledge.main.page.loadingEditor")}</p>}>
         <PageEditor key={d.page.id} detail={d} onDone={() => onSearch({})} />
@@ -2248,7 +2248,7 @@ function ProjectSources({ project }: { project: string }) {
   return (
     <section className="rounded border border-hair px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link to="/e/$key" params={{ key: project }} search={{ tab: "documenti" }}>
+        <Link to="/e/$key" params={{ key: project }} search={{ tab: "documents" }}>
           {t("knowledge.source.project", { key: project })}
         </Link>
         <Link to="/projects/$key/dossier" params={{ key: project }}>
@@ -2313,7 +2313,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const showApproved = !!d.approved && (search.approved ?? (!d.rights.write && !decider));
   const body = showApproved ? d.approved!.body : p.body;
   const title = showApproved ? d.approved!.title : p.title;
-  const history = search.view === "storia";
+  const history = search.view === "history";
   const toc = useMemo(() => headingsOf(body).filter((h) => h.level <= 3), [body]);
   const keys = useMemo(() => citedKeys(body), [body]);
   const refs = useQuery({
@@ -2340,7 +2340,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const showVersion = (v: number) => {
     if (v === d.approved?.version) onSearch({ approved: true });
     else if (v === p.version) onSearch({ approved: false });
-    else onSearch({ view: "storia", v });
+    else onSearch({ view: "history", v });
   };
   return (
     <SpaceShell
@@ -2374,7 +2374,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
                 <Link
                   to="/e/$key"
                   params={{ key: project.key }}
-                  search={{ tab: "documenti" }}
+                  search={{ tab: "documents" }}
                   className="text-muted no-underline hover:text-accent"
                   title={project.title}
                   data-testid="briciola-progetto"
@@ -2385,7 +2385,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
                 <Link
                   to="/e/$key"
                   params={{ key: project.key }}
-                  search={{ tab: "documenti" }}
+                  search={{ tab: "documents" }}
                   className="text-muted no-underline hover:text-accent"
                 >
                   {t("knowledge.main.page.projectDocs")}
@@ -2466,7 +2466,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
             {d.approved && (
               <button
                 className="btn"
-                onClick={() => onSearch({ view: "storia", from: d.approved!.version, to: p.version })}
+                onClick={() => onSearch({ view: "history", from: d.approved!.version, to: p.version })}
               >
                 {t("knowledge.source.compare", { a: d.approved.version, b: p.version })}
               </button>
@@ -2646,11 +2646,11 @@ function PageActions({
   return (
     <div className="relative flex shrink-0 flex-wrap gap-2">
       {editable && !history && (
-        <button className="btn btn-primary" onClick={() => onSearch({ view: "modifica" })}>
+        <button className="btn btn-primary" onClick={() => onSearch({ view: "edit" })}>
           {t("knowledge.main.actions.edit")}
         </button>
       )}
-      <button className="btn" onClick={() => onSearch(history ? {} : { view: "storia" })} aria-pressed={history}>
+      <button className="btn" onClick={() => onSearch(history ? {} : { view: "history" })} aria-pressed={history}>
         {history ? t("knowledge.main.actions.backToPage") : t("knowledge.main.actions.history")}
       </button>
       <button
@@ -3613,7 +3613,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
     onSuccess: (r) => {
       qc.setQueryData(["kb", "page", key], r);
       qc.invalidateQueries({ queryKey: ["kb", "versions", key] });
-      onSearch({ view: "storia" });
+      onSearch({ view: "history" });
     },
   });
   return (
@@ -3651,8 +3651,8 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
                   v={v}
                   canRestore={d.rights.write && !v.current}
                   active={view === v.version}
-                  onView={() => onSearch({ view: "storia", v: v.version })}
-                  onCompare={() => onSearch({ view: "storia", from: Math.max(1, v.version - 1), to: v.version })}
+                  onView={() => onSearch({ view: "history", v: v.version })}
+                  onCompare={() => onSearch({ view: "history", from: Math.max(1, v.version - 1), to: v.version })}
                   onRestore={() => restore.mutate(v.version)}
                 />
               ))}
@@ -3669,7 +3669,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
               <Select
                 className="field py-1"
                 value={from}
-                onChange={(e) => onSearch({ view: "storia", from: Number(e.target.value), to: to })}
+                onChange={(e) => onSearch({ view: "history", from: Number(e.target.value), to: to })}
               >
                 {items.map((v) => (
                   <option key={v.version} value={v.version}>
@@ -3683,7 +3683,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
               <Select
                 className="field py-1"
                 value={to}
-                onChange={(e) => onSearch({ view: "storia", from: from, to: Number(e.target.value) })}
+                onChange={(e) => onSearch({ view: "history", from: from, to: Number(e.target.value) })}
               >
                 {items.map((v) => (
                   <option key={v.version} value={v.version}>
@@ -3693,7 +3693,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
               </Select>
             </label>
             {!comparing && (
-              <button className="btn" onClick={() => onSearch({ view: "storia", from: from, to: to })}>
+              <button className="btn" onClick={() => onSearch({ view: "history", from: from, to: to })}>
                 {t("knowledge.main.history.compare")}
               </button>
             )}
@@ -3707,7 +3707,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
         <section className="flex flex-col gap-2" aria-label={t("knowledge.main.history.version", { version: view })}>
           <SectionTitle
             aside={
-              <button className="text-[12px] text-muted underline" onClick={() => onSearch({ view: "storia" })}>
+              <button className="text-[12px] text-muted underline" onClick={() => onSearch({ view: "history" })}>
                 {t("knowledge.main.close")}
               </button>
             }

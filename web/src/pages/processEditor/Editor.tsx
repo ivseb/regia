@@ -1557,7 +1557,7 @@ function TransitionPanel({
                     <Link
                       to="/processes/$key"
                       params={{ key: procKey }}
-                      search={{ view: "chi-approva", policy: policy.id }}
+                      search={{ view: "who-approves", policy: policy.id }}
                       className="touch-44 inline-flex items-center font-semibold text-accent"
                       data-testid="apri-chi-approva"
                     >

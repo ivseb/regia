@@ -9,7 +9,7 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
     title: uniq("Riscontro Agenzie"),
     body: "Controllo dei flussi.",
   });
-  const edit = "/documents/" + doc.key + "?view=modifica";
+  const edit = "/documents/" + doc.key + "?view=edit";
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog", { name: "Grafico o disegno" });
   const insert = btn("Inserisci nel documento");
@@ -101,7 +101,7 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   expect(result.ok()).toBe(true);
   const report: ImportReport = await result.json();
   expect(report.attachments).toBe(2);
-  await page.goto("/documents/" + report.items[0].key + "?view=modifica");
+  await page.goto("/documents/" + report.items[0].key + "?view=edit");
   await expect(btn("Modifica figura")).toHaveCount(2);
   await btn("Modifica figura").first().click();
   await expect(dialog.getByLabel("Valore 1", { exact: true })).toHaveValue("24");

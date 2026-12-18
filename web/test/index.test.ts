@@ -122,11 +122,11 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
 test("accessi e collegamenti hanno una destinazione diretta per gli amministratori", () => {
   const all = configEntries(me(["*"]));
   for (const [q, id, tab] of [
-    ["ruoli", "roles", "ruoli"],
-    ["permessi", "roles", "ruoli"],
-    ["gruppi", "groups", "gruppi"],
-    ["VISIBILITA", "objectAccess", "oggetti"],
-    ["chi può approvare", "chiFaCosa", "compiti"],
+    ["ruoli", "roles", "roles"],
+    ["permessi", "roles", "roles"],
+    ["gruppi", "groups", "groups"],
+    ["VISIBILITA", "objectAccess", "objects"],
+    ["chi può approvare", "chiFaCosa", "duties"],
   ]) {
     const first = searchEntries(all, q)[0];
     assert.equal(first.id, id, q);

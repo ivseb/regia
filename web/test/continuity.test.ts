@@ -273,19 +273,19 @@ test("azioni dirette: dove porta ogni tipo", () => {
   assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },
-    search: { tab: "dettagli" },
+    search: { tab: "details" },
     hash: "modifica-rto",
   });
   assert.deepEqual(actionLink({ kind: "set_rpo", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },
-    search: { tab: "dettagli" },
+    search: { tab: "details" },
     hash: "modifica-rpo",
   });
   assert.deepEqual(actionLink({ kind: "set_critical", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },
-    search: { tab: "dettagli" },
+    search: { tab: "details" },
     hash: "modifica-funzione-critica",
   });
   assert.deepEqual(actionLink({ kind: "set_provider_rto", target: "FOR-3" }), {

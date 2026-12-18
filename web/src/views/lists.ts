@@ -13,7 +13,7 @@ export type ListConfig = {
   /** Tipo principale, per l'ordine delle fasi nel raggruppamento. */
   typeKey: string;
   /** Modalità disponibili; la prima è la predefinita. */
-  modes: ("lista" | "tabella")[];
+  modes: ("list" | "table")[];
   defaultCols: string[];
   emptyText: string;
   /** Voce di menu a cui rimanda l'indirizzo della lista. */
@@ -33,7 +33,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: business_request stato: aperta", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "business_request",
-    modes: ["tabella", "lista"],
+    modes: ["table", "list"],
     defaultCols: ["key", "title", "unit", "sponsor", "estimate", "deadline", "score", "stage", "assignee"],
     get emptyText() {
       return tr("views.list.richieste.empty");
@@ -50,7 +50,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: impact ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "impact",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: ["key", "title", "state", "assignee", "updated"],
     get emptyText() {
       return tr("views.list.impatti.empty");
@@ -68,7 +68,7 @@ export const LISTS: Record<string, ListConfig> = {
     baseQuery: "tipo: application ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
     // Codice, team owner e criticità al posto dell'assegnatario, sempre vuoto per le applicazioni.
     typeKey: "application",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: ["key", "title", "app_code", "app_team", "app_criticality", "state", "updated"],
     get emptyText() {
       return tr("views.list.applicazioni.empty");
@@ -85,7 +85,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: logical_asset ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "logical_asset",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: ["key", "title", "state", "updated"],
     get emptyText() {
       return tr("views.list.asset.empty");
@@ -102,7 +102,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: risk ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "risk",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: cols,
     get emptyText() {
       return tr("views.list.rischi.empty");
@@ -119,7 +119,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: incident ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "incident",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: cols,
     get emptyText() {
       return tr("views.list.incidenti.empty");
@@ -136,7 +136,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: control ordina per: chiave asc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "control",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: cols,
     get emptyText() {
       return tr("views.list.controlli.empty");
@@ -153,7 +153,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "tipo: page ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "page",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: cols,
     get emptyText() {
       return tr("views.list.documenti.empty");
@@ -172,7 +172,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     baseQuery: "ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "",
-    modes: ["tabella"],
+    modes: ["table"],
     defaultCols: ["key", "title", "state", "assignee", "updated"],
     get emptyText() {
       return tr("ai.graph.listEmpty");

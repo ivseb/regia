@@ -59,7 +59,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
 
 test("la simulazione della soglia mostra le pratiche prima del salvataggio", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/risks?tab=configurazione");
+  await page.goto("/risks?tab=settings");
   const matrix = page.getByRole("region", { name: /^Matrice / }).first();
   await matrix.getByRole("button", { name: "Modifica", exact: true }).click();
   const field = matrix.getByLabel("Soglia di attenzione");

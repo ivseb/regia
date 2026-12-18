@@ -355,7 +355,7 @@ test("aderenza mancante: lavoro e pull request di adozione collegati alla stessa
     target_label: "Adozione della pipeline",
   });
   await login(page, "admin");
-  await page.goto("/settings/devsecops/policy?tab=aderenza");
+  await page.goto("/settings/devsecops/policy?tab=adherence");
   const row = page
     .locator("li")
     .filter({ has: page.getByRole("button", { name: new RegExp(app!.name) }) })

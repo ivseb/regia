@@ -225,23 +225,23 @@ function tabsFor(
   const show = (k: TabKey, meaning: string, onProject = false) =>
     !req || k === only || (reached(d, meaning) && !(onProject && led));
   // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
-  if (ty === "business_request" || ty === "application") tabs.push({ key: "sintesi", label: t("summary.tab") });
+  if (ty === "business_request" || ty === "application") tabs.push({ key: "summary", label: t("summary.tab") });
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
   // Il programma, come il progetto, si apre sulla Panoramica (numeri aggregati e roadmap dei suoi progetti).
-  if (ty === "project" || ty === "program") tabs.push({ key: "panoramica", label: t("projects.tab.overview") });
+  if (ty === "project" || ty === "program") tabs.push({ key: "overview", label: t("projects.tab.overview") });
   // Il work package è la parte del progetto di chi la segue: si apre sul suo cruscotto, poi piano, conti e dati.
   if (ty === "work_package")
     tabs.push(
-      { key: "panoramica", label: t("projects.cruscotto.tab.part") },
-      { key: "piano", label: t("projects.cruscotto.tab.plan") },
-      { key: "conti", label: t("projects.cruscotto.tab.money") },
+      { key: "overview", label: t("projects.cruscotto.tab.part") },
+      { key: "plan", label: t("projects.cruscotto.tab.plan") },
+      { key: "finance", label: t("projects.cruscotto.tab.money") },
     );
   if (PLAN_ITEM_TYPES.includes(ty))
     tabs.push({
-      key: "dettagli",
+      key: "details",
       label: ty === "work_package" ? t("projects.cruscotto.tab.data") : t("work.elementpage.tabDetails"),
     });
-  tabs.push({ key: "attivita", label: t("work.elementpage.tabActivity") });
+  tabs.push({ key: "activity", label: t("work.elementpage.tabActivity") });
   if (
     ty === "business_request" ||
     d.impact ||
@@ -251,7 +251,7 @@ function tabsFor(
     ty === "exception"
   )
     tabs.push({
-      key: "dettagli",
+      key: "details",
       label:
         ty === "requirement"
           ? t("work.elementpage.tabVerification")
@@ -259,38 +259,38 @@ function tabsFor(
             ? t("work.elementpage.tabRequestData")
             : t("work.elementpage.tabDetails"),
     });
-  if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "dettagli"))
-    tabs.push({ key: "dettagli", label: t("work.elementpage.tabDetails") });
+  if (GRC_TYPES.includes(ty) && !tabs.some((x) => x.key === "details"))
+    tabs.push({ key: "details", label: t("work.elementpage.tabDetails") });
   // Asset logico e capability: la scheda con l'architettura (EaSection) era disegnata ma senza scheda che la aprisse.
-  if ((ty === "logical_asset" || ty === "capability") && !tabs.some((x) => x.key === "dettagli"))
-    tabs.push({ key: "dettagli", label: t("work.elementpage.tabDetails") });
+  if ((ty === "logical_asset" || ty === "capability") && !tabs.some((x) => x.key === "details"))
+    tabs.push({ key: "details", label: t("work.elementpage.tabDetails") });
   // Conformità (piano, passo 20): controlli ed evidenze hanno la loro scheda di dettaglio.
   if (ty === "control" || ty === "evidence")
     tabs.push({
-      key: "dettagli",
+      key: "details",
       label: ty === "control" ? t("work.elementpage.tabCompliance") : t("work.elementpage.tabEvidence"),
     });
-  if (ty === "bia") tabs.push({ key: "dettagli", label: t("continuity.biaSection.title") });
-  if (ty === "resilience_test") tabs.push({ key: "dettagli", label: t("continuity.test.title") });
-  if (ty === "test_case") tabs.push({ key: "dettagli", label: t("testing.steps.title") });
-  if (ty === "change") tabs.push({ key: "dettagli", label: t("change.tab") });
-  if (ty === "security_test") tabs.push({ key: "dettagli", label: t("security.summary") });
+  if (ty === "bia") tabs.push({ key: "details", label: t("continuity.biaSection.title") });
+  if (ty === "resilience_test") tabs.push({ key: "details", label: t("continuity.test.title") });
+  if (ty === "test_case") tabs.push({ key: "details", label: t("testing.steps.title") });
+  if (ty === "change") tabs.push({ key: "details", label: t("change.tab") });
+  if (ty === "security_test") tabs.push({ key: "details", label: t("security.summary") });
   if (testingOn && COVERED_TYPES.includes(ty)) tabs.push({ key: "test", label: t("testing.coverage.title") });
   if (ty === "business_request")
-    tabs.push({ key: "analisi", label: led ? t("work.elementpage.tabAreas") : t("work.elementpage.tabAnalysis") });
+    tabs.push({ key: "analysis", label: led ? t("work.elementpage.tabAreas") : t("work.elementpage.tabAnalysis") });
   // Senza valutazioni sulla richiesta (le fa il progetto) la scheda sarebbe vuota: non c'è, salvo che sia chiesta dal link.
-  const reviewsHere = !(req && noReviews && only !== "valutazioni");
+  const reviewsHere = !(req && noReviews && only !== "assessments");
   if ((ty === "business_request" && reviewsHere) || ty === "impact")
-    tabs.push({ key: "valutazioni", label: t("work.elementpage.tabReviews") });
+    tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/sviluppo/valutazioni-progetto.md).
   if (ty === "project" || ty === "work_package")
-    tabs.push({ key: "valutazioni", label: t("work.elementpage.tabReviews") });
-  if ((ty === "business_request" && reviewsHere && show("requisiti", "valutazione", true)) || ty === "impact")
-    tabs.push({ key: "requisiti", label: t("work.elementpage.tabRequirements") });
+    tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
+  if ((ty === "business_request" && reviewsHere && show("requirements", "valutazione", true)) || ty === "impact")
+    tabs.push({ key: "requirements", label: t("work.elementpage.tabRequirements") });
   // Il progetto può avere requisiti propri anche senza una richiesta di origine.
-  if (ty === "project") tabs.push({ key: "requisiti", label: t("work.elementpage.tabRequirements") });
-  if ((ty === "business_request" && show("piano", "approvata", true)) || ty === "project")
-    tabs.push({ key: "piano", label: req ? t("analysis.plan.tab") : t("work.elementpage.tabPlan") });
+  if (ty === "project") tabs.push({ key: "requirements", label: t("work.elementpage.tabRequirements") });
+  if ((ty === "business_request" && show("plan", "approvata", true)) || ty === "project")
+    tabs.push({ key: "plan", label: req ? t("analysis.plan.tab") : t("work.elementpage.tabPlan") });
   if (ty === "project")
     tabs.push(
       { key: "wp", label: tn.plural("work_package", t("projects.tab.workPackages")) },
@@ -298,21 +298,21 @@ function tabsFor(
     );
   // Lo status report passa sul progetto (progetti.md, passo 5): la scheda «Stato» c'è anche lì.
   if (ty === "business_request" || ty === "project")
-    tabs.push({ key: "stato", label: t("work.elementpage.tabStatus") });
-  if (ty === "logical_asset") tabs.push({ key: "produzione", label: t("work.elementpage.tabProduction") });
-  if (ty === "application") tabs.push({ key: "produzione", label: t("work.elementpage.tabServices") });
+    tabs.push({ key: "status", label: t("work.elementpage.tabStatus") });
+  if (ty === "logical_asset") tabs.push({ key: "production", label: t("work.elementpage.tabProduction") });
+  if (ty === "application") tabs.push({ key: "production", label: t("work.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
   if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata", true)))
     tabs.push({ key: "gate", label: t("work.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn)
-    tabs.push({ key: "progetti", label: tn.plural("project", t("projects.passo6.app.tab")) });
+    tabs.push({ key: "projects", label: tn.plural("project", t("projects.passo6.app.tab")) });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni, anche se non c'è un'approvazione.
   if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0))
-    tabs.push({ key: "approvazioni", label: t("work.elementpage.tabApprovals"), count: d.approvals.length });
-  if (ty === "project") tabs.push({ key: "documenti", label: t("projects.documenti.tab") });
-  if (ty === "project" && testingOn) tabs.push({ key: "tracciabilita", label: t("traceability.tab") });
-  tabs.push({ key: "allegati", label: t("work.elementpage.tabAttachments") });
+    tabs.push({ key: "approvals", label: t("work.elementpage.tabApprovals"), count: d.approvals.length });
+  if (ty === "project") tabs.push({ key: "documents", label: t("projects.documenti.tab") });
+  if (ty === "project" && testingOn) tabs.push({ key: "traceability", label: t("traceability.tab") });
+  tabs.push({ key: "attachments", label: t("work.elementpage.tabAttachments") });
   return tabs;
 }
 
@@ -324,8 +324,8 @@ function tabsFor(
  */
 function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   const has = (k: TabKey) => tabs.some((t) => t.key === k);
-  if (window.location.hash === "#commenti") return "attivita";
-  if (awaitsMyDecision(d) && has("approvazioni")) return "approvazioni";
+  if (window.location.hash === "#commenti") return "activity";
+  if (awaitsMyDecision(d) && has("approvals")) return "approvals";
   // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
   // la sostanza sta lì, non nei commenti.
   if (
@@ -333,26 +333,26 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
       d.element.type === "test_case" ||
       d.element.type === "change" ||
       d.element.type === "security_test") &&
-    has("dettagli")
+    has("details")
   )
-    return "dettagli";
+    return "details";
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (
     d.element.type === "business_request" &&
     mine.size > 0 &&
     [...mine].every((r) => r === "requester" || r === "business_owner") &&
-    has("stato")
+    has("status")
   )
-    return "stato";
+    return "status";
   if (mine.has("compliance") && has("gate")) return "gate";
   if (
     ["reviewer", "review_lead", "review_owner", "review_compiler", "compliance"].some((r) => mine.has(r)) &&
-    has("requisiti")
+    has("requirements")
   )
-    return "requisiti";
-  if (has("panoramica")) return "panoramica";
-  if (PLAN_ITEM_TYPES.includes(d.element.type) && has("dettagli")) return "dettagli";
-  return has("sintesi") ? "sintesi" : "attivita";
+    return "requirements";
+  if (has("overview")) return "overview";
+  if (PLAN_ITEM_TYPES.includes(d.element.type) && has("details")) return "details";
+  return has("summary") ? "summary" : "activity";
 }
 
 /** Chi può leggere gli elementi vede anche la scheda DevSecOps dell'applicazione (permesso del backend: element.read). */
@@ -380,7 +380,7 @@ export function ElementPage({
   const narrow = useNarrow();
   const me = useMe();
   // Il vecchio indirizzo ?tab=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
-  const tab: TabKey | undefined = tabParam === "agenda" ? "approvazioni" : tabParam;
+  const tab: TabKey | undefined = tabParam === "agenda" ? "approvals" : tabParam;
   const nBookings = useNumeroPrenotazioni(refKey);
   // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
   const isRequest = d?.element.type === "business_request";
@@ -429,9 +429,9 @@ export function ElementPage({
     nBookings,
     noReviews,
   ).filter(({ key }) => {
-    if (key === "documenti") return moduleOn(me.data, "knowledge");
-    if (key === "stato" || key === "valutazioni") return moduleOn(me.data, "demand");
-    if (key === "produzione" || key === "gate") return moduleOn(me.data, "devsecops");
+    if (key === "documents") return moduleOn(me.data, "knowledge");
+    if (key === "status" || key === "assessments") return moduleOn(me.data, "demand");
+    if (key === "production" || key === "gate") return moduleOn(me.data, "devsecops");
     return true;
   });
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
@@ -471,7 +471,7 @@ export function ElementPage({
       <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
         <Header detail={d} active={active} onTab={onTab} onBrief={hasBrief ? () => setBrief(true) : undefined} />
         {d.element.type === "incident" && (
-          <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("dettagli")} />
+          <IncidentBand refKey={d.element.key || d.element.id} detail={d} onOpen={() => onTab("details")} />
         )}
         <div className="grid min-w-0 flex-1 grid-cols-1 border-t border-hair lg:grid-cols-[minmax(0,1fr)_340px]">
           <aside
@@ -479,7 +479,7 @@ export function ElementPage({
             className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
           >
             <Sidebar
-              detail={req && active === "sintesi" ? senzaCosaSiChiede(d) : d}
+              detail={req && active === "summary" ? senzaCosaSiChiede(d) : d}
               narrow={narrow}
               onTab={onTab}
               testingOn={moduleOn(me.data, "testing")}
@@ -492,12 +492,12 @@ export function ElementPage({
             {/* la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
             {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
-            {req && active === "sintesi" && !decideHere && <WhatIsAsked detail={d} />}
+            {req && active === "summary" && !decideHere && <WhatIsAsked detail={d} />}
             {(req || d.element.type === "impact") && (
               <PercorsoPanel
                 refKey={d.element.key || d.element.id}
                 onTab={onTab}
-                compact={active === "approvazioni" || (req && active !== "sintesi")}
+                compact={active === "approvals" || (req && active !== "summary")}
               />
             )}
             {moduleOn(me.data, "work") && (d.element.type === "epic" || d.element.type === "work_package") && (
@@ -510,15 +510,15 @@ export function ElementPage({
               altre schede con la sintesi (applicazione) resta sotto. */}
             {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
             {moduleOn(me.data, "work") && <RegistraOre detail={d} />}
-            {active !== "sintesi" && !req && !project && <Description detail={d} />}
-            {req && active === "sintesi" && <Benefits key={d.element.id} detail={d} />}
+            {active !== "summary" && !req && !project && <Description detail={d} />}
+            {req && active === "summary" && <Benefits key={d.element.id} detail={d} />}
             <CriteriInVista detail={d} />
             {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
             <CardAssistantGate
               detail={d}
               onTab={onTab}
-              className={req && active !== "sintesi" ? "order-last" : req && decideHere ? "max-md:order-last" : ""}
+              className={req && active !== "summary" ? "order-last" : req && decideHere ? "max-md:order-last" : ""}
             />
             {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
             {d.element.type === "epic" && d.element.key && (
@@ -533,13 +533,13 @@ export function ElementPage({
               aria-labelledby={`tab-${active}`}
               className="flex min-w-0 flex-col gap-6"
             >
-              {project && active === "panoramica" && (
+              {project && active === "overview" && (
                 <AreasWork key={d.element.id} refKey={d.element.key || d.element.id} />
               )}
-              {project && active === "panoramica" && <Description detail={d} clamp />}
+              {project && active === "overview" && <Description detail={d} clamp />}
               <TabBody detail={d} tab={active} onTab={onTab} />
             </div>
-            {active === "sintesi" &&
+            {active === "summary" &&
               (!req || decideHere) &&
               (req ? <WhatIsAsked detail={d} /> : <Description detail={d} />)}
           </div>
@@ -780,15 +780,15 @@ function Header({
               {waiting.amount_cents ? ` · ${euro(waiting.amount_cents)}` : null}
             </span>
           </span>
-          {active !== "approvazioni" && (
-            <button type="button" className="btn btn-primary touch-44 ml-auto" onClick={() => onTab("approvazioni")}>
+          {active !== "approvals" && (
+            <button type="button" className="btn btn-primary touch-44 ml-auto" onClick={() => onTab("approvals")}>
               {t("work.elementpage.goToDecision")}
             </button>
           )}
         </div>
       )}
       {/* Tocca ad altri, ma chi amministra la può decidere d'ufficio: lo dice qui, con chi si aspetta. */}
-      {!waiting && byAdmin && el.type !== "change" && active !== "approvazioni" && (
+      {!waiting && byAdmin && el.type !== "change" && active !== "approvals" && (
         <div
           role="status"
           className="flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 border-l-[3px] border-hair px-3 py-2"
@@ -800,7 +800,7 @@ function Header({
             </span>
             <span className="text-[12.5px] text-muted">{t("separation.puoi")}</span>
           </span>
-          <button type="button" className="btn touch-44" onClick={() => onTab("approvazioni")}>
+          <button type="button" className="btn touch-44" onClick={() => onTab("approvals")}>
             {t("separation.decidi")}
           </button>
         </div>
@@ -811,16 +811,9 @@ function Header({
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
           {/* nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
           {el.type === "project" ? (
-            <ProjectStage
-              highlighted={gateFirst ? held?.phase : undefined}
-              refKey={key}
-              onPlan={() => onTab("piano")}
-            />
+            <ProjectStage highlighted={gateFirst ? held?.phase : undefined} refKey={key} onPlan={() => onTab("plan")} />
           ) : (
-            (brief ||
-              narrow ||
-              active === "approvazioni" ||
-              (el.type !== "business_request" && el.type !== "impact")) && (
+            (brief || narrow || active === "approvals" || (el.type !== "business_request" && el.type !== "impact")) && (
               <StageGate states={detail.phases} current={el.state} size="lg" names />
             )
           )}
@@ -845,11 +838,11 @@ function Header({
           data={held}
           refKey={key}
           onPlan={
-            active === "piano"
+            active === "plan"
               ? undefined
               : () => {
                   announceRemedy({ kind: "project_gate", target: key + "/" + held.phase });
-                  onTab("piano");
+                  onTab("plan");
                 }
           }
         />
@@ -871,7 +864,7 @@ function Header({
       <AskClarification detail={detail} open={asking} setOpen={setAsking} />
       <ProposeCommittee detail={detail} open={proposing} setOpen={setProposing} />
       {porta.eligible && (
-        <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvazioni")} />
+        <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvals")} />
       )}
       {correcting && c && (
         <section
@@ -1397,7 +1390,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
   const refresh = useRefreshElement(key);
   const me = useMe();
   switch (tab) {
-    case "sintesi":
+    case "summary":
       if (el.type !== "application") return <RequestSummaryTab detail={detail} onTab={onTab} />;
       // Software di terze parti: la sua scheda apre la sintesi, prima dei numeri grezzi.
       return (
@@ -1418,19 +1411,19 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <Application360 detail={detail} onTab={onTab} />
         </>
       );
-    case "progetti":
+    case "projects":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <ApplicationProjects appKey={key} />
         </Suspense>
       );
-    case "conti":
+    case "finance":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <PlanItemPanel refKey={key} view="conti" />
         </Suspense>
       );
-    case "panoramica":
+    case "overview":
       if (el.type === "work_package")
         return (
           <Suspense fallback={<Loading className="text-muted" />}>
@@ -1454,7 +1447,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <MilestonesTab refKey={key} />
         </Suspense>
       );
-    case "attivita":
+    case "activity":
       return <ActivityFeed detail={detail} />;
     case "test":
       return (
@@ -1462,7 +1455,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <CoverageBlock refKey={key} />
         </Suspense>
       );
-    case "dettagli":
+    case "details":
       return (
         <>
           {PLAN_ITEM_TYPES.includes(el.type) && (
@@ -1532,7 +1525,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           </Suspense>
         </>
       );
-    case "requisiti":
+    case "requirements":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           {el.type === "project" ? (
@@ -1542,9 +1535,9 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           )}
         </Suspense>
       );
-    case "analisi":
+    case "analysis":
       return <TechnicalAnalysis detail={detail} onDone={refresh} />;
-    case "valutazioni":
+    case "assessments":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <ReviewsSection
@@ -1553,7 +1546,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           />
         </Suspense>
       );
-    case "piano":
+    case "plan":
       if (el.type === "work_package")
         return (
           <Suspense fallback={<Loading className="text-muted" />}>
@@ -1572,26 +1565,26 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <PlanPreview refKey={key} />
         </>
       );
-    case "tracciabilita":
+    case "traceability":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <TraceabilityTab refKey={key} />
         </Suspense>
       );
-    case "documenti":
+    case "documents":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <ProjectDocuments refKey={key} />
         </Suspense>
       );
-    case "stato":
+    case "status":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <StatusReportsTab refKey={key} kind={el.type === "project" ? "project" : "request"} />
         </Suspense>
       );
     case "agenda": // vecchio indirizzo: le prenotazioni stanno nelle approvazioni
-    case "approvazioni":
+    case "approvals":
       return (
         <>
           {detail.approvals.length > 0 ? (
@@ -1602,9 +1595,9 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {AGENDA_TYPES.includes(el.type) && <PrenotazioniElemento refKey={key} />}
         </>
       );
-    case "allegati":
+    case "attachments":
       return <Attachments refKey={key} />;
-    case "produzione":
+    case "production":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
           <DoraCard scope={el.type === "application" ? "application" : "asset"} subject={el.id} />
@@ -1989,7 +1982,7 @@ function Sidebar({
         onTab={onTab}
         tabs={
           el.type === "project"
-            ? { deliverable: "documenti", ...(testingOn ? { requirement: "tracciabilita" as TabKey } : {}) }
+            ? { deliverable: "documents", ...(testingOn ? { requirement: "tracciabilita" as TabKey } : {}) }
             : undefined
         }
       />

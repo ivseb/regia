@@ -122,7 +122,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   // Lo sponsor vede il riquadro «Importo approvato» nella scheda, sceglie 25.000 € e non può superare il presentato.
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto(`/e/${a.key}?tab=approvazioni`);
+  await page.goto(`/e/${a.key}?tab=approvals`);
   const panel = page.getByTestId("budget-in-decisione").first();
   await panel.getByRole("button", { name: "Vedi le righe del budget" }).click();
   const box = panel.getByTestId("importo-approvato");

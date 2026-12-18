@@ -100,7 +100,7 @@ export function TreatmentsTab({
       {!q.data && !q.error && <Loading rows={4} />}
       {q.data && q.data.items.length === 0 && <Empty>{t("governance.privacy.treatment.empty")}</Empty>}
       {q.data && q.data.items.length > 0 && (
-        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("governance.privacy.tab.trattamenti")}>
+        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("governance.privacy.tab.processing")}>
           {q.data.items.map((x) => (
             <li key={x.id} className="flex min-w-0 flex-col gap-1.5 border-b border-hair py-3">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -379,7 +379,7 @@ export function DpiaTab({ canWrite, onDpia }: { canWrite: boolean; onDpia: (t: T
       {unlinked > 0 && (
         <Link
           to="/privacy"
-          search={{ tab: "flussi" }}
+          search={{ tab: "flows" }}
           className="self-start border-l-2 border-flag pl-3 text-accent underline"
         >
           {t("governance.privacy.dpia.unlinked", { n: unlinked })}
@@ -390,8 +390,8 @@ export function DpiaTab({ canWrite, onDpia }: { canWrite: boolean; onDpia: (t: T
         (q.data.items.length === 0 ? (
           <div className="flex flex-col items-start gap-2">
             <p className="m-0">{t("governance.privacy.dpia.noRegister")}</p>
-            <Link to="/privacy" search={{ tab: "trattamenti" }} className="btn no-underline">
-              {t("governance.privacy.tab.trattamenti")}
+            <Link to="/privacy" search={{ tab: "processing" }} className="btn no-underline">
+              {t("governance.privacy.tab.processing")}
             </Link>
           </div>
         ) : (

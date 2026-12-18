@@ -58,8 +58,8 @@ import { Markdown } from "../markdown";
 // voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
 // Solo per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
 
-export type FinTab = "budget" | "costi" | "import" | "tariffe" | "ev" | "struttura";
-const TABS: FinTab[] = ["budget", "costi", "import", "tariffe", "ev", "struttura"];
+export type FinTab = "budget" | "costs" | "import" | "rates" | "ev" | "structure";
+const TABS: FinTab[] = ["budget", "costs", "import", "rates", "ev", "structure"];
 
 export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string }) {
   const t = useT();
@@ -89,11 +89,11 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
       <div className="flex flex-col gap-6 px-4 py-5 md:px-7">
         {forbidden ? <p className="text-muted">{t("budget.fin.forbidden")}</p> : <ErrorNote error={ov.error} />}
         {ov.data && tab === "budget" && <BudgetTab ov={ov.data} richiesta={richiesta} />}
-        {ov.data && tab === "costi" && <CostsTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && tab === "costs" && <CostsTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "import" && <ImportTab ov={ov.data} />}
-        {ov.data && tab === "tariffe" && <RatesTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && tab === "rates" && <RatesTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "ev" && <EVTab ov={ov.data} richiesta={richiesta} />}
-        {ov.data && tab === "struttura" && <StructureTab ov={ov.data} />}
+        {ov.data && tab === "structure" && <StructureTab ov={ov.data} />}
       </div>
     </>
   );

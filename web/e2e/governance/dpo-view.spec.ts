@@ -133,7 +133,7 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
 test("DPO a 375 px: nessuno scorrimento orizzontale e bersagli da 44 px", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "dpo");
-  for (const scheda of ["", "?tab=trattamenti", "?tab=dpia", "?tab=violazioni", "?tab=flussi"]) {
+  for (const scheda of ["", "?tab=processing", "?tab=dpia", "?tab=breaches", "?tab=flows"]) {
     await page.goto(`/privacy${scheda}`);
     await expect(page.getByRole("heading", { level: 1, name: "Privacy e protezione dei dati" })).toBeVisible();
     await expect(page.getByRole("tablist")).toBeVisible();
@@ -142,7 +142,7 @@ test("DPO a 375 px: nessuno scorrimento orizzontale e bersagli da 44 px", async 
       expect((await tab.boundingBox())!.height, "altezza della scheda").toBeGreaterThanOrEqual(43.5);
     }
   }
-  await page.goto("/privacy?tab=trattamenti");
+  await page.goto("/privacy?tab=processing");
   await page.getByRole("button", { name: "Nuovo trattamento" }).click();
   const dlg = page.getByRole("dialog");
   await expect(dlg).toBeVisible();

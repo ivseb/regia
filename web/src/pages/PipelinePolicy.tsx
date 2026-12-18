@@ -37,30 +37,30 @@ import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
 
-export type PolicyTab = "matrice" | "versioni" | "adozione" | "aderenza";
+export type PolicyTab = "matrix" | "versions" | "adoption" | "adherence";
 // Caricata a parte: PipelineAdherence importa da qui.
 const Aderenza = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.Aderenza })));
 const TABS: { key: PolicyTab; label: string }[] = [
   {
-    key: "matrice",
+    key: "matrix",
     get label() {
       return tr("governance.risks.matrice");
     },
   },
   {
-    key: "versioni",
+    key: "versions",
     get label() {
       return tr("governance.compliance.versioni");
     },
   },
   {
-    key: "adozione",
+    key: "adoption",
     get label() {
       return tr("governance.pipelinepolicy.adozione");
     },
   },
   {
-    key: "aderenza",
+    key: "adherence",
     get label() {
       return tr("panels.col.chi_segue");
     },
@@ -292,10 +292,10 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
       <div className="flex max-w-6xl flex-col gap-7 px-4 py-6 pb-10 md:px-7">
         <ErrorNote error={st.error} />
         {st.isPending && <Loading className="m-0 text-muted" />}
-        {st.data && tab === "matrice" && <MatrixTab state={st.data} fromVersion={from} />}
-        {st.data && tab === "versioni" && <VersionsTab state={st.data} />}
-        {st.data && tab === "adozione" && <AdoptionTab state={st.data} />}
-        {tab === "aderenza" && (
+        {st.data && tab === "matrix" && <MatrixTab state={st.data} fromVersion={from} />}
+        {st.data && tab === "versions" && <VersionsTab state={st.data} />}
+        {st.data && tab === "adoption" && <AdoptionTab state={st.data} />}
+        {tab === "adherence" && (
           <Suspense fallback={null}>
             <Aderenza />
           </Suspense>
@@ -1102,7 +1102,7 @@ function VersionsTab({ state }: { state: PolicyState }) {
         )}
         {state.can_edit && to > 0 && to !== state.version && (
           <div>
-            <Link to="/settings/devsecops/policy" search={{ tab: "matrice", from: to }} className="btn no-underline">
+            <Link to="/settings/devsecops/policy" search={{ tab: "matrix", from: to }} className="btn no-underline">
               {tr("governance.pipelinepolicy.ripristina_nella_matrice")}
             </Link>
           </div>
@@ -1143,7 +1143,7 @@ function AdoptionTab({ state }: { state: PolicyState }) {
             k="governance.pipelinepolicy.non_c_e_nessun_profilo_di"
             slots={{
               link: (
-                <Link to="/settings/integrations/github" search={{ tab: "profili" }}>
+                <Link to="/settings/integrations/github" search={{ tab: "profiles" }}>
                   {tr("governance.pipelinepolicy.configurazione_github_profili_di_pipeline")}
                 </Link>
               ),

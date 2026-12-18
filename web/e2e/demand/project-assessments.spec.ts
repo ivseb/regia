@@ -46,7 +46,7 @@ test.describe("valutazioni nel progetto", () => {
     await login(page, "admin", slug);
 
     // «Inizia da qui» → Modelli: anteprima con i tipi di valutazione e le nuove versioni dei processi.
-    await page.goto("/settings/setup?tab=modelli");
+    await page.goto("/settings/setup?tab=models");
     const scheda = page.getByTestId("modello-demand_snello");
     await expect(scheda).toContainText("Demand snello, valutazioni nel progetto");
     await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
@@ -85,14 +85,14 @@ test.describe("valutazioni nel progetto", () => {
       await call(page.request, "POST", `/api/v1/elements/${w.id}/transitions`, { to: "Proposto" });
 
     // La regola «entra in Proposto» ha aperto le valutazioni del work package: si vedono nella sua scheda.
-    await page.goto(`/e/${wp.key}?tab=valutazioni`);
+    await page.goto(`/e/${wp.key}?tab=assessments`);
     const sezione = page.getByRole("region", { name: "Valutazioni" });
     await expect(sezione).toContainText("Security review dell'applicazione");
     await expect(sezione).toContainText("Design review dell'applicazione");
     await expect(sezione).toContainText("CRM clienti");
 
     // Il progetto le raccoglie tutte e non parte finché sono aperte.
-    await page.goto(`/e/${project.key}?tab=valutazioni`);
+    await page.goto(`/e/${project.key}?tab=assessments`);
     await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText(
       "3 obbligatorie aperte sui work package",
     );
@@ -108,11 +108,11 @@ test.describe("valutazioni nel progetto", () => {
     test.skip(!slug, "serve il test precedente");
     await page.setViewportSize({ width: 375, height: 800 });
     await login(page, "admin", slug);
-    await page.goto(`/e/${wp.key}?tab=valutazioni`);
+    await page.goto(`/e/${wp.key}?tab=assessments`);
     await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText("Security review dell'applicazione");
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
-    await page.goto(`/e/${project.key}?tab=valutazioni`);
+    await page.goto(`/e/${project.key}?tab=assessments`);
     await expect(page.getByRole("region", { name: "Valutazioni" })).toContainText(
       "obbligatorie aperte sui work package",
     );

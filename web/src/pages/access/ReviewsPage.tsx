@@ -29,9 +29,9 @@ export function ReviewsPage({ tab }: { tab: ReviewsTab }) {
       <PageHeader path={t("access.path")} title={t("access.title")} />
       <ReviewsNav active={tab} />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 py-4 md:px-7">
-        {tab === "campagne" && <CampaignsTab />}
-        {tab === "applicazioni" && <ApplicationsTab />}
-        {tab === "scadenze" && <ExpiringTab />}
+        {tab === "campaigns" && <CampaignsTab />}
+        {tab === "applications" && <ApplicationsTab />}
+        {tab === "deadlines" && <ExpiringTab />}
       </div>
     </>
   );
@@ -392,7 +392,7 @@ function ExpiringTab() {
               {x.member_id ? (
                 <Link
                   to="/settings/people"
-                  search={{ tab: "membri", sel: x.member_id }}
+                  search={{ tab: "members", sel: x.member_id }}
                   className="font-medium text-fg no-underline hover:underline"
                 >
                   {x.member_name || x.group_name}

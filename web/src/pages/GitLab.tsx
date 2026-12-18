@@ -33,13 +33,13 @@ import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
 import { fmtNumber, fmtTime } from "../i18n/format";
 
-export type GitLabTab = "integrazioni" | "progetti" | "profili" | "sincronizzazioni";
-export const GITLAB_TABS: GitLabTab[] = ["integrazioni", "progetti", "profili", "sincronizzazioni"];
+export type GitLabTab = "integrations" | "projects" | "profiles" | "syncs";
+export const GITLAB_TABS: GitLabTab[] = ["integrations", "projects", "profiles", "syncs"];
 const TAB_LABELS: Record<GitLabTab, Key> = {
-  integrazioni: "gitlab.tab.integrazioni",
-  progetti: "gitlab.tab.progetti",
-  profili: "gitlab.tab.profili",
-  sincronizzazioni: "gitlab.tab.sincronizzazioni",
+  integrations: "gitlab.tab.integrazioni",
+  projects: "gitlab.tab.progetti",
+  profiles: "gitlab.tab.profili",
+  syncs: "gitlab.tab.sincronizzazioni",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/gitlab";
@@ -80,7 +80,7 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
         path={t("gitlab.path")}
         title="GitLab" /* i18n-ok: nome del prodotto */
         actions={
-          tab === "integrazioni" ? (
+          tab === "integrations" ? (
             <button className="btn btn-primary" onClick={() => go({ sel: NEW })}>
               {t("gitlab.newIntegration")}
             </button>
@@ -113,16 +113,16 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
         </p>
       )}
       <ErrorNote error={list.error} />
-      {tab === "integrazioni" && list.data && (
+      {tab === "integrations" && list.data && (
         <IntegrationsTab data={list.data} selected={sel} onSelect={(s) => go({ sel: s })} />
       )}
-      {tab !== "integrazioni" && tab !== "profili" && list.data && items.length === 0 && (
+      {tab !== "integrations" && tab !== "profiles" && list.data && items.length === 0 && (
         <p className="px-4 py-6 text-muted md:px-7">
           <Trans
             k="gitlab.noIntegrationYet"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "integrazioni", sel: NEW }}>
+                <Link to={PATH} search={{ tab: "integrations", sel: NEW }}>
                   {t("gitlab.tab.integrazioni")}
                 </Link>
               ),
@@ -130,17 +130,17 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
           />
         </p>
       )}
-      {tab === "progetti" && current && (
+      {tab === "projects" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <ProjectsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "sincronizzazioni" && current && (
+      {tab === "syncs" && current && (
         <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
-      {tab === "profili" && <ProfilesTab integrations={items} selected={sel} onSelect={(s) => go({ sel: s })} />}
+      {tab === "profiles" && <ProfilesTab integrations={items} selected={sel} onSelect={(s) => go({ sel: s })} />}
     </>
   );
 }
@@ -488,7 +488,7 @@ function IntegrationForm({
             k="gitlab.profileHelp"
             slots={{
               link: (
-                <Link to={PATH} search={{ tab: "profili" }}>
+                <Link to={PATH} search={{ tab: "profiles" }}>
                   {t("gitlab.profileHelpLink")}
                 </Link>
               ),
@@ -615,19 +615,19 @@ function Steps({ it, tested }: { it: GLIntegration; tested: GLTestResult | null 
     {
       done: it.projects.total > 0,
       label: t("gitlab.step.found"),
-      to: { tab: "progetti" },
+      to: { tab: "projects" },
       hint: t("gitlab.step.foundHint"),
     },
     {
       done: it.projects.confirmed > 0,
       label: t("gitlab.step.linked"),
-      to: { tab: "progetti" },
+      to: { tab: "projects" },
       hint: t("gitlab.step.linkedHint"),
     },
     {
       done: !!it.sync.last_finished_at && it.sync.last_status !== "error",
       label: t("gitlab.step.synced"),
-      to: { tab: "sincronizzazioni" },
+      to: { tab: "syncs" },
       hint: t("gitlab.step.syncedHint"),
     },
   ];
@@ -709,10 +709,10 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("gitlab.testing") : t("gitlab.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "progetti", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "projects", integration: it.id }}>
           {t("gitlab.tab.progetti")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
           {t("gitlab.tab.sincronizzazioni")}
         </Link>
       </div>

@@ -124,7 +124,7 @@ test("uno spazio documentale si archivia e si ripristina; il modello ha revision
 
 test("chi non è risk manager segnala un rischio, senza titolare né trattamento", async ({ page }) => {
   await login(page, "arch");
-  await page.goto("/risks?tab=rischi");
+  await page.goto("/risks?tab=risks");
   await page.getByRole("button", { name: "Segnala un rischio" }).click();
   const titolo = uniq("Fornitore unico del pagamento");
   await page.getByLabel("Rischio", { exact: true }).fill(titolo);

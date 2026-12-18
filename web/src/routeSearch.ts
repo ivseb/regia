@@ -1,30 +1,30 @@
 // I parametri devono essere validabili anche prima di caricare la pagina.
 export const TAB_KEYS = [
-  "sintesi",
-  "panoramica",
-  "attivita",
-  "dettagli",
-  "analisi",
-  "valutazioni",
-  "requisiti",
-  "piano",
+  "summary",
+  "overview",
+  "activity",
+  "details",
+  "analysis",
+  "assessments",
+  "requirements",
+  "plan",
   "wp",
   "milestone",
-  "stato",
-  "approvazioni",
-  "allegati",
-  "produzione",
+  "status",
+  "approvals",
+  "attachments",
+  "production",
   "gate",
-  "progetti",
+  "projects",
   "test",
-  "documenti",
-  "tracciabilita",
+  "documents",
+  "traceability",
   "agenda",
-  "conti",
+  "finance",
 ] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
 
-export type ListSearch = { q?: string; sel?: string; view?: "lista" | "tabella"; v?: string; g?: string };
+export type ListSearch = { q?: string; sel?: string; view?: "list" | "table"; v?: string; g?: string };
 
 /** Validazione comune dei parametri dell'indirizzo, per le rotte delle liste. */
 export function validateListSearch(s: Record<string, unknown>): ListSearch {
@@ -34,6 +34,6 @@ export function validateListSearch(s: Record<string, unknown>): ListSearch {
     sel: str(s.sel),
     v: str(s.v),
     g: str(s.g),
-    view: s.view === "tabella" || s.view === "lista" ? s.view : undefined,
+    view: s.view === "table" || s.view === "list" ? s.view : undefined,
   };
 }

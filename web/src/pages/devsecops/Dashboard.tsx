@@ -57,7 +57,7 @@ function Perimetro({ items }: { items: InstallazioneOggi[] }) {
         </strong>
         <span>{tr("testing.qa.fresh", { n: items.length - absent - old, total: items.length })}</span>
         {absent + old > 0 && <span className="text-flag">{tr("testing.qa.unknown", { old, absent })}</span>}
-        <Link to="/devsecops/environments" search={{ kind: "tutti" }}>
+        <Link to="/devsecops/environments" search={{ kind: "all" }}>
           {tr("testing.qa.installations")}
         </Link>
       </div>
@@ -149,7 +149,7 @@ function Numeri({
         label={tr("panels.cru.n.critiche")}
         delta={crit ? crit.diff : null}
         sotto={su(crit)}
-        solo="critiche"
+        solo="critical"
         search={search}
         cambia={cambia}
       />
@@ -159,7 +159,7 @@ function Numeri({
         label={tr("panels.cru.n.alte")}
         delta={alte ? alte.diff : null}
         sotto={su(alte)}
-        solo="alte"
+        solo="high"
         search={search}
         cambia={cambia}
       />
@@ -168,7 +168,7 @@ function Numeri({
         label={tr("panels.cru.n.controlli", { count: blocco })}
         delta={prod.length === items.length ? blocco - servizi(prod, (x) => x.week.blocking) : undefined}
         sotto={senzaEsito > 0 ? tr("panels.cru.senza_esito", { count: senzaEsito }) : undefined}
-        solo="controlli"
+        solo="controls"
         search={search}
         cambia={cambia}
       />
@@ -176,7 +176,7 @@ function Numeri({
         n={fermi}
         label={tr("panels.cru.n.fermi", { count: fermi, giorni: d.stale_days })}
         delta={prod.length > 0 ? fermi - servizi(prod, (x) => x.week.stale) : undefined}
-        solo="fermi"
+        solo="stalled"
         search={search}
         cambia={cambia}
       />
@@ -188,7 +188,7 @@ function Numeri({
             ? tr("panels.cru.mai", { count: mai })
             : tr(vecchie > 0 ? "panels.cru.entro" : "panels.cru.tutte_analizzate", { count: d.scan_days })
         }
-        solo="analisi"
+        solo="analysis"
         search={search}
         cambia={cambia}
       />
