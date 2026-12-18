@@ -59,7 +59,7 @@ export function ChangeRegister({ filter = "open", text = "" }: { filter?: string
   const rows = items.data;
   return (
     <section className="flex max-w-6xl min-w-0 flex-col gap-3" data-testid="change-register">
-      <p className="m-0 text-muted">{tab[0] === "miei" ? t("scale.creatorHint") : t("scale.browse")}</p>
+      <p className="m-0 text-muted">{tab[0] === "mine" ? t("scale.creatorHint") : t("scale.browse")}</p>
       <div className="flex flex-wrap gap-2">
         {filters.map(([id, label]) => (
           <button

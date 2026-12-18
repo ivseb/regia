@@ -50,7 +50,7 @@ export function Requests() {
     !!me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "element.write" || p === "portal.submit") &&
     pathVisible(me.data, "/portal");
   // «Inviata» e «presa in carico» le dichiara il processo (significato della fase), non il nome.
-  const submittedPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "inviata")?.name;
+  const submittedPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "submitted")?.name;
   const takenPhase = type.data?.states.find((x) => !x.off_path && x.meaning === "taken_on")?.name;
   const isSubmitted = (el: Element) => !!submittedPhase && el.state === submittedPhase;
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });

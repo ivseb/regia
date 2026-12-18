@@ -181,7 +181,7 @@ const emptyCatalog = (): CatalogDefinition => ({
       key: "REQ-01",
       title: tr("settings.requirements.requirementTitle"),
       category: "",
-      verification: { method: "manual", team: "sicurezza", criterion: "" },
+      verification: { method: "manual", team: "security", criterion: "" },
     },
   ],
   baselines: [

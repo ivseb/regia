@@ -295,11 +295,11 @@ function tabsFor(
   // Valutazioni sul progetto e sul work package (docs/development/project-assessments.md).
   if (ty === "project" || ty === "work_package")
     tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
-  if ((ty === "business_request" && reviewsHere && show("requirements", "valutazione", true)) || ty === "impact")
+  if ((ty === "business_request" && reviewsHere && show("requirements", "assessment", true)) || ty === "impact")
     tabs.push({ key: "requirements", label: t("work.elementpage.tabRequirements") });
   // Il progetto può avere requisiti propri anche senza una richiesta di origine.
   if (ty === "project") tabs.push({ key: "requirements", label: t("work.elementpage.tabRequirements") });
-  if ((ty === "business_request" && show("plan", "approvata", true)) || ty === "project")
+  if ((ty === "business_request" && show("plan", "approved", true)) || ty === "project")
     tabs.push({ key: "plan", label: req ? t("analysis.plan.tab") : t("work.elementpage.tabPlan") });
   if (ty === "project")
     tabs.push(
@@ -312,7 +312,7 @@ function tabsFor(
   if (ty === "logical_asset") tabs.push({ key: "production", label: t("work.elementpage.tabProduction") });
   if (ty === "application") tabs.push({ key: "production", label: t("work.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
-  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approvata", true)))
+  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approved", true)))
     tabs.push({ key: "gate", label: t("work.elementpage.tabGate") });
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn)
