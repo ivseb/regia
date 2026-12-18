@@ -3,13 +3,11 @@ import type { WindowParams } from "./components/HistoryPages";
 // elenco con azioni in blocco, eccezioni, politica di SLA e di escalation con l'anteprima.
 // Modulo a parte, caricato con le sue pagine: il bundle iniziale non cresce.
 import type { ManualInfo } from "./findingsApi";
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 import { tr } from "./i18n/core";
 import { critLabel } from "./criticality";
 import type { Fasi } from "./vulnTriage";
 import type { OpItem } from "./vulnOpsApi";
-
-const q = encodeURIComponent;
 
 export type Sev = "critical" | "high" | "medium" | "low";
 export type Crit = "critical" | "high" | "medium" | "low" | "none";
@@ -562,15 +560,7 @@ export type ExceptionBody = {
   steps?: { action: string; due: string }[];
 };
 
-function qs(f: Record<string, string | number | boolean | undefined>): string {
-  const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) {
-    if (v === undefined || v === "" || v === false) continue;
-    p.set(k, v === true ? "1" : String(v));
-  }
-  const s = p.toString();
-  return s ? `?${s}` : "";
-}
+const qs = (f: Parameters<typeof queryString>[0]) => queryString(f, "1");
 
 export const vulnApi = {
   dashboard: (f: Filters) => call<Dashboard>("GET", `/devsecops/vuln/dashboard${qs(f)}`),

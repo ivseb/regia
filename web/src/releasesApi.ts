@@ -2,7 +2,7 @@
 // elemento e dei suoi discendenti, le impostazioni dei rilasci, la certificazione del rilascio
 // per numero di change e le note per il business (AI, funzione Bozze). Server:
 // internal/api/releases.go, internal/modules/devsecops/{release_items,certification,close_keywords}.go.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { ManualDecl, Release, VulnSummary } from "./devsecopsApi";
 
 export type NoteGroup = "new" | "fix" | "other";
@@ -580,8 +580,6 @@ export type CertVersion = {
   sha256: string;
   evidence_key: string | null;
 };
-
-const q = encodeURIComponent;
 
 /** Chi concede il ruolo «Release manager»: i nomi, o il testo di riserva (l'amministratore). */
 export const grantorNames = (names: string[] | undefined, fallback: string): string =>

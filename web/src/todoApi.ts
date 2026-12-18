@@ -1,15 +1,13 @@
 // Client di «Da fare»: la pagina unica con decisioni, valutazioni, verifiche,
 // impatti del team, tempo e menzioni, e il numero per il campanello. Le azioni usano le API già
 // esistenti (decisione del passo, passaggio di fase, stima dell'impatto, timesheet).
-import { call, type GateResult, type InboxItem, type Notification } from "./api";
+import { call, type GateResult, type InboxItem, type Notification, q } from "./api";
 import type { Proposal } from "./fourEyesModel";
 import { cleanConditions, type ConditionInput, type ConditionTodo } from "./committeesApi";
 import type { AgendaTodo } from "./agendaApi";
 import type { ConfirmKind } from "./goBackApi";
 import type { Remedy } from "./pages/Remedy";
 import type { Decisione } from "./panelsApi";
-
-const q = encodeURIComponent;
 
 export type TodoDecision = InboxItem & {
   subject: string;

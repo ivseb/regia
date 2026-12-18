@@ -1,8 +1,7 @@
 // API del connettore GitHub e dei profili di pipeline (DevSecOps, fase 1).
 // Rispecchia internal/api/devsecops_github.go.
-import { call } from "./api";
+import { call, q } from "./api";
 
-const q = encodeURIComponent;
 const G = "/devsecops/github";
 
 /** Schema dei tag di un repository (pilota home lab, difetto 5): v[0-9]*, chart-[0-9]*… */

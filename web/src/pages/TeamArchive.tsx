@@ -2,11 +2,10 @@
 // da elenchi, board e capacità; ore e assegnazioni restano. internal/api/team_archive.go.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../api";
+import { call, q } from "../api";
 import { ErrorNote } from "../ui";
 import { tr } from "../i18n/core";
 
-const q = encodeURIComponent;
 const archive = (id: string, archived: boolean) => call<void>("POST", `/teams/${q(id)}/archive`, { archived });
 
 function useRefresh() {

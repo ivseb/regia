@@ -1,5 +1,5 @@
 // Viste salvate delle liste (piano, passo 16): chiamate al server e tipi.
-import { call } from "../api";
+import { call, q } from "../api";
 
 export type ViewScope = "private" | "group" | "tenant";
 export type ViewKind = "list" | "table" | "board";
@@ -51,8 +51,6 @@ export type FavoriteView = {
   count: number | null;
   more: boolean;
 };
-
-const q = encodeURIComponent;
 
 export const viewsApi = {
   list: (page: string) => call<{ items: SavedView[] }>("GET", `/views?page=${q(page)}`),

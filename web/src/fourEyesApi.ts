@@ -1,12 +1,10 @@
 // «Quattro occhi» (internal/api/four_eyes.go, docs/sviluppo/quattro-occhi.md): chiamate e query.
 // Tipi e funzioni pure sono in fourEyesModel.ts (rilette qui sotto).
 import { useQuery } from "@tanstack/react-query";
-import { call } from "./api";
+import { call, q } from "./api";
 import type { Proposal, SensitiveSettings } from "./fourEyesModel";
 
 export * from "./fourEyesModel";
-
-const q = encodeURIComponent;
 
 export const quattroOcchiApi = {
   list: (f: { status?: string; kind?: string; key?: string; mine?: boolean; todo?: boolean } = {}) => {

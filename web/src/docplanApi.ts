@@ -2,9 +2,7 @@
 // /projects/document-plan, /projects/{ref}/document-plan, /deliverables/{id}/complete e /plan-templates.
 // La configurazione dice quali documenti servono a un progetto secondo i suoi dati; la scheda del progetto
 // mostra quelli richiesti, con stato, autore e approvatori; il fascicolo li raccoglie per la stampa.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type PlanRow = {
   key: string;

@@ -1,11 +1,9 @@
 // API dei campi personalizzati (Configurazione → Campi) e della pagina di dettaglio:
 // configurazione, campi del tipo per i form, collegamenti, gruppi. Rispecchia
 // internal/engine/fields*.go e internal/api/fields.go.
-import { call, type Element, type State } from "./api";
+import { call, type Element, type State, q } from "./api";
 import { tr } from "./i18n/core";
 import type { FieldLock } from "./blocksApi";
-
-const q = encodeURIComponent;
 
 export type DataType =
   | "string"

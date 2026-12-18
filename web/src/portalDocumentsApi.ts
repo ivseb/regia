@@ -1,9 +1,8 @@
 // Documenti da scrivere dal portale (internal/api/portal_documents.go): chi il piano documentale indica come autore
 // scrive la sola pagina del suo documento, senza leggere lo spazio dei documenti.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { Lock, VersionView } from "./knowledgeApi";
 
-const q = encodeURIComponent;
 const B = "/portal/documents";
 
 export type AuthorDoc = {

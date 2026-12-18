@@ -3,7 +3,7 @@
 // selettore «Stai guardando», ricordato solo per la sessione del browser (internal/modules/devsecops/envmatrix.go).
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { call } from "./api";
+import { call, queryString } from "./api";
 import { Select } from "./select";
 import { tr } from "./i18n/core";
 
@@ -182,15 +182,7 @@ export type Promotion = {
   changed: PromoComponent[];
 };
 
-export function qs(f: Record<string, string | boolean | undefined>): string {
-  const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) {
-    if (v === undefined || v === "" || v === false) continue;
-    p.set(k, v === true ? "1" : String(v));
-  }
-  const s = p.toString();
-  return s ? `?${s}` : "";
-}
+export const qs = (f: Parameters<typeof queryString>[0]) => queryString(f, "1");
 
 export const envApi = {
   envs: () => call<{ items: EnvColumn[] }>("GET", "/devsecops/envs"),

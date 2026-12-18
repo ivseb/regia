@@ -1,8 +1,6 @@
 // Campagna di demand per esercizio. Server: internal/api/demand_campaign.go e
 // internal/modules/demand/campaign*.go.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type CampagnaStato = "draft" | "open" | "closed";
 

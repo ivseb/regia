@@ -1,10 +1,9 @@
 // API del connettore ALM/Quality Center (DevSecOps, sola lettura). Rispecchia internal/api/devsecops_alm.go.
 // Regia legge test set, esecuzioni e difetti dei progetti ALM indicati e li lega ai numeri di
 // change: non scrive mai su ALM.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 import type { SyncStatus } from "./githubApi";
 
-const q = encodeURIComponent;
 const S = "/devsecops/alm";
 
 export type ALMAuth = "apikey" | "user";
@@ -186,12 +185,6 @@ export type ALMTestSet = {
 
 export type ALMTestSetFilter = { integration?: string; change?: string; limit?: number };
 
-function query(f: Record<string, string | number | undefined>): string {
-  const s = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "") s.set(k, String(v));
-  return s.size ? `?${s}` : "";
-}
-
 export const almApi = {
   list: () => call<ALMIntegrationList>("GET", `${S}/integrations`),
   get: (id: string) => call<ALMIntegration>("GET", `${S}/integrations/${q(id)}`),
@@ -207,5 +200,5 @@ export const almApi = {
   discover: (id: string) => call<ALMDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync?full=${full}`),
   runs: (id: string) => call<{ items: ALMRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),
-  testSets: (f: ALMTestSetFilter = {}) => call<{ items: ALMTestSet[] }>("GET", `${S}/test-sets${query(f)}`),
+  testSets: (f: ALMTestSetFilter = {}) => call<{ items: ALMTestSet[] }>("GET", `${S}/test-sets${queryString(f)}`),
 };

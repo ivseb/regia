@@ -1,6 +1,6 @@
 // Client del change di esercizio (docs/change.md): scheda del change come elemento con processo, verifiche dopo il
 // rilascio, elenco di partenza delle verifiche.
-import { call } from "./api";
+import { call, q } from "./api";
 
 export type ChangeOutcome = "todo" | "ok" | "ko" | "not_applicable";
 
@@ -150,8 +150,6 @@ export type VerificationInput = {
   note?: string;
   remove?: boolean;
 };
-
-const q = encodeURIComponent;
 
 export const changeApi = {
   review: (ref: string, body: { revision: number; stamp: string; reason: string; confirm: boolean }) =>

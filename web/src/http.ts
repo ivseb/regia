@@ -23,6 +23,24 @@ export class ApiError extends Error {
   }
 }
 
+/** Codifica un pezzo di percorso o un valore della query (identificativi, chiavi, testi). */
+export const q = encodeURIComponent;
+
+/**
+ * Query string dai filtri: i valori assenti, vuoti o false non si mandano; true diventa `trueAs`
+ * («true» per i filtri che il server legge come booleani, «1» per quelli che legge come flag).
+ * Restituisce «?…» o la stringa vuota.
+ */
+export function queryString(f: Record<string, string | number | boolean | null | undefined>, trueAs = "true"): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) {
+    if (v === undefined || v === null || v === "" || v === false) continue;
+    p.set(k, v === true ? trueAs : String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
 export async function call<T>(
   method: string,
   path: string,

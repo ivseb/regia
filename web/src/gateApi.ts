@@ -2,10 +2,8 @@ import { historyQuery, type WindowParams } from "./components/HistoryPages";
 // API del gate di rilascio (passo 21): regole per
 // ambiente, anteprima, decisioni, override, mappatura delle evidenze GRC.
 // Modulo a parte, caricato con le pagine DevSecOps: il bundle iniziale non cresce.
-import { call, type FactInfo } from "./api";
+import { call, type FactInfo, q } from "./api";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 export type GateResult = "pass" | "warn" | "fail";
 export type RuleKind =

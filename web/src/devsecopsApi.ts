@@ -2,9 +2,7 @@ import { historyQuery, type WindowParams } from "./components/HistoryPages";
 // API DevSecOps (passo 21): pannello dell'asset e
 // dell'applicazione, panoramica del portafoglio, storico di un servizio, configurazione.
 // Modulo a parte, caricato con le pagine DevSecOps: il bundle iniziale non cresce.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type CheckResult = {
   name: string;

@@ -1,7 +1,5 @@
 // Story proposte dall'AI per un epic (funzione «story», docs/sviluppo/ai.md).
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type AIStoryProposal = {
   id: string;

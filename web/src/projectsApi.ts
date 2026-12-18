@@ -5,10 +5,8 @@
 // dipendenze bloccate, budget, scostamenti dalla baseline) li calcola il server con una sola
 // funzione: qui si mostrano. La baseline è immutabile: la prima la fissa il PM, le altre nascono
 // da una change request approvata.
-import { call, type Element } from "./api";
+import { call, type Element, q } from "./api";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 /** Chiave del modello di piano: i quattro di sistema o uno dell'organizzazione (Configurazione → Modelli di piano). */
 export type SystemTemplate = "agile" | "waterfall" | "mixed" | "contract";

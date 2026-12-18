@@ -1,9 +1,7 @@
 // Client del work management: spazi dei team,
 // board, backlog e sprint, ore lavorate, il mio lavoro, epic dei team.
-import { call, type Element, type Tag } from "./api";
+import { call, type Element, type Tag, q } from "./api";
 import { loc } from "./i18n/format";
-
-const q = encodeURIComponent;
 
 export type TeamSpace = {
   space_id: string;

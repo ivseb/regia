@@ -1,8 +1,6 @@
 // Pipeline dei servizi di un'applicazione e contesto dell'applicazione (scheda dell'applicazione).
 // Server: internal/modules/devsecops/{pipelines,context}.go.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type WorkflowView = {
   name: string;

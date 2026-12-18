@@ -1,5 +1,5 @@
 // Avanzamento: status report, cruscotto di portafoglio, portale del richiedente.
-import { ApiError, call, type Element } from "./api";
+import { ApiError, call, type Element, q } from "./api";
 import { tr } from "./i18n/core";
 import type { FieldView } from "./fieldsApi";
 import type { EntryView } from "./portalCatalogApi";
@@ -467,8 +467,6 @@ export type PortalSettings = {
   updated_at: string | null;
   can_edit: boolean;
 };
-
-const q = encodeURIComponent;
 
 /**
  * Status report di un elemento: la richiesta (scheda «Stato», sotto la domanda) oppure il progetto

@@ -1,5 +1,5 @@
 // Catalogo del portale: le voci con il loro modulo a passi e l'instradamento (docs/sviluppo/catalogo-portale.md).
-import { call } from "./api";
+import { call, q } from "./api";
 import type { FieldView } from "./fieldsApi";
 
 export type NamedKey = { key: string; name: string };
@@ -98,8 +98,6 @@ export type EntryPatch = Partial<Pick<Entry, "label" | "description" | "category
   form?: EntryForm;
 };
 export type EntryPreview = { entry: EntryView; units: NamedKey[]; my_unit: string };
-
-const q = encodeURIComponent;
 
 export const catalogApi = {
   config: () => call<CatalogConfig>("GET", "/portal/catalog"),

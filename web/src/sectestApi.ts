@@ -1,8 +1,7 @@
 // Client dei test di sicurezza pianificati (docs/test-sicurezza.md): richiesta, lista di preparazione, rilievi in blocco,
 // verifica in blocco dei requisiti coperti, scadenze secondo la criticità e azioni in blocco sui requisiti.
-import { call } from "./api";
+import { call, q } from "./api";
 
-const q = encodeURIComponent;
 const B = "/security-tests";
 
 export type TestKind = "pentest" | "dast" | "code_review" | "audit";

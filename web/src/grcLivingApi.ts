@@ -1,9 +1,7 @@
 // API dei controlli GRC vivi: regola e proposta di efficacia, evidenze dal
 // grafo, controlli di un rischio e mappatura guidata requisito ↔ controllo.
-import { call } from "./api";
+import { call, q } from "./api";
 import type { ControlView } from "./grcApi";
-
-const q = encodeURIComponent;
 
 export type ProposalState = "none" | "effective" | "at_risk" | "not_assessed";
 export type FactValue = { key: string; value: number | null };

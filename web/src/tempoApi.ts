@@ -1,10 +1,8 @@
 // Client di tempo e team (passo 18): timesheet
 // settimanale, report del tempo, comandi in blocco, membri dei team con capacità e assenze.
-import { call } from "./api";
+import { call, q } from "./api";
 import { loc } from "./i18n/format";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 // ---------------------------------------------------------------------
 // Timesheet

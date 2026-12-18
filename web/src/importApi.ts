@@ -1,10 +1,8 @@
 // Client dell'import di progetti da Jira, YouTrack e CSV (Configurazione → Import;
 // docs/import.md): caricamento o connessione, analisi, mappatura, anteprima, esecuzione in
 // background, report e annullamento.
-import { ApiError, call, type State } from "./api";
+import { ApiError, call, type State, q } from "./api";
 import type { Key } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 export type Source = "jira_csv" | "youtrack_csv" | "csv" | "jira_api" | "youtrack_api";
 export type RunStatus = "validating" | "pending" | "preview" | "running" | "done" | "failed" | "rolled_back";

@@ -3,11 +3,9 @@
 // scritto a mano nei componenti, perché ogni organizzazione può rinominarlo.
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { call } from "./api";
+import { call, q } from "./api";
 import { useLang } from "./i18n/react";
 import { getLang, tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 export type TypeLabel = { name: string; plural: string };
 

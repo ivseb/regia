@@ -1,10 +1,9 @@
 // API del connettore SonarQube Server / SonarQube Cloud (DevSecOps, sola lettura). Rispecchia
 // internal/api/devsecops_sonar.go. Regia legge il quality gate e le metriche dei progetti Sonar
 // associati alle applicazioni: non scrive mai su Sonar.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 import type { SyncStatus } from "./githubApi";
 
-const q = encodeURIComponent;
 const S = "/devsecops/sonar";
 
 export const SONAR_MIN_INTERVAL = 10;
@@ -157,12 +156,6 @@ export type SonarQuality = {
 
 export type SonarQualityFilter = { application?: string; integration?: string; limit?: number };
 
-function query(f: Record<string, string | number | undefined>): string {
-  const s = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "") s.set(k, String(v));
-  return s.size ? `?${s}` : "";
-}
-
 export const sonarApi = {
   list: () => call<SonarIntegrationList>("GET", `${S}/integrations`),
   get: (id: string) => call<SonarIntegration>("GET", `${S}/integrations/${q(id)}`),
@@ -181,5 +174,5 @@ export const sonarApi = {
   discover: (id: string) => call<SonarDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync`),
   runs: (id: string) => call<{ items: SonarRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),
-  quality: (f: SonarQualityFilter = {}) => call<{ items: SonarQuality[] }>("GET", `${S}/quality${query(f)}`),
+  quality: (f: SonarQualityFilter = {}) => call<{ items: SonarQuality[] }>("GET", `${S}/quality${queryString(f)}`),
 };

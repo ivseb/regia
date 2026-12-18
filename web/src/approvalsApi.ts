@@ -1,8 +1,6 @@
 // Ritiro e sollecito delle richieste di approvazione (internal/api/approval_reassign.go): chi ha chiesto l'approvazione, il demand manager e il PMO la ritirano con una
 // motivazione, o sollecitano chi deve decidere. Lo stesso comando vale per i budget e i trasferimenti.
-import { call, type ApprovalRequest } from "./api";
-
-const q = encodeURIComponent;
+import { call, type ApprovalRequest, q } from "./api";
 
 /** I campi della richiesta di approvazione aggiunti dal ritiro e dalla scadenza (approval.RequestView). */
 export type ApprovalRequestMore = ApprovalRequest & {

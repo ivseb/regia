@@ -1,9 +1,7 @@
 // API del percorso di una richiesta o di un impatto (internal/api/request_path.go):
 // dove siamo, chi è coinvolto, il lavoro che ne nasce, cosa succede dopo e cosa tocca a chi guarda.
 // Una sola richiesta: il server compone tutto dai dati configurati, il client sceglie i testi dai codici.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type PcPhase = {
   name: string;

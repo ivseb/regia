@@ -1,8 +1,7 @@
 // Client della gestione dei test (docs/sviluppo/test-management.md): piano dei test con casi,
 // passi versionati, cartelle e copertura di story, epic, bug e requisiti.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 
-const q = encodeURIComponent;
 const B = "/testing";
 
 export type Can = { write: boolean; execute: boolean; admin: boolean };
@@ -491,15 +490,10 @@ export type TestSettings = {
   exit_defaults?: Record<string, ExitCriteria>;
 };
 
-const qs = (f: Record<string, string | number | boolean | undefined>) => {
-  const p = Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== false);
-  return p.length ? `?${p.map(([k, v]) => `${k}=${q(String(v))}`).join("&")}` : "";
-};
-
 export const testingApi = {
   setup: () => call<{ ready: true }>("POST", `${B}/setup`),
   spaces: () => call<{ items: TestSpace[] }>("GET", `${B}/spaces`),
-  plan: (f: PlanFilter) => call<Plan>("GET", `${B}/plan${qs(f)}`),
+  plan: (f: PlanFilter) => call<Plan>("GET", `${B}/plan${queryString(f)}`),
   createFolder: (space: string, name: string, parent_id?: string | null) =>
     call<Folder>("POST", `${B}/folders`, { space, name, parent_id: parent_id ?? null }),
   updateFolder: (id: string, patch: { name?: string; parent_id?: string; position?: number }) =>
@@ -521,7 +515,7 @@ export const testingApi = {
     call<RegressionDecided>("POST", `${B}/cycles/${q(cycle)}/regression/decide`, d),
   caseRuns: (ref: string) => call<{ items: CaseRun[] }>("GET", `${B}/cases/${q(ref)}/runs`),
 
-  cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${qs(f)}`),
+  cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${queryString(f)}`),
   createCycle: (c: CycleInput) => call<CycleView>("POST", `${B}/cycles`, c),
   cycle: (id: string) => call<CycleView>("GET", `${B}/cycles/${q(id)}`),
   updateCycle: (id: string, c: CycleInput) => call<CycleView>("PUT", `${B}/cycles/${q(id)}`, c),
@@ -530,7 +524,7 @@ export const testingApi = {
   traceability: (project: string, f: { uncovered?: boolean; defects?: boolean } = {}) =>
     call<TraceMatrix>(
       "GET",
-      `/projects/${q(project)}/traceability${qs({ uncovered: f.uncovered, defects: f.defects })}`,
+      `/projects/${q(project)}/traceability${queryString({ uncovered: f.uncovered, defects: f.defects })}`,
     ),
   traceabilityCsv: (project: string) => `/api/v1/projects/${q(project)}/traceability.csv`,
   planCases: (

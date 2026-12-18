@@ -1,8 +1,6 @@
 // Ritorno alla richiesta («non fattibile così») e chiusura con restituzione del budget non impegnato:
 // client delle API /projects/{ref}/return, /close-preview, /close-return, /portal/requests/{ref}/return e /demand/settings.
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type RitornoAlternative = { text: string; cost_cents: number | null; days: number | null };
 export type RitornoStatus = "open" | "proceed" | "variation" | "closed";

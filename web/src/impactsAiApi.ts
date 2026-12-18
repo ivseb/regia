@@ -1,7 +1,5 @@
 // Impatti proposti dall'AI per una richiesta (funzione «impatti», docs/sviluppo/ai.md).
-import { call } from "./api";
-
-const q = encodeURIComponent;
+import { call, q } from "./api";
 
 export type ImpactSourceKind = "testo" | "asset" | "catalogo" | "simili" | "dipendenze";
 export type ImpactSource = { kind: ImpactSourceKind; detail?: string };

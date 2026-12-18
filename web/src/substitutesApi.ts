@@ -1,10 +1,8 @@
 // Client dei sostituti per assenza (internal/api/delegations.go, docs/sviluppo/sostituti.md): le mie
 // assenze e chi sostituisco, nomina e revoca; per chi amministra le persone, le stesse cose di un'altra
 // persona.
-import { call } from "./api";
+import { call, q } from "./api";
 import { fmtDate } from "./i18n/format";
-
-const q = encodeURIComponent;
 
 /** Un giorno AAAA-MM-GG nella lingua corrente, senza passare dal fuso UTC. */
 export function dayText(iso: string): string {

@@ -1,10 +1,8 @@
 // API dei rischi ICT, dei fornitori e del registro delle informazioni, degli incidenti con le
 // notifiche normative (piano, passo 20). Modulo a parte, caricato con le pagine di Governo →
 // Rischi e incidenti, così il bundle iniziale non cresce.
-import { call, type Element } from "./api";
+import { call, type Element, q, queryString } from "./api";
 import { tr } from "./i18n/core";
-
-const q = encodeURIComponent;
 
 export type Tone = "ok" | "neutral" | "accent" | "danger";
 export type Level = { value: number; name: string; description?: string };
@@ -487,20 +485,10 @@ export type RiskConfig = {
   can_edit_schemes: boolean;
 };
 
-function qs(f: Record<string, string | boolean | undefined>): string {
-  const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) {
-    if (v === undefined || v === "" || v === false) continue;
-    p.set(k, String(v));
-  }
-  const s = p.toString();
-  return s ? `?${s}` : "";
-}
-
 export const riskApi = {
   dashboard: () => call<Dashboard>("GET", "/risk/dashboard"),
-  risks: (f: RiskFilter = {}) => call<RiskRegister>("GET", `/risks${qs(f)}`),
-  risksCSV: (f: RiskFilter = {}) => `/api/v1/risks.csv${qs(f)}`,
+  risks: (f: RiskFilter = {}) => call<RiskRegister>("GET", `/risks${queryString(f)}`),
+  risksCSV: (f: RiskFilter = {}) => `/api/v1/risks.csv${queryString(f)}`,
   createRisk: (in_: RiskInput) => call<RiskView>("POST", "/risks", in_),
   risk: (ref: string) => call<RiskView>("GET", `/risks/${q(ref)}`),
   updateRisk: (ref: string, in_: RiskInput) => call<RiskView>("PATCH", `/risks/${q(ref)}`, in_),
@@ -510,7 +498,7 @@ export const riskApi = {
     call<RiskView>("POST", `/risks/${q(ref)}/acceptance`, { until, comment }),
 
   providers: (search = "", critical = false) =>
-    call<{ items: Provider[] }>("GET", `/ict/providers${qs({ q: search, critical: critical })}`),
+    call<{ items: Provider[] }>("GET", `/ict/providers${queryString({ q: search, critical: critical })}`),
   createProvider: (in_: ProviderInput) => call<ProviderView>("POST", "/ict/providers", in_),
   provider: (ref: string) => call<ProviderView>("GET", `/ict/providers/${q(ref)}`),
   updateProvider: (ref: string, in_: ProviderInput) => call<ProviderView>("PATCH", `/ict/providers/${q(ref)}`, in_),
@@ -525,16 +513,17 @@ export const riskApi = {
     call<Contract>("POST", `/ict/providers/${q(ref)}/contracts`, in_),
   updateContract: (id: string, in_: ContractInput) => call<Contract>("PATCH", `/ict/contracts/${q(id)}`, in_),
   deleteContract: (id: string) => call<void>("DELETE", `/ict/contracts/${q(id)}`),
-  contracts: (expiring = false) => call<{ items: Contract[] }>("GET", `/ict/contracts${qs({ expiring: expiring })}`),
+  contracts: (expiring = false) =>
+    call<{ items: Contract[] }>("GET", `/ict/contracts${queryString({ expiring: expiring })}`),
   registerCSV: (columns: string[] = [], grain = "") =>
-    `/api/v1/ict/register.csv${qs({ columns: columns.join(","), grain })}`,
+    `/api/v1/ict/register.csv${queryString({ columns: columns.join(","), grain })}`,
   entities: () => call<{ items: Entity[]; entity_types: string[]; can_edit: boolean }>("GET", "/ict/entities"),
   createEntity: (in_: EntityInput) => call<Entity>("POST", "/ict/entities", in_),
   updateEntity: (id: string, in_: EntityInput) => call<Entity>("PATCH", `/ict/entities/${q(id)}`, in_),
   deleteEntity: (id: string) => call<void>("DELETE", `/ict/entities/${q(id)}`),
 
   incidents: (f: { q?: string; aperti?: boolean; gravi?: boolean } = {}) =>
-    call<{ items: IncidentItem[]; partial?: boolean }>("GET", `/incidents${qs(f)}`),
+    call<{ items: IncidentItem[]; partial?: boolean }>("GET", `/incidents${queryString(f)}`),
   createIncident: (in_: IncidentInput) => call<IncidentView>("POST", "/incidents", in_),
   incident: (ref: string) => call<IncidentView>("GET", `/incidents/${q(ref)}`),
   updateIncident: (ref: string, in_: IncidentInput) => call<IncidentView>("PATCH", `/incidents/${q(ref)}`, in_),

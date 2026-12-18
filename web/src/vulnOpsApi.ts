@@ -1,10 +1,8 @@
 // API delle operazioni fuori produzione (DevSecOps, passo 4; internal/api/devsecops_ops.go):
 // catalogo delle azioni consentite, verifica e approvazione degli SHA, limiti, richieste e
 // cronologia. Le regole pure stanno in vulnOps.ts.
-import { call } from "./api";
+import { call, q, queryString } from "./api";
 import type { ActionState, Limiti, OpAvailability, OpKind, OpStatus } from "./vulnOps";
-
-const q = encodeURIComponent;
 
 export type OpItem = {
   id: string;
@@ -133,13 +131,6 @@ export type RequestInput = {
   branch?: string;
 };
 
-function qs(f: Record<string, string | number | undefined>): string {
-  const p = Object.entries(f)
-    .filter(([, v]) => v !== undefined && v !== "")
-    .map(([k, v]) => `${k}=${q(String(v))}`);
-  return p.length ? `?${p.join("&")}` : "";
-}
-
 const O = "/devsecops/ops";
 
 export const opsApi = {
@@ -151,8 +142,8 @@ export const opsApi = {
     call<ActionView>("POST", `${O}/catalog/${q(id)}/approve`, { sha, note }),
   revoke: (id: string, sha: string) => call<ActionView>("POST", `${O}/catalog/${q(id)}/revoke`, { sha }),
   saveSettings: (s: Limiti) => call<Settings>("PUT", `${O}/settings`, s),
-  availability: (r: RequestInput) => call<Availability>("GET", `${O}/availability${qs(r)}`),
-  list: (f: OpsFilters) => call<OpsList>("GET", `${O}/requests${qs(f)}`),
+  availability: (r: RequestInput) => call<Availability>("GET", `${O}/availability${queryString(r)}`),
+  list: (f: OpsFilters) => call<OpsList>("GET", `${O}/requests${queryString(f)}`),
   get: (id: string) => call<OpItem>("GET", `${O}/requests/${q(id)}`),
   request: (r: RequestInput) => call<OpItem>("POST", `${O}/requests`, r),
 };

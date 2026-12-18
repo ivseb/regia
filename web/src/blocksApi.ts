@@ -2,9 +2,7 @@
 // (una fase); dopo è bloccato per tutti e si cambia solo riportando l'elemento indietro con «Correggi la
 // fase». I dati dei moduli (stima, obbligo normativo, driver… della richiesta) hanno i loro blocchi,
 // consigliati dal processo di partenza: alle organizzazioni nate prima arrivano come proposta.
-import { ApiError, call } from "./api";
-
-const q = encodeURIComponent;
+import { ApiError, call, q } from "./api";
 
 /** Un blocco in vigore su un campo dell'elemento. */
 export type FieldLock = {
