@@ -261,14 +261,14 @@ func TestFactAndActionNamesInCallerLanguage(t *testing.T) {
 	}
 	path := "/api/v1/processes/demand_standard/meta"
 	meta := admin.do("GET", path, nil, http.StatusOK)
-	if factName(meta, "stato") != "Fase attuale" || actionName(meta, "assign_role") != "Assegna un ruolo" {
-		t.Fatalf("meta in italiano: %q %q", factName(meta, "stato"), actionName(meta, "assign_role"))
+	if factName(meta, "state") != "Fase attuale" || actionName(meta, "assign_role") != "Assegna un ruolo" {
+		t.Fatalf("meta in italiano: %q %q", factName(meta, "state"), actionName(meta, "assign_role"))
 	}
 	// La stessa richiesta con la persona in inglese: nomi dei fatti e delle azioni in inglese.
 	admin.do("PUT", "/api/v1/me/language", map[string]any{"locale": "en"}, http.StatusOK)
 	meta = admin.do("GET", path, nil, http.StatusOK)
-	if factName(meta, "stato") != "Current phase" || factName(meta, "tipo") != "Item type" || actionName(meta, "assign_role") != "Assign a role" {
-		t.Fatalf("meta in inglese: %q %q %q", factName(meta, "stato"), factName(meta, "tipo"), actionName(meta, "assign_role"))
+	if factName(meta, "state") != "Current phase" || factName(meta, "type") != "Item type" || actionName(meta, "assign_role") != "Assign a role" {
+		t.Fatalf("meta in inglese: %q %q %q", factName(meta, "state"), factName(meta, "type"), actionName(meta, "assign_role"))
 	}
 	for _, f := range meta["facts"].([]any) {
 		m := f.(map[string]any)
