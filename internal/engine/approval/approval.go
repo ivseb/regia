@@ -59,7 +59,7 @@ type Step struct {
 	Independent bool       `json:"independent,omitempty"`
 	excluded    []string   // persone che hanno eseguito il lavoro all'apertura del passo, mai ricevute dal client
 	Approvers   []Approver `json:"approvers"`
-	// Mode (K1): «all» = devono firmare tutti (ogni titolare del ruolo o membro del gruppo), «any» = ne basta
+	// Mode: «all» = devono firmare tutti (ogni titolare del ruolo o membro del gruppo), «any» = ne basta
 	// uno (la prima firma chiude il passo). Vuoto = come «all» all'apertura di una richiesta nuova; le richieste
 	// già aperte senza modalità si chiudono come prima, con una firma.
 	Mode string `json:"mode,omitempty"`
@@ -82,7 +82,7 @@ type Approver struct {
 	Role   string `json:"role,omitempty"`   // ruolo stakeholder sull'elemento
 	Body   string `json:"body,omitempty"`   // id dell'organo di governance o, come prima, il suo tipo (bodies.go)
 	Member string `json:"member,omitempty"` // membro preciso
-	Group  string `json:"group,omitempty"`  // id di un gruppo dell'organizzazione: decide chi ne è membro (K9)
+	Group  string `json:"group,omitempty"`  // id di un gruppo dell'organizzazione: decide chi ne è membro
 }
 
 // Facts sono i dati dell'elemento usati dalle condizioni; li fornisce il modulo di dominio.
@@ -363,7 +363,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 			var groupID *string
 			if a.Group != "" {
-				// K9: un gruppo senza membri attivi lascerebbe la richiesta ferma.
+				// Un gruppo senza membri attivi lascerebbe la richiesta ferma.
 				var name string
 				var n int
 				err := tx.QueryRow(ctx, `select g.name, (select count(*) from group_effective_members(g.id) gm(member_id)
@@ -390,7 +390,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 					if err != nil {
 						return "", false, err
 					}
-					// Dice anche dove si rimedia, secondo il tipo di elemento (empty_steps.go, K9).
+					// Dice anche dove si rimedia, secondo il tipo di elemento (empty_steps.go).
 					return "", false, roleMissing(el, a.Role, name)
 				}
 			}
@@ -542,7 +542,7 @@ func holders(ctx context.Context, tx pgx.Tx, elementID, role string) (int, error
 }
 
 // candidatesSQL: membri che possono decidere un passo ($1 = id del passo), prima delle deleghe. Con l'ultimo
-// «except» (K1) chi ha già firmato un passo «devono firmare tutti» non lo firma due volte e non risulta più
+// «except» chi ha già firmato un passo «devono firmare tutti» non lo firma due volte e non risulta più
 // tra chi deve decidere.
 const candidatesSQL = `
 	select st.approver_member_id from approval_steps st where st.id = $1 and st.approver_member_id is not null
@@ -569,7 +569,7 @@ const candidatesSQL = `
 	except
 	select sg.member_id from approval_step_signatures sg where sg.step_id = $1`
 
-// Separazione dei passi (verifica di usabilità): chi ha chiesto l'approvazione, o ne ha già deciso un
+// Separazione dei passi: chi ha chiesto l'approvazione, o ne ha già deciso un
 // passo, non decide un altro passo della stessa richiesta, nemmeno da sostituto o tramite il gruppo; la
 // decisione resta agli altri del passo o al sostituto di uno di loro. Il sostituto di chi è escluso non
 // decide al suo posto: altrimenti chi chiede l'approvazione se la farebbe dare da una persona scelta da lui.
@@ -595,7 +595,7 @@ const excludedBase = `
 	join approval_steps o on o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
 	where st.id = $1 and o.decided_by is not null and o.meeting_id is null and o.decision not in ('pending', 'skipped')`
 
-// Preparatori (F84): chi ha preparato l'oggetto della richiesta non lo approva, nemmeno da sostituto, come chi
+// Preparatori: chi ha preparato l'oggetto della richiesta non lo approva, nemmeno da sostituto, come chi
 // l'ha inviata. Il modulo del soggetto registra una query che, dato l'id della richiesta (rq.id), restituisce
 // i membri che l'hanno preparato; il motivo è lo stesso della separazione dei compiti.
 var (
@@ -741,7 +741,7 @@ type DecideInput struct {
 	Decision   string // approved | approved_with_conditions | rejected | deferred
 	Comment    string
 	Conditions string
-	// ConditionItems: le condizioni una per una, con responsabile e scadenza (G12, conditions.go).
+	// ConditionItems: le condizioni una per una, con responsabile e scadenza (conditions.go).
 	// Senza, ogni riga di Conditions diventa una voce.
 	ConditionItems []ConditionInput
 	// MeetingID: decisione presa in seduta dall'organo a cui è assegnato il passo. La
@@ -872,7 +872,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return err
 		}
 	}
-	// K1: in un passo «devono firmare tutti» con un ruolo, la firma di un titolare non chiude il passo: si
+	// In un passo «devono firmare tutti» con un ruolo, la firma di un titolare non chiude il passo: si
 	// registra e si attendono gli altri titolari (un gruppo titolare firma con uno dei suoi membri). La decisione d'ufficio e quella in seduta chiudono il passo da sole.
 	if mode == ModeAll && everyone && !byAdmin && in.MeetingID == "" && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
 		done, err := s.sign(ctx, tx, actor, stepID, reqID, elementID, requestedBy, onBehalfOf, &in, conds)
@@ -942,7 +942,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		}
 	default:
 		if mode == ModeAny {
-			// K1 «ne basta uno»: la prima firma chiude il passo, gli altri approvatori dello stesso passo non servono più.
+			// «ne basta uno»: la prima firma chiude il passo, gli altri approvatori dello stesso passo non servono più.
 			if _, err := tx.Exec(ctx, `update approval_steps set decision = 'skipped' where request_id = $1 and ordinal = $2 and id <> $3 and decision = 'pending'`, reqID, ordinal, stepID); err != nil {
 				return err
 			}
@@ -1034,7 +1034,7 @@ type StepView struct {
 	NotYou string `json:"not_you,omitempty"`
 	// ByAdmin: l'attore può decidere il passo solo d'ufficio, da amministratore dell'organizzazione.
 	ByAdmin bool `json:"by_admin,omitempty"`
-	// Mode (K1): «all» (devono firmare tutti), «any» (ne basta uno) o vuoto (richiesta aperta prima della scelta:
+	// Mode: «all» (devono firmare tutti), «any» (ne basta uno) o vuoto (richiesta aperta prima della scelta:
 	// si chiude con una firma). Signed: chi ha già firmato un passo «tutti»; Missing: quante firme mancano;
 	// Everyone: il passo si chiude solo quando hanno firmato tutti; YouSigned: l'attore ha già firmato.
 	Mode      string   `json:"mode,omitempty"`

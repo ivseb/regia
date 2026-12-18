@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Una catena sola (G13), senza saltare nessuno in silenzio (C16): se il budget dell'elemento è già stato
+// Una catena sola, senza saltare nessuno in silenzio: se il budget dell'elemento è già stato
 // approvato dalla sua catena, la richiesta non chiede di nuovo le persone che hanno già approvato il budget
 // (stesso ruolo, stesso organo o stessa persona): i loro passi risultano «non necessari», con una nota
 // leggibile. I passi di chi non ha approvato il budget restano da decidere, e la richiesta li aspetta; si

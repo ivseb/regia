@@ -254,7 +254,7 @@ func canUpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID
 	if el.AssigneeID != nil && *el.AssigneeID == actor.MemberID {
 		return true, nil
 	}
-	// Il contatto del fornitore aggiorna il suo work package come il referente del team (§5).
+	// Il contatto del fornitore aggiorna il suo work package come il referente del team.
 	owners := []string{"team_lead", RoleSupplierContact, RoleAreaPM}
 	// Più i ruoli che l'organizzazione ha dichiarato capaci di pianificare la parte.
 	if part, err := engine.RolesWith(ctx, tx, engine.CapPlansPart); err != nil {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// L26: un rilascio pianificato ha una finestra (data e ora di inizio e fine) che si legge nell'elenco, nel dettaglio e
+// Un rilascio pianificato ha una finestra (data e ora di inizio e fine) che si legge nell'elenco, nel dettaglio e
 // nel calendario; fine prima dell'inizio è rifiutata; la modifica la cambia e la toglie (devsecops/release_window.go).
 func TestRilascioPianificatoFinestra(t *testing.T) {
 	e := newAvantiEnv(t, "rpwin")

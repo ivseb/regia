@@ -54,7 +54,7 @@ func TestInboxDelegation(t *testing.T) {
 			return err
 		}
 		elID = el.ID
-		if err := insertBudgetApprovato(ctx, tx, el.ID); err != nil { // con il budget approvato (N2)
+		if err := insertBudgetApprovato(ctx, tx, el.ID); err != nil { // con il budget approvato
 			return err
 		}
 		for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {

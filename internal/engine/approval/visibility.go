@@ -9,7 +9,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Chi decide vede ciò che decide (verifica di usabilità, G6). Lo sponsor che approva un budget non ha
+// Chi decide vede ciò che decide. Lo sponsor che approva un budget non ha
 // il permesso della finanza: prima vedeva solo «Budget 2026 · v2» e il totale. Ora chi può decidere un
 // passo (anche come sostituto), chi l'ha già deciso e chi ha chiesto l'approvazione leggono ciò che
 // la richiesta porta in decisione (per i budget: righe e confronto con la versione precedente).

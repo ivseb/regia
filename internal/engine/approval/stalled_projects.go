@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// «I tuoi progetti fermi» (verifica di usabilità, L1): le approvazioni aperte sul progetto di cui sono
+// «I tuoi progetti fermi»: le approvazioni aperte sul progetto di cui sono
 // project manager (o sul suo work package) che aspettano qualcun altro: quale cancello o richiesta, da
 // quando e chi deve decidere. Non entrano nel totale di «Da fare» (non è lavoro mio) e non ripetono né le
 // approvazioni chieste da me («In attesa di altri») né quelle che devo decidere io (le «Decisioni»).

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Le stime della richiesta si svuotano (B40): prima un campo cancellato restava com'era, senza dirlo. Un
+// Le stime della richiesta si svuotano: prima un campo cancellato restava com'era, senza dirlo. Un
 // numero che manca dalla modifica resta; «clear» lo toglie. Dove il processo chiede la stima per una fase
 // già raggiunta (il controllo «stima» verso la Prioritizzazione) non si toglie: il rifiuto dice perché e che
 // cosa fare, la scheda lo annuncia prima (needed), e l'amministratore lo fa lo stesso d'ufficio. Con i

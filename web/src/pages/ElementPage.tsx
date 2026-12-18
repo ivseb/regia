@@ -506,7 +506,7 @@ export function ElementPage({
               </Suspense>
             )}
             {/* La descrizione viene prima dell'assistente: si legge di cosa si tratta, poi si chiede aiuto. Nella richiesta
-              sta subito sotto stato e prossimo passo (C34): è ciò che il demand manager vuole leggere per primo. Nelle
+              sta subito sotto stato e prossimo passo: è ciò che il demand manager vuole leggere per primo. Nelle
               altre schede con la sintesi (applicazione) resta sotto. */}
             {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
             {moduleOn(me.data, "work") && <RegistraOre detail={d} />}

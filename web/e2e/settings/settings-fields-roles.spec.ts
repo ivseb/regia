@@ -1,4 +1,4 @@
-// Ondata 1, configurazione e permessi: menu dati del
+// Configurazione e permessi: menu dati del
 // costruttore senza chiavi, riepilogo dei permessi nei ruoli, tipo di dato del campo con
 // esempio, stati vuoti con pulsante, avviso di migrazione, pannello fisso dell'editor dei
 // processi con sezioni comprimibili, un solo posto per gli ambienti di produzione.

@@ -315,7 +315,7 @@ func TestGateRilascio(t *testing.T) {
 	if md := decOf(man); md["can_override"] != true || md["override_by"] != nil || int(md["override_max_hours"].(float64)) != 24 {
 		t.Fatalf("chi scrive vede il pulsante e il massimo: %v", md)
 	}
-	// L27, pagina del rilascio: «Chiedi override» si decide con la stessa regola. Chi può vede can_override, chi non può
+	// Pagina del rilascio: «Chiedi override» si decide con la stessa regola. Chi può vede can_override, chi non può
 	// non lo riceve affatto (il campo manca) e la richiesta riceve 403.
 	relGate := func(u *user) map[string]any {
 		t.Helper()

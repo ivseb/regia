@@ -1,5 +1,5 @@
 // Budget → Albero (passo 2): esercizio e periodo in testa, tabella ad albero con una barra
-// per nodo e i numeri del §2, modifica in linea dell'importo, «Ripartisci» con anteprima, storia, trasferimenti
+// per nodo e i numeri, modifica in linea dell'importo, «Ripartisci» con anteprima, storia, trasferimenti
 // e chiusura guidata. Sul telefono: carte con discesa nell'albero.
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";

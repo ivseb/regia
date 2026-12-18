@@ -23,7 +23,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ambiente di prova e promuovi (configurazione.md §5): la prova è un tenant collegato con una
+// Ambiente di prova e promuovi: la prova è un tenant collegato con una
 // copia della configurazione; cambiare un processo e un campo lì non tocca il principale; il confronto
 // dice cosa è nuovo e cosa è cambiato; si promuove solo ciò che si sceglie; tutto è nell'audit; la prova
 // non vede i dati del principale (e viceversa); «ricrea» riallinea.

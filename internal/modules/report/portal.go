@@ -419,7 +419,7 @@ type MyRequest struct {
 	Returned bool `json:"returned,omitempty"`
 	// Asked: chi la segue ha fatto una domanda a cui il richiedente non ha ancora risposto.
 	Asked bool `json:"asked,omitempty"`
-	// Role: il ruolo di chi guarda quando non è il richiedente (sponsor, referente di business): B10.
+	// Role: il ruolo di chi guarda quando non è il richiedente (sponsor, referente di business).
 	Role string `json:"role,omitempty"`
 }
 

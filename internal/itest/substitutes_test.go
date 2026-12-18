@@ -76,7 +76,7 @@ func TestSostitutiPerAssenza(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err := insertBudgetApprovato(ctx, tx, el.ID); err != nil { // con il budget approvato (N2)
+			if err := insertBudgetApprovato(ctx, tx, el.ID); err != nil { // con il budget approvato
 				return err
 			}
 			for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {

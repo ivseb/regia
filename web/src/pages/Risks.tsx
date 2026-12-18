@@ -900,7 +900,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
       </div>
       <ErrorNote error={create.error} />
       {/* Con l'AI accesa: rischi simili già nel registro e probabilità e impatto inerenti
-          proposti fra i valori della matrice, da accettare uno per uno (ondata 6). */}
+          proposti fra i valori della matrice, da accettare uno per uno. */}
       <CreateAssistant
         type="risk"
         title={title}
@@ -1419,7 +1419,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
       </div>
       <ErrorNote error={create.error} />
       {/* Con l'AI accesa: incidenti simili già aperti e applicazioni impattate proposte,
-          da accettare (si aggiungono a quelle già scelte; ondata 6). */}
+          da accettare (si aggiungono a quelle già scelte). */}
       <CreateAssistant
         type="incident"
         title={title}

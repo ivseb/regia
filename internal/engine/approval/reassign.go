@@ -12,7 +12,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Riassegnare un passo fermo (configurazione delegata, seconda ondata).
+// Riassegnare un passo fermo (configurazione delegata).
 //
 // Un passo ancora aperto (attivo o futuro) di una richiesta in attesa può fermarsi: lo sponsor è
 // uscito dall'azienda, l'organo non si riunisce, nessuno dell'insieme risponde. Chi amministra

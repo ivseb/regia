@@ -1,4 +1,4 @@
-// Ondata 3, Vista DPO: chi ha il ruolo del DPO vede la voce «Privacy (DPO)»
+// Vista DPO: chi ha il ruolo del DPO vede la voce «Privacy (DPO)»
 // e la home; registra un trattamento con la base giuridica e le applicazioni, avvia e porta in revisione la
 // DPIA, vede la violazione con le 72 ore e registra la notifica, esporta il registro in CSV; chi non ha il
 // permesso non vede la voce; telefono a 375 px senza scorrimento orizzontale e con bersagli da 44 px.

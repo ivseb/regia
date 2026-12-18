@@ -274,7 +274,7 @@ export function ElementList({
       </div>
       <div className="mt-2" />
       {/* Barra della query con evidenziazione e autocompletamento; i chip sotto sono la stessa query.
-          Chiusa per chi non la usa (verifica di usabilità, F12): si filtra con i chip, e la barra si apre
+          Chiusa per chi non la usa: si filtra con i chip, e la barra si apre
           a richiesta (la scelta resta), con una query nell'indirizzo o con un errore da correggere. */}
       {queryOpen || search.q !== undefined || !!list.error ? (
         <>

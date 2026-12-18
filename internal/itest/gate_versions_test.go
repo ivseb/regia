@@ -114,7 +114,7 @@ func TestGateVersioniEPagineRilascio(t *testing.T) {
 	if out["can_configure"] != true {
 		t.Fatalf("l'amministratore configura il gate: %v", out["can_configure"])
 	}
-	// L28: una versione già installata non si valuta «adesso»: non risulta mai bloccata, e dice che la pipeline
+	// Una versione già installata non si valuta «adesso»: non risulta mai bloccata, e dice che la pipeline
 	// non ha chiesto il gate (nessuna decisione registrata).
 	out = admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{map[string]any{"application": "BOT", "version": "1.2.0", "environment": "prod", "installed": true}}}, http.StatusOK)
 	gs = list(out["items"])

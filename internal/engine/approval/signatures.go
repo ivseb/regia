@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// K1 (valutazione di usabilità): «devono firmare tutti» / «ne basta uno».
+// «devono firmare tutti» / «ne basta uno».
 //
 // Un passo di «Chi approva» ha una modalità. Con «ne basta uno» la prima firma chiude il passo (gli altri
 // approvatori dello stesso passo non servono più). Con «devono firmare tutti» il passo si chiude quando ha

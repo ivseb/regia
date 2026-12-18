@@ -1,4 +1,4 @@
-// Ondata 1 del governo: incidenti (banda della prossima
+// Governo: incidenti (banda della prossima
 // notifica, scheda «Dettagli», risoluzione che porta la fase, invito a chiudere, causa come
 // fornitore), heatmap con elenco e frecce, gate (un solo stato per rilascio, override dal motivo),
 // vulnerabilità sul telefono, copertura pesata e scheda del controllo, codice di catalogo,

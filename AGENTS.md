@@ -11,7 +11,7 @@ Queste regole valgono per le persone e per gli agenti (Codex, Claude e altri). L
 
 ## Commenti
 
-- Niente storia interna nei commenti: non citare ondate, sigle di proposte o di valutazioni (`G12`, `F84`, `K1`, «ondata 3», «proposta 9»), sessioni, agenti o file che non sono nel repository. La storia sta in git.
+- Niente storia interna nei commenti: non citare ondate, sigle di proposte o di valutazioni (`G12`, `F84`, `K1`, «ondata 3», «proposta 9»), sessioni, agenti o file che non sono nel repository. La storia sta in git. Ondate, sigle, verifiche di usabilità e rimandi `§` a documenti che non ci sono li controlla `scripts/check-comments.mjs` (in `make vet` e in CI); un caso legittimo si segna con `history-ok: motivo` nel commento.
 - Niente codice commentato, niente `TODO` senza una issue collegata.
 - Un commento che ripete il nome della funzione non serve: toglilo.
 

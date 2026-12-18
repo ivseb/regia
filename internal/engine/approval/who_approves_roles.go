@@ -6,8 +6,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// «Chi approva» avvisa quando un passo chiede un ruolo che le richieste aperte non hanno (verifica di
-// usabilità, G4). Prima si poteva scegliere come approvatore un ruolo che sulle richieste nessuno
+// «Chi approva» avvisa quando un passo chiede un ruolo che le richieste aperte non hanno. Prima si
+// poteva scegliere come approvatore un ruolo che sulle richieste nessuno
 // assegna: l'errore arrivava solo a chi chiedeva l'approvazione, con una chiave tecnica. Ora
 // l'anteprima del salvataggio dice «N richieste aperte non hanno questo ruolo», ruolo per ruolo.
 

@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Nomi leggibili negli errori di approvazione (verifica di usabilità, G4): mai una chiave tecnica
+// Nomi leggibili negli errori di approvazione: mai una chiave tecnica
 // come «business_owner» o «steering» davanti a chi chiede l'approvazione.
 
 // bodyKinds sono i tipi di organo del pacchetto di partenza (gli stessi di governance.Kinds, che

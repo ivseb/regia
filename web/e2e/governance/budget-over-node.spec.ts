@@ -1,4 +1,4 @@
-// Simulazione Voltaria, B2: speso e impegnato oltre il budget approvato si vedono subito. Chi registra la voce
+// Speso e impegnato oltre il budget approvato si vedono subito. Chi registra la voce
 // legge l'avviso sotto il modulo, la richiesta lo mostra nel riquadro «Budget e costi», e sponsor e project
 // manager ricevono la notifica.
 import { test, expect } from "@playwright/test";

@@ -36,7 +36,7 @@ type NextStep struct {
 	Pending bool     `json:"pending,omitempty"`
 	Who     []string `json:"who"`
 	// Missing: che cosa manca al change prima di chiedere l'autorizzazione: «window» (la finestra) e
-	// «rollback» (la strategia di rollback). L24: chi pianifica deve sapere che il change non è compilato.
+	// «rollback» (la strategia di rollback). Chi pianifica deve sapere che il change non è compilato.
 	Missing []string `json:"missing,omitempty"`
 }
 

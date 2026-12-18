@@ -29,10 +29,10 @@ type Summary struct {
 	WorkPackages  int      `json:"work_packages"`
 	NextMilestone *ItemRef `json:"next_milestone"`
 	Late          int      `json:"late"`
-	// Cancelli di fase in approvazione: quanti e da quanti giorni aspetta il più vecchio (L2).
+	// Cancelli di fase in approvazione: quanti e da quanti giorni aspetta il più vecchio.
 	GatesWaiting    int `json:"gates_waiting,omitempty"`
 	GateWaitingDays int `json:"gate_waiting_days,omitempty"`
-	// Report: il semaforo dell'ultimo status report inviato (green, amber, red); lo scrive il responsabile (L12).
+	// Report: il semaforo dell'ultimo status report inviato (green, amber, red); lo scrive il responsabile.
 	Report string `json:"report,omitempty"`
 }
 

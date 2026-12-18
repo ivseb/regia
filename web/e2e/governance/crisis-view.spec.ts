@@ -1,4 +1,4 @@
-// Ondata 2, crisi e dal problema all'azione: la vista di
+// Crisi e dal problema all'azione: la vista di
 // crisi dell'incidente (telefono prima: barra d'azione fissa, bersagli da 44 px, orologio, bozza
 // della notifica con i campi mancanti), e le azioni che partono da una vulnerabilità, un blocco del
 // gate, un requisito e un'aderenza mancante, con il collegamento visibile da entrambe le parti.

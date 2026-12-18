@@ -459,7 +459,7 @@ type PlanInput struct {
 	Change      string `json:"change"`
 	Request     string `json:"request"`
 	PlannedFor  string `json:"planned_for"`
-	// WindowStart e WindowEnd: la finestra del rilascio (RFC 3339), insieme o nessuna (L26).
+	// WindowStart e WindowEnd: la finestra del rilascio (RFC 3339), insieme o nessuna.
 	WindowStart string `json:"window_start"`
 	WindowEnd   string `json:"window_end"`
 	Note        string `json:"note"`
@@ -619,7 +619,7 @@ func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return "", "", err
 	}
-	// Il change nato dal piano non resta senza nessuno (L24): chi pianifica lo porta avanti, il responsabile
+	// Il change nato dal piano non resta senza nessuno: chi pianifica lo porta avanti, il responsabile
 	// dell'applicazione si copia dall'applicazione.
 	if err := s.eng.Emit(context.WithValue(ctx, plannedKey{}, PlannedBy{Actor: actor, AppID: appID}), tx, EventChangePlanned, id); err != nil {
 		return "", "", err

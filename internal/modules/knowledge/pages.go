@@ -33,7 +33,7 @@ type TreeNode struct {
 	StateCategory string    `json:"state_category,omitempty"`
 	Controlled    bool      `json:"controlled"`
 	UpdatedAt     time.Time `json:"updated_at"`
-	// Progetto di cui la pagina è un documento del piano: l'albero raggruppa per progetto (N21). Vuoto se non lo è, o
+	// Progetto di cui la pagina è un documento del piano: l'albero raggruppa per progetto. Vuoto se non lo è, o
 	// se il progetto è riservato e chi guarda non lo vede.
 	ProjectKey   string `json:"project_key,omitempty"`
 	ProjectTitle string `json:"project_title,omitempty"`

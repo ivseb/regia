@@ -1,4 +1,4 @@
-// Verifica i temi di web/src/themes.css (replica/design.md, "Temi e font"):
+// Verifica i temi di web/src/themes.css:
 // - ogni tema definisce le stesse variabili di Atlante, in chiaro e in scuro;
 // - il contrasto WCAG 2.x delle coppie testo/fondo è almeno AA (4,5:1), AAA (7:1) per
 //   i temi ad alto contrasto; i bordi dei controlli almeno 3:1 (criterio 1.4.11);

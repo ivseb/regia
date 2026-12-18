@@ -21,7 +21,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Ondata 1 del governo (sezione 4):
+// Incidenti e catalogo delle applicazioni:
 //   - il codice di catalogo di un'applicazione (APP-MOB) vale come chiave in link e ricerca;
 //   - registrare la risoluzione di un incidente lo porta alla fase di risoluzione se il
 //     processo lo consente, altrimenti elenca i passaggi tra cui scegliere;

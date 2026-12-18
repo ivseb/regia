@@ -67,7 +67,7 @@ func TestProgettiGestibili(t *testing.T) {
 	pk := pj["key"].(string)
 	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "prova", "member_id": pm.member, "replace": true}, http.StatusOK)
 
-	// --- B2: un rischio si collega al progetto e alla richiesta; solo chi gestisce i rischi ----------------------
+	// --- un rischio si collega al progetto e alla richiesta; solo chi gestisce i rischi ----------------------
 	rk := admin.do("POST", "/api/v1/risks", map[string]any{"title": "Ritardo del fornitore", "category": "terze parti"}, http.StatusCreated)["key"].(string)
 	dev.do("POST", "/api/v1/risks/"+rk+"/links", map[string]any{"target": pk}, http.StatusForbidden)
 	admin.do("POST", "/api/v1/risks/"+rk+"/links", map[string]any{"target": pk}, http.StatusOK)
@@ -244,7 +244,7 @@ func TestProgettiGestibili(t *testing.T) {
 	// Un'altra specie di elemento resta fuori.
 	admin.do("POST", "/api/v1/risks/"+rk+"/links", map[string]any{"target": rk2}, http.StatusUnprocessableEntity)
 
-	// --- B3: responsabile di work package e attività ----------------------------------------------------------
+	// --- responsabile di work package e attività ----------------------------------------------------------
 	wp := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Sviluppo",
 		"delivery_mode": "supplier", "start": "2027-02-01", "end": "2027-05-31"}, http.StatusCreated)
 	wpID := wp["id"].(string)
@@ -255,7 +255,7 @@ func TestProgettiGestibili(t *testing.T) {
 	if it := pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"assignee_id": ""}, http.StatusOK); it["assignee_id"] != nil {
 		t.Errorf("B3: togliere il responsabile lo azzera: %v", it["assignee_id"])
 	}
-	// B42: la stima della voce si svuota (clear); un numero che manca dalla modifica resta com'è.
+	// La stima della voce si svuota (clear); un numero che manca dalla modifica resta com'è.
 	if it := pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"estimate_effort_days": 30}, http.StatusOK); it["estimate_effort_days"] != float64(30) {
 		t.Errorf("B42: stima del work package: %v", it["estimate_effort_days"])
 	}
@@ -268,7 +268,7 @@ func TestProgettiGestibili(t *testing.T) {
 	pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"clear": []string{"weight"}}, http.StatusUnprocessableEntity)
 	pm.do("PATCH", "/api/v1/plan-items/"+wpID, map[string]any{"estimate_effort_days": 5, "clear": []string{"estimate_effort_days"}}, http.StatusUnprocessableEntity)
 
-	// --- B15: deliverable del fornitore, modifica e annullamento ----------------------------------------------
+	// --- deliverable del fornitore, modifica e annullamento ----------------------------------------------
 	admin.do("PUT", "/api/v1/plan-items/"+wpID+"/supplier", map[string]any{"contract_amount_cents": 1000000, "contact_id": vendor.member, "supplier_updates": true}, http.StatusOK)
 	sv := pm.do("POST", "/api/v1/plan-items/"+wpID+"/deliverables", map[string]any{"title": "Manuale"}, http.StatusCreated)
 	delID := sv["deliverables"].([]any)[0].(map[string]any)["id"].(string)
@@ -281,20 +281,20 @@ func TestProgettiGestibili(t *testing.T) {
 	vendor.do("POST", "/api/v1/deliverables/"+delID+"/deliver", map[string]any{"note": "v1"}, http.StatusOK)
 	pm.do("PATCH", "/api/v1/deliverables/"+delID, map[string]any{"title": "Dopo la consegna"}, http.StatusUnprocessableEntity)
 
-	// --- B6: l'autore di un documento del piano (qui il deliverable è del fornitore, non un documento: non si trova) ------------------------
+	// --- l'autore di un documento del piano (qui il deliverable è del fornitore, non un documento: non si trova) ------------------------
 	pm.do("PUT", "/api/v1/deliverables/"+delID+"/author", map[string]any{"member_id": dev.member}, http.StatusNotFound)
 	pm.do("PUT", "/api/v1/deliverables/"+delID+"/author", map[string]any{}, http.StatusUnprocessableEntity)
 
-	// --- B16: epic esistente (il work package è a fornitore: l'epic serve solo agli agili) ---------------------
+	// --- epic esistente (il work package è a fornitore: l'epic serve solo agli agili) ---------------------
 	dev.do("POST", "/api/v1/plan-items/"+wpID+"/epics", map[string]any{"epic": "EPIC-1"}, http.StatusForbidden)
 	pm.do("POST", "/api/v1/plan-items/"+wpID+"/epics", map[string]any{"epic": "NONESISTE-1"}, http.StatusNotFound)
 	dev.do("DELETE", "/api/v1/plan-items/"+wpID+"/epics/EPIC-1", nil, http.StatusForbidden)
 
-	// --- B4: togliere una richiesta dal progetto ----------------------------------------------------------------
+	// --- togliere una richiesta dal progetto ----------------------------------------------------------------
 	dev.do("DELETE", "/api/v1/projects/"+pk+"/requests/"+req["key"].(string), nil, http.StatusForbidden)
 	pm.do("DELETE", "/api/v1/projects/"+pk+"/requests/"+req["key"].(string), nil, http.StatusUnprocessableEntity) // non è collegata
 
-	// --- B5: eliminare una voce del piano -----------------------------------------------------------------------
+	// --- eliminare una voce del piano -----------------------------------------------------------------------
 	act := admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Da togliere",
 		"delivery_mode": "waterfall", "start": "2027-02-01", "end": "2027-02-26"}, http.StatusCreated)
 	actID := act["id"].(string)
