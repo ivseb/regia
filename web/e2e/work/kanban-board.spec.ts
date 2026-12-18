@@ -122,7 +122,7 @@ test("un team senza configurazione ha una colonna per fase; a 375 px niente scor
   await editor.getByRole("button", { name: "Annulla" }).click();
 
   // La board sul telefono: una colonna alla volta con il selettore delle colonne.
-  await page.goto(`/delivery/board?space=${space}&sprint=tutti`);
+  await page.goto(`/delivery/board?space=${space}&sprint=all`);
   await expect(page.getByRole("tablist", { name: "Colonne" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

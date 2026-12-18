@@ -103,7 +103,7 @@ func TestListLabelsAndPagedBoard(t *testing.T) {
 	}
 
 	// Board paginata (nessuno sprint attivo: tutto lo spazio).
-	const base = sp + "/board?sprint=tutti"
+	const base = sp + "/board?sprint=all"
 	b := admin.do("GET", base, nil, http.StatusOK)
 	if b["paged"] != true || b["page_size"].(float64) != 50 {
 		t.Fatalf("la board non è paginata: paged=%v size=%v", b["paged"], b["page_size"])

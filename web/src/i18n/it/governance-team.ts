@@ -10,5 +10,5 @@ export default {
   "governance.team.modello.nessuno": "Una colonna per fase",
   "governance.team.modello.scrum": "A sprint (Scrum)",
   "governance.team.modello.kanban": "Kanban, senza sprint",
-  "governance.team.modello.supporto": "Supporto, per scadenza",
+  "governance.team.modello.support": "Supporto, per scadenza",
 } satisfies Source;

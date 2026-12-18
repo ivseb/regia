@@ -176,7 +176,7 @@ function NewTeamForm() {
           <option value="">{t("governance.team.modello.nessuno")}</option>
           <option value="scrum">{t("governance.team.modello.scrum")}</option>
           <option value="kanban">{t("governance.team.modello.kanban")}</option>
-          <option value="supporto">{t("governance.team.modello.supporto")}</option>
+          <option value="support">{t("governance.team.modello.support")}</option>
         </Select>
       </label>
       <button className="btn btn-primary" disabled={create.isPending || !name.trim()}>

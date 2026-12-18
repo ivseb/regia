@@ -122,7 +122,7 @@ var boardModels = []modelDef{
 		{name: "In revisione", cat: "in_progress", words: reviewWords, wip: 2},
 		{name: "Fatto", cat: "done"},
 	}},
-	{BoardModel{Key: "supporto", Name: "Supporto", Description: "Richieste di assistenza: Nuova, In lavorazione, In attesa del cliente, Risolta; ordinate per scadenza.", NoSprint: true, Sort: "due"}, []modelColumn{
+	{BoardModel{Key: "support", Name: "Supporto", Description: "Richieste di assistenza: Nuova, In lavorazione, In attesa del cliente, Risolta; ordinate per scadenza.", NoSprint: true, Sort: "due"}, []modelColumn{
 		{name: "Nuova", cat: "todo"},
 		{name: "In lavorazione", cat: "in_progress"},
 		{name: "In attesa del cliente", cat: "in_progress", words: waitWords},

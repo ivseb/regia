@@ -88,7 +88,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   useEffect(() => setDraft(search.q ?? ""), [search.q]);
   // Lo sprint scelto l'ultima volta per questo team: senza uno nell'indirizzo, la board riparte da lì.
   const last = lastSprint(current);
-  const remembered = !search.sprint && last && last !== "attivo" ? last : undefined;
+  const remembered = !search.sprint && last && last !== "active" ? last : undefined;
   const sprintSel = search.sprint ?? remembered;
   const key = ["work", "board", current, sprintSel ?? "", search.q ?? "", search.swimlanes ?? ""] as const;
   const depth = useRef<Record<string, number>>({});
@@ -337,9 +337,9 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
             <span className="label text-muted">{t("work.board.sprint")}</span>
             <Select
               className="field w-auto max-w-[220px] py-1.5"
-              value={sprintSel ?? (b?.sprint ? "" : "tutti")}
+              value={sprintSel ?? (b?.sprint ? "" : "all")}
               onChange={(e) => {
-                rememberSprint(current, e.target.value || "attivo");
+                rememberSprint(current, e.target.value || "active");
                 onSearch({ ...search, space: current, sprint: e.target.value || undefined });
               }}
             >
@@ -348,7 +348,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
                   ? t("work.board.activeSprint")
                   : t("work.board.wholeSpace")}
               </option>
-              <option value="tutti">{t("work.board.wholeSpace")}</option>
+              <option value="all">{t("work.board.wholeSpace")}</option>
               {b?.sprints.map((s) => (
                 <option key={s.id} value={s.key}>
                   {s.title} ({s.state.toLowerCase()})

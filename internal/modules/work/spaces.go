@@ -175,7 +175,7 @@ type SpaceInput struct {
 	TeamID string `json:"team_id"`
 	Key    string `json:"key"`   // vuota = proposta dal nome del team
 	Name   string `json:"name"`  // vuoto = nome del team
-	Model  string `json:"model"` // modello di board (scrum, kanban, supporto) da applicare alla creazione
+	Model  string `json:"model"` // modello di board (scrum, kanban, support) da applicare alla creazione
 }
 
 // CreateTeamSpace crea lo spazio di delivery di un team (gestori dei team o amministratori).
