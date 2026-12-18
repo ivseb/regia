@@ -156,17 +156,17 @@ var StatusLabels = map[string]string{
 
 // Summary sono i conteggi della copertura (fatti delle condizioni e API di gate).
 type Summary struct {
-	Total             int           `json:"requisiti"`
-	Open              int           `json:"requisiti_aperti"`
-	ToVerify          int           `json:"requisiti_da_verificare"`
-	Verified          int           `json:"requisiti_verificati"`
-	Waived            int           `json:"requisiti_in_deroga"`
-	ExpiredExceptions int           `json:"deroghe_scadute"`
-	Ready             bool          `json:"pronto_al_rilascio"`
-	Missing           []MissingItem `json:"mancanti"`
+	Total             int           `json:"requirements"`
+	Open              int           `json:"open_requirements"`
+	ToVerify          int           `json:"requirements_to_verify"`
+	Verified          int           `json:"verified_requirements"`
+	Waived            int           `json:"waived_requirements"`
+	ExpiredExceptions int           `json:"expired_waivers"`
+	Ready             bool          `json:"release_ready"`
+	Missing           []MissingItem `json:"missing"`
 	// MissingTotal: solo nella matrice a pagine, dove Missing si ferma ai primi MatrixMissing:
 	// quanti sono in tutto (la pagina mostra solo il numero).
-	MissingTotal int `json:"mancanti_totale,omitempty"`
+	MissingTotal int `json:"missing_total,omitempty"`
 }
 
 // MissingItem è un requisito che ferma il rilascio.
