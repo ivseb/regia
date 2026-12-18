@@ -98,6 +98,21 @@ func FillDecisionContext(ctx context.Context, tx pgx.Tx, out []Decision) error {
 		}
 		return byStep[id]
 	}
+	for _, fill := range []func(context.Context, pgx.Tx, []string, func(string) *Context) error{
+		fillRequesters, fillOverrides, fillExceptions, fillTransfers, fillPhaseGates,
+	} {
+		if err := fill(ctx, tx, ids, get); err != nil {
+			return err
+		}
+	}
+	for i := range out {
+		out[i].Context = byStep[out[i].StepID]
+	}
+	return nil
+}
+
+// fillRequesters dice chi ha chiesto ciascuna decisione.
+func fillRequesters(ctx context.Context, tx pgx.Tx, ids []string, get func(string) *Context) error {
 	rows, err := tx.Query(ctx, `select st.id::text, coalesce(m.display_name, '') from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
@@ -106,15 +121,19 @@ func FillDecisionContext(ctx context.Context, tx pgx.Tx, out []Decision) error {
 		return err
 	}
 	var id, by string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &by}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &by}, func() error {
 		if by != "" {
 			get(id).RequestedBy = by
 		}
 		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select st.id::text, coalesce(app.title, ''), o.environment, coalesce(o.version, ''), o.reason, o.hours
+	})
+	return err
+}
+
+// fillOverrides aggiunge applicazione, ambiente, versione, motivo e durata degli override dei cancelli.
+func fillOverrides(ctx context.Context, tx pgx.Tx, ids []string, get func(string) *Context) error {
+	var id string
+	rows, err := tx.Query(ctx, `select st.id::text, coalesce(app.title, ''), o.environment, coalesce(o.version, ''), o.reason, o.hours
 		from approval_steps st join gate_overrides o on o.tenant_id = st.tenant_id and o.approval_request_id = st.request_id
 		left join elements app on app.tenant_id = o.tenant_id and app.id = o.application_element_id
 		where st.id::text = any($1)`, ids)
@@ -123,14 +142,18 @@ func FillDecisionContext(ctx context.Context, tx pgx.Tx, out []Decision) error {
 	}
 	var app, env, ver, reason string
 	var hours int
-	if _, err := pgx.ForEachRow(rows, []any{&id, &app, &env, &ver, &reason, &hours}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &app, &env, &ver, &reason, &hours}, func() error {
 		c := get(id)
 		c.Application, c.Environment, c.Version, c.Reason, c.Hours = app, env, ver, reason, hours
 		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select st.id::text, coalesce(rq.title, ''), x.reason, x.compensating, to_char(x.expires_on, 'YYYY-MM-DD')
+	})
+	return err
+}
+
+// fillExceptions aggiunge requisito, motivo, misure compensative e scadenza delle deroghe.
+func fillExceptions(ctx context.Context, tx pgx.Tx, ids []string, get func(string) *Context) error {
+	var id, reason string
+	rows, err := tx.Query(ctx, `select st.id::text, coalesce(rq.title, ''), x.reason, x.compensating, to_char(x.expires_on, 'YYYY-MM-DD')
 		from approval_steps st join ext_exception x on x.tenant_id = st.tenant_id and x.approval_request_id = st.request_id
 		left join elements rq on rq.tenant_id = x.tenant_id and rq.id = x.requirement_id
 		where st.id::text = any($1)`, ids)
@@ -138,28 +161,35 @@ func FillDecisionContext(ctx context.Context, tx pgx.Tx, out []Decision) error {
 		return err
 	}
 	var reqTitle, comp, until string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &reqTitle, &reason, &comp, &until}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &reqTitle, &reason, &comp, &until}, func() error {
 		c := get(id)
 		c.Requirement, c.Reason, c.Compensating, c.Until = reqTitle, reason, comp, until
 		return nil
-	}); err != nil {
-		return err
-	}
-	// Un trasferimento tra due aree non ha una scheda da aprire: il motivo si legge qui.
-	rows, err = tx.Query(ctx, `select st.id::text, t.reason from approval_steps st
+	})
+	return err
+}
+
+// fillTransfers aggiunge il motivo dei trasferimenti tra due aree, che non hanno una scheda da aprire.
+func fillTransfers(ctx context.Context, tx pgx.Tx, ids []string, get func(string) *Context) error {
+	var id, reason string
+	rows, err := tx.Query(ctx, `select st.id::text, t.reason from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.element_id is null
 		join allocation_transfers t on t.tenant_id = rq.tenant_id and t.approval_request_id = rq.id
 		where st.id::text = any($1)`, ids)
 	if err != nil {
 		return err
 	}
-	if _, err := pgx.ForEachRow(rows, []any{&id, &reason}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &reason}, func() error {
 		get(id).Reason = reason
 		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select st.id::text, ph.name, coalesce((select nx.name from plan_phases nx where nx.project_id = ph.project_id and nx.ordinal > ph.ordinal order by nx.ordinal limit 1), ''),
+	})
+	return err
+}
+
+// fillPhaseGates aggiunge la fase, quella che segue e i documenti interni dei cancelli di fase.
+func fillPhaseGates(ctx context.Context, tx pgx.Tx, ids []string, get func(string) *Context) error {
+	var id string
+	rows, err := tx.Query(ctx, `select st.id::text, ph.name, coalesce((select nx.name from plan_phases nx where nx.project_id = ph.project_id and nx.ordinal > ph.ordinal order by nx.ordinal limit 1), ''),
 			coalesce(de.title, ''), coalesce(d.status = 'accepted', false)
 		from approval_steps st join plan_phases ph on ph.tenant_id = st.tenant_id and ph.gate_request_id = st.request_id
 		left join ext_deliverable d on d.tenant_id = ph.tenant_id and d.plan_phase_id = ph.id and d.internal and d.status <> 'cancelled'
@@ -170,20 +200,15 @@ func FillDecisionContext(ctx context.Context, tx pgx.Tx, out []Decision) error {
 	}
 	var phase, next, doc string
 	var done bool
-	if _, err := pgx.ForEachRow(rows, []any{&id, &phase, &next, &doc, &done}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &phase, &next, &doc, &done}, func() error {
 		c := get(id)
 		c.Phase, c.NextPhase = phase, next
 		if doc != "" {
 			c.Documents = append(c.Documents, ContextDocs{Title: doc, Approved: done})
 		}
 		return nil
-	}); err != nil {
-		return err
-	}
-	for i := range out {
-		out[i].Context = byStep[out[i].StepID]
-	}
-	return nil
+	})
+	return err
 }
 
 // DueReports: gli status report da scrivere (scadenza vicina o passata) sulle richieste di cui l'attore è

@@ -153,60 +153,8 @@ func (pr *Promoter) typ(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
 	}
 	d := o.Data
 	if mainID == nil {
-		// Tipo nuovo: insieme degli stati e flusso di lavoro prima, poi il tipo e la sua presenza negli spazi.
-		row, err := pr.fromSandbox(ctx, tx, "element_types", "id = $1", typeID)
-		if err != nil {
+		if err := pr.insertType(ctx, tx, it, typeID); err != nil {
 			return err
-		}
-		var rows []map[string]any
-		if err := json.Unmarshal([]byte(row), &rows); err != nil || len(rows) != 1 {
-			return fmt.Errorf("tipo %s non leggibile", it.Key)
-		}
-		if set, ok := rows[0]["state_set_id"].(string); ok {
-			sets, err := pr.fromSandbox(ctx, tx, "option_sets", "id = $1", set)
-			if err != nil {
-				return err
-			}
-			if err := writeRows(ctx, tx, "option_sets", sets, true); err != nil {
-				return err
-			}
-			opts, err := pr.fromSandbox(ctx, tx, "options", "option_set_id = $1", set)
-			if err != nil {
-				return err
-			}
-			if err := writeRows(ctx, tx, "options", opts, true); err != nil {
-				return err
-			}
-		}
-		if wf, ok := rows[0]["workflow_id"].(string); ok {
-			w, err := pr.fromSandbox(ctx, tx, "workflows", "id = $1", wf)
-			if err != nil {
-				return err
-			}
-			if err := writeRows(ctx, tx, "workflows", w, true); err != nil {
-				return err
-			}
-		}
-		if err := writeRows(ctx, tx, "element_types", row, false); err != nil {
-			return err
-		}
-		st, err := pr.fromSandbox(ctx, tx, "space_types", "type_id = $1", typeID)
-		if err != nil {
-			return err
-		}
-		var sts []map[string]any
-		_ = json.Unmarshal([]byte(st), &sts)
-		for _, r := range sts {
-			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where id = $1)", r["space_id"]).Scan(&ok); err != nil {
-				return err
-			}
-			if ok {
-				one, _ := json.Marshal([]map[string]any{r})
-				if err := writeRows(ctx, tx, "space_types", string(one), true); err != nil {
-					return err
-				}
-			}
 		}
 		mainID = &typeID
 	} else {
@@ -373,4 +321,64 @@ func (pr *Promoter) catalog(ctx context.Context, tx pgx.Tx, it Item, o *Obj) err
 		values (app_tenant(), gen_random_uuid(), $1, $2, 'published', $3, $4, $5, $6, $7, $7, now())`,
 		it.Key, next, d["name"], d["description"], d["definition"], "Promosso dall'ambiente di prova", pr.Env.Member[pr.Env.MainID])
 	return err
+}
+
+// insertType porta nel principale un tipo nuovo della prova: insieme degli stati e flusso di lavoro
+// prima, poi il tipo e la sua presenza negli spazi che esistono anche nel principale.
+func (pr *Promoter) insertType(ctx context.Context, tx pgx.Tx, it Item, typeID string) error {
+	row, err := pr.fromSandbox(ctx, tx, "element_types", "id = $1", typeID)
+	if err != nil {
+		return err
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(row), &rows); err != nil || len(rows) != 1 {
+		return fmt.Errorf("tipo %s non leggibile", it.Key)
+	}
+	if set, ok := rows[0]["state_set_id"].(string); ok {
+		sets, err := pr.fromSandbox(ctx, tx, "option_sets", "id = $1", set)
+		if err != nil {
+			return err
+		}
+		if err := writeRows(ctx, tx, "option_sets", sets, true); err != nil {
+			return err
+		}
+		opts, err := pr.fromSandbox(ctx, tx, "options", "option_set_id = $1", set)
+		if err != nil {
+			return err
+		}
+		if err := writeRows(ctx, tx, "options", opts, true); err != nil {
+			return err
+		}
+	}
+	if wf, ok := rows[0]["workflow_id"].(string); ok {
+		w, err := pr.fromSandbox(ctx, tx, "workflows", "id = $1", wf)
+		if err != nil {
+			return err
+		}
+		if err := writeRows(ctx, tx, "workflows", w, true); err != nil {
+			return err
+		}
+	}
+	if err := writeRows(ctx, tx, "element_types", row, false); err != nil {
+		return err
+	}
+	st, err := pr.fromSandbox(ctx, tx, "space_types", "type_id = $1", typeID)
+	if err != nil {
+		return err
+	}
+	var sts []map[string]any
+	_ = json.Unmarshal([]byte(st), &sts)
+	for _, r := range sts {
+		var ok bool
+		if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where id = $1)", r["space_id"]).Scan(&ok); err != nil {
+			return err
+		}
+		if ok {
+			one, _ := json.Marshal([]map[string]any{r})
+			if err := writeRows(ctx, tx, "space_types", string(one), true); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
