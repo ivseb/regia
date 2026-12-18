@@ -51,7 +51,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
     name: nome,
     application: app.id,
     version: "1.0.0",
-    kind: "accettazione",
+    kind: "acceptance",
     project: pj.key,
   });
   await call(admin.req, "POST", `/api/v1/testing/cycles/${cy.id}/items`, { cases: [caso.key] });
@@ -63,7 +63,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   // Dal ciclo: i criteri riga per riga e la richiesta di firma.
   await login(page, "admin");
   await page.goto(`/test/cycles/${cy.id}`);
-  const box = page.getByTestId("accettazione");
+  const box = page.getByTestId("acceptance");
   await expect(box.getByTestId("criteri-uscita")).toBeVisible();
   await expect(box).toContainText("Tutti i criteri sono soddisfatti");
   await expect(page.getByTestId("accettazione-esito")).toHaveText("Non ancora chiesta");

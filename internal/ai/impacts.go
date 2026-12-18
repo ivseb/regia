@@ -713,8 +713,8 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 		}
 		conf := normTestConfidence(c.r.Confidenza)
 		strong := len(f.asset[c.app.id]) > 0 || len(f.similar[c.app.id]) > 0
-		if conf == "alta" && !strong {
-			conf = "media"
+		if conf == "high" && !strong {
+			conf = "medium"
 		}
 		kind := strings.ToLower(strings.TrimSpace(c.r.Intervento))
 		if !slices.Contains(impactChangeKinds, kind) {

@@ -50,10 +50,10 @@ func vulnScope(a engine.Actor, x string, n int) (string, []any) {
 func init() {
 	Register(Source{Kind: KindDeroga, Label: "Deroghe ai requisiti", Load: loadDeroghe})
 	Register(Source{Kind: KindEccezione, Label: "Eccezioni sulle vulnerabilità", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
-		return loadVuln(ctx, tx, a, today, "eccezione", KindEccezione)
+		return loadVuln(ctx, tx, a, today, "exception", KindEccezione)
 	}})
 	Register(Source{Kind: KindPiano, Label: "Piani di rimedio", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
-		return loadVuln(ctx, tx, a, today, "piano_rimedio", KindPiano)
+		return loadVuln(ctx, tx, a, today, "remediation_plan", KindPiano)
 	}})
 	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Load: loadTappe})
 	Register(Source{Kind: KindOverride, Label: "Override del gate di rilascio", Load: loadOverrides})

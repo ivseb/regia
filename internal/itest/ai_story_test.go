@@ -103,10 +103,10 @@ func TestAIStory(t *testing.T) {
 	if rec == nil || lim == nil || ade == nil {
 		t.Fatalf("titoli: %v", fmtJSON(props))
 	}
-	if rec["criteria"] != "- Ricevuta in PDF del bonifico funziona come descritto\n- In caso di errore compare un messaggio chiaro" || rec["points"] != float64(3) || rec["confidence"] != "alta" {
+	if rec["criteria"] != "- Ricevuta in PDF del bonifico funziona come descritto\n- In caso di errore compare un messaggio chiaro" || rec["points"] != float64(3) || rec["confidence"] != "high" {
 		t.Fatalf("proposta della ricevuta: %v", rec)
 	}
-	if !strings.HasPrefix(ade["criteria"].(string), "- Le funzioni esistenti di Modulo pagamenti") || ade["points"] != float64(5) || ade["confidence"] != "media" {
+	if !strings.HasPrefix(ade["criteria"].(string), "- Le funzioni esistenti di Modulo pagamenti") || ade["points"] != float64(5) || ade["confidence"] != "medium" {
 		t.Fatalf("proposta dell'applicazione: %v", ade)
 	}
 	// Il contenuto arriva al modello come dato, mai nelle istruzioni.

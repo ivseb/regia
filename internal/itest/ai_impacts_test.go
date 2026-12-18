@@ -147,14 +147,14 @@ func TestAIImpatti(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if fe := byCode["FE"]; fe == nil || fe["confidence"] != "alta" || srcKinds(fe) != "asset,simili" || !strings.Contains(fmtJSON(fe["sources"]), "Area clienti") ||
+	if fe := byCode["FE"]; fe == nil || fe["confidence"] != "high" || srcKinds(fe) != "asset,simili" || !strings.Contains(fmtJSON(fe["sources"]), "Area clienti") ||
 		!strings.Contains(fmtJSON(fe["sources"]), r1Key) || fe["team"] != "Web" {
 		t.Fatalf("proposta FE: %v", fe)
 	}
-	if pay := byCode["PAY"]; pay == nil || pay["confidence"] != "alta" || srcKinds(pay) != "simili" {
+	if pay := byCode["PAY"]; pay == nil || pay["confidence"] != "high" || srcKinds(pay) != "simili" {
 		t.Fatalf("proposta PAY: %v", pay)
 	}
-	if crm := byCode["CRM"]; crm == nil || crm["confidence"] != "media" || srcKinds(crm) != "testo,catalogo" {
+	if crm := byCode["CRM"]; crm == nil || crm["confidence"] != "medium" || srcKinds(crm) != "testo,catalogo" {
 		t.Fatalf("proposta CRM: %v", crm)
 	}
 	if rd := cObj(r["read"]); rd["assets"] != float64(1) || rd["similar"] != float64(1) || rd["catalog"] != float64(5) || rd["impacted"] != float64(1) {

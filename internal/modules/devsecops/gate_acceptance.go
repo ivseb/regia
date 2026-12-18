@@ -23,11 +23,11 @@ type acceptanceParams struct {
 	When string `json:"when,omitempty"`
 }
 
-var acceptanceKinds = []string{"sistema", "integrazione", "accettazione", "regressione", "prestazioni", "sicurezza"}
+var acceptanceKinds = []string{"system", "integration", "acceptance", "regression", "performance", "security"}
 
 func (p acceptanceParams) kinds() []string {
 	if len(p.Kinds) == 0 {
-		return []string{"accettazione"}
+		return []string{"acceptance"}
 	}
 	return p.Kinds
 }

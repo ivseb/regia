@@ -23,7 +23,7 @@ import (
 const RuleSectest = "security_test"
 
 type sectestParams struct {
-	Kinds []string `json:"kinds"` // pentest | dast | revisione_codice | audit; predefinito pentest
+	Kinds []string `json:"kinds"` // pentest | dast | code_review | audit; predefinito pentest
 	// When: condizione sui fatti dell'applicazione, della richiesta e del progetto della richiesta (per esempio
 	// pentest_richiesto: true); vuota = sempre.
 	When string `json:"when"`
@@ -33,7 +33,7 @@ type sectestParams struct {
 	BlockOn []string `json:"block_on"`
 }
 
-var sectestKinds = []string{"pentest", "dast", "revisione_codice", "audit"}
+var sectestKinds = []string{"pentest", "dast", "code_review", "audit"}
 
 // normSectestParams controlla e normalizza i parametri; msg non vuoto = errore da mostrare.
 func normSectestParams(raw []byte) (p sectestParams, msg string) {
@@ -45,7 +45,7 @@ func normSectestParams(raw []byte) (p sectestParams, msg string) {
 	}
 	for _, k := range p.Kinds {
 		if !slices.Contains(sectestKinds, k) {
-			return p, "il tipo di test è pentest, dast, revisione_codice o audit"
+			return p, "il tipo di test è pentest, dast, code_review o audit"
 		}
 	}
 	p.Kinds = slices.Compact(slices.Sorted(slices.Values(p.Kinds)))
@@ -71,10 +71,10 @@ func normSectestParams(raw []byte) (p sectestParams, msg string) {
 // sectestKindText: l'inizio delle frasi per tipo di test (articolo e nome).
 var sectestKindText = map[string][3]string{
 	// «Nessun … concluso», «Il … », nome senza articolo
-	"pentest":          {"Nessun pentest concluso", "Il pentest", "pentest"},
-	"dast":             {"Nessun DAST concluso", "Il DAST", "DAST"},
-	"revisione_codice": {"Nessuna revisione del codice conclusa", "La revisione del codice", "revisione del codice"},
-	"audit":            {"Nessun audit di sicurezza concluso", "L'audit di sicurezza", "audit di sicurezza"},
+	"pentest":     {"Nessun pentest concluso", "Il pentest", "pentest"},
+	"dast":        {"Nessun DAST concluso", "Il DAST", "DAST"},
+	"code_review": {"Nessuna revisione del codice conclusa", "La revisione del codice", "revisione del codice"},
+	"audit":       {"Nessun audit di sicurezza concluso", "L'audit di sicurezza", "audit di sicurezza"},
 }
 
 var sectestSeverityText = map[string][3]string{
@@ -144,7 +144,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 		}
 		testLink := s.elementLinkOf("security_test", key, "")
 		day := concluded.In(time.UTC).Format(time.DateOnly)
-		if outcome == "non_superato" {
+		if outcome == "failed" {
 			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s %s non è superato.", txt[1], key), testLink))
 			continue
 		}
@@ -180,7 +180,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 	return out, nil
 }
 
-var sectestOutcomeText = map[string]string{"superato": "superato", "superato_con_rilievi": "superato con rilievi"}
+var sectestOutcomeText = map[string]string{"passed": "passed", "passed_with_findings": "superato con rilievi"}
 
 // sectestFacts uniscono i fatti dell'applicazione, della richiesta e dei progetti della richiesta (i più specifici vincono).
 func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *gateCtx) (engine.Facts, error) {
@@ -242,10 +242,10 @@ func init() {
 	for _, k := range sectestKinds {
 		t := sectestKindText[k]
 		en := map[string][2]string{
-			"pentest":          {"No penetration test concluded", "The penetration test"},
-			"dast":             {"No DAST concluded", "The DAST"},
-			"revisione_codice": {"No code review concluded", "The code review"},
-			"audit":            {"No security audit concluded", "The security audit"},
+			"pentest":     {"No penetration test concluded", "The penetration test"},
+			"dast":        {"No DAST concluded", "The DAST"},
+			"code_review": {"No code review concluded", "The code review"},
+			"audit":       {"No security audit concluded", "The security audit"},
 		}[k]
 		pairs = append(pairs,
 			[2]string{t[0] + " per {a}.", en[0] + " for {a}."},

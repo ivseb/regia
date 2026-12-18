@@ -219,7 +219,7 @@ export type Exception = {
   requested_at: string;
   decided_at: string | null;
   waiting: string[];
-  kind?: "eccezione" | "piano_rimedio";
+  kind?: "exception" | "remediation_plan";
   steps?: PlanStep[] | null;
   class_key?: string | null;
   class_name?: string | null;
@@ -558,7 +558,7 @@ export type ExceptionBody = {
   until: string;
   compensating?: string;
   risk?: string;
-  kind?: "eccezione" | "piano_rimedio";
+  kind?: "exception" | "remediation_plan";
   steps?: { action: string; due: string }[];
 };
 

@@ -36,13 +36,13 @@ const (
 )
 
 // Tipi di test (coincidono con i metodi di verifica dei requisiti dove esistono).
-var Kinds = []string{"pentest", "dast", "revisione_codice", "audit"}
+var Kinds = []string{"pentest", "dast", "code_review", "audit"}
 
 // Esiti di un test concluso.
 const (
-	OutcomePassed   = "superato"
-	OutcomeFindings = "superato_con_rilievi"
-	OutcomeFailed   = "non_superato"
+	OutcomePassed   = "passed"
+	OutcomeFindings = "passed_with_findings"
+	OutcomeFailed   = "failed"
 )
 
 var outcomes = []string{OutcomePassed, OutcomeFindings, OutcomeFailed}

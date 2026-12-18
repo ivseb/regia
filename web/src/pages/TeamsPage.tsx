@@ -451,7 +451,7 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
   const [who, setWho] = useState("");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState("");
-  const [kind, setKind] = useState("ferie");
+  const [kind, setKind] = useState("vacation");
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
   const add = useInvioUnico({

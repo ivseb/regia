@@ -15,7 +15,7 @@ export type AIImpactProposal = {
   team: string | null;
   change_kind: string;
   reason: string;
-  confidence: "alta" | "media" | "bassa";
+  confidence: "high" | "medium" | "low";
   sources: ImpactSource[];
   status: string;
   /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */

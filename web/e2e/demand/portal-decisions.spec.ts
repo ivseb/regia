@@ -169,17 +169,17 @@ test("«Inizia da qui»: i team senza referente portano alla pagina dei team, do
   const admin = await apiAs(playwright, baseURL!, "admin");
   const nome = uniq("AAA senza referente");
   const t = await call<{ id: string }>(admin.req, "POST", "/api/v1/teams", { name: nome });
-  const p = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(
+  const p = await call<{ stages: { key: string; issues: { code: string; count: number }[] }[] }>(
     admin.req,
     "GET",
     "/api/v1/setup/path",
   );
-  const issue = p.tappe.find((x) => x.key === "spazi")!.issues.find((x) => x.code === "spazio_team_senza_referente");
+  const issue = p.stages.find((x) => x.key === "spaces")!.issues.find((x) => x.code === "team_space_without_contact");
   expect(issue?.count ?? 0).toBeGreaterThan(0);
 
   await login(page, "admin");
   await page.goto("/settings/setup");
-  const riga = page.getByTestId("percorso-incoerenza-spazio_team_senza_referente");
+  const riga = page.getByTestId("percorso-incoerenza-team_space_without_contact");
   await expect(riga).toContainText(/senza referente/);
   await riga.locator("xpath=..").getByRole("link", { name: "Scegli il referente del team" }).click();
   await expect(page).toHaveURL(/\/time\/team/);

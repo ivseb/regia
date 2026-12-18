@@ -11,7 +11,7 @@ export type AIStoryProposal = {
   criteria: string;
   points: number | null;
   reason: string;
-  confidence: "alta" | "media" | "bassa";
+  confidence: "high" | "medium" | "low";
   status: string;
   /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */
   origin?: "regia" | "mcp";

@@ -203,7 +203,7 @@ func TestAmministratoreAccettaITest(t *testing.T) {
 	ciclo := func(nome string) (string, map[string]any) {
 		story := e.admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": nome}, http.StatusCreated)
 		c := e.admin.do("POST", base+"/cases", map[string]any{"space": "WEB", "verifies": []any{story["key"]}, "title": nome, "steps": []any{map[string]any{"action": "Fai", "expected": "Succede"}}}, http.StatusCreated)["key"].(string)
-		id := e.admin.do("POST", base+"/cycles", map[string]any{"name": nome, "version": "1.0.0", "kind": "accettazione", "project": pk}, http.StatusCreated)["id"].(string)
+		id := e.admin.do("POST", base+"/cycles", map[string]any{"name": nome, "version": "1.0.0", "kind": "acceptance", "project": pk}, http.StatusCreated)["id"].(string)
 		e.admin.do("POST", base+"/cycles/"+id+"/items", map[string]any{"cases": []string{c}, "assignee": e.tester.member}, http.StatusOK)
 		it := lista(e.admin.do("GET", base+"/cycles/"+id, nil, http.StatusOK)["items"])[0].(map[string]any)["id"].(string)
 		rn := e.tester.do("POST", base+"/items/"+it+"/runs", nil, http.StatusOK)["id"].(string)

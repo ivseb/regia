@@ -22,9 +22,9 @@ export default {
   "ai.casiTest.titleLabel": "Titolo del caso",
   "ai.casiTest.preconditions": "Precondizioni:",
   "ai.casiTest.data": "dati: {data}",
-  "ai.casiTest.confidence.alta": "confidenza alta",
-  "ai.casiTest.confidence.media": "confidenza media",
-  "ai.casiTest.confidence.bassa": "confidenza bassa",
+  "ai.casiTest.confidence.high": "confidenza alta",
+  "ai.casiTest.confidence.medium": "confidenza media",
+  "ai.casiTest.confidence.low": "confidenza bassa",
   "ai.casiTest.create": "Crea i casi selezionati ({n})",
   "ai.casiTest.discard": "Scarta",
   "ai.casiTest.note":

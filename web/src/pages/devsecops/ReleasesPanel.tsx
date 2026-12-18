@@ -378,7 +378,7 @@ function CorpoRilascio({
                               app: c.application_ref,
                               change: g.change,
                               versione: c.to,
-                              tipo: "accettazione",
+                              tipo: "acceptance",
                               stato: "all",
                             }}
                           >

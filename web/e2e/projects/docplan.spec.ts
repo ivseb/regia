@@ -124,7 +124,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
     name: uniq("Prova documentata"),
     application: apps.items[0].id,
     version: "1.2.3",
-    kind: "accettazione",
+    kind: "acceptance",
     project: p.key,
   });
   // Dal documento si torna al progetto dalle briciole.

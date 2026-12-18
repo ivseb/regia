@@ -44,7 +44,7 @@ export default {
   "settings.gate.param.v.sicurezza": "security",
   "settings.gate.param.v.pentest": "penetration test",
   "settings.gate.param.v.dast": "dynamic analysis (DAST)",
-  "settings.gate.param.v.revisione_codice": "code review",
+  "settings.gate.param.v.code_review": "code review",
   "settings.gate.param.v.audit": "audit",
   "settings.gate.param.v.critical": "critical",
   "settings.gate.param.v.high": "high",

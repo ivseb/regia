@@ -38,32 +38,32 @@ const TABS: AvvioTab[] = ["guida", "passi", "modelli", "applicato"];
 
 /** Passo di «Inizia da qui» a cui appartiene ogni area delle incoerenze. */
 const AREA_STEP: Record<TappaKey, StepKey | null> = {
-  persone: "persone",
+  people: "people",
   team: "team",
-  processi: "processo",
-  valutazioni: "valutazioni",
-  spazi: "spazi",
-  moduli: null,
+  processes: "process",
+  assessments: "assessments",
+  spaces: "spaces",
+  modules: null,
 };
 
 /** Dove si sistema ogni incoerenza. */
 const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string> }> = {
-  team_senza_membri: { to: "/time/team" },
-  team_senza_spazio: { to: "/time/team" },
-  processo_non_pubblicato: { to: "/processes" },
-  processo_di_partenza: { to: "/processes" },
-  valutazione_team_senza_membri: { to: "/settings/assessments", search: { tab: "team" } },
-  valutazione_senza_regola: { to: "/settings/assessments", search: { tab: "tipi" } },
-  regola_valutazione_mancante: { to: "/processes" },
-  approvazione_senza_politica: { to: "/processes" },
-  spazio_senza_responsabile: { to: "/documents" },
-  spazio_team_senza_referente: { to: "/time/team" },
-  ruoli_scoperti: { to: "/settings/people", search: { tab: "compiti" } },
+  team_without_members: { to: "/time/team" },
+  team_without_space: { to: "/time/team" },
+  process_not_published: { to: "/processes" },
+  starter_process: { to: "/processes" },
+  assessment_team_without_members: { to: "/settings/assessments", search: { tab: "team" } },
+  assessment_without_rule: { to: "/settings/assessments", search: { tab: "tipi" } },
+  missing_assessment_rule: { to: "/processes" },
+  approval_without_policy: { to: "/processes" },
+  space_without_owner: { to: "/documents" },
+  team_space_without_contact: { to: "/time/team" },
+  uncovered_roles: { to: "/settings/people", search: { tab: "compiti" } },
 };
 
 /** Testi di un passo: i due passi aggiunti con l'unificazione delle guide stanno nelle chiavi «accordatura2.c». */
 const stepText = (key: StepKey, part: string) =>
-  (key === "spazi" || key === "valutazioni"
+  (key === "spaces" || key === "assessments"
     ? `settings.homeSetup.step.${key}.${part}`
     : `settings.avvio.step.${key}.${part}`) as Key;
 
@@ -129,7 +129,7 @@ function Steps() {
   // Le incoerenze trovate nei dati veri, sotto il passo che le riguarda; se non arrivano la guida funziona uguale.
   const percorso = useQuery({ queryKey: ["avvio", "percorso"], queryFn: avvioApi.percorso, retry: false });
   const issuesOf = (step: StepKey) =>
-    (percorso.data?.tappe ?? [])
+    (percorso.data?.stages ?? [])
       .filter((tp) => AREA_STEP[tp.key] === step && !tp.not_needed)
       .flatMap((tp) => tp.issues)
       .filter((is) => pathOn(me, ISSUE_LINK[is.code].to));
@@ -153,12 +153,12 @@ function Steps() {
       <ol className="m-0 flex list-none flex-col p-0">
         {s.steps.map((st, i) => {
           // Se mancano solo i referenti dei team, «Vai» porta alla pagina dei team, non ai documenti.
-          const spaceIssues = st.key === "spazi" ? issuesOf("spazi") : [];
-          const gaps = st.key === "persone" && st.reason === "ruoli_scoperti";
+          const spaceIssues = st.key === "spaces" ? issuesOf("spaces") : [];
+          const gaps = st.key === "people" && st.reason === "uncovered_roles";
           const title = gaps ? t("settings.avvio.gapsTitle") : t(stepText(st.key, "title"));
           const link = gaps
             ? { to: "/settings/people", search: { tab: "compiti" } }
-            : spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "spazio_team_senza_referente")
+            : spaceIssues.length > 0 && spaceIssues.every((x) => x.code === "team_space_without_contact")
               ? { to: "/time/team" }
               : STEP_LINK[st.key];
           return (
@@ -193,11 +193,11 @@ function Steps() {
                   {st.not_needed
                     ? t("settings.avvio.nonServe")
                     : st.starter
-                      ? t(st.key === "organi" ? "settings.avvio.step.organi.starter" : "settings.avvio.step.starter", {
+                      ? t(st.key === "bodies" ? "settings.avvio.step.bodies.starter" : "settings.avvio.step.starter", {
                           count: Math.max(0, st.count),
                         })
-                      : st.reason === "ruoli_scoperti"
-                        ? t("settings.avvio.step.persone.gaps", {
+                      : st.reason === "uncovered_roles"
+                        ? t("settings.avvio.step.people.gaps", {
                             count: Math.max(0, st.count),
                             gaps: s.role_gaps,
                           })
@@ -215,7 +215,7 @@ function Steps() {
                     {t("settings.avvio.vaBeneCosi")}
                   </button>
                 )}
-                {st.key === "organizzazione" && !st.done && current && (
+                {st.key === "organization" && !st.done && current && (
                   <button
                     className="btn btn-primary"
                     disabled={confirmLang.isPending}
@@ -300,24 +300,24 @@ function StepZero({ model }: { model: string }) {
 
 /** Ordine in cui si sistemano le incoerenze: prima le persone nei ruoli e nei team, poi spazi e processi. */
 const ORA_ORDINE: IssueCode[] = [
-  "ruoli_scoperti",
-  "valutazione_team_senza_membri",
-  "team_senza_membri",
-  "team_senza_spazio",
-  "spazio_senza_responsabile",
-  "spazio_team_senza_referente",
-  "processo_non_pubblicato",
-  "regola_valutazione_mancante",
-  "approvazione_senza_politica",
-  "valutazione_senza_regola",
-  "processo_di_partenza",
+  "uncovered_roles",
+  "assessment_team_without_members",
+  "team_without_members",
+  "team_without_space",
+  "space_without_owner",
+  "team_space_without_contact",
+  "process_not_published",
+  "missing_assessment_rule",
+  "approval_without_policy",
+  "assessment_without_rule",
+  "starter_process",
 ];
 
 /** «Ora fai questo»: le cose da sistemare, in ordine, con il collegamento che le sistema. */
 function OraFaiQuesto({ percorso }: { percorso?: DependencyPath }) {
   const t = useT();
   const me = useMe().data;
-  const rows = (percorso?.tappe ?? [])
+  const rows = (percorso?.stages ?? [])
     .filter((tp) => !tp.not_needed)
     .flatMap((tp) => tp.issues)
     .filter((is) => pathOn(me, ISSUE_LINK[is.code].to))

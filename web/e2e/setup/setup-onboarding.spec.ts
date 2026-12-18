@@ -59,21 +59,21 @@ test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno 
   await expect(page.getByRole("heading", { name: "Inizia da qui" })).toBeVisible();
   await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(11);
   // Un tenant appena creato non ha ancora norme, team né prime richieste, e il sistema non chiede di spuntare niente.
-  for (const k of ["norme", "team", "richiesta"])
+  for (const k of ["regulations", "team", "request"])
     await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "false");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   // Richiudere non si può finché i passi non sono tutti fatti.
   await expect(page.getByRole("button", { name: "Richiudi «Inizia da qui»" })).toHaveCount(0);
 
   // Codice e vulnerabilità: senza integrazioni il passo è da fare e porta a «Prepara le vulnerabilità».
-  await expect(page.getByTestId("passo-codice")).toHaveAttribute("data-done", "false");
-  await page.getByTestId("passo-codice").getByRole("link").click();
+  await expect(page.getByTestId("passo-code")).toHaveAttribute("data-done", "false");
+  await page.getByTestId("passo-code").getByRole("link").click();
   await expect(page).toHaveURL(/\/devsecops\/vulnerabilities\/prepare/);
   await page.goBack();
 
   // Il passo ha anche il collegamento a «Chi fa cosa» quando un'azione non ha nessuno: qui si apre il passo.
   await page
-    .getByTestId("passo-persone")
+    .getByTestId("passo-people")
     .getByRole("link", { name: /^Apri:/ })
     .click();
   await expect(page).toHaveURL(/\/settings\/people/);
@@ -124,23 +124,23 @@ test("modello banca/assicurazione: anteprima prima di applicare, testi normativi
   // I passi avanzano da soli: moduli scelti e norme. Processo e organi portati dal modello sono «di partenza, da rivedere»:
   // negli organi c'è solo l'amministratore, quindi non contano ancora come fatti.
   await page.goto("/settings/setup");
-  for (const k of ["moduli", "norme"])
+  for (const k of ["modules", "regulations"])
     await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "true");
-  for (const k of ["processo", "organi"]) {
+  for (const k of ["process", "bodies"]) {
     await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "false");
     await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-starter", "true");
   }
-  await expect(page.getByTestId("passo-organi-stato")).toContainText("Di partenza, da rivedere");
-  await expect(page.getByTestId("passo-richiesta")).toHaveAttribute("data-done", "false");
+  await expect(page.getByTestId("passo-bodies-stato")).toContainText("Di partenza, da rivedere");
+  await expect(page.getByTestId("passo-request")).toHaveAttribute("data-done", "false");
   // Passo 0: dice quale modello c'è.
   await expect(page.getByTestId("avvio-passo-zero")).toContainText("Hai applicato «Banca o assicurazione»");
   // «Va bene così» conferma un passo di partenza e lo rende fatto.
   await page
-    .getByTestId("passo-processo")
+    .getByTestId("passo-process")
     .getByRole("button", { name: /^Va bene così/ })
     .click();
-  await expect(page.getByTestId("passo-processo")).toHaveAttribute("data-done", "true");
-  await expect(page.getByTestId("passo-processo")).toHaveAttribute("data-starter", "false");
+  await expect(page.getByTestId("passo-process")).toHaveAttribute("data-done", "true");
+  await expect(page.getByTestId("passo-process")).toHaveAttribute("data-starter", "false");
 
   // Cosa è applicato: i cataloghi sono «da verificare» finché una persona non li conferma.
   await page.goto("/settings/setup?tab=applicato");
@@ -166,7 +166,7 @@ test("prima richiesta: il passo si completa e lo stato vuoto sparisce", async ({
   });
   await login(page, "avvio", "avvio");
   await page.goto("/settings/setup");
-  await expect(page.getByTestId("passo-richiesta")).toHaveAttribute("data-done", "true");
+  await expect(page.getByTestId("passo-request")).toHaveAttribute("data-done", "true");
   await page.goto("/requests");
   await expect(page.getByTestId("lista-vuota")).toHaveCount(0);
   await expect(page.getByText("Prima richiesta del primo avvio").first()).toBeVisible();
@@ -221,7 +221,7 @@ test("telefono a 375 px: niente scorrimento orizzontale e bersagli da 44 px", as
   await page.goto("/settings/setup?tab=passi");
   for (const l of await page.getByRole("tab").all())
     expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-  for (const l of await page.getByTestId("passo-moduli").getByRole("link").all())
+  for (const l of await page.getByTestId("passo-modules").getByRole("link").all())
     expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   // Anteprima del modello e ripristino sul telefono.
   await page.goto("/settings/setup?tab=modelli");

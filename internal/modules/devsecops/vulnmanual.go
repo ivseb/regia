@@ -26,7 +26,7 @@ import (
 // manualSourcePrefix distingue i rilievi a mano nella colonna source dei finding.
 const manualSourcePrefix = "manual:"
 
-var manualKinds = []string{"pentest", "audit", "other", "dast", "revisione_codice"}
+var manualKinds = []string{"pentest", "audit", "other", "dast", "code_review"}
 
 // ManualFindingInput è il rilievo da registrare.
 type ManualFindingInput struct {
@@ -79,7 +79,7 @@ func (in *ManualFindingInput) clean(now time.Time) (time.Time, error) {
 		return now, engine.Required("title", "scrivi che cosa è stato trovato")
 	}
 	if !slices.Contains(manualKinds, in.Kind) {
-		return now, engine.InvalidValue("kind", "il tipo è pentest, audit, dast, revisione_codice oppure other")
+		return now, engine.InvalidValue("kind", "il tipo è pentest, audit, dast, code_review oppure other")
 	}
 	if !slices.Contains([]string{"low", "medium", "high", "critical"}, in.Severity) {
 		return now, engine.InvalidValue("severity", "la gravità è low, medium, high oppure critical")

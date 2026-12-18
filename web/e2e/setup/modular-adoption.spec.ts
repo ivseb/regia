@@ -76,7 +76,7 @@ test("Moduli · 25 viste isolate, pagine complementari e ripristino", async ({ p
       for (const path of views) await visit(path);
       if (key === "discovery")
         await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
-      if (key === "devsecops") await expect(page.getByTestId("passo-richiesta")).toHaveCount(0);
+      if (key === "devsecops") await expect(page.getByTestId("passo-request")).toHaveCount(0);
     }
     await only("projects", "knowledge");
     await visit(docTab);

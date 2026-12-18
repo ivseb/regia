@@ -88,7 +88,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
       (!c.kind ||
         !c.change_number ||
         (c.ends_on && c.ends_on < day) ||
-        (c.kind === "accettazione" && c.acceptance_status !== "signed")),
+        (c.kind === "acceptance" && c.acceptance_status !== "signed")),
   );
   const initial: CycleInput | undefined = context
     ? {

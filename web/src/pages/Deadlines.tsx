@@ -14,17 +14,17 @@ import { fmtDate } from "../i18n/format";
 import { derogheApi, type DeadlineItem, type DeadlineKind } from "../waiversApi";
 
 const KINDS: DeadlineKind[] = [
-  "deroga",
-  "eccezione",
-  "piano_rimedio",
-  "tappa",
+  "waiver",
+  "exception",
+  "remediation_plan",
+  "step",
   "override_gate",
   "pentest",
-  "evidenza",
-  "riesame",
-  "trattamento",
+  "evidence",
+  "review",
+  "treatment",
 ];
-const STATUSES = ["in_vigore", "scaduta", "da_fare", "in_ritardo"] as const;
+const STATUSES = ["active", "expired", "todo", "late"] as const;
 const WINDOWS = [30, 60, 90, 180];
 
 /** AAAA-MM del giorno di scadenza: la chiave del gruppo. */
@@ -144,14 +144,14 @@ export function ScadenzePage() {
 function Row({ it }: { it: DeadlineItem }) {
   const t = useT();
   const [open, setOpen] = useState<"renew" | "revoke" | "step" | null>(null);
-  const late = it.status === "scaduta" || it.status === "in_ritardo";
+  const late = it.status === "expired" || it.status === "late";
   const can = (a: string) => it.actions.includes(a as never);
   return (
     <li className="flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid={`scadenza-${it.kind}`}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[12px] font-semibold text-muted">{t(`waivers.kind.${it.kind}`)}</span>
         {/* Eccezioni e piani di rimedio non sono elementi: si aprono nel registro delle eccezioni. */}
-        {it.kind === "eccezione" || it.kind === "piano_rimedio" || it.kind === "tappa" ? (
+        {it.kind === "exception" || it.kind === "remediation_plan" || it.kind === "step" ? (
           <Link
             to="/devsecops/vulnerabilities"
             search={{ vista: "eccezioni" }}
@@ -210,7 +210,7 @@ function Row({ it }: { it: DeadlineItem }) {
               {t("waivers.scadenze.stepDone")}
             </button>
           )}
-          {can("revoke") && it.kind !== "deroga" && (
+          {can("revoke") && it.kind !== "waiver" && (
             <button
               type="button"
               className="btn touch-44"
@@ -237,7 +237,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
       if (mode === "step") return derogheApi.stepDone(it.id, text);
       if (mode === "revoke")
         return it.kind === "override_gate" ? derogheApi.revokeOverride(it.id) : derogheApi.revokeVuln(it.id, text);
-      if (it.kind === "deroga") return derogheApi.renewRequirement(it.key, { reason: text, expires_on: until });
+      if (it.kind === "waiver") return derogheApi.renewRequirement(it.key, { reason: text, expires_on: until });
       return derogheApi.renewVuln(it.id, { reason: text, until });
     },
     onSuccess: () => {

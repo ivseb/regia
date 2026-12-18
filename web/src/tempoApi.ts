@@ -251,16 +251,16 @@ export type AbsenceInput = {
 
 // Etichette lette al momento dell'uso (getter): seguono la lingua corrente.
 export const ABSENCE_KINDS: Record<string, string> = {
-  get ferie() {
+  get vacation() {
     return tr("work.tempo.absVacation");
   },
-  get malattia() {
+  get sick() {
     return tr("work.tempo.absSick");
   },
-  get permesso() {
+  get leave() {
     return tr("work.tempo.absLeave");
   },
-  get altro() {
+  get other() {
     return tr("work.tempo.absOther");
   },
 };

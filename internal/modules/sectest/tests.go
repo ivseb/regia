@@ -219,7 +219,7 @@ func resolveApps(ctx context.Context, tx pgx.Tx, refs []string, versions map[str
 func (in *CreateInput) clean() error {
 	in.Kind = strings.TrimSpace(in.Kind)
 	if !slices.Contains(Kinds, in.Kind) {
-		return engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, revisione_codice o audit")
+		return engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, code_review o audit")
 	}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Scope = strings.TrimSpace(in.Scope)
@@ -414,7 +414,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if in.Kind != nil {
 		k := strings.TrimSpace(*in.Kind)
 		if !slices.Contains(Kinds, k) {
-			return nil, engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, revisione_codice o audit")
+			return nil, engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, code_review o audit")
 		}
 		if k != cur.kind && cur.stage != StageRequested {
 			return nil, engine.InvalidCode("validation.sectest.kind_locked", "kind", "il tipo si cambia solo finché il test è richiesto")

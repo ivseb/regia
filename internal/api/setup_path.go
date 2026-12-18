@@ -44,7 +44,7 @@ type percorsoTappa struct {
 }
 
 type percorsoState struct {
-	Tappe []percorsoTappa `json:"tappe"`
+	Tappe []percorsoTappa `json:"stages"`
 	Done  int             `json:"done"`
 	Total int             `json:"total"`
 	// Fresh: organizzazione appena nata (una persona, nessun team, nessun modello): si parte dalla scelta del modello.
@@ -107,8 +107,8 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t1 := percorsoTappa{Key: "persone", Counts: map[string]int{"people": people, "invited": invited, "units": units},
-		Issues: keepIssues(percorsoIssue{Code: "ruoli_scoperti", Count: av.RoleGaps})}
+	t1 := percorsoTappa{Key: "people", Counts: map[string]int{"people": people, "invited": invited, "units": units},
+		Issues: keepIssues(percorsoIssue{Code: "uncovered_roles", Count: av.RoleGaps})}
 	switch {
 	case people+invited > 1 && av.RoleGaps > 0:
 		t1.Status = "partial"
@@ -136,7 +136,7 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 		return nil, err
 	}
 	t2 := percorsoTappa{Key: "team", Counts: map[string]int{"teams": teams},
-		Issues: keepIssues(percorsoIssue{"team_senza_membri", noMembers}, percorsoIssue{"team_senza_spazio", noSpace})}
+		Issues: keepIssues(percorsoIssue{"team_without_members", noMembers}, percorsoIssue{"team_without_space", noSpace})}
 	t2.Status = statusFor(teams, t2.Issues)
 	out.Tappe = append(out.Tappe, t2)
 
@@ -175,14 +175,14 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t3 := percorsoTappa{Key: "processi", NotNeeded: off["demand"],
+	t3 := percorsoTappa{Key: "processes", NotNeeded: off["demand"],
 		Counts: map[string]int{"processes": published, "types": types, "custom": custom},
-		Issues: keepIssues(percorsoIssue{"processo_non_pubblicato", len(mp.Unpublished)})}
+		Issues: keepIssues(percorsoIssue{"process_not_published", len(mp.Unpublished)})}
 	t3.Status = statusFor(published, t3.Issues)
 	if t3.Status == "done" && custom == 0 && av.Model == "" {
 		// Solo i processi di partenza: vanno bene, ma non sono stati ancora adattati.
 		t3.Status = "partial"
-		t3.Issues = append(t3.Issues, percorsoIssue{"processo_di_partenza", published})
+		t3.Issues = append(t3.Issues, percorsoIssue{"starter_process", published})
 	}
 	out.Tappe = append(out.Tappe, t3)
 
@@ -218,12 +218,12 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 			unused++
 		}
 	}
-	t4 := percorsoTappa{Key: "valutazioni", NotNeeded: off["demand"],
+	t4 := percorsoTappa{Key: "assessments", NotNeeded: off["demand"],
 		Counts: map[string]int{"review_teams": rteams, "review_types": rtypes, "policies": policies},
-		Issues: keepIssues(percorsoIssue{"valutazione_team_senza_membri", emptyTeams},
-			percorsoIssue{"valutazione_senza_regola", unused},
-			percorsoIssue{"regola_valutazione_mancante", missingReview},
-			percorsoIssue{"approvazione_senza_politica", missingApproval})}
+		Issues: keepIssues(percorsoIssue{"assessment_team_without_members", emptyTeams},
+			percorsoIssue{"assessment_without_rule", unused},
+			percorsoIssue{"missing_assessment_rule", missingReview},
+			percorsoIssue{"approval_without_policy", missingApproval})}
 	t4.Status = statusFor(rtypes+policies, t4.Issues)
 	if t4.Status == "todo" && rteams > 0 {
 		t4.Status = "partial"
@@ -246,13 +246,13 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t5 := percorsoTappa{Key: "spazi", Counts: map[string]int{"spaces": spaces},
-		Issues: keepIssues(percorsoIssue{"spazio_senza_responsabile", noLead}, percorsoIssue{"spazio_team_senza_referente", noReferente})}
+	t5 := percorsoTappa{Key: "spaces", Counts: map[string]int{"spaces": spaces},
+		Issues: keepIssues(percorsoIssue{"space_without_owner", noLead}, percorsoIssue{"team_space_without_contact", noReferente})}
 	t5.Status = statusFor(spaces, t5.Issues)
 	out.Tappe = append(out.Tappe, t5)
 
 	// 6. Moduli facoltativi: non contano nel progresso, ma si vede cosa è acceso.
-	t6 := percorsoTappa{Key: "moduli", Optional: true, Counts: map[string]int{}, Issues: []percorsoIssue{}, Modules: []percorsoModule{}}
+	t6 := percorsoTappa{Key: "modules", Optional: true, Counts: map[string]int{}, Issues: []percorsoIssue{}, Modules: []percorsoModule{}}
 	on := 0
 	for _, m := range moduleDefs {
 		if m.Key == "demand" || m.Key == "work" {

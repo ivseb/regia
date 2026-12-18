@@ -138,13 +138,13 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	admin.do("PUT", V+"/config/exception-policy", map[string]any{"rules": rules}, http.StatusOK)
 
 	// --- Classi: chi non amministra non le crea; la chiave e la condizione si controllano.
-	std := map[string]any{"key": "eccezione_standard", "name": "Eccezione ordinaria", "applies_to": []string{"vulnerabilita"}, "condition": "tipo: vulnerabilita",
+	std := map[string]any{"key": "eccezione_standard", "name": "Eccezione ordinaria", "applies_to": []string{"vulnerability"}, "condition": "tipo: vulnerability",
 		"max_days": 60, "max_renewals": 1, "notice_days": 14, "source": "Politica interna sulle vulnerabilità"}
 	dm.do("POST", "/api/v1/waiver-classes", std, http.StatusForbidden)
-	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "x", "name": "Cond", "applies_to": []string{"vulnerabilita"}, "condition": "gravita: >", "max_days": 10}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "x", "name": "Cond", "applies_to": []string{"vulnerability"}, "condition": "gravita: >", "max_days": 10}, http.StatusUnprocessableEntity)
 	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "x", "name": "Tipo", "applies_to": []string{"altro"}, "max_days": 10}, http.StatusUnprocessableEntity)
 	admin.do("POST", "/api/v1/waiver-classes", std, http.StatusCreated)
-	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "piano_alte", "name": "Piano di rimedio per le alte", "applies_to": []string{"piano_rimedio"},
+	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "piano_alte", "name": "Piano di rimedio per le alte", "applies_to": []string{"remediation_plan"},
 		"condition": "gravita: high, critical", "max_days": 365, "max_renewals": 1, "notice_days": 30, "body_kind": "investment_committee", "ratify_in_meeting": true,
 		"source": "Politica interna, 4.3"}, http.StatusCreated)
 	if n := len(list(admin.do("GET", "/api/v1/waiver-classes", nil, http.StatusOK)["items"])); n != 2 {
@@ -177,14 +177,14 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	dm.do("POST", V+"/exceptions", exc, http.StatusUnprocessableEntity) // oltre i 60 giorni della classe
 	exc["until"] = day(30)
 	ev1 := obj(list(dm.do("POST", V+"/exceptions", exc, http.StatusCreated)["items"])[0])
-	if ev1["key"] != "EV-1" || ev1["class_key"] != "eccezione_standard" || ev1["kind"] != "eccezione" || ev1["renewal_count"] != 0.0 || ev1["max_renewals"] != 1.0 {
+	if ev1["key"] != "EV-1" || ev1["class_key"] != "eccezione_standard" || ev1["kind"] != "exception" || ev1["renewal_count"] != 0.0 || ev1["max_renewals"] != 1.0 {
 		t.Fatalf("eccezione ordinaria: %s", jsonString(ev1))
 	}
 	decide(lead, webKey)
 
 	// --- Piano di rimedio: solo per le alte, con tappe dentro la data obiettivo; l'approvazione va al comitato per classe.
 	plan := func(ids []string, until string, steps []any) map[string]any {
-		return map[string]any{"ids": ids, "kind": "piano_rimedio", "reason": "Serve una migrazione del framework in tre tempi", "until": until,
+		return map[string]any{"ids": ids, "kind": "remediation_plan", "reason": "Serve una migrazione del framework in tre tempi", "until": until,
 			"compensating": "Regola sul firewall applicativo", "steps": steps}
 	}
 	stepsOK := []any{
@@ -196,7 +196,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	dm.do("POST", V+"/exceptions", plan([]string{highID}, day(300), []any{map[string]any{"action": "Tardi", "due": day(400)}}), http.StatusUnprocessableEntity)
 	dm.do("POST", V+"/exceptions", map[string]any{"ids": []string{highID}, "kind": "boh", "reason": "x", "until": day(30)}, http.StatusUnprocessableEntity)
 	ev2 := obj(list(dm.do("POST", V+"/exceptions", plan([]string{highID}, day(300), stepsOK), http.StatusCreated)["items"])[0])
-	if ev2["key"] != "EV-2" || ev2["kind"] != "piano_rimedio" || ev2["class_key"] != "piano_alte" || len(list(ev2["steps"])) != 2 || ev2["status"] != "pending" {
+	if ev2["key"] != "EV-2" || ev2["kind"] != "remediation_plan" || ev2["class_key"] != "piano_alte" || len(list(ev2["steps"])) != 2 || ev2["status"] != "pending" {
 		t.Fatalf("piano di rimedio: %s", jsonString(ev2))
 	}
 	if w := list(ev2["waiting"]); len(w) != 1 || !strings.Contains(w[0].(string), "Comitato") {
@@ -382,10 +382,10 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 		t.Fatalf("chi non è più referente non ha la voce di menu")
 	}
 	all, counts := queue(dm, "")
-	if counts["eccezione"] != 1.0 || counts["piano_rimedio"] != 1.0 || counts["tappa"] != 2.0 || len(all) != 4 {
+	if counts["exception"] != 1.0 || counts["remediation_plan"] != 1.0 || counts["step"] != 2.0 || len(all) != 4 {
 		t.Fatalf("coda unica: %s", jsonString(all))
 	}
-	if all[0]["key"] != "EV-2 · tappa 1" || all[0]["status"] != "da_fare" || all[0]["owner"] != "lead" {
+	if all[0]["key"] != "EV-2 · tappa 1" || all[0]["status"] != "todo" || all[0]["owner"] != "lead" {
 		t.Fatalf("la prima scadenza è la prima tappa: %s", jsonString(all[0]))
 	}
 	for _, it := range all {
@@ -394,7 +394,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 			t.Fatalf("EV-3 nella coda: %s", jsonString(it))
 		}
 	}
-	if l, _ := queue(dm, "?kind=tappa"); len(l) != 2 || !strings.Contains(jsonString(l[0]["actions"]), "step_done") {
+	if l, _ := queue(dm, "?kind=step"); len(l) != 2 || !strings.Contains(jsonString(l[0]["actions"]), "step_done") {
 		t.Fatalf("filtro per tipo: %v", l)
 	}
 	if l, _ := queue(dm, "?within=45"); len(l) != 1 || l[0]["key"] != "EV-2 · tappa 1" {
@@ -403,7 +403,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	if l, _ := queue(dm, "?body=investment_committee"); len(l) != 1 || l[0]["key"] != "EV-2" || l[0]["body"] != "Comitato rischi" {
 		t.Fatalf("filtro per organo: %v", l)
 	}
-	if l, _ := queue(dm, "?status=in_ritardo"); len(l) != 0 {
+	if l, _ := queue(dm, "?status=late"); len(l) != 0 {
 		t.Fatalf("nessuna tappa in ritardo ancora: %v", l)
 	}
 
@@ -432,7 +432,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	if r := admin.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "tappe_in_ritardo: 1", "element": ordKey}, http.StatusOK); r["result"] != true {
 		t.Fatalf("fatto tappe_in_ritardo: %v", r["facts"])
 	}
-	if l, _ := queue(lead, "?status=in_ritardo"); len(l) != 1 || l[0]["kind"] != "tappa" || l[0]["days_left"] != -2.0 {
+	if l, _ := queue(lead, "?status=late"); len(l) != 1 || l[0]["kind"] != "step" || l[0]["days_left"] != -2.0 {
 		t.Fatalf("tappa in ritardo nella coda: %v", l)
 	}
 	// «Da fare» del responsabile della tappa.
@@ -471,7 +471,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 		}
 	}
 	ev4 := renew(dm, planID, day(500), http.StatusCreated)
-	if ev4["key"] != "EV-4" || ev4["kind"] != "piano_rimedio" || ev4["renewal_of"] != "EV-2" || len(list(ev4["steps"])) != 1 {
+	if ev4["key"] != "EV-4" || ev4["kind"] != "remediation_plan" || ev4["renewal_of"] != "EV-2" || len(list(ev4["steps"])) != 1 {
 		t.Fatalf("rinnovo del piano: %s", jsonString(ev4))
 	}
 	pres.do("POST", "/api/v1/approvals/steps/"+stepOf(pres, ordKey)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)

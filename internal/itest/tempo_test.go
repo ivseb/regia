@@ -282,8 +282,8 @@ func TestTempoETeam(t *testing.T) {
 
 	// --- Assenze e capacità ------------------------------------------------------------------------------
 	dev.do("POST", "/api/v1/work/absences", map[string]any{"member_id": dev2.member, "from": day(w1, 0), "to": day(w1, 0)}, http.StatusForbidden)
-	dev.do("POST", "/api/v1/work/absences", map[string]any{"from": day(w1, 1), "to": day(w1, 2), "kind": "ferie"}, http.StatusCreated)
-	lead.do("POST", "/api/v1/work/absences", map[string]any{"member_id": dev.member, "from": day(w1, 3), "hours_per_day": 4, "kind": "permesso"}, http.StatusCreated)
+	dev.do("POST", "/api/v1/work/absences", map[string]any{"from": day(w1, 1), "to": day(w1, 2), "kind": "vacation"}, http.StatusCreated)
+	lead.do("POST", "/api/v1/work/absences", map[string]any{"member_id": dev.member, "from": day(w1, 3), "hours_per_day": 4, "kind": "leave"}, http.StatusCreated)
 	dev.do("POST", "/api/v1/work/absences", map[string]any{"from": day(w1, 3), "to": day(w1, 1)}, http.StatusUnprocessableEntity)
 	ts = dev.do("GET", "/api/v1/work/timesheet?week="+w1, nil, http.StatusOK)
 	days := ts["days"].([]any)

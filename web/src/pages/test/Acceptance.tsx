@@ -62,7 +62,7 @@ function ExitSummary({ d }: { d: CycleView }) {
   if (c.blocked > 0) left.push(t("test.exit.left.blocked", { count: c.blocked }));
   const notRun = c.no_run + c.not_completed;
   if (notRun > 0) left.push(t("test.exit.left.notRun", { count: notRun }));
-  const rejected = d.kind === "accettazione" && d.acceptance?.status === "rejected";
+  const rejected = d.kind === "acceptance" && d.acceptance?.status === "rejected";
   if (left.length === 0 && !rejected)
     return <p className="m-0 text-[13px] font-semibold text-ok">{t("test.exit.met")}</p>;
   return (
@@ -90,14 +90,14 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
   });
   if (d.origin !== "native") return null;
   const a = d.acceptance;
-  const isAcc = d.kind === "accettazione";
+  const isAcc = d.kind === "acceptance";
   const changed = d.items.filter((it) => it.tested_revision && it.revision && it.tested_revision !== it.revision);
   const states = [...new Set(d.items.map((it) => it.case_state).filter(Boolean))];
   return (
     <section
       className="flex flex-col gap-3 border border-rule p-3"
       aria-label={t("test.exit.title")}
-      data-testid="accettazione"
+      data-testid="acceptance"
     >
       <SectionTitle
         aside={

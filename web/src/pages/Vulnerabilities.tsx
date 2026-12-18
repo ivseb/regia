@@ -837,9 +837,9 @@ function ExceptionDialog({
   const [comp, setComp] = useState("");
   const [until, setUntil] = useState(plusDays(30));
   const [risk, setRisk] = useState("");
-  const [kind, setKind] = useState<"eccezione" | "piano_rimedio">("eccezione");
+  const [kind, setKind] = useState<"exception" | "remediation_plan">("exception");
   const [steps, setSteps] = useState<{ action: string; due: string }[]>([{ action: "", due: plusDays(14) }]);
-  const plan = kind === "piano_rimedio";
+  const plan = kind === "remediation_plan";
   const stepsOk = !plan || (steps.length > 0 && steps.every((x) => x.action.trim() && x.due && x.due <= until));
   const setStep = (i: number, v: Partial<{ action: string; due: string }>) =>
     setSteps((l) => l.map((x, j) => (j === i ? { ...x, ...v } : x)));
@@ -870,15 +870,15 @@ function ExceptionDialog({
         </p>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="label mb-1">{tr("waivers.piano.tipo")}</legend>
-          {(["eccezione", "piano_rimedio"] as const).map((k) => (
+          {(["exception", "remediation_plan"] as const).map((k) => (
             <label key={k} className="flex items-start gap-2">
               <input type="radio" name="exc-kind" className="mt-1" checked={kind === k} onChange={() => setKind(k)} />
               <span>
                 <span className="font-medium">
-                  {tr(k === "eccezione" ? "waivers.piano.tipo.eccezione" : "waivers.piano.tipo.piano")}
+                  {tr(k === "exception" ? "waivers.piano.tipo.eccezione" : "waivers.piano.tipo.piano")}
                 </span>
                 <span className="block text-[12.5px] text-muted">
-                  {tr(k === "eccezione" ? "waivers.piano.tipo.eccezione.aiuto" : "waivers.piano.tipo.piano.aiuto")}
+                  {tr(k === "exception" ? "waivers.piano.tipo.eccezione.aiuto" : "waivers.piano.tipo.piano.aiuto")}
                 </span>
               </span>
             </label>
@@ -1051,7 +1051,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
           >
             <span className="flex flex-col">
               <span className="font-mono text-[13px] font-semibold">{e.key}</span>
-              {e.kind === "piano_rimedio" && (
+              {e.kind === "remediation_plan" && (
                 <span className="text-[12px] font-semibold text-muted">{tr("waivers.piano.tipo.piano")}</span>
               )}
             </span>

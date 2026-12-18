@@ -56,8 +56,8 @@ type ExceptionInput struct {
 
 // Tipi di eccezione.
 const (
-	KindException = "eccezione"
-	KindPlan      = "piano_rimedio"
+	KindException = "exception"
+	KindPlan      = "remediation_plan"
 )
 
 // StepInput è una tappa di un piano di rimedio.

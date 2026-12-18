@@ -2,8 +2,8 @@
 // rinnovi, tappe dei piani di rimedio e decisioni da ratificare.
 import { call } from "./api";
 
-export type WaiverKind = "requisito" | "vulnerabilita" | "piano_rimedio" | "override" | "pentest";
-export const WAIVER_KINDS: WaiverKind[] = ["requisito", "vulnerabilita", "piano_rimedio"];
+export type WaiverKind = "requirement" | "vulnerability" | "remediation_plan" | "override" | "pentest";
+export const WAIVER_KINDS: WaiverKind[] = ["requirement", "vulnerability", "remediation_plan"];
 
 export type WaiverClass = {
   id: string;
@@ -37,16 +37,16 @@ export type WaiverClassInput = {
 };
 
 export type DeadlineKind =
-  | "evidenza"
-  | "riesame"
-  | "trattamento"
-  | "deroga"
-  | "eccezione"
-  | "piano_rimedio"
-  | "tappa"
+  | "evidence"
+  | "review"
+  | "treatment"
+  | "waiver"
+  | "exception"
+  | "remediation_plan"
+  | "step"
   | "override_gate"
   | "pentest";
-export type DeadlineStatus = "in_vigore" | "scaduta" | "da_fare" | "in_ritardo";
+export type DeadlineStatus = "active" | "expired" | "todo" | "late";
 export type DeadlineAction = "renew" | "revoke" | "step_done" | "open";
 
 export type DeadlineItem = {

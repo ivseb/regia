@@ -344,9 +344,9 @@ func (s *Service) CreateAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if to.Before(from) || to.Sub(from) > 366*24*time.Hour {
 		return nil, engine.InvalidCode("validation.work.absence_range", "to", "il periodo va dal primo all'ultimo giorno, al massimo un anno")
 	}
-	kind := firstNonEmpty(in.Kind, "ferie")
-	if !slices.Contains([]string{"ferie", "malattia", "permesso", "altro"}, kind) {
-		return nil, engine.InvalidCode("validation.work.absence_kind", "kind", "tipo di assenza: ferie, malattia, permesso o altro")
+	kind := firstNonEmpty(in.Kind, "vacation")
+	if !slices.Contains([]string{"vacation", "sick", "leave", "other"}, kind) {
+		return nil, engine.InvalidCode("validation.work.absence_kind", "kind", "tipo di assenza: vacation, sick, leave o other")
 	}
 	if in.HoursPerDay != nil && (*in.HoursPerDay <= 0 || *in.HoursPerDay > 24) {
 		return nil, engine.OutOfRange("hours_per_day", 0, 24, "le ore al giorno sono tra 0 e 24 (vuoto = tutta la giornata)")

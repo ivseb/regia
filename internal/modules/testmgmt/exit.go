@@ -15,12 +15,12 @@ import (
 
 // Tipi di ciclo (migrazione 0330). L'elenco è fisso nel codice: i nomi si traducono, non si configurano.
 const (
-	KindSystem      = "sistema"
-	KindIntegration = "integrazione"
-	KindAcceptance  = "accettazione"
-	KindRegression  = "regressione"
-	KindPerformance = "prestazioni"
-	KindSecurity    = "sicurezza"
+	KindSystem      = "system"
+	KindIntegration = "integration"
+	KindAcceptance  = "acceptance"
+	KindRegression  = "regression"
+	KindPerformance = "performance"
+	KindSecurity    = "security"
 )
 
 // CycleKinds sono i tipi ammessi, nell'ordine in cui si mostrano.

@@ -620,7 +620,7 @@ func (s *Server) avvioModels(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		Applied   bool   `json:"applied"`
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
-		rows, err := tx.Query(r.Context(), `select key from setup_applied_models where kind = 'modello'`)
+		rows, err := tx.Query(r.Context(), `select key from setup_applied_models where kind = 'model'`)
 		if err != nil {
 			return nil, err
 		}
@@ -678,7 +678,7 @@ func (s *Server) avvioPreview(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		}
 		out := &avvioPreview{Key: m.Key, Available: true, Items: items}
 		out.New, out.Present = countItems(items)
-		err = sp.QueryRow(ctx, `select exists (select 1 from setup_applied_models where kind = 'modello' and key = $1)`, m.Key).Scan(&out.Applied)
+		err = sp.QueryRow(ctx, `select exists (select 1 from setup_applied_models where kind = 'model' and key = $1)`, m.Key).Scan(&out.Applied)
 		return out, err
 	})
 }
@@ -729,13 +729,12 @@ func recordModelApplication(ctx context.Context, tx pgx.Tx, m avvioModel, member
 			on conflict (tenant_id, kind, key) do update set applied_by = excluded.applied_by, applied_at = now()`, m.Key, kind, key, by, unverified)
 		return err
 	}
-	if err := rec("modello", m.Key, false); err != nil {
+	if err := rec("model", m.Key, false); err != nil {
 		return err
 	}
-	kinds := map[string]string{"process": "processo", "catalog": "catalogo", "body": "organo"}
 	for _, it := range items {
-		if kind, ok := kinds[it.Kind]; ok && !m.Persona && it.State == "new" {
-			if err := rec(kind, it.Key, it.Unverified); err != nil {
+		if slices.Contains([]string{"process", "catalog", "body"}, it.Kind) && !m.Persona && it.State == "new" {
+			if err := rec(it.Kind, it.Key, it.Unverified); err != nil {
 				return err
 			}
 		}

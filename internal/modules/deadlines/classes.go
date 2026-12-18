@@ -20,9 +20,9 @@ import (
 
 // Tipi di richiesta a cui una classe si applica.
 const (
-	TipoRequisito     = "requisito"
-	TipoVulnerabilita = "vulnerabilita"
-	TipoPianoRimedio  = "piano_rimedio"
+	TipoRequisito     = "requirement"
+	TipoVulnerabilita = "vulnerability"
+	TipoPianoRimedio  = "remediation_plan"
 )
 
 var tipi = []string{TipoRequisito, TipoVulnerabilita, TipoPianoRimedio}

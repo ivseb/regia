@@ -219,7 +219,7 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
               kind: "audit",
               applications: [{ code: "CRM-CLI" }, { code: "POL-CORE" }],
               stage: "concluded",
-              outcome: "superato_con_rilievi",
+              outcome: "passed_with_findings",
               open_findings: 1,
             },
           ],

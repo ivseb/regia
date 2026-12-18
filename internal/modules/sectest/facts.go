@@ -83,18 +83,18 @@ func describeFacts(eng *engine.Service) {
 // Testi: titolo predefinito, nomi dei tipi e avvisi della scadenza.
 func init() {
 	msgs := map[string]i18n.Msg{
-		"sectest.title":                 {It: "{kind} {apps} {year}", En: "{kind} {apps} {year}"},
-		"sectest.kind.pentest":          {It: "Pentest", En: "Penetration test"},
-		"sectest.kind.dast":             {It: "DAST", En: "DAST"},
-		"sectest.kind.revisione_codice": {It: "Revisione del codice", En: "Code review"},
-		"sectest.kind.audit":            {It: "Audit di sicurezza", En: "Security audit"},
+		"sectest.title":            {It: "{kind} {apps} {year}", En: "{kind} {apps} {year}"},
+		"sectest.kind.pentest":     {It: "Pentest", En: "Penetration test"},
+		"sectest.kind.dast":        {It: "DAST", En: "DAST"},
+		"sectest.kind.code_review": {It: "Revisione del codice", En: "Code review"},
+		"sectest.kind.audit":       {It: "Audit di sicurezza", En: "Security audit"},
 	}
 	for _, k := range Kinds {
 		name := map[string][2]string{
-			"pentest":          {"pentest", "penetration test"},
-			"dast":             {"DAST", "DAST"},
-			"revisione_codice": {"revisione del codice", "code review"},
-			"audit":            {"audit di sicurezza", "security audit"},
+			"pentest":     {"pentest", "penetration test"},
+			"dast":        {"DAST", "DAST"},
+			"code_review": {"revisione del codice", "code review"},
+			"audit":       {"audit di sicurezza", "security audit"},
 		}[k]
 		msgs["notify.vuln.sectest_due_"+k] = i18n.Msg{It: "Il prossimo " + name[0] + " di {key} è da fare entro il {due}", En: "The next " + name[1] + " of {key} is due by {due}"}
 		msgs["notify.vuln.sectest_overdue_"+k] = i18n.Msg{It: "Il " + name[0] + " di {key} è scaduto il {due}", En: "The " + name[1] + " of {key} was due on {due}"}

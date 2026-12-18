@@ -84,7 +84,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		return n, err
 	}
 	out := &avvioState{Steps: []avvioStep{}}
-	if err := tx.QueryRow(ctx, `select coalesce((select key from setup_applied_models where kind = 'modello' order by applied_at desc limit 1), '')`).Scan(&out.Model); err != nil {
+	if err := tx.QueryRow(ctx, `select coalesce((select key from setup_applied_models where kind = 'model' order by applied_at desc limit 1), '')`).Scan(&out.Model); err != nil {
 		return nil, err
 	}
 	hasModel := out.Model != ""
@@ -109,13 +109,13 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	add("organizzazione", n, n > 0, false)
+	add("organization", n, n > 0, false)
 
 	n, err = one(`select count(*) from tenant_modules`)
 	if err != nil {
 		return nil, err
 	}
-	add("moduli", n, n > 0 || hasModel, false)
+	add("modules", n, n > 0 || hasModel, false)
 
 	n, err = one(`select (select count(*) from members) + (select count(*) from invitations)`)
 	if err != nil {
@@ -128,9 +128,9 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		return nil, err
 	}
 	out.RoleGaps = blockingGaps(cov)
-	add("persone", n-1, n > 1 && out.RoleGaps == 0, false)
+	add("people", n-1, n > 1 && out.RoleGaps == 0, false)
 	if n > 1 && out.RoleGaps > 0 {
-		out.Steps[len(out.Steps)-1].Reason = "ruoli_scoperti"
+		out.Steps[len(out.Steps)-1].Reason = "uncovered_roles"
 	}
 
 	n, err = one(`select count(*) from teams where not archived`)
@@ -149,7 +149,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	addStarter("spazi", n, n > 0, false, false)
+	addStarter("spaces", n, n > 0, false, false)
 	if noLead > 0 {
 		// Uno spazio senza responsabile non è «da rivedere»: manca proprio, e il passo resta da fare.
 		out.Steps[len(out.Steps)-1].Starter = false
@@ -161,14 +161,14 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	addStarter("processo", n, n > 0 || hasModel, n > 0 && !hasModel, off["demand"])
+	addStarter("process", n, n > 0 || hasModel, n > 0 && !hasModel, off["demand"])
 
 	// Valutazioni e approvazioni: i tipi di valutazione e le regole di approvazione.
 	n, err = one(`select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%')`)
 	if err != nil {
 		return nil, err
 	}
-	addStarter("valutazioni", n, n > 0 || hasModel, false, off["demand"])
+	addStarter("assessments", n, n > 0 || hasModel, false, off["demand"])
 
 	n, err = one(`select count(*) from governance_bodies where not archived`)
 	if err != nil {
@@ -178,14 +178,14 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	addStarter("organi", n, n > 0, more > 0, off["demand"])
+	addStarter("bodies", n, n > 0, more > 0, off["demand"])
 
 	n, err = one(`select count(distinct f.id) from frameworks f join framework_versions v on v.framework_id = f.id
 		where f.owner_tenant_id = app_tenant() and v.status = 'published'`)
 	if err != nil {
 		return nil, err
 	}
-	add("norme", n, n > 0, off["grc"])
+	add("regulations", n, n > 0, off["grc"])
 
 	// Codice e vulnerabilità: fatto quando c'è un'integrazione attiva con GitHub, Gitea o GitLab
 	// (da lì «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca).
@@ -193,13 +193,13 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	if err != nil {
 		return nil, err
 	}
-	add("codice", n, n > 0, off["devsecops"])
+	add("code", n, n > 0, off["devsecops"])
 
 	n, err = one(`select count(*) from elements e join element_types t on t.id = e.type_id where t.key = 'business_request'`)
 	if err != nil {
 		return nil, err
 	}
-	add("richiesta", n, n > 0, off["demand"])
+	add("request", n, n > 0, off["demand"])
 
 	for _, st := range out.Steps {
 		out.Total++
@@ -247,7 +247,7 @@ func avvioAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Princip
 func (s *Server) avvioReviewed(on bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		step := r.PathValue("key")
-		if !slices.Contains([]string{"spazi", "processo", "valutazioni", "organi"}, step) {
+		if !slices.Contains([]string{"spaces", "process", "assessments", "bodies"}, step) {
 			s.engineError(w, r, engine.InvalidCode("validation.avvio.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
 			return
 		}

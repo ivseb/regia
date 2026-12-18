@@ -20,19 +20,19 @@ import (
 
 // Tipi di riga della coda.
 const (
-	KindEvidence   = "evidenza"
-	KindReview     = "riesame"
-	KindTreatment  = "trattamento"
-	KindDeroga     = "deroga"
-	KindEccezione  = "eccezione"
-	KindPiano      = "piano_rimedio"
-	KindTappa      = "tappa"
+	KindEvidence   = "evidence"
+	KindReview     = "review"
+	KindTreatment  = "treatment"
+	KindDeroga     = "waiver"
+	KindEccezione  = "exception"
+	KindPiano      = "remediation_plan"
+	KindTappa      = "step"
 	KindOverride   = "override_gate"
 	KindPentest    = "pentest" // la registra il modulo dei test di sicurezza
-	statusInVigore = "in_vigore"
-	statusScaduta  = "scaduta"
-	statusDaFare   = "da_fare"
-	statusRitardo  = "in_ritardo"
+	statusInVigore = "active"
+	statusScaduta  = "expired"
+	statusDaFare   = "todo"
+	statusRitardo  = "late"
 	// Quanto indietro guarda la coda per le scadute, e per quanti giorni dopo la scadenza si può ancora rinnovare.
 	LookbackDays = 90
 	RenewGrace   = 30
@@ -205,9 +205,9 @@ func CanRenew(daysLeft, notice, renewals int, max *int) bool {
 func DueItem(kind, id, key, title string, date, today time.Time) Item {
 	day := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
 	days := daysBetween(today, day)
-	status := "da_fare"
+	status := "todo"
 	if days < 0 {
-		status = "in_ritardo"
+		status = "late"
 	}
 	return Item{Kind: kind, ID: id, Key: key, Ref: key, Object: title, DueOn: day.Format(time.DateOnly), DaysLeft: days, Status: status, Actions: []string{ActionOpen}}
 }

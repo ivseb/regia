@@ -32,56 +32,56 @@ export default {
   "settings.avvio.striscia.testo": "Start here: {done} of {total} steps done.",
   "settings.avvio.striscia.apri": "Open",
 
-  "settings.avvio.step.organizzazione.title": "Organization and language",
-  "settings.avvio.step.organizzazione.text":
+  "settings.avvio.step.organization.title": "Organization and language",
+  "settings.avvio.step.organization.text":
     "Choose the organization's language: the names of types, phases and processes are created in it.",
-  "settings.avvio.step.organizzazione.done": "The organization's language is chosen.",
-  "settings.avvio.step.organizzazione.todo": "Not chosen yet: for now it is Italian.",
-  "settings.avvio.step.moduli.title": "Modules chosen",
-  "settings.avvio.step.moduli.text":
+  "settings.avvio.step.organization.done": "The organization's language is chosen.",
+  "settings.avvio.step.organization.todo": "Not chosen yet: for now it is Italian.",
+  "settings.avvio.step.modules.title": "Modules chosen",
+  "settings.avvio.step.modules.text":
     "Keep on only the parts of the product you use: the others disappear from menus and search.",
-  "settings.avvio.step.moduli.done": "The modules have been chosen.",
-  "settings.avvio.step.moduli.todo": "For now every module is on.",
-  "settings.avvio.step.persone.title": "People invited",
-  "settings.avvio.step.persone.text": "Invite your colleagues and give each one the right role.",
-  "settings.avvio.step.persone.done": {
+  "settings.avvio.step.modules.done": "The modules have been chosen.",
+  "settings.avvio.step.modules.todo": "For now every module is on.",
+  "settings.avvio.step.people.title": "People invited",
+  "settings.avvio.step.people.text": "Invite your colleagues and give each one the right role.",
+  "settings.avvio.step.people.done": {
     one: "{count} person besides you.",
     other: "{count} people besides you.",
   },
-  "settings.avvio.step.persone.gaps": {
+  "settings.avvio.step.people.gaps": {
     one: "{count} person besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
     other:
       "{count} people besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
   },
-  "settings.avvio.step.persone.todo": "For now it is just you.",
+  "settings.avvio.step.people.todo": "For now it is just you.",
   "settings.avvio.step.team.title": "Teams",
   "settings.avvio.step.team.text": "Create the teams that do the work: each one has its own board.",
   "settings.avvio.step.team.done": { one: "{count} team.", other: "{count} teams." },
   "settings.avvio.step.team.todo": "No team: the board has nowhere to show the work.",
-  "settings.avvio.step.processo.title": "Request process",
-  "settings.avvio.step.processo.text":
+  "settings.avvio.step.process.title": "Request process",
+  "settings.avvio.step.process.text":
     "Look at the phases a request goes through to reach a decision and adapt them to the way you work.",
-  "settings.avvio.step.processo.done": "The process has been adapted or confirmed.",
-  "settings.avvio.step.processo.todo":
+  "settings.avvio.step.process.done": "The process has been adapted or confirmed.",
+  "settings.avvio.step.process.todo":
     "You are using the starting process: review it, adapt it or start from a template.",
-  "settings.avvio.step.organi.title": "Governance bodies",
-  "settings.avvio.step.organi.text": "The committees that decide: who sits on them and what they answer for.",
-  "settings.avvio.step.organi.done": { one: "{count} governance body.", other: "{count} governance bodies." },
-  "settings.avvio.step.organi.todo": "There is only the investment committee, with you in it.",
-  "settings.avvio.step.norme.title": "Applicable regulations",
-  "settings.avvio.step.norme.text":
+  "settings.avvio.step.bodies.title": "Governance bodies",
+  "settings.avvio.step.bodies.text": "The committees that decide: who sits on them and what they answer for.",
+  "settings.avvio.step.bodies.done": { one: "{count} governance body.", other: "{count} governance bodies." },
+  "settings.avvio.step.bodies.todo": "There is only the investment committee, with you in it.",
+  "settings.avvio.step.regulations.title": "Applicable regulations",
+  "settings.avvio.step.regulations.text":
     "Load the regulatory catalogs that concern you and decide which requirements apply to you.",
-  "settings.avvio.step.norme.done": { one: "{count} regulation loaded.", other: "{count} regulations loaded." },
-  "settings.avvio.step.norme.todo": "No regulation loaded.",
-  "settings.avvio.step.codice.title": "Code and vulnerabilities",
-  "settings.avvio.step.codice.text":
+  "settings.avvio.step.regulations.done": { one: "{count} regulation loaded.", other: "{count} regulations loaded." },
+  "settings.avvio.step.regulations.todo": "No regulation loaded.",
+  "settings.avvio.step.code.title": "Code and vulnerabilities",
+  "settings.avvio.step.code.text":
     "Connect GitHub, Gitea or GitLab: Regia reads releases and scans, and “Get vulnerabilities ready” tells you, application by application, what is missing.",
-  "settings.avvio.step.codice.done": { one: "{count} code integration.", other: "{count} code integrations." },
-  "settings.avvio.step.codice.todo": "No repository connected yet.",
-  "settings.avvio.step.richiesta.title": "First request",
-  "settings.avvio.step.richiesta.text": "Enter a real request to try the path from submission to decision.",
-  "settings.avvio.step.richiesta.done": { one: "{count} request entered.", other: "{count} requests entered." },
-  "settings.avvio.step.richiesta.todo": "No request yet.",
+  "settings.avvio.step.code.done": { one: "{count} code integration.", other: "{count} code integrations." },
+  "settings.avvio.step.code.todo": "No repository connected yet.",
+  "settings.avvio.step.request.title": "First request",
+  "settings.avvio.step.request.text": "Enter a real request to try the path from submission to decision.",
+  "settings.avvio.step.request.done": { one: "{count} request entered.", other: "{count} requests entered." },
+  "settings.avvio.step.request.todo": "No request yet.",
 
   "settings.avvio.modelli.intro":
     "A template brings in, in one go, what a type of company needs: modules, processes, governance bodies and regulations. Before applying it you see exactly what it creates; it deletes and overwrites nothing that is already there.",
@@ -180,7 +180,7 @@ export default {
   "settings.avvio.stato.dipartenza": "starter content, to review",
   "settings.avvio.step.starter":
     "Starter content, to review: something is already there, brought by a template or created with the organisation, and nobody has looked at it yet.",
-  "settings.avvio.step.organi.starter": {
+  "settings.avvio.step.bodies.starter": {
     one: "Starter content, to review: {count} body, but nobody is in it apart from you.",
     other: "Starter content, to review: {count} bodies, but nobody is in them apart from you.",
   },

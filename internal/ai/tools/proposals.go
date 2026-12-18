@@ -30,7 +30,7 @@ func enum(desc string, values ...string) map[string]any {
 	return map[string]any{"type": "string", "description": desc, "enum": values}
 }
 
-var confidence = enum("«alta» se la voce viene da qualcosa di scritto nell'elemento, «media» se la ricavi, «bassa» se è un'ipotesi", "alta", "media", "bassa")
+var confidence = enum("«high» se la voce viene da qualcosa di scritto nell'elemento, «medium» se la ricavi, «low» se è un'ipotesi", "high", "medium", "low")
 
 var replace = map[string]any{"type": "boolean", "description": "true = supera prima le proposte ancora aperte scritte da te (dall'assistente) per questo elemento; di default le nuove si aggiungono"}
 

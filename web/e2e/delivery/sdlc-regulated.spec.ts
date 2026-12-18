@@ -237,7 +237,7 @@ test.describe("SDLC regolato", () => {
       name: nome,
       application: appPortale,
       version: "1.0.0",
-      kind: "accettazione",
+      kind: "acceptance",
       project: progetto.key,
     });
     await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/items`, { cases: [caso.key] });
@@ -248,7 +248,7 @@ test.describe("SDLC regolato", () => {
 
     await login(page, "admin", slug);
     await page.goto(`/test/cycles/${ciclo.id}`);
-    const box = page.getByTestId("accettazione");
+    const box = page.getByTestId("acceptance");
     await expect(box).toContainText("Tutti i criteri sono soddisfatti");
     await box.getByRole("button", { name: "Chiedi l'accettazione" }).click();
     await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
@@ -288,7 +288,7 @@ test.describe("SDLC regolato", () => {
       await call(admin, "PUT", `/api/v1/security-tests/${pt.key}/checklist/${v.ordinal}`, { done: true });
     await call(admin, "POST", `/api/v1/security-tests/${pt.key}/transitions`, { to: "In esecuzione" });
     await call(admin, "PATCH", `/api/v1/security-tests/${pt.key}`, {
-      outcome: "superato",
+      outcome: "passed",
       report_url: "https://esempio.test/rapporto-pentest.pdf",
     });
     await call(admin, "POST", `/api/v1/security-tests/${pt.key}/transitions`, { to: "Concluso" });

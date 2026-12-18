@@ -4,17 +4,17 @@ import type { Key } from "./i18n/core";
 import { call, type Definition } from "./api";
 
 export type StepKey =
-  | "organizzazione"
-  | "moduli"
-  | "persone"
+  | "organization"
+  | "modules"
+  | "people"
   | "team"
-  | "spazi"
-  | "processo"
-  | "valutazioni"
-  | "organi"
-  | "norme"
-  | "codice"
-  | "richiesta";
+  | "spaces"
+  | "process"
+  | "assessments"
+  | "bodies"
+  | "regulations"
+  | "code"
+  | "request";
 
 /** starter: c'è già qualcosa, ma viene da un modello o dall'avvio e nessuno l'ha riguardato («di partenza, da rivedere»). */
 export type AvvioStep = {
@@ -23,7 +23,7 @@ export type AvvioStep = {
   not_needed?: boolean;
   starter?: boolean;
   count: number;
-  reason?: "ruoli_scoperti";
+  reason?: "uncovered_roles";
 };
 /** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
 export type AvvioState = {
@@ -138,20 +138,20 @@ export type RestorePreview = {
 };
 
 // Incoerenze per area (internal/api/setup_path.go), mostrate da «Inizia da qui» sotto il passo che le riguarda.
-export type TappaKey = "persone" | "team" | "processi" | "valutazioni" | "spazi" | "moduli";
+export type TappaKey = "people" | "team" | "processes" | "assessments" | "spaces" | "modules";
 export type IssueCode =
-  | "team_senza_membri"
-  | "team_senza_spazio"
-  | "processo_non_pubblicato"
-  | "processo_di_partenza"
-  | "valutazione_team_senza_membri"
-  | "valutazione_senza_regola"
-  | "regola_valutazione_mancante"
-  | "approvazione_senza_politica"
-  | "spazio_senza_responsabile"
-  | "spazio_team_senza_referente"
+  | "team_without_members"
+  | "team_without_space"
+  | "process_not_published"
+  | "starter_process"
+  | "assessment_team_without_members"
+  | "assessment_without_rule"
+  | "missing_assessment_rule"
+  | "approval_without_policy"
+  | "space_without_owner"
+  | "team_space_without_contact"
   // «Chi fa cosa»: azioni che fermano il lavoro di un modulo acceso e che nessuno, a parte chi amministra, può fare.
-  | "ruoli_scoperti";
+  | "uncovered_roles";
 export type Tappa = {
   key: TappaKey;
   status: "done" | "partial" | "todo";
@@ -162,7 +162,7 @@ export type Tappa = {
   modules?: { key: string; name: string; enabled: boolean }[];
 };
 export type DependencyPath = {
-  tappe: Tappa[];
+  stages: Tappa[];
   done: number;
   total: number;
   fresh: boolean;

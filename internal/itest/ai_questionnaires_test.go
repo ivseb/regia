@@ -163,7 +163,7 @@ func TestAIQuestionari(t *testing.T) {
 		props[obj(p)["question"].(string)] = obj(p)
 	}
 	h := props["hosting"]
-	if h == nil || h["value"] != "cloud_ue" || h["confidence"] != "alta" {
+	if h == nil || h["value"] != "cloud_ue" || h["confidence"] != "high" {
 		t.Fatalf("proposta per hosting: %s", jsonString(view["ai_proposals"]))
 	}
 	src := obj(list(h["sources"])[0])
@@ -202,7 +202,7 @@ func TestAIQuestionari(t *testing.T) {
 		if x["value"] == nil {
 			continue
 		}
-		if x["confidence"] == "alta" || obj(list(x["sources"])[0])["kind"] != "similar" {
+		if x["confidence"] == "high" || obj(list(x["sources"])[0])["kind"] != "similar" {
 			t.Fatalf("proposta da un'applicazione simile: %v", x)
 		}
 	}
@@ -216,7 +216,7 @@ func TestAIQuestionari(t *testing.T) {
 	setModel("scenario:questionari")
 	out = arch.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusOK)
 	for _, p := range list(obj(out["view"])["ai_proposals"]) {
-		if x := obj(p); x["value"] != nil || x["confidence"] != "nessuna" || len(list(x["sources"])) != 0 {
+		if x := obj(p); x["value"] != nil || x["confidence"] != "none" || len(list(x["sources"])) != 0 {
 			t.Fatalf("proposta senza fonte valida: %v", x)
 		}
 	}

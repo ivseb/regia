@@ -19,7 +19,7 @@ const facts = (): FactInfo[] => [
     key: "tipo",
     name: tr("waivers.fact.tipo"),
     kind: "text",
-    values: ["requisito", "vulnerabilita", "piano_rimedio"],
+    values: ["requirement", "vulnerability", "remediation_plan"],
     source: "base",
   },
   {
@@ -37,7 +37,7 @@ const facts = (): FactInfo[] => [
 const blank = (): WaiverClassInput => ({
   key: "",
   name: "",
-  applies_to: ["requisito"],
+  applies_to: ["requirement"],
   condition: "",
   max_days: 90,
   max_renewals: 1,

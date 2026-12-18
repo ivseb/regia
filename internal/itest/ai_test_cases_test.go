@@ -100,10 +100,10 @@ func TestAICasiDiTest(t *testing.T) {
 		t.Fatalf("proposte: %v", r)
 	}
 	first := cObj(props[0])
-	if first["title"] != "Verifica: Il bonifico sotto soglia parte subito" || first["confidence"] != "alta" || len(cList(first["steps"])) != 2 || first["status"] != "proposed" {
+	if first["title"] != "Verifica: Il bonifico sotto soglia parte subito" || first["confidence"] != "high" || len(cList(first["steps"])) != 2 || first["status"] != "proposed" {
 		t.Fatalf("prima proposta: %v", first)
 	}
-	if reg := cObj(props[3]); !strings.HasPrefix(reg["title"].(string), "Regressione "+bug["key"].(string)) || reg["confidence"] != "media" {
+	if reg := cObj(props[3]); !strings.HasPrefix(reg["title"].(string), "Regressione "+bug["key"].(string)) || reg["confidence"] != "medium" {
 		t.Fatalf("regressione del bug: %v", reg)
 	}
 	// Il contenuto arriva al modello come dato, mai nelle istruzioni.

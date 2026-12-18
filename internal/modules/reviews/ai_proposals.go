@@ -18,10 +18,10 @@ import (
 
 // Gradi di confidenza.
 const (
-	ConfHigh = "alta"
-	ConfMid  = "media"
-	ConfLow  = "bassa"
-	ConfNone = "nessuna" // nessuna fonte: da compilare a mano
+	ConfHigh = "high"
+	ConfMid  = "medium"
+	ConfLow  = "low"
+	ConfNone = "none" // nessuna fonte: da compilare a mano
 )
 
 // AISource è la fonte citata da una proposta. Kind: answer (risposta confermata della stessa

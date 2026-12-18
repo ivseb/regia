@@ -193,7 +193,7 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 			"days": []int{2, 4}, "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
 			"blackouts": []any{blackout}, "use_change_window": true, "emergency_ignores_window": true, "emergency_ignores_blackout": true}),
 		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business (non per le emergenze e i change standard)", map[string]any{
-			"kinds": []string{"accettazione"}, "when": `-classe_change: Emergenza, Standard`}),
+			"kinds": []string{"acceptance"}, "when": `-classe_change: Emergenza, Standard`}),
 		rule(devsecops.RuleSectest, "block", "Test di sicurezza fatto (prodotti nuovi e cambi maggiori)", map[string]any{
 			"kinds": []string{"pentest"}, "when": `tipo_intervento: "Prodotto nuovo", "Cambio maggiore"`}),
 	}}
@@ -276,11 +276,11 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 func applyWaiverClasses(ctx context.Context, tx pgx.Tx, actor engine.Actor, res *Result) error {
 	one := 14
 	for _, c := range []deadlines.ClassInput{
-		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.TipoRequisito}, Condition: "tipo: requisito",
+		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.TipoRequisito}, Condition: "tipo: requirement",
 			MaxDays: 90, MaxRenewals: 1, NoticeDays: &one, Source: "Scelta del modello"},
-		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.TipoVulnerabilita}, Condition: "tipo: vulnerabilita",
+		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.TipoVulnerabilita}, Condition: "tipo: vulnerability",
 			MaxDays: 180, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", Source: "Scelta del modello"},
-		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.TipoPianoRimedio}, Condition: "tipo: piano_rimedio",
+		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.TipoPianoRimedio}, Condition: "tipo: remediation_plan",
 			MaxDays: 365, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", RatifyInMeeting: true, Source: "Scelta del modello"},
 	} {
 		has, err := exists(ctx, tx, `select exists (select 1 from waiver_classes where key = $1)`, c.Key)

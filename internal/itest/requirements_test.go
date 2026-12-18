@@ -743,10 +743,10 @@ func TestRequirements(t *testing.T) {
 
 	// --- Classe di deroga e rinnovo con numero massimo: la deroga scaduta da poco si rinnova una volta sola (in coda al test: cambia le deroghe scadute).
 	setDay("2027-01-20")
-	cls := map[string]any{"key": "medio_unico", "name": "Rischio medio, un solo rinnovo", "applies_to": []string{"requisito"},
+	cls := map[string]any{"key": "medio_unico", "name": "Rischio medio, un solo rinnovo", "applies_to": []string{"requirement"},
 		"condition": "livello_rischio: medio", "max_days": 120, "max_renewals": 1, "notice_days": 14, "source": "Politica interna sulle deroghe"}
 	lead.do("POST", "/api/v1/waiver-classes", cls, http.StatusForbidden)
-	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "Medio", "name": "x", "applies_to": []string{"requisito"}, "max_days": 10}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/waiver-classes", map[string]any{"key": "Medio", "name": "x", "applies_to": []string{"requirement"}, "max_days": 10}, http.StatusUnprocessableEntity)
 	admin.do("POST", "/api/v1/waiver-classes", cls, http.StatusCreated)
 	admin.do("POST", "/api/v1/waiver-classes", cls, http.StatusUnprocessableEntity) // la chiave c'è già
 	renewBody := func(expires string) map[string]any {
@@ -771,12 +771,12 @@ func TestRequirements(t *testing.T) {
 	}
 	// La coda unica la mostra, con i rinnovi usati sui massimi.
 	var inQueue map[string]any
-	for _, it := range list(lead.do("GET", "/api/v1/deadlines?kind=deroga", nil, http.StatusOK)["items"]) {
+	for _, it := range list(lead.do("GET", "/api/v1/deadlines?kind=waiver", nil, http.StatusOK)["items"]) {
 		if obj(it)["key"] == renKey {
 			inQueue = obj(it)
 		}
 	}
-	if inQueue == nil || inQueue["class_key"] != "medio_unico" || inQueue["renewals"] != 1.0 || inQueue["max_renewals"] != 1.0 || inQueue["due_on"] != "2027-04-30" || inQueue["status"] != "in_vigore" {
+	if inQueue == nil || inQueue["class_key"] != "medio_unico" || inQueue["renewals"] != 1.0 || inQueue["max_renewals"] != 1.0 || inQueue["due_on"] != "2027-04-30" || inQueue["status"] != "active" {
 		t.Fatalf("la deroga nella coda delle scadenze: %v", inQueue)
 	}
 	// Oltre il massimo: dentro il preavviso, ma il rinnovo è già stato usato.

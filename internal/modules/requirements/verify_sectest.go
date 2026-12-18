@@ -69,7 +69,7 @@ func (s *Service) VerifyFromSecurityTest(ctx context.Context, tx pgx.Tx, actor e
 	if t.stage != "concluded" {
 		return nil, engine.InvalidCode("validation.sectest.not_concluded", "ref", "il test non è concluso: si verifica dall'esito di un test concluso")
 	}
-	if t.outcome == "non_superato" {
+	if t.outcome == "failed" {
 		return nil, engine.InvalidCode("validation.sectest.outcome_failed", "ref", "il test non è superato: non chiude nessun requisito")
 	}
 	methods := in.Methods

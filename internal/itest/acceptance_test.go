@@ -107,13 +107,13 @@ func TestAccettazioneFirmata(t *testing.T) {
 	// --- Tipo, progetto e criteri ------------------------------------------------------------
 	qa.do("POST", base+"/cycles", map[string]any{"name": "UAT", "kind": "boh"}, http.StatusUnprocessableEntity)
 	qa.do("POST", base+"/cycles", map[string]any{"name": "UAT", "project": "ORD-999"}, http.StatusUnprocessableEntity)
-	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "UAT 1.0", "application": "ORD", "version": "1.0.0", "change_number": "CHG-9000", "kind": "accettazione", "project": pk}, http.StatusCreated)
+	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "UAT 1.0", "application": "ORD", "version": "1.0.0", "change_number": "CHG-9000", "kind": "acceptance", "project": pk}, http.StatusCreated)
 	cid := cy["id"].(string)
-	if cy["kind"] != "accettazione" || obj(cy["project"])["key"] != pk || obj(cy["acceptance"])["status"] != "none" {
+	if cy["kind"] != "acceptance" || obj(cy["project"])["key"] != pk || obj(cy["acceptance"])["status"] != "none" {
 		t.Fatalf("ciclo di accettazione: %s", jsonString(cy))
 	}
 	qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"cases": []string{c1, c2}, "assignee": tester.member}, http.StatusOK)
-	if n := len(list(qa.do("GET", base+"/cycles?kind=accettazione&project="+pk, nil, http.StatusOK)["items"])); n != 1 {
+	if n := len(list(qa.do("GET", base+"/cycles?kind=acceptance&project="+pk, nil, http.StatusOK)["items"])); n != 1 {
 		t.Fatalf("filtri tipo e progetto: %d", n)
 	}
 	if n := len(list(qa.do("GET", base+"/cycles?kind=sistema", nil, http.StatusOK)["items"])); n != 0 {
@@ -160,7 +160,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 		t.Fatalf("accettazione richiesta: %s", jsonString(req["acceptance"]))
 	}
 	pm.do("POST", base+"/cycles/"+cid+"/acceptance", nil, http.StatusUnprocessableEntity) // già chiesta (duplicato)
-	qa.do("PUT", base+"/cycles/"+cid, map[string]any{"kind": "sistema"}, http.StatusUnprocessableEntity)
+	qa.do("PUT", base+"/cycles/"+cid, map[string]any{"kind": "system"}, http.StatusUnprocessableEntity)
 
 	// --- La referente di business trova il passo e firma, con il solo ruolo Richiedente -------------
 	ref.do("GET", "/api/v1/testing/cycles/"+cid, nil, http.StatusForbidden) // non legge gli elementi: il ciclo lo vede solo dal passo
@@ -287,7 +287,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if obj(rows[0])["covered"] != false || obj(obj(rows[0])["element"])["key"] != s2["key"] {
 		t.Fatalf("i non coperti stanno in cima: %s", jsonString(rows[0]))
 	}
-	if got := obj(byKey[s1["key"].(string)]["outcomes"])["accettazione"]; got != "passed" {
+	if got := obj(byKey[s1["key"].(string)]["outcomes"])["acceptance"]; got != "passed" {
 		t.Fatalf("esito accettazione della story: %v", byKey[s1["key"].(string)])
 	}
 	if obj(byKey[s1["key"].(string)]["business"])["key"] != epic["key"] || len(list(byKey[s1["key"].(string)]["cases"])) != 2 {
@@ -312,15 +312,15 @@ func TestAccettazioneFirmata(t *testing.T) {
 
 	// --- Impostazioni: criteri predefiniti per tipo -----------------------------------------------------------
 	st := qa.do("GET", base+"/settings", nil, http.StatusOK)
-	if d := obj(obj(st["exit_defaults"])["accettazione"]); d["requirements_covered"] != true || d["min_executed_pct"].(float64) != 100 {
+	if d := obj(obj(st["exit_defaults"])["acceptance"]); d["requirements_covered"] != true || d["min_executed_pct"].(float64) != 100 {
 		t.Fatalf("criteri predefiniti: %s", jsonString(st["exit_defaults"]))
 	}
-	qa.do("PUT", base+"/settings", map[string]any{"exit_defaults": map[string]any{"sistema": map[string]any{"min_executed_pct": 90}}}, http.StatusOK)
+	qa.do("PUT", base+"/settings", map[string]any{"exit_defaults": map[string]any{"system": map[string]any{"min_executed_pct": 90}}}, http.StatusOK)
 	st = qa.do("GET", base+"/settings", nil, http.StatusOK)
-	if d := obj(obj(st["exit_defaults"])["sistema"]); d["min_executed_pct"].(float64) != 90 {
+	if d := obj(obj(st["exit_defaults"])["system"]); d["min_executed_pct"].(float64) != 90 {
 		t.Fatalf("criteri dell'organizzazione: %s", jsonString(st["exit_defaults"]))
 	}
-	tester.do("PUT", base+"/settings", map[string]any{"exit_defaults": map[string]any{"sistema": map[string]any{"min_executed_pct": 10}}}, http.StatusForbidden)
+	tester.do("PUT", base+"/settings", map[string]any{"exit_defaults": map[string]any{"system": map[string]any{"min_executed_pct": 10}}}, http.StatusForbidden)
 }
 
 // Un documento controllato lo firma anche chi non legge lo spazio: la referente di business con il solo ruolo

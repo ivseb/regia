@@ -25,7 +25,7 @@ import (
 //	GET  /api/v1/projects/{ref}/traceability.csv  la stessa matrice in CSV
 //
 // Tipo, progetto e criteri di uscita del ciclo si impostano con POST/PUT /testing/cycles
-// ({"kind": "accettazione", "project": "PRJ-3", "exit_criteria": {...}}); GET /testing/cycles accetta ?kind= e ?project=.
+// ({"kind": "acceptance", "project": "PRJ-3", "exit_criteria": {...}}); GET /testing/cycles accetta ?kind= e ?project=.
 func (s *Server) testingAcceptanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/testing/cycles/{id}/acceptance", inTenant(s.tmRequestAcceptance))
 	mux.HandleFunc("GET /api/v1/approvals/steps/{id}/signature", inTenant(s.approvalStepSign))

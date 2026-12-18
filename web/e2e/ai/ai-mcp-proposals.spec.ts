@@ -71,7 +71,7 @@ test.describe("Proposte dall'assistente MCP", () => {
                 titolo: "Come cliente voglio la ricevuta in PDF del bonifico",
                 criteri: ["La ricevuta si scarica", "Contiene l'importo"],
                 punti: 3,
-                confidenza: "alta",
+                confidenza: "high",
               },
               { titolo: "Senza criteri", criteri: [] },
             ],

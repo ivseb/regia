@@ -21,17 +21,17 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
     "/api/v1/setup",
   );
   expect(api.steps.map((t) => t.key)).toEqual([
-    "organizzazione",
-    "moduli",
-    "persone",
+    "organization",
+    "modules",
+    "people",
     "team",
-    "spazi",
-    "processo",
-    "valutazioni",
-    "organi",
-    "norme",
-    "codice",
-    "richiesta",
+    "spaces",
+    "process",
+    "assessments",
+    "bodies",
+    "regulations",
+    "code",
+    "request",
   ]);
   for (const t of api.steps) await expect(page.getByTestId(`passo-${t.key}`)).toBeVisible();
   // Un solo conteggio: lo stesso della striscia.
@@ -51,13 +51,13 @@ test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai qu
   page,
 }) => {
   await login(page, "admin");
-  const api = await call<{ tappe: { key: string; issues: { code: string; count: number }[] }[] }>(
+  const api = await call<{ stages: { key: string; issues: { code: string; count: number }[] }[] }>(
     page.request,
     "GET",
     "/api/v1/setup/path",
   );
   await page.goto("/settings/setup");
-  for (const t of api.tappe) {
+  for (const t of api.stages) {
     for (const is of t.issues) await expect(page.getByTestId(`percorso-incoerenza-${is.code}`)).toBeVisible();
   }
   // Dalla configurazione si arriva alla guida, non a una seconda.

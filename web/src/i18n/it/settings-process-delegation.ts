@@ -5,20 +5,20 @@ export default {
   // Inizia da qui: una sola guida, con i passi dell'ex percorso guidato
   "settings.homeSetup.ingresso":
     "I passi per mettere in piedi l'organizzazione, con cosa manca e cosa non torna. Per organizzazioni nuove e già attive.",
-  "settings.homeSetup.step.spazi.title": "Spazi di lavoro",
-  "settings.homeSetup.step.spazi.text":
+  "settings.homeSetup.step.spaces.title": "Spazi di lavoro",
+  "settings.homeSetup.step.spaces.text":
     "I contenitori di richieste, lavoro e documenti. Ogni spazio ha un responsabile.",
-  "settings.homeSetup.step.spazi.done": {
+  "settings.homeSetup.step.spaces.done": {
     one: "{count} spazio, con il suo responsabile.",
     other: "{count} spazi, ognuno con il suo responsabile.",
   },
-  "settings.homeSetup.step.spazi.todo": "Manca uno spazio, oppure qualcuno non ha ancora un responsabile.",
-  "settings.homeSetup.step.valutazioni.title": "Valutazioni e approvazioni",
-  "settings.homeSetup.step.valutazioni.text":
+  "settings.homeSetup.step.spaces.todo": "Manca uno spazio, oppure qualcuno non ha ancora un responsabile.",
+  "settings.homeSetup.step.assessments.title": "Valutazioni e approvazioni",
+  "settings.homeSetup.step.assessments.text":
     "Chi valuta e chi approva, e quando scatta. Le valutazioni si aprono dalle regole dei processi; le approvazioni dai passaggi di fase.",
-  "settings.homeSetup.step.valutazioni.done":
+  "settings.homeSetup.step.assessments.done":
     "Valutazioni e approvazioni sono state definite, o portate da un modello.",
-  "settings.homeSetup.step.valutazioni.todo":
+  "settings.homeSetup.step.assessments.todo":
     "Nessuna valutazione né regola di approvazione: definiscile o applica un modello.",
 
   // 4. Processi senza delega

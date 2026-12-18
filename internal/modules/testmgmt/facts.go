@@ -45,7 +45,7 @@ func (s *Service) setTestFacts(ctx context.Context, tx pgx.Tx, projectID, appID 
 	var total, signed int
 	if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where acceptance_status = 'signed') from (
 			select distinct on (coalesce(application_element_id::text, ''), lower(release)) acceptance_status
-			from test_sets where origin = 'native' and cycle_kind = 'accettazione' and project_element_id = $1
+			from test_sets where origin = 'native' and cycle_kind = 'acceptance' and project_element_id = $1
 			  and ($2 = '' or application_element_id is null or application_element_id::text = $2)
 			order by coalesce(application_element_id::text, ''), lower(release), first_seen_at desc) l`, projectID, appID).Scan(&total, &signed); err != nil {
 		return err

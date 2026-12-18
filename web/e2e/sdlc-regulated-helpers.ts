@@ -233,7 +233,7 @@ export async function uatFirmato(
     name: nome,
     application: opzioni.applicazione,
     version: opzioni.versione,
-    kind: "accettazione",
+    kind: "acceptance",
     project: opzioni.progetto,
   });
   await call(admin, "POST", `/api/v1/testing/cycles/${ciclo.id}/items`, { cases: [caso.key] });

@@ -129,10 +129,10 @@ func TestAIMCPProposte(t *testing.T) {
 	// --- Casi di test: due registrati; il doppione del caso esistente e quello senza passi scartati.
 	passo := []any{map[string]any{"azione": "Inserisci un IBAN errato", "atteso": "Compare l'errore", "dati": "IT00X"}}
 	r, sc := call(qs, "proponi_casi_di_test", map[string]any{"story": sKey, "casi": []any{
-		map[string]any{"titolo": "IBAN errato", "precondizioni": "Cliente collegato", "passi": passo, "motivo": "secondo criterio", "confidenza": "alta"},
+		map[string]any{"titolo": "IBAN errato", "precondizioni": "Cliente collegato", "passi": passo, "motivo": "secondo criterio", "confidenza": "high"},
 		map[string]any{"titolo": "BONIFICO con importo valido!", "passi": passo},
 		map[string]any{"titolo": "Senza passi", "passi": []any{}},
-		map[string]any{"titolo": "Sopra soglia", "passi": passo, "confidenza": "media"},
+		map[string]any{"titolo": "Sopra soglia", "passi": passo, "confidenza": "medium"},
 	}})
 	if r.IsError || len(cList(sc["registrate"])) != 2 || len(cList(sc["scartate"])) != 2 || sc["aperte"] != float64(2) || sc["limite"] != float64(6) {
 		t.Fatalf("casi proposti: %s %v", toolText(r), sc)
@@ -193,7 +193,7 @@ func TestAIMCPProposte(t *testing.T) {
 
 	// --- Story: una registrata con i punti; il doppione della story esistente e quella senza criteri scartati.
 	r, sc = call(as, "proponi_story", map[string]any{"epic": eKey, "story": []any{
-		map[string]any{"titolo": "Come cliente voglio la ricevuta in PDF", "descrizione": "Ricevuta scaricabile.", "criteri": []any{"La ricevuta si scarica", "Contiene l'importo"}, "punti": 3, "confidenza": "alta"},
+		map[string]any{"titolo": "Come cliente voglio la ricevuta in PDF", "descrizione": "Ricevuta scaricabile.", "criteri": []any{"La ricevuta si scarica", "Contiene l'importo"}, "punti": 3, "confidenza": "high"},
 		map[string]any{"titolo": "Come cliente voglio il bonifico istantaneo dall'app", "criteri": []any{"x"}},
 		map[string]any{"titolo": "Senza criteri", "criteri": []any{}},
 	}})
@@ -213,14 +213,14 @@ func TestAIMCPProposte(t *testing.T) {
 	// --- Impatti: PAY registrato (confidenza «alta» senza asset né richieste simili → «media»);
 	// CRM già impattata e un'applicazione inesistente scartate.
 	r, sc = call(as, "proponi_impatti", map[string]any{"richiesta": rKey, "impatti": []any{
-		map[string]any{"applicazione": "PAY", "motivo": "i bonifici passano dal modulo pagamenti", "fonti": []any{"testo"}, "intervento": "change", "confidenza": "alta"},
+		map[string]any{"applicazione": "PAY", "motivo": "i bonifici passano dal modulo pagamenti", "fonti": []any{"testo"}, "intervento": "change", "confidenza": "high"},
 		map[string]any{"applicazione": "CRM", "motivo": "anagrafe"},
 		map[string]any{"applicazione": "APP-999", "motivo": "?"},
 	}})
 	if r.IsError || len(cList(sc["registrate"])) != 1 || len(cList(sc["scartate"])) != 2 || !strings.Contains(toolText(r), "già impattata") || !strings.Contains(toolText(r), "inesistente") {
 		t.Fatalf("impatti proposti: %s %v", toolText(r), sc)
 	}
-	if n := count(`select count(*) from impact_ai_proposals where request_id = $1 and application_id = $2 and origin = 'mcp' and confidence = 'media' and change_kind = 'change'`, rID, apps["PAY"]); n != 1 {
+	if n := count(`select count(*) from impact_ai_proposals where request_id = $1 and application_id = $2 and origin = 'mcp' and confidence = 'medium' and change_kind = 'change'`, rID, apps["PAY"]); n != 1 {
 		t.Fatalf("impatto nella tabella: %d", n)
 	}
 	r, _ = call(as, "leggi_proposte", map[string]any{"elemento": rKey})

@@ -22,13 +22,13 @@ func TestCapConfidence(t *testing.T) {
 		cited []*qSource
 		want  string
 	}{
-		{"cloud", "alta", []*qSource{same}, "alta"},
-		{"saas", "alta", []*qSource{same}, "media"}, // la risposta confermata dice un'altra cosa
-		{"cloud", "alta", []*qSource{similar}, "media"},
-		{"cloud", "alta", []*qSource{page}, "media"},
-		{"saas", "alta", []*qSource{fact}, "alta"},
-		{"cloud", "alta", []*qSource{fact}, "media"},
-		{"cloud", "bassa", []*qSource{same}, "bassa"},
+		{"cloud", "high", []*qSource{same}, "high"},
+		{"saas", "high", []*qSource{same}, "medium"}, // la risposta confermata dice un'altra cosa
+		{"cloud", "high", []*qSource{similar}, "medium"},
+		{"cloud", "high", []*qSource{page}, "medium"},
+		{"saas", "high", []*qSource{fact}, "high"},
+		{"cloud", "high", []*qSource{fact}, "medium"},
+		{"cloud", "low", []*qSource{same}, "low"},
 	} {
 		if got := capConfidence(q, c.v, c.model, c.cited); got != c.want {
 			t.Errorf("%v %s %s: %s, atteso %s", c.v, c.model, c.cited[0].src.Kind, got, c.want)

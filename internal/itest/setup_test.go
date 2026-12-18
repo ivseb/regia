@@ -72,18 +72,18 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	// Checklist calcolata: un tenant appena creato ha l'organizzazione già sistemata dalla creazione ma non le persone,
 	// le norme, gli organi né la prima richiesta.
 	st := adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
-	if st["total"].(float64) != 11 || step(st, "norme")["done"] != false || step(st, "richiesta")["done"] != false || step(st, "moduli")["done"] != false {
+	if st["total"].(float64) != 11 || step(st, "regulations")["done"] != false || step(st, "request")["done"] != false || step(st, "modules")["done"] != false {
 		t.Fatalf("passi iniziali: %v", st)
 	}
 	// Persone: c'è qualcuno oltre all'amministratore (ed), ma nei moduli accesi rischi, incidenti ed evidenze
 	// non hanno nessuno con il ruolo («Chi fa cosa»): il passo resta aperto e lo dice role_gaps.
-	if step(st, "persone")["done"] != false || step(st, "persone")["count"] != float64(1) || st["role_gaps"].(float64) == 0 {
-		t.Fatalf("persone: %v, role_gaps %v", step(st, "persone"), st["role_gaps"])
+	if step(st, "people")["done"] != false || step(st, "people")["count"] != float64(1) || st["role_gaps"].(float64) == 0 {
+		t.Fatalf("persone: %v, role_gaps %v", step(st, "people"), st["role_gaps"])
 	}
 	// Con colleghi già presenti ma azioni scoperte il passo dice perché è aperto: «Per ora ci sei solo tu»
 	// sarebbe falso, e la ragione è quella dei ruoli scoperti.
-	if step(st, "persone")["reason"] != "ruoli_scoperti" {
-		t.Fatalf("persone senza motivo dei ruoli scoperti: %v", step(st, "persone"))
+	if step(st, "people")["reason"] != "uncovered_roles" {
+		t.Fatalf("persone senza motivo dei ruoli scoperti: %v", step(st, "people"))
 	}
 	if r, ok := step(st, "team")["reason"]; ok {
 		t.Fatalf("il motivo dei ruoli scoperti vale solo per le persone: %v", r)
@@ -126,7 +126,7 @@ func TestAvvioModelloERipristino(t *testing.T) {
 	if len(list(ap0["catalogs"])) != 0 || len(list(ap0["bodies"])) != 0 || len(list(ap0["models"])) != 0 {
 		t.Fatalf("l'anteprima ha scritto: %v", ap0)
 	}
-	if step(adm.do("GET", "/api/v1/setup", nil, http.StatusOK), "norme")["done"] != false {
+	if step(adm.do("GET", "/api/v1/setup", nil, http.StatusOK), "regulations")["done"] != false {
 		t.Fatal("l'anteprima ha scritto: le norme risultano fatte")
 	}
 
@@ -145,29 +145,29 @@ func TestAvvioModelloERipristino(t *testing.T) {
 		}
 	}
 	st = adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
-	for _, k := range []string{"moduli", "norme"} {
+	for _, k := range []string{"modules", "regulations"} {
 		if step(st, k)["done"] != true {
 			t.Fatalf("passo %s non avanzato: %v", k, st)
 		}
 	}
 	// Organi e processo portati dal modello sono «di partenza, da rivedere»: negli organi c'è solo l'amministratore.
-	for _, k := range []string{"organi", "processo"} {
+	for _, k := range []string{"bodies", "process"} {
 		if step(st, k)["done"] != false || step(st, k)["starter"] != true {
 			t.Fatalf("passo %s dovrebbe essere di partenza: %v", k, step(st, k))
 		}
 	}
 	// «Va bene così» lo rende fatto; si può togliere; un passo senza contenuti di partenza non si conferma.
-	st = adm.do("POST", "/api/v1/setup/steps/processo/reviewed", nil, http.StatusOK)
-	if step(st, "processo")["done"] != true || step(st, "processo")["starter"] == true {
-		t.Fatalf("passo confermato: %v", step(st, "processo"))
+	st = adm.do("POST", "/api/v1/setup/steps/process/reviewed", nil, http.StatusOK)
+	if step(st, "process")["done"] != true || step(st, "process")["starter"] == true {
+		t.Fatalf("passo confermato: %v", step(st, "process"))
 	}
-	st = adm.do("DELETE", "/api/v1/setup/steps/processo/reviewed", nil, http.StatusOK)
-	if step(st, "processo")["starter"] != true {
-		t.Fatalf("conferma tolta: %v", step(st, "processo"))
+	st = adm.do("DELETE", "/api/v1/setup/steps/process/reviewed", nil, http.StatusOK)
+	if step(st, "process")["starter"] != true {
+		t.Fatalf("conferma tolta: %v", step(st, "process"))
 	}
 	adm.do("POST", "/api/v1/setup/steps/norme/reviewed", nil, http.StatusUnprocessableEntity)
-	ed.do("POST", "/api/v1/setup/steps/processo/reviewed", nil, http.StatusForbidden)
-	if step(st, "richiesta")["done"] != false || st["model"] != "banca_assicurazione" {
+	ed.do("POST", "/api/v1/setup/steps/process/reviewed", nil, http.StatusForbidden)
+	if step(st, "request")["done"] != false || st["model"] != "banca_assicurazione" {
 		t.Fatalf("stato dopo il modello: %v", st)
 	}
 	// Riapplicarlo non duplica niente.

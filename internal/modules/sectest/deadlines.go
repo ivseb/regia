@@ -44,9 +44,9 @@ func (s *Service) loadDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Act
 		it := deadlines.Item{Kind: deadlines.KindPentest, ID: d.Application.ID + ":" + d.Kind, Key: d.Application.Key + " · " + name,
 			Ref: d.Application.Key, Object: d.Application.Key + " · " + d.Application.Title, ObjectRef: d.Application.Key,
 			Application: d.Application.Key, Class: name, ClassKey: d.Kind, DueOn: *d.DueOn, DaysLeft: left,
-			Status: "da_fare", Actions: []string{deadlines.ActionOpen}}
+			Status: "todo", Actions: []string{deadlines.ActionOpen}}
 		if left < 0 {
-			it.Status = "in_ritardo"
+			it.Status = "late"
 		}
 		if d.Booked != nil {
 			it.Ref, it.Parent = d.Booked.Key, d.Booked.Key

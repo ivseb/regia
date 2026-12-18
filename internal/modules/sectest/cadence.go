@@ -84,7 +84,7 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		tpl = map[string][]string{}
 		for k, items := range *in.ChecklistTemplate {
 			if !slices.Contains(Kinds, k) {
-				return nil, engine.InvalidCode("validation.sectest.kind", "checklist_template", "il tipo di test è pentest, dast, revisione_codice o audit")
+				return nil, engine.InvalidCode("validation.sectest.kind", "checklist_template", "il tipo di test è pentest, dast, code_review o audit")
 			}
 			clean := []string{}
 			for _, it := range items {
@@ -250,7 +250,7 @@ func (s *Service) Due(ctx context.Context, tx pgx.Tx, actor engine.Actor, within
 		within = 60
 	}
 	if kind != "" && !slices.Contains(Kinds, kind) {
-		return nil, engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, revisione_codice o audit")
+		return nil, engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, code_review o audit")
 	}
 	all, err := s.dueRows(ctx, tx, "", kind, within)
 	if err != nil {
@@ -286,7 +286,7 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Bo
 		return nil, engine.ErrForbidden
 	}
 	if !slices.Contains(Kinds, in.Kind) {
-		return nil, engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, revisione_codice o audit")
+		return nil, engine.InvalidCode("validation.sectest.kind", "kind", "il tipo di test è pentest, dast, code_review o audit")
 	}
 	app, err := resolveApp(ctx, tx, in.Application)
 	if err != nil {

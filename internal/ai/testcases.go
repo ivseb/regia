@@ -433,11 +433,11 @@ func (s *Service) TestCasesDecided(ctx context.Context, tenantID string, actor e
 func normTestConfidence(v string) string {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "alta", "high":
-		return "alta"
+		return "high"
 	case "media", "medium":
-		return "media"
+		return "medium"
 	}
-	return "bassa"
+	return "low"
 }
 
 // normTitle confronta i titoli senza maiuscole, punteggiatura e spazi ripetuti.

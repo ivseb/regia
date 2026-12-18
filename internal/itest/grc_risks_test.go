@@ -263,7 +263,7 @@ func TestGRCRischi(t *testing.T) {
 	rm1.do("POST", "/api/v1/elements/"+eid(r3Key)+"/transitions", map[string]any{"to": "In trattamento"}, http.StatusOK)
 
 	// --- Heatmap e registro con filtri ed export.
-	deadlines := revisore.do("GET", "/api/v1/deadlines?kind=trattamento", nil, http.StatusOK)
+	deadlines := revisore.do("GET", "/api/v1/deadlines?kind=treatment", nil, http.StatusOK)
 	if !strings.Contains(jsonString(deadlines["items"]), r3Key) {
 		t.Fatalf("trattamento assente dalle scadenze: %v", deadlines)
 	}

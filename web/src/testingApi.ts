@@ -114,7 +114,7 @@ export type AICaseProposal = {
   preconditions: string;
   steps: Step[];
   reason: string;
-  confidence: "alta" | "media" | "bassa";
+  confidence: "high" | "medium" | "low";
   status: string;
   /** Origine: «regia» (il modello di Regia) o «mcp» (scritta dall'assistente di un client MCP). */
   origin?: "regia" | "mcp";
@@ -220,12 +220,12 @@ export type CycleBrief = {
   acceptance_status: AcceptanceStatus;
 };
 export const CYCLE_KINDS = [
-  "sistema",
-  "integrazione",
-  "accettazione",
-  "regressione",
-  "prestazioni",
-  "sicurezza",
+  "system",
+  "integration",
+  "acceptance",
+  "regression",
+  "performance",
+  "security",
 ] as const;
 export type CycleKind = (typeof CYCLE_KINDS)[number];
 export type AcceptanceStatus = "none" | "requested" | "signed" | "rejected";

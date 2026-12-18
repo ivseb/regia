@@ -20,7 +20,7 @@ func TestCheckTestCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, skipped := checkTestCases(raw, []string{"caso esistente"}, nil, 1)
-	if len(out) != 1 || out[0].Confidence != "alta" || len(out[0].Steps) != 1 {
+	if len(out) != 1 || out[0].Confidence != "high" || len(out[0].Steps) != 1 {
 		t.Fatalf("proposte: %+v", out)
 	}
 	want := []Skipped{{2, "iban  ERRATO!", SkipDuplicate}, {3, "Caso esistente", SkipDuplicate}, {4, "Senza passi", SkipNoSteps}, {5, "", SkipNoTitle}, {6, "Oltre", SkipOverLimit}}
@@ -46,7 +46,7 @@ func TestCheckImpactsMotivi(t *testing.T) {
 	raw := []impRaw{{Applicazione: "PAY", Fonti: []string{"testo"}, Confidenza: "alta"}, {Applicazione: "APP-9"}, {Applicazione: "app-2"},
 		{Applicazione: "APP-3"}, {Applicazione: "APP-1"}}
 	out, skipped := checkImpacts(raw, f, nil, 8)
-	if len(out) != 1 || out[0].ApplicationKey != "APP-1" || out[0].Confidence != "media" {
+	if len(out) != 1 || out[0].ApplicationKey != "APP-1" || out[0].Confidence != "medium" {
 		t.Fatalf("proposte: %+v", out)
 	}
 	reasons := []string{SkipUnknownApp, SkipImpacted, SkipDuplicate, SkipDuplicate}

@@ -33,7 +33,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
     application: app.id,
     version,
     change_number: change,
-    kind: "accettazione",
+    kind: "acceptance",
   });
   await call(page.request, "POST", `/api/v1/testing/cycles/` + cy.id + "/items", {
     cases: [c.key],

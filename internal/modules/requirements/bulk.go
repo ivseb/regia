@@ -388,10 +388,10 @@ func init() {
 		"requirements.bulk.and":                          {It: " e ", En: " and "},
 		"sectest.kind.pentest.of":                        {It: "dal pentest", En: "by the penetration test"},
 		"sectest.kind.dast.of":                           {It: "dal DAST", En: "by the DAST"},
-		"sectest.kind.revisione_codice.of":               {It: "dalla revisione del codice", En: "by the code review"},
+		"sectest.kind.code_review.of":                    {It: "dalla revisione del codice", En: "by the code review"},
 		"sectest.kind.audit.of":                          {It: "dall'audit di sicurezza", En: "by the security audit"},
-		"requirements.bulk.outcome.superato":             {It: "superato", En: "passed"},
-		"requirements.bulk.outcome.superato_con_rilievi": {It: "superato con rilievi", En: "passed with findings"},
-		"requirements.bulk.outcome.non_superato":         {It: "non superato", En: "failed"},
+		"requirements.bulk.outcome.passed":               {It: "superato", En: "passed"},
+		"requirements.bulk.outcome.passed_with_findings": {It: "superato con rilievi", En: "passed with findings"},
+		"requirements.bulk.outcome.failed":               {It: "non superato", En: "failed"},
 	})
 }

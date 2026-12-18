@@ -223,16 +223,16 @@ func TestTestSicurezza(t *testing.T) {
 	verify(admin, map[string]any{"dry_run": true, "methods": []string{"manual", "evidence"}}, http.StatusUnprocessableEntity) // non concluso
 	move(admin, id, "Concluso", http.StatusUnprocessableEntity)                                                               // manca l'esito
 	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "boh"}, http.StatusUnprocessableEntity)
-	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "superato_con_rilievi", "report_url": "https://esempio.test/rapporto.pdf"}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"outcome": "passed_with_findings", "report_url": "https://esempio.test/rapporto.pdf"}, http.StatusOK)
 	move(admin, id, "Concluso", http.StatusOK)
 	setOutcome := func(o string) {
 		if _, err := d.Owner.Exec(ctx, `update ext_security_test set outcome = $2 where tenant_id = $1 and element_id = $3`, ten.TenantID, o, id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	setOutcome("non_superato")
+	setOutcome("failed")
 	verify(admin, map[string]any{"dry_run": true, "methods": []string{"manual", "evidence"}}, http.StatusUnprocessableEntity) // esito non superato
-	setOutcome("superato_con_rilievi")
+	setOutcome("passed_with_findings")
 	reader.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"scope": "x"}, http.StatusForbidden)
 	admin.do("PATCH", "/api/v1/security-tests/"+key, map[string]any{"kind": "audit"}, http.StatusUnprocessableEntity) // concluso: non cambia
 
@@ -367,7 +367,7 @@ func TestTestSicurezza(t *testing.T) {
 		}
 		return nil
 	}
-	if x := queueFE(); x == nil || x["status"] != "in_ritardo" || x["ref"] != x["application"] || x["class_key"] != "pentest" {
+	if x := queueFE(); x == nil || x["status"] != "late" || x["ref"] != x["application"] || x["class_key"] != "pentest" {
 		t.Fatalf("pentest scaduto nella coda delle scadenze: %v", x)
 	}
 	if g := gate("FE", map[string]any{"block_on": []string{"critical"}}, http.StatusOK); g["result"] != "fail" || !strings.Contains(jsonString(g["reasons"]), "è scaduto") {

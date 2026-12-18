@@ -40,10 +40,10 @@ func TestCheckStories(t *testing.T) {
 	if skipped[0].Item != 3 || skipped[0].Reason != SkipDuplicate || skipped[1].Reason != SkipDuplicate || skipped[2].Reason != SkipNoCriteria || skipped[3].Reason != SkipNoTitle {
 		t.Fatalf("motivi: %+v", skipped)
 	}
-	if out[0].Title != "Ricevuta in PDF" || out[0].Criteria != "- La ricevuta si scarica\n- Contiene l'importo" || out[0].Points == nil || *out[0].Points != 3 || out[0].Confidence != "alta" {
+	if out[0].Title != "Ricevuta in PDF" || out[0].Criteria != "- La ricevuta si scarica\n- Contiene l'importo" || out[0].Points == nil || *out[0].Points != 3 || out[0].Confidence != "high" {
 		t.Fatalf("prima proposta: %+v", out[0])
 	}
-	if out[1].Criteria != "- Il limite si imposta\n- Oltre il limite il bonifico è rifiutato" || out[1].Points != nil || out[1].Confidence != "bassa" {
+	if out[1].Criteria != "- Il limite si imposta\n- Oltre il limite il bonifico è rifiutato" || out[1].Points != nil || out[1].Confidence != "low" {
 		t.Fatalf("seconda proposta: %+v", out[1])
 	}
 	// Senza il campo dei punti la stima non si tiene.

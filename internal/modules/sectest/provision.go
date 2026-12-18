@@ -29,7 +29,7 @@ var defaultChecklist = map[string][]string{
 		"Utenze di prova per ogni ruolo",
 		"Autorizzazione al test firmata dal responsabile dell'applicazione",
 	},
-	"revisione_codice": {
+	"code_review": {
 		"Accesso al codice sorgente",
 		"Referente tecnico per le domande",
 	},

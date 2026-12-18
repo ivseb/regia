@@ -5,10 +5,10 @@ import { call } from "./api";
 const q = encodeURIComponent;
 const B = "/security-tests";
 
-export type TestKind = "pentest" | "dast" | "revisione_codice" | "audit";
-export const TEST_KINDS: TestKind[] = ["pentest", "dast", "revisione_codice", "audit"];
-export type TestOutcome = "superato" | "superato_con_rilievi" | "non_superato";
-export const TEST_OUTCOMES: TestOutcome[] = ["superato", "superato_con_rilievi", "non_superato"];
+export type TestKind = "pentest" | "dast" | "code_review" | "audit";
+export const TEST_KINDS: TestKind[] = ["pentest", "dast", "code_review", "audit"];
+export type TestOutcome = "passed" | "passed_with_findings" | "failed";
+export const TEST_OUTCOMES: TestOutcome[] = ["passed", "passed_with_findings", "failed"];
 export type TestStage = "requested" | "preparing" | "planned" | "running" | "concluded" | "cancelled";
 
 export type Ref = { id: string; key: string; code?: string; title: string };
