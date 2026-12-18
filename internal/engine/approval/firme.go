@@ -86,6 +86,16 @@ func (s *Service) sign(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepI
 	if onBehalfOf != nil {
 		signer = *onBehalfOf
 	}
+	// Una persona dà una sola firma per passo: chi ha firmato per sé non firma anche per chi gli ha delegato,
+	// e viceversa. Altrimenti con una delega due firme «di tutti» verrebbero dalla stessa mano.
+	var already bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_step_signatures
+		where step_id = $1 and coalesce(signed_by, member_id) = $2)`, stepID, actor.MemberID).Scan(&already); err != nil {
+		return false, err
+	}
+	if already {
+		return false, engine.InvalidCode("validation.approval.already_signed", "decision", "hai già firmato questo passo: mancano le firme delle altre persone")
+	}
 	tag, err := tx.Exec(ctx, `insert into approval_step_signatures (tenant_id, step_id, member_id, decision, comment, conditions, signed_by)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, stepID, signer, in.Decision, nullable(in.Comment), nullable(in.Conditions), actor.MemberID)
 	if err != nil {

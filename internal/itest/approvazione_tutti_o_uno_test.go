@@ -312,6 +312,25 @@ func TestApprovazioneTuttiOUno(t *testing.T) {
 	if state(key) != "Approvata" {
 		t.Fatal("firma alternativa non registrata")
 	}
+
+	// Chi ha firmato per sé non firma anche per chi gli ha delegato: in un passo «tutti» servono mani diverse.
+	inTen(func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `insert into delegations (tenant_id, from_member_id, to_member_id, valid_from, valid_to)
+			values (app_tenant(),$1,$2,now()-interval '1 day',now()+interval '1 day')`, seconda.member, prima.member)
+		return err
+	})
+	saveSteps(steps[:2])
+	_, key = newDoc()
+	decide(revisore, stepFor(revisore, key), http.StatusNoContent)
+	stp = stepFor(seconda, key)
+	decide(prima, stp, http.StatusNoContent)
+	if r := prima.doRaw("POST", "/api/v1/approvals/steps/"+stp+"/decision", map[string]any{"decision": "approved"}); r.status != http.StatusUnprocessableEntity || code(r) != "validation.approval.already_signed" {
+		t.Fatalf("il delegato ha firmato due volte lo stesso passo: %d %s", r.status, r.body)
+	}
+	decide(seconda, stp, http.StatusNoContent)
+	if s := state(key); s != "Approvata" {
+		t.Fatalf("dopo la firma della titolare il documento è «%s»", s)
+	}
 	saveSteps([]any{map[string]any{"mode": "any", "approvers": []any{map[string]any{"role": knowledge.RoleReviewer}, map[string]any{"role": knowledge.RoleApprover}}}})
 	eid, _ = newDocWith(false)
 	autore.do("POST", "/api/v1/elements/"+eid+"/transitions", map[string]any{"to": "In revisione"}, http.StatusUnprocessableEntity)
