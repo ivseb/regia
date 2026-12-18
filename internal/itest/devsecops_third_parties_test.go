@@ -28,7 +28,7 @@ import (
 // La scheda del software di terze parti: la versione che gira, gli aggiornamenti in attesa, quante
 // vulnerabilità da correggere hanno una correzione a monte e dove stanno (prodotto, sistema
 // dell'immagine, librerie). Senza il permesso di lettura è 403.
-func TestDevsecopsTerzeParti(t *testing.T) {
+func TestDevsecopsThirdParties(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "tp-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

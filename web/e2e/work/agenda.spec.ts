@@ -58,14 +58,14 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   const porta = page.getByTestId("porta-comitato");
   if (await porta.getByLabel("Organo", { exact: true }).count())
     await porta.getByLabel("Organo", { exact: true }).selectOption({ label: nome });
-  const pannello = porta.getByTestId("prenota-pannello");
-  await pannello.getByLabel("Nota per l'organo").fill("Chiediamo il parere sull'architettura a eventi");
-  await pannello
+  const panel = porta.getByTestId("prenota-pannello");
+  await panel.getByLabel("Nota per l'organo").fill("Chiediamo il parere sull'architettura a eventi");
+  await panel
     .getByTestId("prenota-carica")
     .setInputFiles({ name: "architettura.txt", mimeType: "text/plain", buffer: Buffer.from("schema dei componenti") });
-  await expect(pannello.getByText("architettura.txt")).toBeVisible();
+  await expect(panel.getByText("architettura.txt")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("prenota-1440.png"), fullPage: true });
-  await pannello.getByRole("button", { name: "Prenota la finestra" }).click();
+  await panel.getByRole("button", { name: "Prenota la finestra" }).click();
   // Dice dove vederla: Avanzamento, dove sta il passo.
   await porta.getByRole("button", { name: "Vedi la prenotazione" }).click();
   const voce = page.getByTestId("prenotazione");
@@ -82,15 +82,15 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   const meeting = lista.items[0].meeting_id;
   await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting}/status`, { status: "held" });
   await page.goto(`/governance/meetings/${meeting}`);
-  const prenSeduta = page.getByTestId("prenotazione-seduta");
-  await expect(prenSeduta).toContainText(prj.key);
-  await expect(prenSeduta).toContainText("Chiediamo il parere sull'architettura a eventi");
-  await expect(prenSeduta.getByRole("link", { name: "architettura.txt" })).toBeVisible();
+  const sessionBooking = page.getByTestId("prenotazione-seduta");
+  await expect(sessionBooking).toContainText(prj.key);
+  await expect(sessionBooking).toContainText("Chiediamo il parere sull'architettura a eventi");
+  await expect(sessionBooking.getByRole("link", { name: "architettura.txt" })).toBeVisible();
 
   // Chi presiede promette la data dell'esito (Regia ne propone una) e la scadenza compare sull'elemento.
-  const promessa = prenSeduta.getByTestId("promessa-esito");
-  await expect(promessa.getByTestId("promessa-data")).not.toHaveValue("");
-  await promessa.getByRole("button", { name: "Prometti la data" }).click();
+  const promise = sessionBooking.getByTestId("promessa-esito");
+  await expect(promise.getByTestId("promessa-data")).not.toHaveValue("");
+  await promise.getByRole("button", { name: "Prometti la data" }).click();
   await expect(page.getByTestId("esito-atteso-seduta")).toContainText(/attese entro (il |l')/);
   await expectNoHorizontalScroll(page);
   await page.setViewportSize({ width: 375, height: 900 });

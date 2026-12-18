@@ -34,7 +34,7 @@ export function lastRectification(it: AgendaItemMore): Correction | undefined {
 }
 
 /** La storia delle correzioni e delle rettifiche del punto. */
-export function CorrezioniStoria({ it }: { it: AgendaItemMore }) {
+export function FixHistory({ it }: { it: AgendaItemMore }) {
   const t = useT();
   const list = it.corrections ?? [];
   if (list.length === 0) return null;

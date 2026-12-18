@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1440, 1000, "1440"],
     [375, 900, "375"],
@@ -82,7 +82,7 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   await confronto.getByRole("button").click();
   await expect(nota).toHaveCount(0);
   await confronto.getByRole("button").click();
-  await foto(page, "dossier-precompilata");
+  await photo(page, "dossier-precompilata");
 
   // Si conclude; poi il dato cambia e la valutazione diventa «da rivedere».
   const v = await call(admin, "GET", `/api/v1/reviews/${rk}`);
@@ -103,7 +103,7 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   await expect(confronto).toContainText("1 da verificare");
   await confronto.getByRole("button").click();
   await expect(nota).toBeVisible();
-  await foto(page, "dossier-da-rivedere");
+  await photo(page, "dossier-da-rivedere");
 
   await banner.getByTestId("revisit-nota").fill("Il cloud resta per l'archivio storico: la valutazione vale ancora.");
   await banner.getByTestId("revisit-conferma").click();

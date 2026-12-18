@@ -28,7 +28,7 @@ func (s *Server) guideRoutes(mux *http.ServeMux) {
 		return inTenant(h)
 	}
 	mux.HandleFunc("POST /api/v1/processes/{ref}/publish/preview", pa(s.previewPublish))
-	mux.HandleFunc("PATCH /api/v1/processes/{ref}/versions/{number}/effective", pa(s.setVigore))
+	mux.HandleFunc("PATCH /api/v1/processes/{ref}/versions/{number}/effective", pa(s.setInForce))
 	mux.HandleFunc("GET /api/v1/processes/{ref}/guides", inTenant(s.listGuides))
 	mux.HandleFunc("POST /api/v1/processes/{ref}/guides", pa(s.createGuide))
 	mux.HandleFunc("PATCH /api/v1/processes/{ref}/guides/{id}", pa(s.updateGuide))
@@ -70,7 +70,7 @@ func (s *Server) previewPublish(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
-func (s *Server) setVigore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) setInForce(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("number"))
 	if err != nil || n < 1 {
 		writeProblem(w, r, http.StatusBadRequest, "request.invalid", "numero di versione non valido")
@@ -83,7 +83,7 @@ func (s *Server) setVigore(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	var patch engine.VigorePatch
+	var patch engine.InForcePatch
 	if body.EffectiveFrom != nil {
 		if patch.From, err = engine.ParseVigoreDate(*body.EffectiveFrom); err != nil {
 			s.engineError(w, r, err)
@@ -98,7 +98,7 @@ func (s *Server) setVigore(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		patch.ClearTo = patch.To == nil
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.ProcessInfo, error) {
-		return s.eng.SetVigore(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), n, patch)
+		return s.eng.InForceSet(r.Context(), tx, actorOf(r, p), r.PathValue("ref"), n, patch)
 	})
 }
 

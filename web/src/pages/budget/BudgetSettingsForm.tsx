@@ -35,7 +35,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["budget", "settings"], queryFn: budgetApi.settings });
   const s = q.data as SettingsWithMode | undefined;
-  const [gran, setGran] = useState<BudgetGranularity>("year");
+  const [granShort, setGran] = useState<BudgetGranularity>("year");
   const [policy, setPolicy] = useState<EndPolicy>("return");
   const [threshold, setThreshold] = useState("");
   const [body, setBody] = useState<BudgetSettings["transfer_body_kind"]>("investment_committee");
@@ -56,7 +56,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
     mutationFn: () => {
       const cents = fromInput(threshold);
       const input: BudgetSettingsInput & { approval_mode: ApprovalMode } = {
-        period_granularity: gran,
+        period_granularity: granShort,
         end_policy: policy,
         transfer_body_kind: body,
         free_allocation: free,
@@ -73,7 +73,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
   });
   const dirty =
     !!s &&
-    (gran !== s.period_granularity ||
+    (granShort !== s.period_granularity ||
       policy !== s.end_policy ||
       body !== s.transfer_body_kind ||
       free !== s.free_allocation ||
@@ -96,7 +96,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
           <Field label={t("budget.settings.granularity")}>
             <OptionSelect
               disabled={!canWrite}
-              value={gran}
+              value={granShort}
               onChange={(v) => setGran(v as BudgetGranularity)}
               options={GRAN.map((g) => ({ value: g, label: t(`budget.settings.gran.${g}`) }))}
             />

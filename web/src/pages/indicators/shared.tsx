@@ -10,7 +10,7 @@ type T = ReturnType<typeof useT>;
 const dyn = (key: string, params?: Record<string, string | number>) => lookup(key, params);
 
 /** Stato: il quadratino dei semafori di Regia e il nome scritto accanto (mai solo colore). */
-export function StatoIndicatore({ status, size = 10 }: { status: IndStatus; size?: number }) {
+export function IndicatorStatus({ status, size = 10 }: { status: IndStatus; size?: number }) {
   const t = useT();
   const mark =
     status === "nodata" ? (
@@ -101,13 +101,13 @@ export function formulaInParole(ind: Indicator, t: T): string {
 }
 
 /** L'obiettivo in parole, o «Solo andamento» se non ce n'è. */
-export function obiettivoInParole(ind: Indicator, t: T): string {
+export function objectiveInWords(ind: Indicator, t: T): string {
   if (ind.target == null) return t("indicators.soloAndamento");
   return dyn(`indicators.obiettivo.${ind.direction}`, { v: fmtValue(ind.target, ind.unit, t) }) ?? "";
 }
 
 /** Perché manca il dato, in una frase (o null se il dato c'è). */
-export function motivoSenzaDato(ind: Indicator, t: T): string | null {
+export function reasonWithoutData(ind: Indicator, t: T): string | null {
   if (ind.unavailable.length > 0) return t("indicators.misuraNonDisponibile");
   if (ind.missing.length > 0) {
     const cosa = Array.from(new Set(ind.missing.map((m) => m.param)))
@@ -121,8 +121,8 @@ export function motivoSenzaDato(ind: Indicator, t: T): string | null {
   return null;
 }
 
-/** Andamento: una linea e i punti, in SVG semplice. L'ultimo punto è pieno; sotto, il testo per chi non vede. */
-export function Andamento({ values, unit, target }: { values: IndValue[]; unit: IndUnit; target: number | null }) {
+/** Trend: una linea e i punti, in SVG semplice. L'ultimo punto è pieno; sotto, il testo per chi non vede. */
+export function Trend({ values, unit, target }: { values: IndValue[]; unit: IndUnit; target: number | null }) {
   const t = useT();
   const pts = values.filter((v) => v.value != null);
   const w = 160;

@@ -25,7 +25,7 @@ import (
 // Editor dei questionari: scala e matrice, punteggio e soglie, sezioni solo
 // del team, fatti per il costruttore di condizioni, versioni (le valutazioni aperte restano
 // sulla loro) e validazione dal vivo.
-func TestQuestionari(t *testing.T) {
+func TestQuestionnaires(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("quest-"+time.Now().Format("150405.000"), ".", "")

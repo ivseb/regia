@@ -6,7 +6,7 @@
 // - «Dati» è una scelta guidata (ApplicationData.tsx).
 // - i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
 // - Fornitori delegati: «Affidata a Nordsoft fino al 30/06/2027» (fornitori/AssignedTo.tsx).
-import { useNorme } from "../regulations";
+import { useRegulations } from "../regulations";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -153,7 +153,7 @@ function EditApplication({
 }) {
   const t = useT();
   useCriticalityLabels();
-  const norme = useNorme();
+  const norme = useRegulations();
   const qc = useQueryClient();
   const rto0 = splitMinutes(app.rto_minutes);
   const rpo0 = splitMinutes(app.rpo_minutes);

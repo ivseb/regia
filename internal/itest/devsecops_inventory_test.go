@@ -27,7 +27,7 @@ import (
 // L'inventario dichiarato tiene allineati i servizi di una fonte: quelli nuovi compaiono, quelli non più
 // dichiarati si archiviano da soli, quelli che tornano si ripristinano. Non tocca i servizi di altre fonti
 // né quelli archiviati a mano, e un elenco vuoto si rifiuta.
-func TestDevsecopsInventarioDichiarato(t *testing.T) {
+func TestDevsecopsDeclaredInventory(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "inv-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -126,7 +126,7 @@ func TestDevsecopsInventarioDichiarato(t *testing.T) {
 // non si duplica a un secondo invio, si ritira quando l'ultimo servizio sparisce e torna in esercizio col
 // servizio; un'applicazione preesistente (stesso codice) non cambia origine né si ritira mai, e un'associazione
 // fatta a mano non si scavalca. Le viste filtrano per origine.
-func TestDevsecopsInventarioApplicazioni(t *testing.T) {
+func TestDevsecopsApplicationInventory(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "invapp-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -209,10 +209,10 @@ func TestDevsecopsInventarioApplicazioni(t *testing.T) {
 	}
 	admin.do("PATCH", "/api/v1/devsecops/services/"+manID, map[string]any{"application": "PRE"}, http.StatusOK)
 
-	invia := func(creaApp bool, nomiServizi ...map[string]any) map[string]any {
+	invia := func(creaApp bool, serviceNames ...map[string]any) map[string]any {
 		t.Helper()
 		servizi := []any{}
-		for _, s := range nomiServizi {
+		for _, s := range serviceNames {
 			s["repository"] = "casa/infra"
 			servizi = append(servizi, s)
 		}
@@ -299,7 +299,7 @@ func TestDevsecopsInventarioApplicazioni(t *testing.T) {
 	if got := matrice("internal"); got != "Preesistente:internal" {
 		t.Fatalf("matrice nostra: %s", got)
 	}
-	servizioDi := func(origin string) string {
+	serviceFor := func(origin string) string {
 		var s []string
 		for _, it := range list(admin.do("GET", "/api/v1/devsecops/vuln/items?stage=all&limit=50&origin="+origin, nil, http.StatusOK)["items"]) {
 			m := it.(map[string]any)
@@ -307,10 +307,10 @@ func TestDevsecopsInventarioApplicazioni(t *testing.T) {
 		}
 		return strings.Join(s, ",")
 	}
-	if got := servizioDi("third_party"); got != "casa-traefik:third_party" {
+	if got := serviceFor("third_party"); got != "casa-traefik:third_party" {
 		t.Fatalf("vulnerabilità di terze parti: %s", got)
 	}
-	if got := servizioDi("internal"); got != "casa-manuale:internal" {
+	if got := serviceFor("internal"); got != "casa-manuale:internal" {
 		t.Fatalf("vulnerabilità nostre: %s", got)
 	}
 	kpi := func(origin string) (int, int) {

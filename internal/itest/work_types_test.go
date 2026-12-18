@@ -28,7 +28,7 @@ import (
 // I tipi del lavoro vengono dai dati: un tipo del modulo work creato dall'editor arriva sulla board,
 // nel backlog e in «Il mio lavoro»; un tipo (anche di sistema) si archivia solo senza elementi e
 // sparisce dai menu, senza che il provisioning lo riattivi.
-func TestTipiLavoro(t *testing.T) {
+func TestWorkTypes(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("tlv-"+time.Now().Format("150405.000"), ".", "")

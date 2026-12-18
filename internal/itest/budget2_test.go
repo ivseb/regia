@@ -61,7 +61,7 @@ func (e *budgetEnv) allocated(period, label string) int64 {
 // Collegamento con i budget di progetto: l'approvazione impegna lo stanziamento
 // ---------------------------------------------------------------------
 
-func TestBudgetImpegno(t *testing.T) {
+func TestBudgetCommitment(t *testing.T) {
 	e := newBudgetEnv(t, "bimp")
 	period, ids := e.baseTree()
 	cat := e.categories()["CONS"]
@@ -241,7 +241,7 @@ func TestBudgetRipartisci(t *testing.T) {
 // Fine periodo: le tre politiche, l'eccezione per nodo e l'annullamento
 // ---------------------------------------------------------------------
 
-func TestBudgetChiusura(t *testing.T) {
+func TestBudgetClosure(t *testing.T) {
 	e := newBudgetEnv(t, "bchi")
 	e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"period_granularity": "semester"}, http.StatusOK)
 	fy := e.fiscalYear("2027", "2027-01-01", "2027-12-31", 90_000_000)
@@ -360,7 +360,7 @@ func TestBudgetChiusura(t *testing.T) {
 // Avvisi prima della chiusura
 // ---------------------------------------------------------------------
 
-func TestBudgetAvvisiFinePeriodo(t *testing.T) {
+func TestBudgetEndOfPeriodAlerts(t *testing.T) {
 	e := newBudgetEnv(t, "bavv")
 	fy := e.fiscalYear("2027", "2027-01-01", "2027-12-31", 90_000_000)
 	p := e.periods(fy)[0]
@@ -411,7 +411,7 @@ func TestBudgetAvvisiFinePeriodo(t *testing.T) {
 // Trasferimenti tra nodi, con approvazione
 // ---------------------------------------------------------------------
 
-func TestBudgetTrasferimenti(t *testing.T) {
+func TestBudgetTransfers(t *testing.T) {
 	e := newBudgetEnv(t, "btra")
 	period, ids := e.baseTree()
 	e.request("Aggancio per le approvazioni") // l'approvazione si aggancia a un elemento
@@ -492,7 +492,7 @@ func TestBudgetTrasferimenti(t *testing.T) {
 // Migrazione del plafond
 // ---------------------------------------------------------------------
 
-func TestBudgetMigrazionePlafond(t *testing.T) {
+func TestBudgetCeilingMigration(t *testing.T) {
 	e := newBudgetEnv(t, "bmig")
 	ctx := context.Background()
 	// Un esercizio «vecchio»: plafond ma nessun periodo né radice, come prima della migrazione.

@@ -19,8 +19,8 @@ import (
 // e nella scheda. Nacque dal budget di una richiesta: il server lo lasciava approvare, ma l'approvazione spariva da
 // ogni elenco e la pagina non diceva come.
 
-// conMotivo è do con la motivazione d'ufficio nell'intestazione, come fa il client dopo averla chiesta.
-func (u *user) conMotivo(method, path string, body any, reason string, want int) {
+// withReason è do con la motivazione d'ufficio nell'intestazione, come fa il client dopo averla chiesta.
+func (u *user) withReason(method, path string, body any, reason string, want int) {
 	u.t.Helper()
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequest(method, u.base+path, strings.NewReader(string(b)))
@@ -36,8 +36,8 @@ func (u *user) conMotivo(method, path string, body any, reason string, want int)
 	}
 }
 
-// vociDi sono le voci di una chiave in un elenco di «Da fare» (decisions, waiting) o nelle approvazioni da decidere.
-func vociDi(items any, field, key string) (out []map[string]any) {
+// entriesOf sono le voci di una chiave in un elenco di «Da fare» (decisions, waiting) o nelle approvazioni da decidere.
+func entriesOf(items any, field, key string) (out []map[string]any) {
 	list, _ := items.([]any)
 	for _, x := range list {
 		if m := x.(map[string]any); m[field] == key {
@@ -47,9 +47,9 @@ func vociDi(items any, field, key string) (out []map[string]any) {
 	return out
 }
 
-// budgetInviato crea e invia da u il budget di una richiesta nuova, con lo sponsor indicato; restituisce la chiave, il
+// budgetSubmitted crea e invia da u il budget di una richiesta nuova, con lo sponsor indicato; restituisce la chiave, il
 // budget e il passo in attesa come lo vede u.
-func (e *budgetEnv) budgetInviato(u *user, titolo, sponsor string) (key, budget string) {
+func (e *budgetEnv) budgetSubmitted(u *user, titolo, sponsor string) (key, budget string) {
 	e.t.Helper()
 	r := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": titolo, "sponsor_id": sponsor}, http.StatusCreated)
 	key = r["key"].(string)
@@ -73,7 +73,7 @@ func passoAttivo(t *testing.T, u *user, key string) map[string]any {
 	return nil
 }
 
-func TestAmministratoreApprovaIlSuoBudget(t *testing.T) {
+func TestAdminApprovesOwnBudget(t *testing.T) {
 	e := newBudgetEnv(t, "bamm")
 	e.baseTree()
 	todo := func(u *user) map[string]any { return u.do("GET", "/api/v1/todo", nil, http.StatusOK) }
@@ -89,40 +89,40 @@ func TestAmministratoreApprovaIlSuoBudget(t *testing.T) {
 	}
 
 	// Ha chiesto lui ed è lui lo sponsor, unico a decidere: lo trova tra le decisioni e lo approva, dicendo perché.
-	key, id := e.budgetInviato(e.admin, "Chiesto e deciso da me", e.admin.member)
+	key, id := e.budgetSubmitted(e.admin, "Chiesto e deciso da me", e.admin.member)
 	s := passoAttivo(t, e.admin, key)
 	if s["can_decide"] != true || s["by_admin"] != true || s["not_you"] != "requested" {
 		t.Fatalf("la scheda offre la decisione d'ufficio: %v", s)
 	}
 	td := todo(e.admin)
-	if d := vociDi(td["decisions"], "element_key", key); len(d) != 1 || d[0]["by_admin"] != true || d[0]["step_id"] != s["id"] {
+	if d := entriesOf(td["decisions"], "element_key", key); len(d) != 1 || d[0]["by_admin"] != true || d[0]["step_id"] != s["id"] {
 		t.Fatalf("tra le decisioni da prendere: %v", d)
 	}
-	if w := vociDi(td["waiting"], "key", key); len(w) != 0 {
+	if w := entriesOf(td["waiting"], "key", key); len(w) != 0 {
 		t.Fatalf("non è in attesa di altri: %v", w)
 	}
-	if d := vociDi(e.admin.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "element_key", key); len(d) != 1 || d[0]["by_admin"] != true {
+	if d := entriesOf(e.admin.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "element_key", key); len(d) != 1 || d[0]["by_admin"] != true {
 		t.Fatalf("tra le approvazioni da decidere: %v", d)
 	}
 	path := "/api/v1/approvals/steps/" + s["id"].(string) + "/decision"
 	if r := e.admin.do("POST", path, map[string]any{"decision": "approved"}, http.StatusUnprocessableEntity); r["code"] != "validation.by_admin_reason" {
 		t.Fatalf("la motivazione la chiede il dialogo unico: %v", r)
 	}
-	e.admin.conMotivo("POST", path, map[string]any{"decision": "approved"}, "concordato in direzione", http.StatusNoContent)
+	e.admin.withReason("POST", path, map[string]any{"decision": "approved"}, "concordato in direzione", http.StatusNoContent)
 	if stato(id) != "approved" || byAdmin(s["id"].(string)) != "true" {
 		t.Fatalf("approvato d'ufficio: %s, by_admin %q", stato(id), byAdmin(s["id"].(string)))
 	}
 
 	// Ha chiesto lui e decide un altro: sta in attesa di altri, ma la scheda gli dà il comando.
-	key, id = e.budgetInviato(e.admin, "Chiesto da me, decide lo sponsor", e.sponsor.member)
+	key, id = e.budgetSubmitted(e.admin, "Chiesto da me, decide lo sponsor", e.sponsor.member)
 	s = passoAttivo(t, e.admin, key)
 	if s["by_admin"] != true || s["not_you"] != nil {
 		t.Fatalf("passo di un altro: %v", s)
 	}
-	if td = todo(e.admin); len(vociDi(td["waiting"], "key", key)) != 1 || len(vociDi(td["decisions"], "element_key", key)) != 0 {
+	if td = todo(e.admin); len(entriesOf(td["waiting"], "key", key)) != 1 || len(entriesOf(td["decisions"], "element_key", key)) != 0 {
 		t.Fatalf("in attesa di altri: %v", td["waiting"])
 	}
-	e.admin.conMotivo("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, "lo sponsor è assente", http.StatusNoContent)
+	e.admin.withReason("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, "lo sponsor è assente", http.StatusNoContent)
 	if stato(id) != "approved" {
 		t.Fatalf("approvato al posto dello sponsor: %s", stato(id))
 	}
@@ -132,28 +132,28 @@ func TestAmministratoreApprovaIlSuoBudget(t *testing.T) {
 	b := e.admin.do("POST", "/api/v1/finance/budgets", map[string]any{"element": r["key"], "fiscal_year_id": e.fy,
 		"lines": []map[string]any{{"cost_category_id": e.categories()["CONS"], "amount_cents": 1_000_000}}}, http.StatusCreated)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
-	if d := vociDi(todo(e.admin)["decisions"], "element_key", r["key"].(string)); len(d) != 1 || d[0]["by_admin"] != true {
+	if d := entriesOf(todo(e.admin)["decisions"], "element_key", r["key"].(string)); len(d) != 1 || d[0]["by_admin"] != true {
 		t.Fatalf("preparato da me: %v", d)
 	}
 
 	// Chi non amministra resta escluso dalla sua richiesta, e la legge in attesa di altri (prima spariva).
-	key, id = e.budgetInviato(e.fin, "Chiesto dalla finanza", e.fin.member)
+	key, id = e.budgetSubmitted(e.fin, "Chiesto dalla finanza", e.fin.member)
 	s = passoAttivo(t, e.fin, key)
 	if s["can_decide"] == true || s["by_admin"] == true || s["not_you"] != "requested" {
 		t.Fatalf("chi ha chiesto non decide: %v", s)
 	}
 	td = todo(e.fin)
-	if len(vociDi(td["decisions"], "element_key", key)) != 0 || len(vociDi(td["waiting"], "key", key)) != 1 {
+	if len(entriesOf(td["decisions"], "element_key", key)) != 0 || len(entriesOf(td["waiting"], "key", key)) != 1 {
 		t.Fatalf("chi ha chiesto la trova in attesa: %v", td["waiting"])
 	}
-	e.fin.conMotivo("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved", "comment": "x"}, "x", http.StatusForbidden)
+	e.fin.withReason("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved", "comment": "x"}, "x", http.StatusForbidden)
 	if stato(id) != "submitted" {
 		t.Fatalf("non si è mosso: %s", stato(id))
 	}
 }
 
 // Due passi (sponsor e poi l'organo): l'amministratore che ha chiesto li decide entrambi, e può prendere un passo su di sé.
-func TestAmministratoreDecideTuttiIPassi(t *testing.T) {
+func TestAdminDecidesAllSteps(t *testing.T) {
 	e := newBudgetEnv(t, "bpas")
 	e.baseTree()
 	items := e.admin.do("GET", "/api/v1/approval-policies", nil, http.StatusOK)["items"].([]any)
@@ -165,12 +165,12 @@ func TestAmministratoreDecideTuttiIPassi(t *testing.T) {
 		url := "/api/v1/approval-policies/" + p["id"].(string)
 		det := e.admin.do("GET", url, nil, http.StatusOK)
 		rules := det["rules"].(map[string]any)
-		rules["rules"] = []any{map[string]any{"when": map[string]any{}, "steps": []any{passoRuolo("sponsor"), passoRuolo("sponsor")}}}
+		rules["rules"] = []any{map[string]any{"when": map[string]any{}, "steps": []any{stepRole("sponsor"), stepRole("sponsor")}}}
 		e.admin.do("PUT", url, map[string]any{"version": det["version"], "rules": rules}, http.StatusOK)
 	}
-	key, id := e.budgetInviato(e.admin, "Due passi", e.sponsor.member)
+	key, id := e.budgetSubmitted(e.admin, "Due passi", e.sponsor.member)
 	s := passoAttivo(t, e.admin, key)
-	e.admin.conMotivo("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, "urgente", http.StatusNoContent)
+	e.admin.withReason("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, "urgente", http.StatusNoContent)
 	s2 := passoAttivo(t, e.admin, key)
 	if s2["id"] == s["id"] || s2["by_admin"] != true {
 		t.Fatalf("secondo passo: %v", s2)
@@ -178,10 +178,10 @@ func TestAmministratoreDecideTuttiIPassi(t *testing.T) {
 	// «Riassegna…»: a sé stesso sì, anche se ha chiesto lui; chi non amministra no.
 	e.fin.do("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/reassign", map[string]any{"member_id": e.admin.member, "reason": "x"}, http.StatusUnprocessableEntity)
 	e.admin.do("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/reassign", map[string]any{"member_id": e.admin.member, "reason": "lo seguo io"}, http.StatusNoContent)
-	if d := vociDi(e.admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"], "element_key", key); len(d) != 1 || d[0]["by_admin"] != true {
+	if d := entriesOf(e.admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"], "element_key", key); len(d) != 1 || d[0]["by_admin"] != true {
 		t.Fatalf("il passo preso su di sé: %v", d)
 	}
-	e.admin.conMotivo("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/decision", map[string]any{"decision": "approved"}, "urgente", http.StatusNoContent)
+	e.admin.withReason("POST", "/api/v1/approvals/steps/"+s2["id"].(string)+"/decision", map[string]any{"decision": "approved"}, "urgente", http.StatusNoContent)
 	if st := e.fin.do("GET", "/api/v1/finance/budgets/"+id, nil, http.StatusOK)["status"]; st != "approved" {
 		t.Fatalf("approvato dopo due passi: %v", st)
 	}
@@ -189,7 +189,7 @@ func TestAmministratoreDecideTuttiIPassi(t *testing.T) {
 
 // Ogni tipo di approvazione, non solo il budget: ciò che l'amministratore ha chiesto e tocca a lui gli arriva, e il
 // server gli chiede la motivazione invece di rifiutarlo. Un soggetto nuovo che mette un suo divieto fa fallire la prova.
-func TestAmministratoreDecideOgniSoggetto(t *testing.T) {
+func TestAdminDecidesEverySubject(t *testing.T) {
 	e := newBudgetEnv(t, "bsog")
 	ctx := context.Background()
 	var def string
@@ -227,7 +227,7 @@ func TestAmministratoreDecideOgniSoggetto(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("%s: %v", subject, err)
 			}
-			inbox := vociDi(who.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "step_id", step)
+			inbox := entriesOf(who.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "step_id", step)
 			res := who.doRaw("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"})
 			if who == e.admin {
 				if len(inbox) != 1 || inbox[0]["by_admin"] != true {

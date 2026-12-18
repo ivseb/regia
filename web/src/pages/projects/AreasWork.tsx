@@ -38,7 +38,7 @@ export function AreasWork({ refKey }: { refKey: string }) {
       </div>
       <ul className="m-0 mt-2 list-none divide-y divide-hair border-y border-hair p-0">
         {(all ? parts : parts.slice(0, limit)).map((wp) => (
-          <Parte key={wp.id} wp={wp} />
+          <Part key={wp.id} wp={wp} />
         ))}
       </ul>
       {parts.length > limit && (
@@ -69,7 +69,7 @@ export function AreasWork({ refKey }: { refKey: string }) {
   );
 }
 
-function Parte({ wp }: { wp: PlanItem }) {
+function Part({ wp }: { wp: PlanItem }) {
   const demand = moduleOn(useMe().data, "demand");
   const t = useT();
   return (

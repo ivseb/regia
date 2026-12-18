@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
 
 /** Un processo nuovo copiato dallo standard delle richieste. */
-async function nuovoProcesso(page: Page, priority: number) {
+async function newProcess(page: Page, priority: number) {
   const name = uniq("Processo regole");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/processes", {
@@ -17,7 +17,7 @@ async function nuovoProcesso(page: Page, priority: number) {
   return { key, name };
 }
 
-async function bozzaOCorrente(page: Page, key: string) {
+async function draftOrCurrent(page: Page, key: string) {
   const p = await call(page.request, "GET", `/api/v1/processes/${key}`);
   return p.draft ?? p.current;
 }
@@ -26,7 +26,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
   page,
 }) => {
   await login(page, "admin");
-  const { key, name } = await nuovoProcesso(page, 905);
+  const { key, name } = await newProcess(page, 905);
   await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");
@@ -53,9 +53,9 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
   await page.getByRole("button", { name: "Salva bozza" }).click();
   // Si aspetta la bozza con la regola completa: sotto carico il salvataggio arriva dopo il clic.
   await expect
-    .poll(async () => ((await bozzaOCorrente(page, key)).rules as { when?: string }[]).at(-1)?.when, { timeout: 15000 })
+    .poll(async () => ((await draftOrCurrent(page, key)).rules as { when?: string }[]).at(-1)?.when, { timeout: 15000 })
     .toBe("max_criticality: alta");
-  const regole = (await bozzaOCorrente(page, key)).rules as {
+  const regole = (await draftOrCurrent(page, key)).rules as {
     on: string;
     when?: string;
     actions: { kind: string; ref?: string }[];
@@ -85,7 +85,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
   baseURL,
 }) => {
   await login(page, "admin");
-  const { key, name } = await nuovoProcesso(page, 1);
+  const { key, name } = await newProcess(page, 1);
   // Il processo di prova ha la priorità più alta: va archiviato anche se il test fallisce, altrimenti
   // al nuovo tentativo vince lui (stessa priorità, chiave prima in ordine alfabetico).
   try {
@@ -109,14 +109,14 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
     );
     // Il processo di prova nasce dallo standard, che ha già una regola con il parere: si aspetta che le
     // regole con il parere crescano di una (la regola nuova salvata), non che il parere compaia.
-    const conParere = async () =>
-      ((await bozzaOCorrente(page, key)).rules ?? []).filter((r: unknown) =>
+    const withOpinion = async () =>
+      ((await draftOrCurrent(page, key)).rules ?? []).filter((r: unknown) =>
         JSON.stringify(r).includes("parere_compliance"),
       ).length;
-    const prima = await conParere();
+    const prima = await withOpinion();
     await page.getByRole("button", { name: "Salva bozza" }).click();
     await expect
-      .poll(conParere, { message: "la regola nuova deve essere nella bozza prima di pubblicare" })
+      .poll(withOpinion, { message: "la regola nuova deve essere nella bozza prima di pubblicare" })
       .toBe(prima + 1);
     await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "aggiungi una regola" });
 
@@ -173,7 +173,7 @@ test("«Aggiungi una regola» dal tipo di valutazione, e la regola scatta su un 
 test("375 px: la frase va a capo per parti, bersagli da 44 px, niente scorrimento orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  const { key } = await nuovoProcesso(page, 907);
+  const { key } = await newProcess(page, 907);
   await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");

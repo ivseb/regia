@@ -32,7 +32,7 @@ import (
 // persona crea gli impatti scelti (anche con un altro tipo di intervento) e scarta gli altri; gli
 // esiti contano nella resa. La prova all'indietro nasconde gli impatti delle richieste passate e
 // misura richiamo, precisione e costo senza salvare proposte.
-func TestAIImpatti(t *testing.T) {
+func TestAIImpacts(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("aii-"+time.Now().Format("150405.000"), ".", "")

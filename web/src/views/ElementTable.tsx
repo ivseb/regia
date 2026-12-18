@@ -18,7 +18,7 @@ import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { useTypeNames } from "../typesApi";
-import { StageChip, IconaOrologio, Persona, Punteggio, Unita } from "../stageChip";
+import { StageChip, ClockIcon, Persona, Punteggio, Unita } from "../stageChip";
 
 export type Column = {
   id: string;
@@ -314,7 +314,7 @@ export function useListColumns(
                   className={el.demand.is_mandatory ? "font-bold whitespace-nowrap text-flag" : ""}
                   title={el.demand.is_mandatory ? t("keyboard.col.mandatory") : undefined}
                 >
-                  {el.demand.is_mandatory && <IconaOrologio />}
+                  {el.demand.is_mandatory && <ClockIcon />}
                   {date(el.demand.regulatory_deadline)}
                   {el.demand.is_mandatory && <span className="sr-only"> · {t("keyboard.col.mandatory")}</span>}
                 </span>

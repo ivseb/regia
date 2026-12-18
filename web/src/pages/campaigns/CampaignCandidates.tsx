@@ -6,7 +6,7 @@ import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { moneyShort } from "../../money";
 import { EntitySelect, OptionSelect } from "../../select";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { campagnaApi, type CampagnaPagina } from "../../campagnaApi";
 
 // Candidature: le richieste della campagna per gruppo e sottogruppo, chi è stato invitato al portale,
@@ -16,16 +16,16 @@ export function CampaignCandidates({ c }: { c: CampagnaPagina }) {
   const editable = c.can_manage && c.status !== "closed";
   return (
     <>
-      <PerGruppo c={c} />
+      <ByGroup c={c} />
       <Inviti c={c} editable={editable} />
       {editable && <InCampagna c={c} />}
-      {editable && <DaPortare c={c} />}
+      {editable && <ToBring c={c} />}
       {c.can_manage && c.status !== "draft" && <Workshop c={c} />}
     </>
   );
 }
 
-function PerGruppo({ c }: { c: CampagnaPagina }) {
+function ByGroup({ c }: { c: CampagnaPagina }) {
   const t = useT();
   const q = useQuery({ queryKey: ["campagne", c.id, "censimento"], queryFn: () => campagnaApi.census(c.id) });
   return (
@@ -82,7 +82,7 @@ function Inviti({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
   });
   const [member, setMember] = useState("");
   const [group, setGroup] = useState("");
-  const invite = useInvioUnico({
+  const invite = useSingleSubmission({
     mutationFn: () => campagnaApi.invite(c.id, { member_id: member, group_value: group || null }),
     onSuccess: async () => {
       setMember("");
@@ -176,7 +176,7 @@ function InCampagna({ c }: { c: CampagnaPagina }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["campagne", c.id, "censimento"], queryFn: () => campagnaApi.census(c.id) });
   const [ask, setAsk] = useState<string | null>(null);
-  const togli = useInvioUnico({
+  const togli = useSingleSubmission({
     mutationFn: (key: string) => campagnaApi.removeRequest(c.id, key),
     onSuccess: async () => {
       setAsk(null);
@@ -239,12 +239,12 @@ function InCampagna({ c }: { c: CampagnaPagina }) {
   );
 }
 
-function DaPortare({ c }: { c: CampagnaPagina }) {
+function ToBring({ c }: { c: CampagnaPagina }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["campagne", c.id, "candidate"], queryFn: () => campagnaApi.candidates(c.id) });
   const [sel, setSel] = useState<string[]>([]);
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: (b: { refs?: string[]; all?: boolean }) => campagnaApi.addRequests(c.id, b),
     onSuccess: async () => {
       setSel([]);
@@ -311,7 +311,7 @@ function Workshop({ c }: { c: CampagnaPagina }) {
   const meetings = useQuery({ queryKey: ["sedute", "da", today], queryFn: () => portfolioApi.meetings(today) });
   const [meeting, setMeeting] = useState("");
   const [group, setGroup] = useState("");
-  const go = useInvioUnico({
+  const go = useSingleSubmission({
     mutationFn: () => campagnaApi.workshop(c.id, { meeting_id: meeting, group_value: group || null }),
   });
   const aperte = (meetings.data?.items ?? []).filter((m) => m.status === "planned" || m.status === "convened");

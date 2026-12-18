@@ -13,7 +13,7 @@ import (
 )
 
 // Chi chiude la catena può approvare un importo più basso di quello presentato.
-func TestBudgetApprovaImportoPiuBasso(t *testing.T) {
+func TestBudgetApprovesLowerAmount(t *testing.T) {
 	e := newBudgetEnv(t, "bimp")
 	period, ids := e.baseTree() // Sviluppo: 150.000 €
 	var codes []string
@@ -25,7 +25,7 @@ func TestBudgetApprovaImportoPiuBasso(t *testing.T) {
 		t.Fatalf("categorie: %v", codes)
 	}
 	cats := e.categories()
-	key, _ := e.richiestaConUnita("Piattaforma casse", e.dsv)
+	key, _ := e.requestWithUnit("Piattaforma casse", e.dsv)
 	// 40.000,01 € (un solo passo, lo sponsor): tre righe che, ridotte a 30.000 €, non si dividono al centesimo.
 	amounts := []int64{2_000_001, 1_500_000, 500_000}
 	var lines []map[string]any
@@ -110,8 +110,8 @@ func TestBudgetApprovaImportoPiuBasso(t *testing.T) {
 	}
 
 	// Una richiesta respinta scarta l'indicazione e il budget resta quello presentato.
-	key2, _ := e.richiestaConUnita("Altro progetto", e.dsv)
-	b2 := e.nuovoBudget(key2, cats["CONS"], 4_000_000, nil)
+	key2, _ := e.requestWithUnit("Altro progetto", e.dsv)
+	b2 := e.newBudget(key2, cats["CONS"], 4_000_000, nil)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b2["id"].(string)+"/submit", nil, http.StatusOK)
 	s2 := step(e.sponsor)
 	e.sponsor.do("PUT", "/api/v1/approvals/steps/"+s2+"/approved-amount", map[string]any{"approved_cents": 1_000_000}, http.StatusOK)
@@ -126,13 +126,13 @@ func TestBudgetApprovaImportoPiuBasso(t *testing.T) {
 
 // Il messaggio di un budget che non sta nello stanziamento ha sempre il nome dell'area, anche per un nodo di progetto
 // (prima poteva restare vuoto: «supera lo stanziamento di «»»).
-func TestBudgetOltreStanziamentoHaSempreIlNomeDellArea(t *testing.T) {
+func TestBudgetOverAllocationAlwaysHasAreaName(t *testing.T) {
 	e := newBudgetEnv(t, "bimn")
 	period, ids := e.baseTree()
 	cat := e.categories()["CONS"]
 	key, elID := e.request("Nuovo CRM")
 	proj := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": elID, "amount_cents": 1_000_000, "nature": "opex"}, http.StatusCreated)["id"].(string)
-	b := e.nuovoBudget(key, cat, 5_000_000, map[string]any{"allocation_id": proj})
+	b := e.newBudget(key, cat, 5_000_000, map[string]any{"allocation_id": proj})
 	r := e.fin.doRaw("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil)
 	if r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "budget_exceeds_allocation") {
 		t.Fatalf("invio oltre il nodo di progetto: %d %s", r.status, r.body)
@@ -141,8 +141,8 @@ func TestBudgetOltreStanziamentoHaSempreIlNomeDellArea(t *testing.T) {
 		t.Fatalf("il nome dell'area non può mancare: %s", r.body)
 	}
 	// Anche nel nodo di un'unità.
-	k2, _ := e.richiestaConUnita("Altro", e.dsv)
-	b2 := e.nuovoBudget(k2, cat, 20_000_000, nil)
+	k2, _ := e.requestWithUnit("Altro", e.dsv)
+	b2 := e.newBudget(k2, cat, 20_000_000, nil)
 	r = e.fin.doRaw("POST", "/api/v1/finance/budgets/"+b2["id"].(string)+"/submit", nil)
 	if r.status != http.StatusUnprocessableEntity || strings.Contains(r.body, "«»") || !strings.Contains(r.body, "Sviluppo") {
 		t.Fatalf("nome dell'unità: %d %s", r.status, r.body)
@@ -151,7 +151,7 @@ func TestBudgetOltreStanziamentoHaSempreIlNomeDellArea(t *testing.T) {
 
 // Chi decide in seduta vede i numeri dello stanziamento dell'area senza avere finance.read;
 // non per questo legge l'albero.
-func TestSedutaMostraLoStanziamentoAChiDecide(t *testing.T) {
+func TestSessionShowsAllocationToDecider(t *testing.T) {
 	c := newComitatiEnv(t, "sedall")
 	if err := tenant.Provision(t.Context(), testDB, c.e.slug, []tenant.Provisioner{finance.Provision}); err != nil {
 		t.Fatal(err)

@@ -15,7 +15,7 @@ import (
 //
 //	GET /api/v1/elements/{ref}/open-conditions → {items: [condizione con la sua richiesta]}
 
-func (s *Server) condizioniAperteRoutes(mux *http.ServeMux) {
+func (s *Server) openConditionsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/open-conditions", inTenant(s.openConditions))
 }
 

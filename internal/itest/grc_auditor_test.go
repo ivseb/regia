@@ -30,7 +30,7 @@ import (
 // Spazio dell'auditor: l'auditor apre un incarico, estrae un campione ripetibile,
 // chiede un'evidenza, apre un rilievo e lo chiude dopo il piano del responsabile; non può
 // modificare un controllo; il responsabile risponde e riceve le notifiche.
-func TestGRCSpazioAuditor(t *testing.T) {
+func TestGRCAuditorSpace(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("audit-"+time.Now().Format("150405.000"), ".", "")

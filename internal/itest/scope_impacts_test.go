@@ -8,7 +8,7 @@ import (
 )
 
 // Esclusioni e verifiche restano consultabili ma non sono voci da pianificare.
-func TestPerimetroImpattiEProposte(t *testing.T) {
+func TestScopeImpactsAndProposals(t *testing.T) {
 	e := newDpEnv(t, "pan")
 	admin, sponsor := e.users["admin"], e.users["sponsor"]
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }

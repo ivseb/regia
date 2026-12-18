@@ -59,7 +59,7 @@ export function toInput(c: CalendarInput): CalendarInput {
   };
 }
 
-export const calendariApi = {
+export const calendarsApi = {
   list: () => call<CalendarList>("GET", "/calendars"),
   create: (c: CalendarInput) => call<CalendarDef>("POST", "/calendars", toInput(c)),
   save: (id: string, c: CalendarInput) => call<CalendarDef>("PUT", `/calendars/${encodeURIComponent(id)}`, toInput(c)),

@@ -28,7 +28,7 @@ func (e *ondataEnv) approveAll(key string) {
 // I dati della domanda si cambiano dopo la creazione e le date si svuotano; cambiare l'obbligo
 // normativo chiede il perché. Dopo l'approvazione cambiare la stima chiede il perché, e superare
 // l'approvato resta nella storia, nel registro e nella Sintesi.
-func TestDatiDomandaDopoLaCreazione(t *testing.T) {
+func TestDemandDataAfterCreation(t *testing.T) {
 	e := newOndataEnv(t, "datidomanda")
 	key, id := e.request("Conservazione a norma", 4_000_000)
 	patch := func(u *user, body map[string]any, want int) map[string]any {

@@ -36,7 +36,7 @@ func TestCheckTestCases(t *testing.T) {
 
 // Impatti: applicazione inesistente, già impattata, già proposta, ripetuta; la confidenza «high»
 // senza asset né richieste simili scende a «medium».
-func TestCheckImpactsMotivi(t *testing.T) {
+func TestCheckImpactsReasons(t *testing.T) {
 	pay := &impApp{id: "p", key: "APP-1", name: "Pagamenti"}
 	crm := &impApp{id: "c", key: "APP-2", name: "CRM"}
 	doc := &impApp{id: "d", key: "APP-3", name: "Documenti"}

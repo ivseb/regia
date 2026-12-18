@@ -31,7 +31,7 @@ import (
 // dichiara un nuovo budget) la applica all'approvazione; la scadenza passata senza date di piano
 // è rossa con i giorni di ritardo; chi riceve il ruolo di PM dalla richiesta ne è avvisato; lo
 // sponsor con la sola lettura non modifica il piano (e non vede il link alle tolleranze).
-func TestGovernoProgetti(t *testing.T) {
+func TestGovernanceProjects(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prg-"+time.Now().Format("150405.000"), ".", "")

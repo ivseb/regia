@@ -14,7 +14,7 @@ import { fmtDateTime } from "../i18n/format";
 import { eventPhrase } from "./processEditor/rulePhrases";
 
 /** Filtri della pagina, anche nell'indirizzo: ?outcome=…&process=…&days=… */
-export type AutomazioniSearch = { outcome?: Esito; process?: string; days?: number };
+export type AutomationsSearch = { outcome?: Esito; process?: string; days?: number };
 export const ESITI = ["problems", "applied", "not_applied", "error"] as const;
 export type Esito = (typeof ESITI)[number];
 export const PERIODI = [1, 7, 30, 90, 0] as const;
@@ -31,7 +31,7 @@ const OUTCOME_CLASS: Record<AutomationOutcome, string> = {
   error: "font-semibold text-danger",
 };
 
-export function AutomazioniPage({ search }: { search: AutomazioniSearch }) {
+export function AutomazioniPage({ search }: { search: AutomationsSearch }) {
   const t = useT();
   return (
     <>
@@ -70,14 +70,14 @@ function Impostazioni() {
       </SectionTitle>
       <ErrorNote error={q.error} />
       {!q.data && !q.error && <Loading rows={3} />}
-      {q.data && <ImpostazioniForm s={q.data} />}
+      {q.data && <SettingsForm s={q.data} />}
     </section>
   );
 }
 
 const ORE = Array.from({ length: 24 }, (_, h) => h);
 
-function ImpostazioniForm({ s }: { s: AutomationSettings }) {
+function SettingsForm({ s }: { s: AutomationSettings }) {
   const t = useT();
   const qc = useQueryClient();
   const [enabled, setEnabled] = useState(s.enabled);
@@ -162,17 +162,17 @@ function ImpostazioniForm({ s }: { s: AutomationSettings }) {
 // ---------------------------------------------------------------------------
 // Esecuzioni
 
-function Esecuzioni({ search }: { search: AutomazioniSearch }) {
+function Esecuzioni({ search }: { search: AutomationsSearch }) {
   const t = useT();
   const nav = useNavigate();
   const esito = search.outcome ?? "";
   const processo = search.process ?? "";
   const giorni = search.days ?? PERIODO_PREDEFINITO;
-  const set = (patch: Partial<AutomazioniSearch>) =>
+  const set = (patch: Partial<AutomationsSearch>) =>
     nav({
       to: "/settings/automations",
-      search: (prev: AutomazioniSearch) => {
-        const next: AutomazioniSearch = { ...prev, ...patch };
+      search: (prev: AutomationsSearch) => {
+        const next: AutomationsSearch = { ...prev, ...patch };
         if (!next.outcome) delete next.outcome;
         if (!next.process) delete next.process;
         if (next.days === PERIODO_PREDEFINITO) delete next.days;

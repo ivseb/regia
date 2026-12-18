@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail } from "../api";
 import { useCanWrite } from "../fields";
-import { ErrorNote, useInvioUnico } from "../ui";
+import { ErrorNote, useSingleSubmission } from "../ui";
 import { ProgressBar, TimeLogForm } from "./work-ui";
 import { fmtMinutes, workApi } from "../workApi";
 import { useT } from "../i18n/react";
@@ -98,7 +98,7 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
     qc.invalidateQueries({ queryKey: ["links", refKey] });
     qc.invalidateQueries({ queryKey: ["activity"] });
   };
-  const epic = useInvioUnico({ mutationFn: () => workApi.createEpic(refKey), onSuccess: refresh });
+  const epic = useSingleSubmission({ mutationFn: () => workApi.createEpic(refKey), onSuccess: refresh });
   const assign = useMutation({ mutationFn: (m: string) => workApi.assign(refKey, m), onSuccess: refresh });
   const reparent = useMutation({ mutationFn: (p: string) => workApi.setParent(refKey, p), onSuccess: refresh });
   const d = del.data;
@@ -329,7 +329,7 @@ function AddChild({
   const [type, setType] = useState(types[0]);
   const kind = types.includes(type) ? type : types[0];
   const name = tn.lower(kind);
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => workApi.createItem(spaceKey, { type: kind, title: title.trim(), parent: parentKey }),
     onSuccess: () => {
       setTitle("");

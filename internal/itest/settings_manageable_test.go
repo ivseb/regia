@@ -28,7 +28,7 @@ import (
 // cambia, pagina che passa a un altro spazio.
 
 // Chi ha fatto la proposta la ritira finché è in attesa; gli altri no; dopo il ritiro si può riproporre.
-func TestProposaRitirata(t *testing.T) {
+func TestWithdrawnProposal(t *testing.T) {
 	c := newComitatiEnv(t, "ritpro")
 	c.seg.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": c.bodyID, "scheduled_at": "2037-03-01T10:00:00Z"}, http.StatusCreated)
 	r := c.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Archivio documentale", "sponsor_id": c.spo.member,
@@ -84,7 +84,7 @@ func TestProposaRitirata(t *testing.T) {
 }
 
 // L'ambito di un requisito di richiesta si cambia finché è proposto o accettato; una cella già lavorata non si perde.
-func TestAmbitoDelRequisito(t *testing.T) {
+func TestRequirementScope(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("ambreq-"+time.Now().Format("150405.000"), ".", "")
@@ -176,7 +176,7 @@ func TestAmbitoDelRequisito(t *testing.T) {
 }
 
 // Una pagina passa a un altro spazio con le sottopagine: la chiave cambia, la vecchia resta come alias.
-func TestSpostaPaginaTraSpazi(t *testing.T) {
+func TestMovePageBetweenSpaces(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("kbsp-"+time.Now().Format("150405.000"), ".", "")

@@ -14,7 +14,7 @@ import (
 // «Chi fa cosa» (docs/sviluppo/chi-fa-cosa.md): copertura dei ruoli per l'amministratore, voce in «Da
 // fare» e passo «Persone» di «Inizia da qui», «chi può farlo» per gli altri, code che senza nessuno con
 // il permesso vanno all'amministratore, e la conformità che vede le campagne di revisione degli accessi.
-func TestChiFaCosa(t *testing.T) {
+func TestWhoDoesWhat(t *testing.T) {
 	e := newAccEnv(t)
 
 	duty := func(key string) map[string]any {

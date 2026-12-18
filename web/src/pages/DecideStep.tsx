@@ -9,7 +9,7 @@ import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { ConditionsInput, emptyCondition } from "./committees/ConditionsInput";
 import type { ConditionInput } from "../committeesApi";
-import { dafareApi, type Decision } from "../todoApi";
+import { todoApi, type Decision } from "../todoApi";
 
 /**
  * Il passo tocca a chi guarda: lo decide da sé, oppure è tra chi decide ma ha chiesto lui l'approvazione e,
@@ -57,7 +57,7 @@ export function DecideStep({
   const [conds, setConds] = useState<ConditionInput[]>([emptyCondition()]);
   const decide = useMutation({
     mutationFn: (decision: string) =>
-      dafareApi.decide(
+      todoApi.decide(
         step.id,
         decision as Decision,
         text.trim(),

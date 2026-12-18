@@ -36,7 +36,7 @@ import (
 //   - il demand manager ritira su domanda del richiedente; lo sprint chiuso si riapre; il documento
 //     obsoleto torna bozza; l'incidente chiuso si riapre e si annulla anche in gestione;
 //   - le organizzazioni con i processi di prima ricevono tutto come proposta, applicata da chi li amministra.
-func TestTornareIndietro(t *testing.T) {
+func TestGoBack(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("ind-"+time.Now().Format("150405.000"), ".", "")

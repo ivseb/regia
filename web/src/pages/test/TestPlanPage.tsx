@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactElement } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { Dialog, pickSpace } from "../work-ui";
@@ -329,7 +329,7 @@ function FolderDialog({
     void qc.invalidateQueries({ queryKey: ["testing"] });
     onClose();
   };
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: async () => {
       if (!folder) return testingApi.createFolder(space, name.trim(), parent?.id);
       const moved = parentId !== startParent || before !== startBefore;
@@ -447,7 +447,7 @@ function NewCaseDialog({ plan, folder, onClose }: { plan: Plan; folder: string; 
   const [kind, setKind] = useState<"manual" | "automated">("manual");
   const [app, setApp] = useState("");
   const [verifies, setVerifies] = useState("");
-  const m = useInvioUnico({
+  const m = useSingleSubmission({
     mutationFn: () =>
       testingApi.createCase({
         space: plan.space.key,

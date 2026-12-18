@@ -29,7 +29,7 @@ import (
 // responsabile della continuità, che non tocca il resto; i minuti si svuotano; un codice corretto
 // non crea doppioni all'import successivo, che riconosce l'applicazione per nome. Fornitori ICT
 // dell'applicazione dalla sua scheda.
-func TestModificaApplicazione(t *testing.T) {
+func TestApplicationEdit(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("appmod-"+time.Now().Format("150405.000"), ".", "")

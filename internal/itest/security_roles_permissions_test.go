@@ -85,7 +85,7 @@ func u5Num(v any) int                         { f, _ := v.(float64); return int(
 func u5Str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
 
 // Punto 1: chi può e chi non può agire sulle vulnerabilità; «Sicurezza operativa» segnala rischi e incidenti.
-func TestUsabilita5Vulnerabilita(t *testing.T) {
+func TestUsability5Vulnerabilities(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{
 		"arch":    {Roles: []string{"architect"}},
 		"dso":     {Roles: []string{"devsecops_admin"}},
@@ -165,7 +165,7 @@ func TestUsabilita5Vulnerabilita(t *testing.T) {
 }
 
 // Punto 2: il referente in sola lettura riempie lo sprint del suo team e annulla quello avviato per errore.
-func TestUsabilita5ReferenteRiempieLoSprint(t *testing.T) {
+func TestUsability5ContactFillsSprint(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{
 		"lead":    {Roles: []string{"viewer"}},
 		"lettore": {Roles: []string{"viewer"}},
@@ -229,7 +229,7 @@ func TestUsabilita5ReferenteRiempieLoSprint(t *testing.T) {
 }
 
 // Punto 3: due esclusioni di perimetro di fila restano tutte e due; l'approvatore legge nomi e motivi.
-func TestUsabilita5PerimetriQuattroOcchi(t *testing.T) {
+func TestUsability5ScopesFourEyes(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{
 		"co": {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
 		"ed": {Roles: []string{"editor"}},
@@ -307,7 +307,7 @@ func TestUsabilita5PerimetriQuattroOcchi(t *testing.T) {
 }
 
 // Punto 4: dati finanziari e credenziali contano come personali, salvo «solo aziendali».
-func TestUsabilita5DatiFinanziariPersonali(t *testing.T) {
+func TestUsability5FinancialPersonalData(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{"dpo": {Roles: []string{"dpo"}}})
 	admin, dpo := e.users["admin"], e.users["dpo"]
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Pagamenti"}, http.StatusCreated)
@@ -339,7 +339,7 @@ func TestUsabilita5DatiFinanziariPersonali(t *testing.T) {
 }
 
 // Punto 5: i modelli comuni dei documenti si gestiscono con la sola area «Documenti».
-func TestUsabilita5ModelliComuni(t *testing.T) {
+func TestUsability5CommonModels(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{
 		"doc": {Roles: []string{"editor"}},
 		"ed":  {Roles: []string{"editor"}},

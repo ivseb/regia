@@ -24,7 +24,7 @@ import (
 // all'originale pubblicando una nuova versione (le richieste già avviate restano sulla versione in
 // cui sono, come per ogni pubblicazione).
 
-type avvioProcess struct {
+type setupProcess struct {
 	Key      string     `json:"key"`
 	Name     string     `json:"name"`
 	Type     string     `json:"type"`
@@ -38,22 +38,22 @@ type avvioProcess struct {
 	Model string `json:"model"`
 }
 
-type avvioCatalog = setup.StarterCatalog
+type setupCatalog = setup.StarterCatalog
 
-type avvioAppliedModel = setup.AppliedModel
+type setupAppliedModel = setup.AppliedModel
 
-type avvioBodyRow struct {
+type setupBodyRow struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 	// Model: il modello che ha portato l'organo.
 	Model string `json:"model"`
 }
 
-type avvioApplied struct {
-	Models    []avvioAppliedModel `json:"models"`
-	Processes []avvioProcess      `json:"processes"`
-	Catalogs  []avvioCatalog      `json:"catalogs"`
-	Bodies    []avvioBodyRow      `json:"bodies"`
+type setupApplied struct {
+	Models    []setupAppliedModel `json:"models"`
+	Processes []setupProcess      `json:"processes"`
+	Catalogs  []setupCatalog      `json:"catalogs"`
+	Bodies    []setupBodyRow      `json:"bodies"`
 	Modules   []moduleState       `json:"modules"`
 }
 
@@ -105,20 +105,20 @@ func (s *Server) starterBundle(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return nil, engine.ErrNotFound
 }
 
-func (s *Server) avvioApplied(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*avvioApplied, error) {
+func (s *Server) setupApplied(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*setupApplied, error) {
 		return s.readApplied(r.Context(), tx, actorOf(r, p))
 	})
 }
 
-func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*avvioApplied, error) {
-	out := &avvioApplied{Models: []avvioAppliedModel{}, Processes: []avvioProcess{}, Catalogs: []avvioCatalog{}, Bodies: []avvioBodyRow{}}
+func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*setupApplied, error) {
+	out := &setupApplied{Models: []setupAppliedModel{}, Processes: []setupProcess{}, Catalogs: []setupCatalog{}, Bodies: []setupBodyRow{}}
 	var err error
 	if out.Models, err = setup.AppliedModels(ctx, tx); err != nil {
 		return nil, err
 	}
 	if out.Models == nil {
-		out.Models = []avvioAppliedModel{}
+		out.Models = []setupAppliedModel{}
 	}
 
 	cat, err := s.eng.Catalog(ctx, tx, actor)
@@ -142,7 +142,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		if err != nil {
 			return nil, err
 		}
-		row := avvioProcess{Key: st.Key, Name: info.Name, Type: info.TypeKey, TypeName: info.TypeName, State: "modified", Archived: info.Archived, HasDraft: info.Draft != nil, Model: carried[st.Key]}
+		row := setupProcess{Key: st.Key, Name: info.Name, Type: info.TypeKey, TypeName: info.TypeName, State: "modified", Archived: info.Archived, HasDraft: info.Draft != nil, Model: carried[st.Key]}
 		for _, v := range info.Versions {
 			if v.Status == "published" {
 				row.Version = v.Number
@@ -168,10 +168,10 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	if out.Catalogs == nil {
-		out.Catalogs = []avvioCatalog{}
+		out.Catalogs = []setupCatalog{}
 	}
 
-	for _, m := range avvioCatalogo {
+	for _, m := range setupCatalogItem {
 		for _, b := range m.Bodies {
 			key, name, model, err := setup.AppliedBody(ctx, tx, b.Key, []string{b.It, b.En}, m.Key)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -180,7 +180,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 			if err != nil {
 				return nil, err
 			}
-			out.Bodies = append(out.Bodies, avvioBodyRow{Key: key, Name: name, Model: model})
+			out.Bodies = append(out.Bodies, setupBodyRow{Key: key, Name: name, Model: model})
 		}
 	}
 	out.Modules, err = readModules(ctx, tx)
@@ -190,7 +190,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 // ---------------------------------------------------------------------
 // Ripristino di un processo
 
-type avvioRestorePreview struct {
+type setupRestorePreview struct {
 	Key      string           `json:"key"`
 	Name     string           `json:"name"`
 	Modified bool             `json:"modified"`
@@ -201,7 +201,7 @@ type avvioRestorePreview struct {
 	Original *engine.Workflow `json:"original"`
 }
 
-func (s *Server) restoreContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*avvioRestorePreview, error) {
+func (s *Server) restoreContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*setupRestorePreview, error) {
 	if _, err := s.starterBundle(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ func (s *Server) restoreContext(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if orig == nil {
 		return nil, engine.InvalidCode("validation.avvio.restore_invalid", "key", "non c'è una versione di partenza a cui tornare")
 	}
-	out := &avvioRestorePreview{Key: key, Name: info.Name, HasDraft: info.Draft != nil, Current: info.Current, Original: orig}
+	out := &setupRestorePreview{Key: key, Name: info.Name, HasDraft: info.Draft != nil, Current: info.Current, Original: orig}
 	for _, v := range info.Versions {
 		if v.Status == "published" {
 			out.Version, out.Elements = v.Number, v.Elements
@@ -226,13 +226,13 @@ func (s *Server) restoreContext(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return out, nil
 }
 
-func (s *Server) avvioRestorePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*avvioRestorePreview, error) {
+func (s *Server) setupRestorePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*setupRestorePreview, error) {
 		return s.restoreContext(r.Context(), tx, actorOf(r, p), r.PathValue("key"))
 	})
 }
 
-func (s *Server) avvioRestore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) setupRestore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		// FromVersion è la versione che l'anteprima mostrava: se nel frattempo qualcuno ha pubblicato, si ferma.
 		FromVersion int `json:"from_version"`
@@ -240,7 +240,7 @@ func (s *Server) avvioRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioApplied, error) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupApplied, error) {
 		ctx := r.Context()
 		actor := actorOf(r, p)
 		key := r.PathValue("key")
@@ -278,16 +278,16 @@ func (s *Server) avvioRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err := tenant.Localize(ctx, tx, lang); err != nil {
 			return nil, err
 		}
-		if err := avvioAudit(ctx, tx, r, p, "avvio.process.restore", map[string]any{"process": key, "from_version": in.FromVersion}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "avvio.process.restore", map[string]any{"process": key, "from_version": in.FromVersion}); err != nil {
 			return nil, err
 		}
 		return s.readApplied(ctx, tx, actor)
 	})
 }
 
-// avvioVerify: una persona conferma di aver verificato i testi di un catalogo di partenza.
-func (s *Server) avvioVerify(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioApplied, error) {
+// setupVerify: una persona conferma di aver verificato i testi di un catalogo di partenza.
+func (s *Server) setupVerify(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupApplied, error) {
 		ctx := r.Context()
 		key := r.PathValue("key")
 		ok, err := setup.StarterFrameworkExists(ctx, tx, key)
@@ -300,7 +300,7 @@ func (s *Server) avvioVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err := setup.RecordCatalogVerified(ctx, tx, key, p.MemberID); err != nil {
 			return nil, err
 		}
-		if err := avvioAudit(ctx, tx, r, p, "avvio.catalog.verify", map[string]any{"catalog": key}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "avvio.catalog.verify", map[string]any{"catalog": key}); err != nil {
 			return nil, err
 		}
 		return s.readApplied(ctx, tx, actorOf(r, p))

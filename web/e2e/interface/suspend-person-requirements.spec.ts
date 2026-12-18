@@ -208,9 +208,9 @@ test("un controllo si dichiara non applicabile a un perimetro, con la motivazion
     .fill("Perimetro gestito dal fornitore, cifratura da contratto");
   await page.getByRole("button", { name: "Escludi questo perimetro" }).click();
   await expect(page.getByTestId("perimetro")).toHaveCount(n - 1);
-  const esclusi = page.getByTestId("perimetri-esclusi");
-  await expect(esclusi).toContainText("Perimetro gestito dal fornitore");
-  await esclusi.getByRole("button", { name: "Si applica di nuovo" }).click();
+  const excluded = page.getByTestId("perimetri-esclusi");
+  await expect(excluded).toContainText("Perimetro gestito dal fornitore");
+  await excluded.getByRole("button", { name: "Si applica di nuovo" }).click();
   await expect(page.getByTestId("perimetro")).toHaveCount(n);
   await req.dispose();
 });

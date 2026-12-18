@@ -1,7 +1,7 @@
 import { AssistantScope } from "./assistantScope";
 import { sessionQuery } from "./session";
 import { Select } from "./select";
-import { AltraOrganizzazione, useDaFareAltrove } from "./otherOrganizations";
+import { OtherOrganization, useTodoElsewhere } from "./otherOrganizations";
 import {
   Fragment,
   lazy,
@@ -19,7 +19,7 @@ import { Navigate, Link, Outlet, useNavigate, useRouterState } from "@tanstack/r
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tempoApi } from "./tempoApi";
 import { api, ApiError, collab, type Me } from "./api";
-import { dafareApi } from "./todoApi";
+import { todoApi } from "./todoApi";
 import { AiActivity, AiMark } from "./AiMark";
 import { aiApi } from "./aiApi";
 import { applyTheme, getTheme, type Theme } from "./theme";
@@ -49,7 +49,7 @@ import {
   type NavSection,
 } from "./nav";
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
-import { useSpiega } from "./tidy";
+import { useExplain } from "./tidy";
 import { useTypeNames } from "./typesApi";
 import { cveOnly, moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
 import { useT } from "./i18n/react";
@@ -61,7 +61,7 @@ import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { startVisita, useVisita } from "./visita";
 import { useCriticalityLabels } from "./criticality";
-import { canSimula, openSimula, useSimulaOpen } from "./impersonate";
+import { canSimulate, openSimulate, useSimulateOpen } from "./impersonate";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
@@ -75,7 +75,7 @@ const AssistantPanel = lazy(() => import("./pages/Assistant").then((m) => ({ def
 const GuidedTour = lazy(() => import("./pages/GuidedTour").then((m) => ({ default: m.GuidedTour })));
 // Simulare un utente (impersonate.ts, pages/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
 // caricano solo per chi sta simulando o apre la scelta.
-const SimulaLayer = lazy(() => import("./pages/ImpersonateUser").then((m) => ({ default: m.SimulaLayer })));
+const SimulateLayer = lazy(() => import("./pages/ImpersonateUser").then((m) => ({ default: m.SimulateLayer })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
 const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
 // Portale del fornitore (pages/suppliers/Portal.tsx): un guscio suo, che non chiama le API interne.
@@ -121,7 +121,7 @@ export function Root() {
   return (
     <>
       <Guscio me={me.data!} />
-      <Simula me={me.data!} />
+      <Simulate me={me.data!} />
     </>
   );
 }
@@ -153,12 +153,12 @@ function Guscio({ me }: { me: Me }) {
 }
 
 /** Simulazione di un utente: sopra qualunque guscio, perché chi amministra può simulare anche un richiedente o un fornitore. */
-function Simula({ me }: { me: Me }) {
-  const open = useSimulaOpen();
+function Simulate({ me }: { me: Me }) {
+  const open = useSimulateOpen();
   if (!me.impersonated_by && !open) return null;
   return (
     <Suspense fallback={null}>
-      <SimulaLayer me={me} />
+      <SimulateLayer me={me} />
     </Suspense>
   );
 }
@@ -169,14 +169,14 @@ function useTodoCounter(enabled: boolean) {
   const home = useRouterState({ select: (s) => s.location.pathname === "/todo" });
   const list = useQuery({
     queryKey: ["todo"],
-    queryFn: dafareApi.todo,
+    queryFn: todoApi.todo,
     enabled: enabled && home,
     refetchInterval: 120_000,
     select: (data) => data.counts,
   });
   const count = useQuery({
     queryKey: ["todo", "count"],
-    queryFn: dafareApi.count,
+    queryFn: todoApi.count,
     enabled: enabled && !home,
     refetchInterval: 120_000,
   });
@@ -330,7 +330,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   // Menu per ruolo: chi non usa Board, Backlog, Tempo, Test o DevSecOps non li vede; «Mostra tutto il menu» li riapre.
   const profilo = useQuery({
     queryKey: ["me", "profilo"],
-    queryFn: dafareApi.profile,
+    queryFn: todoApi.profile,
     enabled: !!me.active_tenant,
     staleTime: 5 * 60_000,
   });
@@ -463,7 +463,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             assistantOpen={assistantOpen}
             mostraTutto={trimmed ? { on: showAll, set: setShowAll } : undefined}
             onLogout={() => logout.mutate()}
-            onNomi={() => setIcone(false)}
+            onNames={() => setIcone(false)}
           />
         ) : (
           <>
@@ -579,7 +579,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                   {t("tour.start")}
                 </button>
               )}
-              <SimulaVoce me={me} onOpen={() => setMenuOpen(false)} />
+              <SimulateEntry me={me} onOpen={() => setMenuOpen(false)} />
               <ThemeSwitch />
               <button
                 type="button"
@@ -958,7 +958,7 @@ function Volo({
 }
 
 /** Badge sull'icona di un'area: le voci che chiedono un'azione, se ce ne sono, altrimenti tutte. */
-function contiArea(items: NavItem[]) {
+function areaAccounts(items: NavItem[]) {
   const conti = items.filter((it) => it.to && it.count);
   const hot = conti.filter((it) => it.hot);
   const base = hot.length ? hot : conti;
@@ -980,7 +980,7 @@ type MenuIconeProps = {
   assistantOpen: boolean;
   mostraTutto?: { on: boolean; set: (v: boolean) => void };
   onLogout: () => void;
-  onNomi: () => void;
+  onNames: () => void;
 };
 
 /**
@@ -990,7 +990,7 @@ type MenuIconeProps = {
 function MenuIcone(p: MenuIconeProps) {
   const t = useT();
   const { me, path } = p;
-  const pannelloTitolo = "px-6 pt-1 pb-1.5 text-[12.5px] font-bold";
+  const panelTitle = "px-6 pt-1 pb-1.5 text-[12.5px] font-bold";
   // Stessa richiesta delle viste preferite nella barra intera: la stella compare solo se ce n'è almeno una.
   const favs = useQuery({
     queryKey: ["views", "favorites"],
@@ -1108,7 +1108,7 @@ function MenuIcone(p: MenuIconeProps) {
         const head = sec.items[0]?.to && sec.items[0].label === sec.label ? sec.items[0] : null;
         const rest = head ? sec.items.slice(1) : sec.items;
         const attiva = sec.items.some((it) => navItemActive(it, path, NAV_PREFIX));
-        const c = contiArea(sec.items);
+        const c = areaAccounts(sec.items);
         const id = `menu-icona-${sectionKey(sec)}`;
         const descr = c.conti.length > 0 ? `${id}-conti` : undefined;
         const corpo = (
@@ -1160,8 +1160,8 @@ function MenuIcone(p: MenuIconeProps) {
             }
           >
             <div className={`m-${sec.module} flex flex-col gap-0.5 py-1`}>
-              <span className={pannelloTitolo}>{sec.label}</span>
-              {rest.length > 0 && <VociSezione items={rest} path={path} indent={false} />}
+              <span className={panelTitle}>{sec.label}</span>
+              {rest.length > 0 && <SectionEntries items={rest} path={path} indent={false} />}
             </div>
           </Volo>
         );
@@ -1206,7 +1206,7 @@ function MenuIcone(p: MenuIconeProps) {
                 {t("tour.start")}
               </button>
             )}
-            <SimulaVoce me={me} />
+            <SimulateEntry me={me} />
             {p.mostraTutto && (
               <button
                 type="button"
@@ -1234,7 +1234,7 @@ function MenuIcone(p: MenuIconeProps) {
           aria-label={t("shell.menu.names")}
           title={t("shell.menu.names")}
           data-testid="menu-mostra-nomi"
-          onClick={p.onNomi}
+          onClick={p.onNames}
         >
           <FrecciaMenu verso="destra" />
         </button>
@@ -1247,9 +1247,9 @@ function MenuIcone(p: MenuIconeProps) {
  * «Simula un utente» in fondo al menu (impersonate.ts): solo per chi amministra l'organizzazione. Durante la
  * simulazione non c'è: si cambia persona e si torna se stessi dalla barra in basso.
  */
-function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
+function SimulateEntry({ me, onOpen }: { me: Me; onOpen?: () => void }) {
   const t = useT();
-  if (!canSimula(me) || me.impersonated_by) return null;
+  if (!canSimulate(me) || me.impersonated_by) return null;
   return (
     <button
       type="button"
@@ -1258,7 +1258,7 @@ function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
       data-testid="simula-apri"
       onClick={() => {
         onOpen?.();
-        openSimula();
+        openSimulate();
       }}
     >
       <svg
@@ -1279,7 +1279,7 @@ function SimulaVoce({ me, onOpen }: { me: Me; onOpen?: () => void }) {
 }
 
 /** Contatore di una voce di menu (a pillola, pieno se chiede un'azione). */
-function Conta({ it, nome = false, id }: { it: NavItem; nome?: boolean; id?: string }) {
+function Count({ it, nome = false, id }: { it: NavItem; nome?: boolean; id?: string }) {
   return (
     <span id={id} className={`nav-conta tabular ${it.hot ? "urgente" : ""}`}>
       {nome && <span className="sr-only">{it.label} </span>}
@@ -1291,7 +1291,7 @@ function Conta({ it, nome = false, id }: { it: NavItem; nome?: boolean; id?: str
 }
 
 /** Le voci di una sezione: nella barra intera e nel pannello del menu a sole icone. */
-function VociSezione({ items, path, indent = true }: { items: NavItem[]; path: string; indent?: boolean }) {
+function SectionEntries({ items, path, indent = true }: { items: NavItem[]; path: string; indent?: boolean }) {
   const t = useT();
   const id = useId();
   const pad = indent ? "pl-[30px]" : "pl-6";
@@ -1307,7 +1307,7 @@ function VociSezione({ items, path, indent = true }: { items: NavItem[]; path: s
         >
           <span className="flex-1">{it.label}</span>
         </Link>
-        {!!it.count && <Conta it={it} id={`${id}-count-${i}`} />}
+        {!!it.count && <Count it={it} id={`${id}-count-${i}`} />}
       </span>
     ) : (
       <span key={it.label} className={`flex items-center gap-2 py-1 ${pad} text-muted`} aria-disabled="true">
@@ -1349,10 +1349,10 @@ function NavGroup({
   const listId = `menu-sezione-${id}`;
   const conti = open ? [] : rest.filter((it) => it.to && it.count);
   // I contatori stanno fuori dal pulsante: il suo nome resta quello dell'area.
-  const contiTesta = conti.length > 0 && (
+  const headAccounts = conti.length > 0 && (
     <span id={`${listId}-conti`} className="flex shrink-0 items-center gap-1" data-testid="menu-conti-area">
       {conti.map((it) => (
-        <Conta key={it.label} it={it} nome />
+        <Count key={it.label} it={it} nome />
       ))}
     </span>
   );
@@ -1369,7 +1369,7 @@ function NavGroup({
             <ModuleChip module={sec.module} icon={sec.icon} />
             <span className="flex-1">{sec.label}</span>
           </Link>
-          {contiTesta}
+          {headAccounts}
           {canClose && (
             <button
               type="button"
@@ -1390,12 +1390,12 @@ function NavGroup({
           aria-expanded={open}
           aria-controls={listId}
           aria-label={sec.label}
-          aria-describedby={contiTesta ? `${listId}-conti` : undefined}
+          aria-describedby={headAccounts ? `${listId}-conti` : undefined}
           onClick={onToggle}
         >
           <ModuleChip module={sec.module} icon={sec.icon} />
           <span className="flex-1 text-[12.5px] font-bold">{sec.label}</span>
-          {contiTesta}
+          {headAccounts}
           <Chevron open={open} />
         </button>
       ) : (
@@ -1406,7 +1406,7 @@ function NavGroup({
       )}
       {rest.length > 0 && (
         <div id={listId} hidden={!open} className="flex flex-col gap-0.5">
-          <VociSezione items={rest} path={path} />
+          <SectionEntries items={rest} path={path} />
         </div>
       )}
     </div>
@@ -1462,7 +1462,7 @@ function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
     <div>
       <PageHeader path="moduli" title={t("shell.moduleOff.title")} />
       {/* l'indirizzo è di un dato di un'altra organizzazione della persona: lo dice e offre di andarci. */}
-      <AltraOrganizzazione me={me} />
+      <OtherOrganization me={me} />
       <div className="flex max-w-[60ch] flex-col gap-3 px-4 pb-8 md:px-7">
         <p className="m-0">{t("shell.moduleOff.text", { name: t(MODULE_NAMES[module]) })}</p>
         {canSwitch ? (
@@ -1566,18 +1566,18 @@ export function PageHeader({
   // Il modulo viene dal percorso della pagina: dà l'icona accanto al titolo.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const module = uiModuleOfPath(pathname);
-  const spiega = useSpiega(`pagina.${path}.${title}`, aiuto, title);
+  const explain = useExplain(`pagina.${path}.${title}`, aiuto, title);
   return (
     <header className={`ux-header m-${module} flex flex-col gap-1 px-4 py-4 md:px-7 md:pt-5`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <ModuleChip module={module} icon={uiIconOfPath(pathname)} size="sm" />
         <h1 className="m-0 text-[23px] leading-[1.15] font-bold tracking-[-0.015em]">{title}</h1>
-        {spiega.bottone}
+        {explain.bottone}
         <span className="ux-path self-center text-[12px] font-medium text-muted max-sm:hidden">{path}</span>
         {nota && <div className="min-w-0 pt-0.5 max-sm:order-last max-sm:basis-full">{nota}</div>}
         {actions && <div className="ml-auto flex min-w-0 flex-wrap gap-2">{actions}</div>}
       </div>
-      {spiega.testo}
+      {explain.testo}
     </header>
   );
 }
@@ -1651,7 +1651,7 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
   // nelle altre organizzazioni, quante cose aspettano la persona, anche «niente da fare» (se il server non lo sa, solo il nome).
   // Si chiedono quando ci si avvicina al selettore o lo si apre con la tastiera o il tocco, non a ogni pagina.
   const [wanted, setWanted] = useState(false);
-  const altrove = useDaFareAltrove(me, wanted);
+  const altrove = useTodoElsewhere(me, wanted);
   return (
     <span
       className="contents"

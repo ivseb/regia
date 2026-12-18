@@ -10,7 +10,7 @@ type Item = { id: string; key: string };
 type Finance = { fiscal_years: { id: string; status: string }[]; categories: { id: string }[] };
 
 /** Un budget approvato di 10.000 € sul progetto: chi governa il budget lo invia, lo sponsor del progetto lo approva. */
-async function budgetDelProgetto(req: APIRequestContext, sponsor: APIRequestContext, key: string) {
+async function projectBudget(req: APIRequestContext, sponsor: APIRequestContext, key: string) {
   const ov = await call<Finance>(req, "GET", "/api/v1/finance/overview");
   const year = 9000 + Math.floor(Math.random() * 900);
   const fy =
@@ -94,7 +94,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
     reason: "prova",
     member_id: lead.me.active_tenant!.member_id,
   });
-  await budgetDelProgetto(admin.req, lead.req, p.key);
+  await projectBudget(admin.req, lead.req, p.key);
 
   // --- Scelta spenta: nessun blocco, le quote stanno nel budget approvato come prima ------------------------
   await login(page, "admin", slug);

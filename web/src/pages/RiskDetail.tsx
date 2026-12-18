@@ -1,14 +1,14 @@
 // Schede di dettaglio di rischio, incidente e fornitore ICT nella pagina dell'elemento
 // (piano, passo 20). Si caricano solo per questi tipi.
 import { DecisionPath } from "./DecisionPath";
-import { useNorme } from "../regulations";
+import { useRegulations } from "../regulations";
 import { EntitySelect, Select } from "../select";
 import { useReadOnlyGate } from "../fields";
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../ui";
 import {
   EVENT_KINDS,
   NOTIFICATION_STATUS,
@@ -963,7 +963,7 @@ function VoluntaryNotices({
   refKey: string;
 }) {
   const refresh = useRefresh(refKey);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: (kind: string) => riskApi.createVoluntary(refKey, kind),
     onSuccess: refresh,
   });
@@ -1002,7 +1002,7 @@ const TEMPLATED = ["dora", "nis2", "dora_volontaria", "nis2_volontaria"];
 const DoraNoticeAssist = lazy(() => import("./GrcAssistant").then((m) => ({ default: m.DoraNoticeAssist })));
 
 /** Correggere un invio già registrato o tornare indietro da «non dovuta»: motivo obbligatorio, resta nella storia. */
-function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
+function FixNotification({ n, refKey }: { n: Notification; refKey: string }) {
   const refresh = useRefresh(refKey);
   const [open, setOpen] = useState(false);
   const sent = n.status === "submitted";
@@ -1161,7 +1161,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
           {n.status === "draft" ? tr("governance.riskdetail.riprendi_la_bozza") : tr("governance.riskdetail.prepara")}
         </button>
       )}
-      {manage && done && <CorreggiNotifica n={n} refKey={refKey} />}
+      {manage && done && <FixNotification n={n} refKey={refKey} />}
       {done && n.content && (
         <details className="text-[13px]">
           <summary className="cursor-pointer text-muted">{tr("governance.riskdetail.contenuto_inviato")}</summary>
@@ -1299,7 +1299,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
   const [text, setText] = useState("");
   const [kind, setKind] = useState("update");
   const [at, setAt] = useState("");
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => riskApi.addEvent(refKey, { kind, text, at: fromLocalInput(at) }),
     onSuccess: () => {
       setText("");
@@ -1390,7 +1390,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
     },
   });
   const [a, setA] = useState({ title: "", assignee: "", team: "", due: "" });
-  const addAction = useInvioUnico({
+  const addAction = useSingleSubmission({
     mutationFn: () =>
       riskApi.addAction(refKey, {
         title: a.title,
@@ -1542,7 +1542,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
 // Fornitore ICT
 
 function ProviderDetail({ refKey }: { refKey: string }) {
-  const norme = useNorme();
+  const norme = useRegulations();
   const view = useQuery({ queryKey: ["risk", "provider", refKey], queryFn: () => riskApi.provider(refKey) });
   const p0 = useReadOnlyGate(view.data);
   const [editing, setEditing] = useState(false);
@@ -1904,7 +1904,7 @@ function ContractForm({
     rto: c?.rto_minutes ?? null,
     rpo: c?.rpo_minutes ?? null,
   });
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => {
       const body: ContractInput = {
         reference: f.reference,

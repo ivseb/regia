@@ -3,7 +3,7 @@
 // banca/assicurazione ha l'anteprima prima di applicare e porta i testi normativi «da verificare»;
 // un processo di partenza modificato si riporta all'originale con l'anteprima della differenza; telefono.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, showAllTodo } from "../fixtures";
 
 // Tutti i test lavorano sullo stesso tenant, uno dopo l'altro.
 test.describe.configure({ mode: "serial" });
@@ -50,7 +50,7 @@ test("Inizia da qui: striscia in evidenza e passi calcolati dal sistema, ognuno 
   await page.goto("/requests");
   await expect(page.getByTestId("avvio-striscia")).toHaveCount(0);
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const strip = page.getByTestId("avvio-striscia");
   await expect(strip).toContainText(/di 11 passi fatti/);
   await strip.getByRole("link", { name: "Apri" }).click();
@@ -194,14 +194,14 @@ test("ripristina il pacchetto di partenza: un processo modificato torna all'orig
   const riga = page.getByTestId(`processo-${key}`);
   await expect(riga).toHaveAttribute("data-state", "modified");
   await riga.getByRole("button", { name: /Ripristina il pacchetto di partenza/ }).click();
-  const pannello = riga.getByTestId("ripristino-pannello");
-  await expect(pannello).toBeVisible();
-  await expect(pannello.getByTestId("ripristino-differenza").first()).toContainText("Fase cambiata dal test");
+  const panel = riga.getByTestId("ripristino-pannello");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId("ripristino-differenza").first()).toContainText("Fase cambiata dal test");
   // Non ha ancora fatto niente.
   const ancora = await call<{ processes: { key: string; state: string }[] }>(req, "GET", "/api/v1/setup/applied");
   expect(ancora.processes.find((p) => p.key === key)!.state).toBe("modified");
 
-  await pannello.getByRole("button", { name: "Annulla" }).click();
+  await panel.getByRole("button", { name: "Annulla" }).click();
   await expect(riga.getByTestId("ripristino-pannello")).toHaveCount(0);
   await riga.getByRole("button", { name: /Ripristina il pacchetto di partenza/ }).click();
   await riga.getByRole("button", { name: "Conferma il ripristino" }).click();

@@ -12,8 +12,8 @@ import (
 // «pianifica» pianifica il progetto senza chiamarsi project_manager; «uno solo» rifiuta il secondo titolare
 // come lo sponsor; «chi lo nomina» ferma chi non è tra i nominatori e lascia passare l'amministratore; i
 // ruoli di partenza si comportano come prima.
-func TestRuoliCapacita(t *testing.T) {
-	e := newRuoliEnv(t, "rcap")
+func TestRolesCapabilities(t *testing.T) {
+	e := newRolesEnv(t, "rcap")
 	u := e.users
 	admin := u["admin"]
 	caps := func(id string, c map[string]any) {
@@ -48,7 +48,7 @@ func TestRuoliCapacita(t *testing.T) {
 
 	// --- Pianifica: un ruolo nuovo con «plans». ---
 	admin.do("POST", "/api/v1/admin/stakeholder-roles", map[string]any{"key": "capo_piano", "name": "Capo piano"}, http.StatusCreated)
-	capoID, _ := roleID("capo_piano")
+	headID, _ := roleID("capo_piano")
 	pr := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Progetto con ruolo nuovo", "template": "mixed"}, http.StatusCreated)
 	pk := pr["key"].(string)
 	addItem := func(who *user, title string) rawResp {
@@ -59,9 +59,9 @@ func TestRuoliCapacita(t *testing.T) {
 	if r := addItem(u["altro"], "Senza capacità"); r.status < 400 {
 		t.Fatalf("senza capacità non si pianifica: %d %s", r.status, r.body)
 	}
-	caps(capoID, map[string]any{"plans": true})
+	caps(headID, map[string]any{"plans": true})
 	addItem(u["altro"], "Con la capacità").expect(t, http.StatusCreated)
-	caps(capoID, map[string]any{"plans": false})
+	caps(headID, map[string]any{"plans": false})
 	if r := addItem(u["altro"], "Tolta la capacità"); r.status < 400 {
 		t.Fatalf("tolta la capacità non si pianifica più: %d", r.status)
 	}

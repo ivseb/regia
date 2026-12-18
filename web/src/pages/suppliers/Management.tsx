@@ -8,14 +8,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ApiError, api } from "../../api";
 import { absoluteLink, type OneTimeLink } from "../../adminApi";
-import { fornitoriApi, type Assignment, type Supplier, type SupplierDetail } from "../../suppliersApi";
-import { fineProposta } from "../../suppliersModel";
+import { providersApi, type Assignment, type Supplier, type SupplierDetail } from "../../suppliersApi";
+import { proposalEnd } from "../../suppliersModel";
 import { PageHeader } from "../../shell";
 import { EntitySelect } from "../../select";
 import { ErrorNote, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { ConfirmButton, CopyBox, KV, SidePanel, Tag, dateTime } from "../adminUi";
-import { StatoAffidamento, giornoTesto } from "./parts";
+import { AwardStatus, dayText } from "./parts";
 
 const NEW = "nuovo";
 
@@ -27,7 +27,7 @@ export function FornitoriPage({ selected }: { selected?: string }) {
   const t = useT();
   const navigate = useNavigate();
   const select = (sel?: string) => navigate({ to: "/settings/suppliers", search: { sel }, replace: true });
-  const list = useQuery({ queryKey: ["suppliers"], queryFn: fornitoriApi.list });
+  const list = useQuery({ queryKey: ["suppliers"], queryFn: providersApi.list });
   const [archived, setArchived] = useState(false);
   const header = <PageHeader path={t("suppliers.gestione.path")} title={t("suppliers.gestione.title")} />;
   if (list.error instanceof ApiError && list.error.status === 403) {
@@ -130,7 +130,7 @@ function SupplierRow({ s, on, onSelect }: { s: Supplier; on: boolean; onSelect: 
       <td className="hidden px-3 py-2.5 sm:table-cell">{s.people}</td>
       <td className="px-3 py-2.5">{s.active_applications}</td>
       <td className="hidden py-2.5 pl-3 text-[12.5px] md:table-cell">
-        {s.next_end ? giornoTesto(s.next_end) : <span className="text-muted">—</span>}
+        {s.next_end ? dayText(s.next_end) : <span className="text-muted">—</span>}
       </td>
     </tr>
   );
@@ -142,7 +142,7 @@ function NewSupplier({ onDone }: { onDone: (id?: string) => void }) {
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const create = useMutation({
-    mutationFn: () => fornitoriApi.create({ name, note }),
+    mutationFn: () => providersApi.create({ name, note }),
     onSuccess: (s) => {
       invalidate(qc);
       onDone(s.id);
@@ -180,10 +180,10 @@ function NewSupplier({ onDone }: { onDone: (id?: string) => void }) {
 function SupplierPanel({ id }: { id: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const d = useQuery({ queryKey: ["supplier", id], queryFn: () => fornitoriApi.get(id) });
+  const d = useQuery({ queryKey: ["supplier", id], queryFn: () => providersApi.get(id) });
   const [editing, setEditing] = useState(false);
   const archive = useMutation({
-    mutationFn: (on: boolean) => fornitoriApi.update(id, { archived: on }),
+    mutationFn: (on: boolean) => providersApi.update(id, { archived: on }),
     onSuccess: () => invalidate(qc),
   });
   if (d.error) return <ErrorNote error={d.error} />;
@@ -249,7 +249,7 @@ function EditSupplier({ s, onDone }: { s: Supplier; onDone: () => void }) {
   const [name, setName] = useState(s.name);
   const [note, setNote] = useState(s.note);
   const save = useMutation({
-    mutationFn: () => fornitoriApi.update(s.id, { name, note }),
+    mutationFn: () => providersApi.update(s.id, { name, note }),
     onSuccess: () => {
       invalidate(qc);
       onDone();
@@ -336,7 +336,7 @@ function AssignmentRow({ a }: { a: Assignment }) {
   const [revoking, setRevoking] = useState(false);
   const [note, setNote] = useState("");
   const revoke = useMutation({
-    mutationFn: () => fornitoriApi.revoke(a.id, note),
+    mutationFn: () => providersApi.revoke(a.id, note),
     onSuccess: () => {
       setRevoking(false);
       invalidate(qc);
@@ -351,7 +351,7 @@ function AssignmentRow({ a }: { a: Assignment }) {
         </Link>
         <span className="font-mono text-[11.5px] text-muted">{a.application_key}</span>
       </div>
-      <StatoAffidamento a={a} />
+      <AwardStatus a={a} />
       {a.note && <span className="text-[12.5px] break-words text-muted">{a.note}</span>}
       {a.state === "revoked" && a.revoke_note && (
         <span className="text-[12.5px] break-words text-muted">
@@ -402,7 +402,7 @@ function AssignmentRow({ a }: { a: Assignment }) {
 function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const limits = fineProposta();
+  const limits = proposalEnd();
   const [app, setApp] = useState("");
   const [ends, setEnds] = useState(limits.proposta);
   const [note, setNote] = useState("");
@@ -410,7 +410,7 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
     // Il selettore restituisce l'identificativo dell'applicazione; l'API vuole la chiave (APP-3).
     mutationFn: async () => {
       const d = await api.element(app);
-      return fornitoriApi.assign(supplierId, { application: d.element.key, ends_on: ends, note });
+      return providersApi.assign(supplierId, { application: d.element.key, ends_on: ends, note });
     },
     onSuccess: () => {
       invalidate(qc);
@@ -443,7 +443,7 @@ function AssignForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
           type="date"
           required
           min={limits.minima}
-          max={limits.massima}
+          max={limits.maximum}
           value={ends}
           onChange={(e) => setEnds(e.target.value)}
         />
@@ -523,7 +523,7 @@ function InviteForm({ supplierId, onDone }: { supplierId: string; onDone: () => 
   const [name, setName] = useState("");
   const [mode, setMode] = useState<"invite" | "create">("invite");
   const add = useMutation({
-    mutationFn: () => fornitoriApi.addMember(supplierId, { email: email.trim(), display_name: name, mode }),
+    mutationFn: () => providersApi.addMember(supplierId, { email: email.trim(), display_name: name, mode }),
     onSuccess: () => invalidate(qc),
   });
   if (add.data) {

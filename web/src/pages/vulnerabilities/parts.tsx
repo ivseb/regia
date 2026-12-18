@@ -4,7 +4,7 @@
 import { tr } from "../../i18n/core";
 import { loc } from "../../i18n/format";
 import { SEV_NAME, type Item } from "../../vulnApi";
-import { ambito, durata, epssPercento, type Fase } from "../../vulnTriage";
+import { ambito, durata, epssPercent, type Fase } from "../../vulnTriage";
 
 export const SEV_MARK: Record<string, string> = {
   critical: "bg-danger",
@@ -77,15 +77,15 @@ export function Due({ it, soon }: { it: Item; soon: number }) {
 }
 
 /** L'EPSS in percentuale, già scritto («90%», «1,2%», «meno di 0,1%»); null se non c'è. */
-export function testoEpss(e: number | null | undefined): string | null {
-  const p = epssPercento(e);
+export function epssText(e: number | null | undefined): string | null {
+  const p = epssPercent(e);
   if (!p) return null;
   const n = p.n.toLocaleString(loc(), { maximumFractionDigits: 1 });
-  return p.meno ? tr("vulnerabilities.epss.meno", { n }) : tr("vulnerabilities.epss.valore", { n });
+  return p.less ? tr("vulnerabilities.epss.meno", { n }) : tr("vulnerabilities.epss.valore", { n });
 }
 
 /** Una durata in ore a parole: «meno di un'ora», «5 ore», «3 giorni»; «—» senza dati. */
-export function testoDurata(h: number | null | undefined): string {
+export function durationText(h: number | null | undefined): string {
   const d = durata(h);
   if (d.unit === "lt1h") return tr("vulnerabilities.durata.lt1h");
   if (d.unit === "hours") return tr("vulnerabilities.durata.ore", { count: d.n });
@@ -94,7 +94,7 @@ export function testoDurata(h: number | null | undefined): string {
 }
 
 /** L'ambito di una dichiarazione a parole: «tutte le applicazioni», «Sinistri, solo il pacchetto lodash»… */
-export function testoAmbito(st: {
+export function scopeText(st: {
   application?: string | null;
   application_key?: string | null;
   package?: string | null;
@@ -141,7 +141,7 @@ export const JUSTIFICATION: Record<string, string> = {
 };
 
 /** La risposta del triage: «non ci riguarda» o «ci riguarda». */
-export function testoRisposta(status: string | null | undefined): string {
+export function answerText(status: string | null | undefined): string {
   return status === "not_affected"
     ? tr("vulnerabilities.risposta.not_affected")
     : tr("vulnerabilities.risposta.affected");
@@ -162,7 +162,7 @@ export function Segni({
   statement?: string | null;
   statementStatus?: string | null;
 }) {
-  const e = testoEpss(epss);
+  const e = epssText(epss);
   if (!kev && !e && !statement) return null;
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]">
@@ -180,7 +180,7 @@ export function Segni({
         <span className={statementStatus === "not_affected" ? "text-ok" : "text-fg"}>
           <span className="font-mono font-semibold">{statement}</span>
           {" · "}
-          {testoRisposta(statementStatus)}
+          {answerText(statementStatus)}
         </span>
       )}
     </span>

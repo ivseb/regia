@@ -3,7 +3,7 @@
 // Si usano due responsabili dei rischi (rischi@ e rischi2@) e la politica di accettazione dei rischi,
 // salvata con le stesse regole di prima: la modifica è sensibile ma non cambia i dati degli altri test.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, showAllTodo } from "../fixtures";
 
 type Rules = { when: Record<string, unknown>; steps: unknown[] }[];
 
@@ -33,7 +33,7 @@ test("una responsabile prepara, l'altra la trova nel Da fare e approva", async (
     // L'altra responsabile: la proposta è nel suo «Da fare».
     await login(page, "rischi2");
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     const sezione = page.locator("#da-fare-configurazione");
     await expect(sezione).toContainText("Modifiche da approvare");
     await expect(sezione.getByTestId("dafare-modifica").first()).toContainText("Chi accetta i rischi");
@@ -49,7 +49,7 @@ test("una responsabile prepara, l'altra la trova nel Da fare e approva", async (
     await page.getByTestId("modifica-approva").click();
     await expect(page.getByTestId("modifica-stato")).toContainText("Approvata");
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await expect(page.locator("#da-fare-configurazione")).toHaveCount(0);
   } finally {
     // Se qualcosa è andato storto la proposta in attesa si ritira, per non lasciare tracce.

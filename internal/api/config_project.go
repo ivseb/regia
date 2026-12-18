@@ -29,12 +29,12 @@ import (
 // Entrambe si leggono con element.read (come le pagine di configurazione che riuniscono). Non scrivono nulla:
 // le modifiche restano nelle pagine di oggi.
 
-func (s *Server) configProgettoRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/settings/project", inTenant(s.configProgetto))
-	mux.HandleFunc("GET /api/v1/settings/contents", inTenant(s.configContenuti))
+func (s *Server) projectConfigRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/settings/project", inTenant(s.projectConfig))
+	mux.HandleFunc("GET /api/v1/settings/contents", inTenant(s.configContents))
 }
 
-type progettoReview struct {
+type projectReview struct {
 	Key       string `json:"key"`
 	Name      string `json:"name"`
 	Scope     string `json:"scope"` // project | work_package
@@ -44,7 +44,7 @@ type progettoReview struct {
 	CanEdit   bool   `json:"can_edit"`
 }
 
-type progettoBody struct {
+type projectBody struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	KindName string   `json:"kind_name"`
@@ -55,13 +55,13 @@ type progettoBody struct {
 	FromModel string `json:"from_model"`
 }
 
-type progettoDocs struct {
+type projectDocs struct {
 	Rows      []docplan.Row `json:"rows"`
 	GateMode  string        `json:"gate_mode"`
 	FromModel string        `json:"from_model"`
 }
 
-type progettoView struct {
+type projectView struct {
 	DefaultTemplate string                   `json:"default_template"`
 	AutoFromRequest bool                     `json:"auto_from_request"`
 	ToleranceDays   int                      `json:"tolerance_days"`
@@ -69,22 +69,22 @@ type progettoView struct {
 	Templates       []projects.PlanTemplate  `json:"templates"`
 	Roles           []projects.RoleRef       `json:"roles"` // ruoli del progetto: chiave → nome, per autori e approvatori dei documenti
 	Gate            []*approval.PolicyDetail `json:"gate"`  // «Cancello di fase» e «Change request» del progetto
-	Documents       progettoDocs             `json:"documents"`
-	Reviews         []progettoReview         `json:"reviews"`
+	Documents       projectDocs              `json:"documents"`
+	Reviews         []projectReview          `json:"reviews"`
 	ReviewsFrom     string                   `json:"reviews_from_model"`
-	Bodies          []progettoBody           `json:"bodies"`
+	Bodies          []projectBody            `json:"bodies"`
 	Report          report.Settings          `json:"report"`
 	Models          []string                 `json:"models"` // modelli d'avvio applicati
 }
 
-func (s *Server) configProgetto(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*progettoView, error) {
+func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projectView, error) {
 		ctx, a := r.Context(), actorOf(r, p)
 		if !a.Has("element.read") {
 			return nil, engine.ErrForbidden
 		}
-		out := &progettoView{Templates: []projects.PlanTemplate{}, Roles: []projects.RoleRef{}, Gate: []*approval.PolicyDetail{}, Reviews: []progettoReview{},
-			Bodies: []progettoBody{}, Documents: progettoDocs{Rows: []docplan.Row{}}, Models: []string{}}
+		out := &projectView{Templates: []projects.PlanTemplate{}, Roles: []projects.RoleRef{}, Gate: []*approval.PolicyDetail{}, Reviews: []projectReview{},
+			Bodies: []projectBody{}, Documents: projectDocs{Rows: []docplan.Row{}}, Models: []string{}}
 		if s.proj != nil {
 			st, err := s.proj.SettingsFor(ctx, tx, a)
 			if err != nil {
@@ -155,7 +155,7 @@ func (s *Server) configProgetto(w http.ResponseWriter, r *http.Request, p *auth.
 				if t.Template != nil {
 					tpl = *t.Template
 				}
-				out.Reviews = append(out.Reviews, progettoReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Team, Template: tpl, CanEdit: t.CanEdit})
+				out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Team, Template: tpl, CanEdit: t.CanEdit})
 			}
 			switch {
 			case slices.Contains(models, "sdlc_regolato") && len(out.Reviews) > 0:
@@ -170,7 +170,7 @@ func (s *Server) configProgetto(w http.ResponseWriter, r *http.Request, p *auth.
 			}
 		}
 		if s.gov != nil {
-			if out.Bodies, err = s.progettoBodies(ctx, tx, a, out.Gate); err != nil {
+			if out.Bodies, err = s.projectBodies(ctx, tx, a, out.Gate); err != nil {
 				return nil, err
 			}
 		}
@@ -187,8 +187,8 @@ func appliedModels(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return keys, err
 }
 
-// progettoBodies: gli organi che le regole del cancello e delle change request nominano, per id o per tipo.
-func (s *Server) progettoBodies(ctx context.Context, tx pgx.Tx, a engine.Actor, gate []*approval.PolicyDetail) ([]progettoBody, error) {
+// projectBodies: gli organi che le regole del cancello e delle change request nominano, per id o per tipo.
+func (s *Server) projectBodies(ctx context.Context, tx pgx.Tx, a engine.Actor, gate []*approval.PolicyDetail) ([]projectBody, error) {
 	bodies, err := s.gov.Bodies(ctx, tx, a, false)
 	if err != nil {
 		return nil, err
@@ -197,14 +197,14 @@ func (s *Server) progettoBodies(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	out := []progettoBody{}
+	out := []projectBody{}
 	idx := map[string]int{}
 	add := func(b governance.Body, where string, byKind bool) {
 		i, ok := idx[b.ID]
 		if !ok {
 			i = len(out)
 			idx[b.ID] = i
-			out = append(out, progettoBody{ID: b.ID, Name: b.Name, KindName: b.KindName, Where: []string{}, ByKind: byKind, Bookable: b.Bookable, FromModel: origin[b.Name]})
+			out = append(out, projectBody{ID: b.ID, Name: b.Name, KindName: b.KindName, Where: []string{}, ByKind: byKind, Bookable: b.Bookable, FromModel: origin[b.Name]})
 		}
 		if !slices.Contains(out[i].Where, where) {
 			out[i].Where = append(out[i].Where, where)
@@ -250,7 +250,7 @@ func bodyOrigins(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
 		return nil, err
 	}
 	out := map[string]string{}
-	for _, m := range avvioCatalogo {
+	for _, m := range setupCatalogItem {
 		for _, b := range m.Bodies {
 			if model, ok := byKey[b.Key]; ok {
 				out[b.It], out[b.En] = model, model
@@ -278,7 +278,7 @@ type contenuto struct {
 	Owners  []string `json:"owners"`
 }
 
-func (s *Server) configContenuti(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
 		ctx, a := r.Context(), actorOf(r, p)
 		if !a.Has("element.read") {

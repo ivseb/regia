@@ -289,9 +289,9 @@ export type Group = {
 };
 export type TrendPoint = { at: string; open: number; overdue: number; opened: number; closed: number };
 /** Il software di terze parti da correggere, contato a prescindere dal filtro di origine. */
-export type TerzeParti = { open: number; critical: number; high: number };
+export type ThirdParties = { open: number; critical: number; high: number };
 export type Dashboard = {
-  third_party?: TerzeParti;
+  third_party?: ThirdParties;
   kpis: KPIs;
   aging: Aging[];
   teams: Group[];

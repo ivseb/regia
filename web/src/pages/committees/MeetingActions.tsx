@@ -56,7 +56,7 @@ export function MeetingActions({
 }
 
 /** Il modulo aperto da SedutaAzioni: modifica, conferma dell'inizio o annullamento con il perché. */
-export function SedutaPannello({
+export function MeetingPanel({
   m,
   mode,
   setMode,
@@ -213,7 +213,7 @@ export function SedutaPannello({
 }
 
 /** Perché, chi e quando: sotto «Seduta annullata». */
-export function SedutaAnnullata({ m }: { m: MeetingMore }) {
+export function MeetingCancelled({ m }: { m: MeetingMore }) {
   const t = useT();
   if (!m.cancel_reason) return null;
   return (

@@ -91,7 +91,7 @@ func campItem(cen map[string]any, key string) map[string]any {
 	return nil
 }
 
-func TestCampagnaCensimentoEScadenze(t *testing.T) {
+func TestCensusCampaignAndDeadlines(t *testing.T) {
 	c := newCampEnv(t)
 	ctx := context.Background()
 	// Cinque richieste da 300 € in ordine (4 con stima, 2 senza), poi il censimento.
@@ -254,7 +254,7 @@ func TestCampagnaCensimentoEScadenze(t *testing.T) {
 	}
 }
 
-func TestCampagnaChiusuraEBaseline(t *testing.T) {
+func TestCampaignClosureAndBaseline(t *testing.T) {
 	c := newCampEnv(t)
 	ctx := context.Background()
 	for i, n := range []string{"Uno", "Due", "Tre", "Quattro"} {

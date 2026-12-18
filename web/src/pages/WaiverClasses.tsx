@@ -10,7 +10,7 @@ import { EmptyState } from "../emptyState";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
-import { derogheApi, WAIVER_KINDS, type WaiverClass, type WaiverClassInput } from "../waiversApi";
+import { waiversApi, WAIVER_KINDS, type WaiverClass, type WaiverClassInput } from "../waiversApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 
 /** I dati su cui una classe sceglie (deadlines.Case.Facts). */
@@ -63,7 +63,7 @@ const toInput = (c: WaiverClass): WaiverClassInput => ({
 
 export function DerogheClassiPage() {
   const t = useT();
-  const list = useQuery({ queryKey: ["waiver-classes"], queryFn: derogheApi.classes });
+  const list = useQuery({ queryKey: ["waiver-classes"], queryFn: waiversApi.classes });
   const [sel, setSel] = useState<string>("");
   const items = list.data?.items ?? [];
   return (
@@ -120,7 +120,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
   const kinds = bodies.data?.kinds ?? {};
   const patch = (p: Partial<WaiverClassInput>) => setD({ ...d, ...p });
   const save = useMutation({
-    mutationFn: () => (cls ? derogheApi.saveClass(cls.id, d) : derogheApi.createClass(d)),
+    mutationFn: () => (cls ? waiversApi.saveClass(cls.id, d) : waiversApi.createClass(d)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["waiver-classes"] });
       onDone();

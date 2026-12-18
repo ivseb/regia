@@ -10,8 +10,8 @@ import (
 // Versioni del piano documentale e anteprima di «cosa cambia se salvi» (migrazione 0363): la prima modifica conserva
 // anche il piano di partenza, ogni salvataggio che cambia qualcosa è una versione, uno uguale non ne fa; l'anteprima dice
 // cosa cambia senza scrivere; tornare a una versione precedente la rimette in vigore; solo l'amministratore scrive.
-func TestPianoDocumentaleVersioni(t *testing.T) {
-	e := newDafareEnv(t)
+func TestDocumentPlanVersions(t *testing.T) {
+	e := newTodoEnv(t)
 	admin, pm := e.users["admin"], e.users["pm"]
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 

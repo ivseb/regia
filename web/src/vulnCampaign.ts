@@ -16,10 +16,10 @@ export const STATI = [
   "not_affected",
   "exception",
 ] as const;
-export type StatoBersaglio = (typeof STATI)[number];
+export type TargetStatus = (typeof STATI)[number];
 
 /** Gli stati che chiudono un bersaglio: rilasciato o escluso. */
-export const CHIUSI: StatoBersaglio[] = ["released", "not_affected", "exception"];
+export const CHIUSI: TargetStatus[] = ["released", "not_affected", "exception"];
 
 /** Le strade di correzione, dalla più leggera alla più invasiva (come fixStrategies nel server). */
 export const STRADE = [
@@ -34,22 +34,22 @@ export const STRADE = [
 ] as const;
 
 /** Il peso di una strada: più è alto, più è invasiva; -1 se sconosciuta o vuota. */
-export function pesoStrada(s: string | null | undefined): number {
+export function routeWeight(s: string | null | undefined): number {
   return (STRADE as readonly string[]).indexOf(s ?? "");
 }
 
 /** La correzione ha usato una strada peggiore (più invasiva) di quella consigliata dalla ricetta. */
-export function stradaPeggiore(ricetta: string | null | undefined, usata: string | null | undefined): boolean {
-  const r = pesoStrada(ricetta);
-  const u = pesoStrada(usata);
+export function worstRoute(ricetta: string | null | undefined, used: string | null | undefined): boolean {
+  const r = routeWeight(ricetta);
+  const u = routeWeight(used);
   return r >= 0 && u >= 0 && u > r;
 }
 
 /** Quanti bersagli per stato, con tutti gli stati presenti (anche a zero). */
-export function contaStati(targets: { state: string }[]): Record<StatoBersaglio, number> {
-  const out = Object.fromEntries(STATI.map((s) => [s, 0])) as Record<StatoBersaglio, number>;
+export function countStatuses(targets: { state: string }[]): Record<TargetStatus, number> {
+  const out = Object.fromEntries(STATI.map((s) => [s, 0])) as Record<TargetStatus, number>;
   for (const t of targets) {
-    if ((STATI as readonly string[]).includes(t.state)) out[t.state as StatoBersaglio]++;
+    if ((STATI as readonly string[]).includes(t.state)) out[t.state as TargetStatus]++;
   }
   return out;
 }
@@ -61,7 +61,7 @@ export function percentuale(done: number, total: number): number {
 }
 
 /** I bersagli nell'ordine degli stati, poi per nome del servizio. */
-export function ordinaBersagli<T extends { state: string; service: string }>(targets: T[]): T[] {
+export function sortTargets<T extends { state: string; service: string }>(targets: T[]): T[] {
   const i = (s: string) => {
     const k = (STATI as readonly string[]).indexOf(s);
     return k < 0 ? STATI.length : k;
@@ -70,7 +70,7 @@ export function ordinaBersagli<T extends { state: string; service: string }>(tar
 }
 
 /** Giorni interi alla scadenza: 0 oggi (entro 24 ore), negativi se passata. null senza data. */
-export function giorniAllaScadenza(due: string | null | undefined, now: number = Date.now()): number | null {
+export function daysToDeadline(due: string | null | undefined, now: number = Date.now()): number | null {
   if (!due) return null;
   const t = Date.parse(due);
   if (Number.isNaN(t)) return null;
@@ -90,7 +90,7 @@ export type Rischio = "locked" | "override" | "ok";
 const RISCHIO: Record<string, number> = { locked: 0, override: 1, ok: 2 };
 
 /** Gli aggiornamenti del robot: prima quelli che litigano con una correzione, poi gli override, poi i più vecchi. */
-export function ordinaAggiornamenti<T extends { risk: string; opened_at: string; ref: string }>(xs: T[]): T[] {
+export function sortUpdates<T extends { risk: string; opened_at: string; ref: string }>(xs: T[]): T[] {
   return [...xs].sort(
     (a, b) =>
       (RISCHIO[a.risk] ?? 3) - (RISCHIO[b.risk] ?? 3) ||
@@ -100,20 +100,18 @@ export function ordinaAggiornamenti<T extends { risk: string; opened_at: string;
 }
 
 /** Quanti aggiornamenti sono da guardare (bloccati da una correzione o con un override). */
-export function daGuardare(xs: { risk: string }[]): number {
+export function toWatch(xs: { risk: string }[]): number {
   return xs.filter((x) => x.risk === "locked" || x.risk === "override").length;
 }
 
 /** Un aggiornamento con il servizio e l'applicazione da cui viene (quanto basta per filtrare). */
-type AggConApp = { application_key: string | null; application: string | null; risk: string };
+type AggWithApp = { application_key: string | null; application: string | null; risk: string };
 
 /**
  * Le applicazioni degli aggiornamenti aperti, per nome, con quanti ne hanno e quanti da guardare;
  * chiave vuota per i servizi senza applicazione (ultima voce).
  */
-export function applicazioniAggiornamenti(
-  xs: AggConApp[],
-): { key: string; name: string; count: number; risky: number }[] {
+export function applicationUpdates(xs: AggWithApp[]): { key: string; name: string; count: number; risky: number }[] {
   const m = new Map<string, { key: string; name: string; count: number; risky: number }>();
   for (const x of xs) {
     const key = x.application_key ?? "";
@@ -129,21 +127,21 @@ export function applicazioniAggiornamenti(
 }
 
 /** Gli aggiornamenti di un'applicazione (chiave vuota: tutti; "-": quelli senza applicazione). */
-export function aggiornamentiDi<T extends { application_key: string | null }>(xs: T[], app: string): T[] {
+export function updatesOf<T extends { application_key: string | null }>(xs: T[], app: string): T[] {
   if (app === "") return xs;
   if (app === "-") return xs.filter((x) => !x.application_key);
   return xs.filter((x) => x.application_key === app);
 }
 
-export type ClasseRenovate = { min_release_age_days: number; automerge: string };
+export type RenovateClass = { min_release_age_days: number; automerge: string };
 
 /**
  * I problemi della politica di Renovate prima di salvarla, come codici d'errore del server:
  * renovate_classes (manca una criticità), renovate_days (giorni fuori scala),
  * renovate_automerge_critical (unione da sé sulle critiche).
  */
-export function problemiPolitica(
-  classes: Record<string, ClasseRenovate> | null | undefined,
+export function policyProblems(
+  classes: Record<string, RenovateClass> | null | undefined,
   crits: string[],
   maxDays: number,
 ): string[] {

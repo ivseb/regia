@@ -64,7 +64,7 @@ func TestNextStepsAndTriggers(t *testing.T) {
 }
 
 func TestBuildTodoOrder(t *testing.T) {
-	o := &percorsoOut{
+	o := &pathOut{
 		Approvals: []pcApproval{{Stage: "Sponsor", Waiting: []string{"Rossi"}, CanDecide: true}},
 		Reviews:   []pcReview{{Key: "RV-1", Type: "Sicurezza", Team: "Sec", Stage: "compile", Open: true, Mine: true}, {Key: "RV-2", Team: "Arch", Open: true}},
 	}
@@ -72,7 +72,7 @@ func TestBuildTodoOrder(t *testing.T) {
 	if td[0].Kind != "decide" || !td[0].Mine || td[1].Kind != "compile_review" || td[1].Link != "/assessments/RV-1" || td[2].Kind != "wait_review" {
 		t.Fatalf("ordine inatteso: %+v", td)
 	}
-	if td = buildTodo("DEM-1", "business_request", &percorsoOut{}); len(td) != 1 || td[0].Kind != "nothing" {
+	if td = buildTodo("DEM-1", "business_request", &pathOut{}); len(td) != 1 || td[0].Kind != "nothing" {
 		t.Fatalf("senza nulla: %+v", td)
 	}
 }

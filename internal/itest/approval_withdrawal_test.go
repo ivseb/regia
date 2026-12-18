@@ -120,7 +120,7 @@ func (e *ondataEnv) notices(u *user) map[string]map[string]any {
 // Un'approvazione chiesta per errore si ritira. Possono farlo chi l'ha chiesta, il demand manager e
 // il PMO, con una motivazione; la richiesta torna alla fase precedente e chi doveva decidere lo sa.
 // Lo stesso comando vale per i budget inviati e per i trasferimenti.
-func TestRitiroApprovazione(t *testing.T) {
+func TestApprovalWithdrawal(t *testing.T) {
 	e := newOndataEnv(t, "ritiro")
 	key, id := e.request("Portale fornitori", 4_000_000)
 	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
@@ -270,7 +270,7 @@ func decideFirst(t *testing.T, u *user, stage string) {
 }
 
 // Scadenza, sollecito ed escalation delle approvazioni ferme.
-func TestSollecitoEScadenzaApprovazioni(t *testing.T) {
+func TestApprovalsReminderAndDeadline(t *testing.T) {
 	e := newOndataEnv(t, "solleciti")
 	ctx := context.Background()
 	// L'iter della fase Approvazione dà due giorni lavorativi per decidere.

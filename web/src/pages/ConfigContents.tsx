@@ -3,34 +3,31 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { configProgettoApi } from "../configProjectApi";
-import { destinazione, dove, searchContenuti } from "../casa/contents";
+import { projectConfigApi } from "../configProjectApi";
+import { destinazione, dove, searchContents } from "../casa/contents";
 import type { ConfigEntry } from "../casa/configIndex";
 import { useT } from "../i18n/react";
 
 /** Cerca nei contenuti; `enabled` è falso finché non c'è nulla da cercare (nessuna chiamata al server). */
-export function useContenuti(query: string) {
+export function useContents(query: string) {
   const q = query.trim();
   const list = useQuery({
     queryKey: ["config-contenuti"],
-    queryFn: configProgettoApi.contenuti,
+    queryFn: projectConfigApi.contents,
     enabled: q.length >= 2,
     staleTime: 60_000,
   });
   const t = useT();
   // La lingua entra nella dipendenza: le etichette dei risultati cambiano con lei.
-  const hits = useMemo(
-    () => (q.length >= 2 && list.data ? searchContenuti(list.data.items, q) : []),
-    [list.data, q, t],
-  );
+  const hits = useMemo(() => (q.length >= 2 && list.data ? searchContents(list.data.items, q) : []), [list.data, q, t]);
   return { hits, loading: q.length >= 2 && list.isLoading, active: q.length >= 2 };
 }
 
-export function ContenutiRisultati({
+export function ContentResults({
   hits,
   entries,
 }: {
-  hits: ReturnType<typeof useContenuti>["hits"];
+  hits: ReturnType<typeof useContents>["hits"];
   entries: ConfigEntry[];
 }) {
   const t = useT();

@@ -18,8 +18,8 @@ import (
 
 const segreto = "myt_segretissimo_123"
 
-// chiamata è ciò che il server finto ha ricevuto.
-type chiamata struct {
+// call è ciò che il server finto ha ricevuto.
+type call struct {
 	Metodo, Percorso, Query, Auth, Codifica, Tipo string
 	Corpo                                         map[string]any
 	Grezzo                                        []byte
@@ -29,13 +29,13 @@ type prova struct {
 	a      *app
 	out    *bytes.Buffer
 	err    *bytes.Buffer
-	chiam  []chiamata
+	chiam  []call
 	server *httptest.Server
 }
 
 // nuova prepara un'app con l'ambiente di GitHub Actions su un tag e un server finto che
 // risponde con `risp` (stato e corpo).
-func nuova(t *testing.T, extra map[string]string, risp func(n int, c chiamata) (int, string)) *prova {
+func nuova(t *testing.T, extra map[string]string, risp func(n int, c call) (int, string)) *prova {
 	t.Helper()
 	p := &prova{out: &bytes.Buffer{}, err: &bytes.Buffer{}}
 	var n int32
@@ -50,7 +50,7 @@ func nuova(t *testing.T, extra map[string]string, risp func(n int, c chiamata) (
 			corpo = gz
 		}
 		raw, _ := io.ReadAll(corpo)
-		c := chiamata{Metodo: r.Method, Percorso: r.URL.Path, Query: r.URL.RawQuery, Auth: r.Header.Get("Authorization"),
+		c := call{Metodo: r.Method, Percorso: r.URL.Path, Query: r.URL.RawQuery, Auth: r.Header.Get("Authorization"),
 			Codifica: r.Header.Get("Content-Encoding"), Tipo: r.Header.Get("Content-Type"), Grezzo: raw}
 		_ = json.Unmarshal(raw, &c.Corpo)
 		p.chiam = append(p.chiam, c)
@@ -79,7 +79,7 @@ func nuova(t *testing.T, extra map[string]string, risp func(n int, c chiamata) (
 
 func (p *prova) tutto() string { return p.out.String() + p.err.String() }
 
-func (p *prova) uno(t *testing.T) chiamata {
+func (p *prova) uno(t *testing.T) call {
 	t.Helper()
 	if len(p.chiam) != 1 {
 		t.Fatalf("chiamate attese 1, ricevute %d", len(p.chiam))
@@ -87,7 +87,7 @@ func (p *prova) uno(t *testing.T) chiamata {
 	return p.chiam[0]
 }
 
-func controlla(t *testing.T, c chiamata, percorso string) {
+func controlla(t *testing.T, c call, percorso string) {
 	t.Helper()
 	if c.Metodo != "POST" || c.Percorso != percorso {
 		t.Errorf("%s %s, atteso POST %s", c.Metodo, c.Percorso, percorso)
@@ -201,7 +201,7 @@ func TestScan(t *testing.T) {
 	}
 }
 
-func TestScanSenzaStrumenti(t *testing.T) {
+func TestScanWithoutTools(t *testing.T) {
 	p := nuova(t, nil, nil)
 	p.a.cerca = func(n string) (string, error) { return "", errors.New("assente") }
 	if c := p.a.run([]string{"scan", "--dir", "."}); c != 2 {
@@ -271,7 +271,7 @@ func TestDeploy(t *testing.T) {
 }
 
 // deploy con l'indirizzo, il change e l'approvazione dell'arrivo.
-func TestDeployAutorizzato(t *testing.T) {
+func TestDeployAuthorized(t *testing.T) {
 	p := nuova(t, nil, nil)
 	if c := p.a.run([]string{"deploy", "--environment", "prod", "--address", "https://clienti.example", "--change", "CHG1", "--approved-by", "Bruno", "--approved-at", "2026-12-07T10:00:00Z"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
@@ -294,7 +294,7 @@ func TestDeployConRef(t *testing.T) {
 	}
 }
 
-func TestDeploySenzaAmbiente(t *testing.T) {
+func TestDeployWithoutEnvironment(t *testing.T) {
 	p := nuova(t, nil, nil)
 	if c := p.a.run([]string{"deploy"}); c != 2 || len(p.chiam) != 0 {
 		t.Errorf("uscita %d, chiamate %d", c, len(p.chiam))
@@ -303,11 +303,11 @@ func TestDeploySenzaAmbiente(t *testing.T) {
 
 func TestGate(t *testing.T) {
 	casi := []struct {
-		nome   string
-		stato  int
-		corpo  string
-		uscita int
-		stampa string
+		nome    string
+		stato   int
+		corpo   string
+		uscita  int
+		printed string
 	}{
 		{"pass", 200, `{"result":"pass","summary":"Via libera.","reasons":[]}`, 0, "Gate: pass — Via libera."},
 		{"warn", 200, `{"result":"warn","summary":"Con avvisi.","reasons":[{"label":"Controlli","status":"warn","message":"manca sonar"}]}`, 0, "Controlli: manca sonar"},
@@ -315,12 +315,12 @@ func TestGate(t *testing.T) {
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
-			p := nuova(t, map[string]string{"REGIA_APPLICATION": "API-CLI"}, func(int, chiamata) (int, string) { return c.stato, c.corpo })
+			p := nuova(t, map[string]string{"REGIA_APPLICATION": "API-CLI"}, func(int, call) (int, string) { return c.stato, c.corpo })
 			if u := p.a.run([]string{"gate", "--environment", "prod", "--change", "CHG1"}); u != c.uscita {
 				t.Fatalf("uscita %d, attesa %d: %s", u, c.uscita, p.tutto())
 			}
-			if !strings.Contains(p.out.String(), c.stampa) {
-				t.Errorf("uscita senza %q: %s", c.stampa, p.out)
+			if !strings.Contains(p.out.String(), c.printed) {
+				t.Errorf("uscita senza %q: %s", c.printed, p.out)
 			}
 			ch := p.uno(t)
 			controlla(t, ch, "/api/v1/devsecops/gate")
@@ -332,8 +332,8 @@ func TestGate(t *testing.T) {
 	}
 }
 
-func TestGateErrore403(t *testing.T) {
-	p := nuova(t, nil, func(int, chiamata) (int, string) {
+func TestGateError403(t *testing.T) {
+	p := nuova(t, nil, func(int, call) (int, string) {
 		return 403, `{"code":"auth.forbidden","detail":"permesso mancante","status":403}`
 	})
 	if u := p.a.run([]string{"gate", "--environment", "prod"}); u != 2 {
@@ -345,8 +345,8 @@ func TestGateErrore403(t *testing.T) {
 	}
 }
 
-func TestErrore401ESuggerimento(t *testing.T) {
-	p := nuova(t, nil, func(int, chiamata) (int, string) {
+func TestError401AndHint(t *testing.T) {
+	p := nuova(t, nil, func(int, call) (int, string) {
 		return 401, `{"code":"auth.invalid_token","detail":"token non valido"}`
 	})
 	f := scrivi(t, "s.json", `{}`)
@@ -359,7 +359,7 @@ func TestErrore401ESuggerimento(t *testing.T) {
 }
 
 func TestJUnit(t *testing.T) {
-	p := nuova(t, map[string]string{"REGIA_APPLICATION": "API-CLI"}, func(int, chiamata) (int, string) {
+	p := nuova(t, map[string]string{"REGIA_APPLICATION": "API-CLI"}, func(int, call) (int, string) {
 		return 202, `{"cycle":{"name":"Automatici · 1.4.0 · ci"},"tests":10,"passed":9,"failed":1}`
 	})
 	xml := `<testsuites><testsuite name="a" tests="1"><testcase classname="x" name="y"/></testsuite></testsuites>`
@@ -381,7 +381,7 @@ func TestJUnit(t *testing.T) {
 	}
 }
 
-func TestJUnitSenzaApplicazione(t *testing.T) {
+func TestJUnitWithoutApplication(t *testing.T) {
 	p := nuova(t, nil, nil)
 	f := scrivi(t, "junit.xml", "<testsuite/>")
 	if u := p.a.run([]string{"junit", "--file", f}); u != 2 || len(p.chiam) != 0 {
@@ -415,7 +415,7 @@ func TestCommits(t *testing.T) {
 	}
 }
 
-func TestCommitsSenzaGit(t *testing.T) {
+func TestCommitsWithoutGit(t *testing.T) {
 	p := nuova(t, nil, nil)
 	p.a.git = func(...string) (string, error) { return "", errors.New("git: not found") }
 	if u := p.a.run([]string{"commits"}); u != 2 || !strings.Contains(p.err.String(), "git") {
@@ -424,7 +424,7 @@ func TestCommitsSenzaGit(t *testing.T) {
 }
 
 func TestOpStatus(t *testing.T) {
-	p := nuova(t, map[string]string{"REGIA_OPERATION": "OP-12"}, func(int, chiamata) (int, string) { return 200, `{"key":"OP-12"}` })
+	p := nuova(t, map[string]string{"REGIA_OPERATION": "OP-12"}, func(int, call) (int, string) { return 200, `{"key":"OP-12"}` })
 	if u := p.a.run([]string{"op-status", "--status", "succeeded"}); u != 0 {
 		t.Fatalf("uscita %d: %s", u, p.tutto())
 	}
@@ -435,7 +435,7 @@ func TestOpStatus(t *testing.T) {
 	}
 }
 
-func TestOpStatusSenzaOperazione(t *testing.T) {
+func TestOpStatusWithoutOperation(t *testing.T) {
 	p := nuova(t, nil, nil)
 	if u := p.a.run([]string{"op-status", "--status", "running"}); u != 0 || len(p.chiam) != 0 {
 		t.Errorf("uscita %d, chiamate %d", u, len(p.chiam))
@@ -443,7 +443,7 @@ func TestOpStatusSenzaOperazione(t *testing.T) {
 }
 
 func TestRitentativiSu503(t *testing.T) {
-	p := nuova(t, nil, func(n int, _ chiamata) (int, string) {
+	p := nuova(t, nil, func(n int, _ call) (int, string) {
 		if n < 3 {
 			return 503, `{"detail":"giù"}`
 		}
@@ -457,15 +457,15 @@ func TestRitentativiSu503(t *testing.T) {
 	}
 }
 
-func TestNessunRitentativoSu4xx(t *testing.T) {
-	p := nuova(t, nil, func(int, chiamata) (int, string) { return 422, `{"code":"validation.x","detail":"no"}` })
+func TestNoRetryOn4xx(t *testing.T) {
+	p := nuova(t, nil, func(int, call) (int, string) { return 422, `{"code":"validation.x","detail":"no"}` })
 	if u := p.a.run([]string{"deploy", "--environment", "prod"}); u != 2 || len(p.chiam) != 1 {
 		t.Errorf("uscita %d, chiamate %d", u, len(p.chiam))
 	}
 }
 
 func TestRitentativiEsauriti(t *testing.T) {
-	p := nuova(t, nil, func(int, chiamata) (int, string) { return 503, `{}` })
+	p := nuova(t, nil, func(int, call) (int, string) { return 503, `{}` })
 	if u := p.a.run([]string{"deploy", "--environment", "prod"}); u != 2 || len(p.chiam) != 3 {
 		t.Errorf("uscita %d, chiamate %d", u, len(p.chiam))
 	}
@@ -495,7 +495,7 @@ func TestDryRun(t *testing.T) {
 	}
 }
 
-func TestIlTokenNonCompareMai(t *testing.T) {
+func TestTokenNeverAppears(t *testing.T) {
 	// info (anche --json), dry-run, aiuto ed errori di rete: il token non deve mai uscire.
 	p := nuova(t, nil, nil)
 	p.a.run([]string{"info"})
@@ -551,14 +551,14 @@ func TestFlagVincono(t *testing.T) {
 	}
 }
 
-func TestSenzaTokenOUrl(t *testing.T) {
+func TestWithoutTokenOrUrl(t *testing.T) {
 	p := nuova(t, map[string]string{"REGIA_TOKEN": ""}, nil)
 	if u := p.a.run([]string{"deploy", "--environment", "prod"}); u != 2 || !strings.Contains(p.err.String(), "REGIA_TOKEN") {
 		t.Errorf("uscita %d: %s", u, p.err)
 	}
 }
 
-func TestAiutoEVersione(t *testing.T) {
+func TestHelpAndVersion(t *testing.T) {
 	p := nuova(t, nil, nil)
 	for _, a := range [][]string{{"help"}, {"-h"}, {"--help"}} {
 		p.out.Reset()
@@ -576,7 +576,7 @@ func TestAiutoEVersione(t *testing.T) {
 }
 
 // Con --sbom la SBOM è già pronta: syft non si lancia, grype sì, e si inviano entrambe.
-func TestScanSBOMPronta(t *testing.T) {
+func TestScanSBOMReady(t *testing.T) {
 	p := nuova(t, nil, nil)
 	file := filepath.Join(t.TempDir(), "app.cdx.json")
 	if err := os.WriteFile(file, []byte(`{"bomFormat":"CycloneDX","components":[{"name":"gitea","version":"1.22.0"}]}`), 0o600); err != nil {
@@ -611,7 +611,7 @@ func TestScanSBOMPronta(t *testing.T) {
 
 // inventory manda l'elenco completo dei servizi; un elenco vuoto non si invia.
 func TestInventory(t *testing.T) {
-	p := nuova(t, nil, func(n int, c chiamata) (int, string) {
+	p := nuova(t, nil, func(n int, c call) (int, string) {
 		return 200, `{"source":"casa-infra","declared":2,"created":["casa-gitea"],"restored":[],"archived":["casa-monitoring"]}`
 	})
 	dir := t.TempDir()
@@ -639,8 +639,8 @@ func TestInventory(t *testing.T) {
 }
 
 // inventory con --create-applications: il titolo (4ª colonna) e il codice (5ª) dell'applicazione vanno nel corpo.
-func TestInventoryApplicazioni(t *testing.T) {
-	p := nuova(t, nil, func(n int, c chiamata) (int, string) {
+func TestInventoryApplications(t *testing.T) {
+	p := nuova(t, nil, func(n int, c call) (int, string) {
 		return 200, `{"source":"casa-infra","declared":2,"created":[],"restored":[],"archived":[],"applications_created":["Gitea"],"applications_retired":["Frigate"],"applications_restored":[]}`
 	})
 	dir := t.TempDir()
@@ -667,7 +667,7 @@ func TestInventoryApplicazioni(t *testing.T) {
 	if c := q.a.run([]string{"inventory", "--source", "casa-infra", "--file", elenco, "--origin", "third_party"}); c != 2 || len(q.chiam) != 0 {
 		t.Fatalf("--origin senza --create-applications: uscita %d, invii %d", c, len(q.chiam))
 	}
-	r := nuova(t, nil, func(n int, c chiamata) (int, string) { return 200, `{"declared":2}` })
+	r := nuova(t, nil, func(n int, c call) (int, string) { return 200, `{"declared":2}` })
 	if c := r.a.run([]string{"inventory", "--source", "casa-infra", "--file", elenco}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, r.tutto())
 	}
@@ -681,7 +681,7 @@ func TestUpdates(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "aggiornamenti.json")
 	_ = os.WriteFile(file, []byte(`[{"ref":"renovate/express-5.x","title":"Update express","url":"https://git.example/issues/1","state":"pending_approval","update_type":"major","impact":{"closes":{"critical":1,"high":2,"other":3},"adds":{"critical":0,"high":0,"other":1},"remains":{"critical":0,"high":0,"other":9},"target":"ghcr.io/x/y:2"},"packages":[{"name":"express","from":"4.0.0","to":"5.0.0"}]},{"ref":"renovate/vite-6.x","state":"open","packages":[]}]`), 0o600)
-	p := nuova(t, nil, func(int, chiamata) (int, string) { return 202, `{"summary":"2 aggiornamenti in attesa"}` })
+	p := nuova(t, nil, func(int, call) (int, string) { return 202, `{"summary":"2 aggiornamenti in attesa"}` })
 	if c := p.a.run([]string{"updates", "--file", file}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
@@ -717,7 +717,7 @@ func TestUpdates(t *testing.T) {
 
 func TestGateEsplicito(t *testing.T) {
 	for body, want := range map[string]int{`{}`: 2, `{"result":"pass","mode":"warn"}`: 2, `{"result":"fail","mode":"block"}`: 1, `{"result":"pass","mode":"block"}`: 0} {
-		p := nuova(t, map[string]string{"REGIA_APPLICATION": "APP", "REGIA_DIGEST": "sha256:" + strings.Repeat("a", 64)}, func(int, chiamata) (int, string) { return 200, body })
+		p := nuova(t, map[string]string{"REGIA_APPLICATION": "APP", "REGIA_DIGEST": "sha256:" + strings.Repeat("a", 64)}, func(int, call) (int, string) { return 200, body })
 		if got := p.a.run([]string{"gate", "--environment", "prod", "--require-block"}); got != want {
 			t.Errorf("%s: %d", body, got)
 		}

@@ -14,8 +14,8 @@ import (
 // Chi aspetta la firma di un documento controllato sa chi la aspetta, da
 // quando, può sollecitare (e il sollecito dice a chi è andato), scalare il passo a un'altra persona e ritirare
 // la richiesta; in «Da fare» c'è «In attesa di altri» con le firme chieste da lui.
-func TestFirmaInAttesaDocumento(t *testing.T) {
-	e := newDafareEnv(t)
+func TestSignaturePendingDocument(t *testing.T) {
+	e := newTodoEnv(t)
 	admin, pm, spo, altro, anna := e.users["admin"], e.users["pm"], e.users["spo"], e.users["altro"], e.users["anna"]
 	if _, err := tenant.AddMember(context.Background(), needDB(t), tenant.MemberInput{TenantSlug: e.slug, Email: "biz@" + e.slug + ".test",
 		Name: "Bea Business", Password: testPassword, MemberType: "requester", Roles: []string{"requester"}}); err != nil {

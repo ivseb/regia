@@ -25,7 +25,7 @@ import (
 // esistenti, qui quella con il solo demand.Provision, restano com'erano: il portale chiede conferma e la scheda
 // lascia passare. L'obbligo sta nel processo («Invia» ha due controlli), vale per la scheda, per «+ Crea» e per
 // «Nuova richiesta» (che creano una bozza) e per il portale, che lo dice prima di inviare.
-func TestInvioObbligatorioOrganizzazioniNuove(t *testing.T) {
+func TestMandatorySubmissionNewOrganizations(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

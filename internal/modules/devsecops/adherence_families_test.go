@@ -2,7 +2,7 @@ package devsecops
 
 import "testing"
 
-func TestFamigliaDeiControlli(t *testing.T) {
+func TestControlFamily(t *testing.T) {
 	cases := []struct{ name, control, family, group string }{
 		{"build", "", FamilyBuild, "build"},
 		{"build (make build, smoke test)", "", FamilyBuild, "build"},
@@ -39,7 +39,7 @@ func TestFamigliaDeiControlli(t *testing.T) {
 	}
 }
 
-func TestFamiglieDelServizio(t *testing.T) {
+func TestServiceFamilies(t *testing.T) {
 	s := &ObservedService{
 		Checks: []ObservedCheck{
 			{Name: "e2e (1/4)", Family: FamilyTest, Outcome: "passed"},

@@ -28,7 +28,7 @@ import (
 // «Chi approva»: elenco con il «dove», validazione, anteprima con le approvazioni già aperte,
 // salvataggio con versione, storico e audit, permessi d'area. Una richiesta aperta prima della
 // modifica si chiude con gli esiti di prima; una aperta dopo con quelli nuovi.
-func TestChiApprova(t *testing.T) {
+func TestWhoApproves(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("chi-"+time.Now().Format("150405.000"), ".", "")
@@ -186,7 +186,7 @@ func TestChiApprova(t *testing.T) {
 				return err
 			}
 			id = el.ID
-			if err := insertBudgetApprovato(ctx, tx, el.ID); err != nil { // con il budget approvato
+			if err := insertApprovedBudget(ctx, tx, el.ID); err != nil { // con il budget approvato
 				return err
 			}
 			for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", demand.ApprovalStage} {

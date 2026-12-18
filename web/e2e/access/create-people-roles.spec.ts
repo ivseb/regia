@@ -152,9 +152,9 @@ test.describe("telefono (375 px)", () => {
     const approva = page.getByRole("button", { name: "Approva", exact: true });
     await expect(approva).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Crea" })).toHaveCount(0);
-    const respingi = page.getByRole("button", { name: "Respingi", exact: true });
+    const reject = page.getByRole("button", { name: "Respingi", exact: true });
     const a = (await approva.boundingBox())!;
-    const r = (await respingi.boundingBox())!;
+    const r = (await reject.boundingBox())!;
     // In griglia a due colonne: stessa larghezza, niente pulsante a capo da solo con l'aspetto di testo.
     expect(Math.abs(a.width - r.width)).toBeLessThan(2);
     expect(r.width).toBeGreaterThan(100);

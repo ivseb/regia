@@ -1,6 +1,6 @@
 // Il richiedente crea una richiesta dal portale e la vede tra le sue.
 import { test, expect } from "@playwright/test";
-import { call, compilaUnita, login, scegli, uniq } from "../fixtures";
+import { call, fillInUnits, login, scegli, uniq } from "../fixtures";
 
 test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page }) => {
   await login(page, "richiedente");
@@ -41,7 +41,7 @@ test("richiedente: nuova richiesta dal portale, invio e conferma", async ({ page
     await scegli(unita, { value: "" });
   }
   await expect(next).toBeDisabled();
-  await compilaUnita(page);
+  await fillInUnits(page);
   await next.click();
   // «Altri dettagli» c'è solo se il tipo ha campi in più da chiedere nel portale: altri test, sugli
   // stessi dati demo e in parallelo, cambiano i campi, quindi il passo può mancare.
@@ -110,7 +110,7 @@ test("portale: due «Avanti» rapidi con la rete lenta non riportano indietro e 
   await page.getByRole("textbox", { name: /Raccontaci il bisogno/ }).fill("Un bisogno scritto dal test.");
   await next.click();
   await expect(page.getByRole("heading", { name: "Tempi e contesto", level: 2 })).toBeVisible();
-  await compilaUnita(page);
+  await fillInUnits(page);
   await next.click();
   const avanti = page
     .getByRole("heading", { name: "Altri dettagli", level: 2 })

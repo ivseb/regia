@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, type ElementDetail, q } from "../api";
-import { ErrorNote, useInvioUnico } from "../ui";
+import { ErrorNote, useSingleSubmission } from "../ui";
 import { tr } from "../i18n/core";
 
 type DeletionCheck = {
@@ -17,7 +17,7 @@ type DeletionCheck = {
 };
 
 /** L'elenco di provenienza di ogni tipo eliminabile (internal/api/delete_items.go, deletablePerm). */
-function elencoDi(type: string | undefined) {
+function listOf(type: string | undefined) {
   switch (type) {
     case "application":
       return { to: "/architecture", search: { tab: "applications" } } as const;
@@ -42,7 +42,7 @@ export default function DeleteItem({ refKey }: { refKey: string }) {
     queryKey: ["element-deletion", refKey],
     queryFn: () => call<DeletionCheck>("GET", `/elements/${q(refKey)}/deletion`),
   });
-  const del = useInvioUnico({
+  const del = useSingleSubmission({
     mutationFn: () => call<void>("DELETE", `/elements/${q(refKey)}`),
     onSuccess: () => {
       // Si torna all'elenco da cui l'elemento viene (il catalogo delle applicazioni per
@@ -51,7 +51,7 @@ export default function DeleteItem({ refKey }: { refKey: string }) {
       const type = qc.getQueryData<ElementDetail>(["element", refKey])?.element.type;
       qc.removeQueries({ queryKey: ["element", refKey] });
       qc.removeQueries({ queryKey: ["element-deletion", refKey] });
-      void navigate({ ...elencoDi(type), replace: true });
+      void navigate({ ...listOf(type), replace: true });
       void qc.invalidateQueries();
     },
   });

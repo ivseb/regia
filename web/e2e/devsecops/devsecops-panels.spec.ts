@@ -3,7 +3,7 @@
 // ambienti che divergono, le vulnerabilità per intervento, il percorso di un'applicazione e i collegamenti.
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { expectNoHorizontalScroll, login, reteFerma } from "../fixtures";
+import { expectNoHorizontalScroll, login, networkStalled } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -109,10 +109,10 @@ test("Sviluppo: i rami con la pull request, il robot, le differenze di vulnerabi
 test("Rilasci: che cosa manca, la change provvisoria, le certificazioni fatte", async ({ page }) => {
   await login(page, "admin", "esempio");
   await page.goto("/releases");
-  const provvisorio = page.getByTestId("rilascio").filter({ hasText: "provvisori" }).first();
-  await expect(provvisorio).toBeVisible();
-  if ((await provvisorio.getAttribute("open")) === null) await provvisorio.locator("summary").first().click();
-  await expect(provvisorio.getByRole("heading", { name: "Che cosa manca" })).toBeVisible();
+  const provisional = page.getByTestId("rilascio").filter({ hasText: "provvisori" }).first();
+  await expect(provisional).toBeVisible();
+  if ((await provisional.getAttribute("open")) === null) await provisional.locator("summary").first().click();
+  await expect(provisional.getByRole("heading", { name: "Che cosa manca" })).toBeVisible();
   await expect(page.getByTestId("certificazioni").getByRole("link", { name: "Vedi le prove" }).first()).toBeVisible();
   // Il numero di versione non si presenta mai come una change.
   await expect(page.getByTestId("pannello-rilasci")).not.toContainText(/APP-\w+@/);
@@ -178,7 +178,7 @@ for (const width of [1440, 375]) {
     for (const path of PAGINE) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await reteFerma(page);
+      await networkStalled(page);
       await expectNoHorizontalScroll(page);
       expect(await axeSerious(page, "main"), path).toEqual([]);
     }

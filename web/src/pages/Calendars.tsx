@@ -11,11 +11,11 @@ import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { BozzaBar, useBozza } from "../casa/Draft";
+import { DraftBar, useDraft } from "../casa/Draft";
 import { diffFields, diffList, type Change } from "../casa/differences";
 import {
   DAY_KINDS,
-  calendariApi,
+  calendarsApi,
   type CalendarDef,
   type CalendarInput,
   type CalLink,
@@ -104,12 +104,12 @@ function changes(before: CalendarInput, after: CalendarInput): Change[] {
 }
 
 export function CalendariPage() {
-  return <CalendariPageForm />;
+  return <CalendarsPageForm />;
 }
 
-export function CalendariPageForm({ embedded = false }: { embedded?: boolean }) {
+export function CalendarsPageForm({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
-  const list = useQuery({ queryKey: ["calendars"], queryFn: calendariApi.list });
+  const list = useQuery({ queryKey: ["calendars"], queryFn: calendarsApi.list });
   const [sel, setSel] = useState<string>("");
   const items = list.data?.items ?? [];
   const current =
@@ -214,12 +214,12 @@ function Editor({
   const t = useT();
   const qc = useQueryClient();
   const saved = useMemo(() => (cal ? toDraft(cal) : blank()), [cal]);
-  const bozza = useBozza<CalendarInput>(saved, `calendar.${cal?.id ?? "new"}`);
+  const bozza = useDraft<CalendarInput>(saved, `calendar.${cal?.id ?? "new"}`);
   const { draft, setDraft } = bozza;
   const isDefault = cal?.is_default ?? false;
   const probs = problems(draft);
   const save = useMutation({
-    mutationFn: () => (cal ? calendariApi.save(cal.id, draft) : calendariApi.create(draft)),
+    mutationFn: () => (cal ? calendarsApi.save(cal.id, draft) : calendarsApi.create(draft)),
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["calendars"] });
       void qc.invalidateQueries({ queryKey: ["cal-preview"] });
@@ -230,7 +230,7 @@ function Editor({
   });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const del = useMutation({
-    mutationFn: () => calendariApi.remove(cal!.id),
+    mutationFn: () => calendarsApi.remove(cal!.id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["calendars"] });
       onGone?.();
@@ -484,7 +484,7 @@ function Editor({
               ))}
             </ul>
           )}
-          <BozzaBar
+          <DraftBar
             changes={dirtyChanges}
             blocked={probs.length > 0}
             pending={save.isPending}
@@ -574,7 +574,7 @@ function Preview({ draft, valid }: { draft: CalendarInput; valid: boolean }) {
   const body = useDebounced(JSON.stringify(draft), 300);
   const q = useQuery({
     queryKey: ["cal-preview", month, body],
-    queryFn: () => calendariApi.preview(JSON.parse(body) as CalendarInput, month),
+    queryFn: () => calendarsApi.preview(JSON.parse(body) as CalendarInput, month),
     enabled: valid,
     placeholderData: (prev) => prev,
   });

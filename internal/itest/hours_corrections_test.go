@@ -106,7 +106,7 @@ func timesheetNotes(t *testing.T, u *user, event string) []map[string]any {
 	return out
 }
 
-func TestOreApprovateSiCorreggono(t *testing.T) {
+func TestApprovedHoursCanBeFixed(t *testing.T) {
 	e := newOndata3bEnv(t, map[string]tenant.MemberInput{
 		"lead": {Roles: []string{"viewer"}},
 		"dev":  {Roles: []string{"editor"}},
@@ -220,7 +220,7 @@ func TestOreApprovateSiCorreggono(t *testing.T) {
 	}
 }
 
-func TestReferenteGestisceGliSprint(t *testing.T) {
+func TestContactManagesSprints(t *testing.T) {
 	e := newOndata3bEnv(t, map[string]tenant.MemberInput{
 		"lead":    {Roles: []string{"viewer"}},
 		"lettore": {Roles: []string{"viewer"}},
@@ -275,7 +275,7 @@ func TestReferenteGestisceGliSprint(t *testing.T) {
 	lettore.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Card"}, http.StatusForbidden)
 }
 
-func TestFoglioOreTrovaLeVociDiPiano(t *testing.T) {
+func TestTimesheetFindsPlanEntries(t *testing.T) {
 	e := newOndata3bEnv(t, map[string]tenant.MemberInput{
 		"anna":  {Roles: []string{"viewer"}},
 		"altro": {Roles: []string{"viewer"}},
@@ -319,7 +319,7 @@ func TestFoglioOreTrovaLeVociDiPiano(t *testing.T) {
 	}
 }
 
-func TestVulnerabilitaChiFaSicurezza(t *testing.T) {
+func TestVulnerabilitiesWhoDoesSecurity(t *testing.T) {
 	e := newOndata3bEnv(t, map[string]tenant.MemberInput{
 		"sec":     {Roles: []string{"security_ops"}},
 		"owner":   {Roles: []string{"editor"}},

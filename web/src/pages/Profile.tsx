@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ssoApi, type APIToken } from "../api";
 import { PageHeader, ThemeSwitch, useMe } from "../shell";
-import { ErrorNote, SectionTitle, ago, date, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, ago, date, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import type { Key } from "../i18n/core";
@@ -21,7 +21,7 @@ const MfaSection = lazy(() => import("./Mfa").then((m) => ({ default: m.MfaSecti
 const ConnectedApps = lazy(() => import("./ConnectedApps").then((m) => ({ default: m.ConnectedApps })));
 const LanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ default: m.LanguageSection })));
 // «Quando sei assente»: sostituti per assenza (Substitutes.tsx).
-const SostitutiSection = lazy(() => import("./Substitutes").then((m) => ({ default: m.SostitutiSection })));
+const SubstitutesSection = lazy(() => import("./Substitutes").then((m) => ({ default: m.SubstitutesSection })));
 const TenantLanguageSection = lazy(() =>
   import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })),
 );
@@ -65,7 +65,7 @@ export function Profile() {
   // Chi ha solo il ruolo di richiedente vede l'essenziale (account, lingua, chiaro o scuro, due fattori): il resto
   // (wiki, app collegate, temi e caratteri, token, nome tecnico dell'accesso) sta dietro «Altre impostazioni».
   // Agli altri ruoli tutto resta dov'era.
-  const soloRichiedente = active?.member_type === "requester";
+  const requesterOnly = active?.member_type === "requester";
 
   const methods = a && (
     <Row label={t("profile.methods")}>
@@ -145,11 +145,11 @@ export function Profile() {
                   <span className="text-muted"> · {t("profile.lastLogin", { when: ago(a.last_login_at) })}</span>
                 )}
               </Row>
-              {!soloRichiedente && methods}
+              {!requesterOnly && methods}
             </dl>
           )}
         </section>
-        {soloRichiedente ? (
+        {requesterOnly ? (
           <>
             <Suspense fallback={null}>{active && <LanguageSection tenantName={orgName} />}</Suspense>
             <section className="flex flex-col gap-2" data-testid="profilo-aspetto-semplice">
@@ -178,7 +178,7 @@ export function Profile() {
           <>
             {active && (
               <Suspense fallback={null}>
-                <SostitutiSection />
+                <SubstitutesSection />
               </Suspense>
             )}
             {wiki}
@@ -208,7 +208,7 @@ function Tokens({ tenantName }: { tenantName: string }) {
   const [scopes, setScopes] = useState<string[]>([]);
   const [secret, setSecret] = useState<{ name: string; token: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => ssoApi.createToken({ name, expires_in_days: days, scopes: reduced ? scopes : [] }),
     onSuccess: (r) => {
       setSecret({ name: r.item.name, token: r.token });

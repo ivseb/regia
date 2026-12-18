@@ -32,12 +32,12 @@ test("processo: «Riporta la vN in bozza» con Cosa cambia, conferma se c'è una
   await login(page, "admin");
   await page.goto(`/processes/${key}`);
   await page.getByTestId("riporta-v1").click();
-  const pannello = page.getByTestId("riporta-versione");
+  const panel = page.getByTestId("riporta-versione");
   // «Cosa cambia» rispetto alla pubblicata, prima di toccare la bozza.
-  await expect(pannello).toContainText("Cosa cambia rispetto alla v2 pubblicata");
-  await expect(pannello.getByTestId("riporta-cambi").getByRole("listitem").first()).toBeVisible();
+  await expect(panel).toContainText("Cosa cambia rispetto alla v2 pubblicata");
+  await expect(panel.getByTestId("riporta-cambi").getByRole("listitem").first()).toBeVisible();
   await expect(page.getByTestId("riporta-sostituisce")).toHaveCount(0);
-  await pannello.getByTestId("riporta-conferma").click();
+  await panel.getByTestId("riporta-conferma").click();
   await expect(page.getByTestId("esito-ripristino")).toContainText("la v1 è nella bozza");
   await expect(page.getByText("Riportata la versione 1").first()).toBeVisible();
   const dopo = await call<Info>(adm.req, "GET", `/api/v1/processes/${key}`);
@@ -45,16 +45,16 @@ test("processo: «Riporta la vN in bozza» con Cosa cambia, conferma se c'è una
 
   // Con una bozza aperta serve la conferma esplicita: il pulsante resta spento finché non si spunta.
   await page.getByTestId("riporta-v1").click();
-  const secondo = page.getByTestId("riporta-versione");
+  const secondItem = page.getByTestId("riporta-versione");
   await expect(page.getByTestId("riporta-sostituisce")).toContainText("C'è già una bozza aperta (v3)");
-  await expect(secondo.getByTestId("riporta-conferma")).toBeDisabled();
-  await secondo.getByRole("checkbox", { name: "Ho capito: sostituisci la bozza aperta" }).check();
-  await expect(secondo.getByTestId("riporta-conferma")).toBeEnabled();
+  await expect(secondItem.getByTestId("riporta-conferma")).toBeDisabled();
+  await secondItem.getByRole("checkbox", { name: "Ho capito: sostituisci la bozza aperta" }).check();
+  await expect(secondItem.getByTestId("riporta-conferma")).toBeEnabled();
   // Sul telefono niente scorrimento orizzontale.
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
   await page.setViewportSize({ width: 1400, height: 900 });
-  await secondo.getByTestId("riporta-conferma").click();
+  await secondItem.getByTestId("riporta-conferma").click();
   await expect(page.getByTestId("esito-ripristino")).toBeVisible();
 
   // Si pubblica come sempre: la v3 è uguale alla v1.
@@ -75,11 +75,11 @@ test("«Chi approva»: «Torna a questa versione» porta le regole nella modific
   type Det = { version: number; rules: { outcomes: unknown; rules: { when: { amount_lte?: number } }[] } };
   const url = `/api/v1/approval-policies/${id}`;
   const d0 = await call<Det>(adm.req, "GET", url);
-  const originale = structuredClone(d0.rules);
-  const nuove = structuredClone(d0.rules);
-  const prima = nuove.rules.find((r) => r.when.amount_lte != null)!;
+  const original = structuredClone(d0.rules);
+  const newF = structuredClone(d0.rules);
+  const prima = newF.rules.find((r) => r.when.amount_lte != null)!;
   prima.when.amount_lte = prima.when.amount_lte! + 100_000;
-  const d1 = await call<Det>(adm.req, "PUT", url, { version: d0.version, rules: nuove });
+  const d1 = await call<Det>(adm.req, "PUT", url, { version: d0.version, rules: newF });
   try {
     await login(page, "admin");
     await page.goto("/finance?tab=structure");
@@ -97,13 +97,13 @@ test("«Chi approva»: «Torna a questa versione» porta le regole nella modific
     // Versione nuova, regole di prima; lo storico resta intero.
     const d2 = await call<Det>(adm.req, "GET", url);
     expect(d2.version).toBe(d1.version + 1);
-    expect(d2.rules.rules).toEqual(originale.rules);
+    expect(d2.rules.rules).toEqual(original.rules);
     const storia = await call<{ items: { version: number }[] }>(adm.req, "GET", `${url}/history`);
     expect(storia.items.length).toBeGreaterThanOrEqual(d2.version);
   } finally {
     const ora = await call<Det>(adm.req, "GET", url);
-    if (JSON.stringify(ora.rules.rules) !== JSON.stringify(originale.rules))
-      await call(adm.req, "PUT", url, { version: ora.version, rules: originale });
+    if (JSON.stringify(ora.rules.rules) !== JSON.stringify(original.rules))
+      await call(adm.req, "PUT", url, { version: ora.version, rules: original });
   }
 });
 
@@ -120,7 +120,7 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     p.matrix.critical.high = giorni;
     await call(adm.req, "PUT", "/api/v1/devsecops/vuln/config/policy", p);
   };
-  const originale = (await leggi()).matrix.critical.high;
+  const original = (await leggi()).matrix.critical.high;
   try {
     await login(page, "admin");
     const riquadro = page.getByTestId("ultime-modifiche");
@@ -135,18 +135,18 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
       await expect(riga.getByTestId("ripristina-valori")).toBeVisible({ timeout: 4_000 });
     }).toPass({ timeout: 30_000 });
     await riga.getByTestId("ripristina-valori").click();
-    const pannello = riga.getByTestId("ripristino-pannello");
-    const riga0 = pannello.getByTestId("ripristino-cambi").locator("tbody tr");
-    await expect(riga0).toHaveCount(1);
-    await expect(riga0.first()).toContainText("Giorni per correggere");
-    await expect(riga0.first()).toContainText("32");
-    await expect(riga0.first()).toContainText("31");
-    await expect(pannello.getByTestId("ripristino-altre")).toHaveCount(0);
+    const panel = riga.getByTestId("ripristino-pannello");
+    const row0 = panel.getByTestId("ripristino-cambi").locator("tbody tr");
+    await expect(row0).toHaveCount(1);
+    await expect(row0.first()).toContainText("Giorni per correggere");
+    await expect(row0.first()).toContainText("32");
+    await expect(row0.first()).toContainText("31");
+    await expect(panel.getByTestId("ripristino-altre")).toHaveCount(0);
     // Sul telefono la tabella non fa scorrere la pagina.
     await page.setViewportSize({ width: 375, height: 800 });
     await expectNoHorizontalScroll(page);
     await page.setViewportSize({ width: 1400, height: 900 });
-    await pannello.getByTestId("ripristina-conferma").click();
+    await panel.getByTestId("ripristina-conferma").click();
     await expect(riquadro.getByTestId("esito-ripristino")).toContainText("i valori sono tornati quelli di prima");
     expect((await leggi()).matrix.critical.high).toBe(31);
 
@@ -160,6 +160,6 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     await page.getByTestId("ripristino-pannello").getByRole("button", { name: "Annulla" }).click();
     await expect(page.getByTestId("ripristino-pannello")).toHaveCount(0);
   } finally {
-    await scrivi(originale ?? 7);
+    await scrivi(original ?? 7);
   }
 });

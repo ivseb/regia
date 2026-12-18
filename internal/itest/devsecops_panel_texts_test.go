@@ -26,7 +26,7 @@ import (
 // Ciò che si legge nei pannelli: una versione in prova da un ramo aperto non è un'anomalia, finché non va in produzione;
 // la certificazione di un rilascio solo pianificato dice che cosa copre; chi usa l'inglese legge in inglese i motivi del
 // gate (anche delle decisioni già registrate, che restano in italiano), le metriche e i controlli della politica.
-func TestDevsecopsRitocchi(t *testing.T) {
+func TestDevsecopsTweaks(t *testing.T) {
 	d := needDB(t)
 	slug := "rit-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,

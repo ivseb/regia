@@ -1,7 +1,7 @@
 // La regola «Chi approva» dei documenti controllati (fase «In revisione» del tipo documento): quale è, come si firma
 // (tutti o uno) e chi la amministra. Serve alla finestra «Documento controllato» e alla firma in attesa.
 import { useQuery } from "@tanstack/react-query";
-import { chiApprovaApi } from "../whoApprovesApi";
+import { whoApprovesApi } from "../whoApprovesApi";
 
 export type DocumentRule = {
   id: string;
@@ -19,10 +19,10 @@ export function useDocumentRule() {
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<DocumentRule | null> => {
-      const l = await chiApprovaApi.list({ area: "kb_document" });
+      const l = await whoApprovesApi.list({ area: "kb_document" });
       const p = l.items.find((i) => i.stage.toLowerCase() === "in revisione") ?? l.items[0];
       if (!p) return null;
-      const det = await chiApprovaApi.get(p.id);
+      const det = await whoApprovesApi.get(p.id);
       const steps = det.rules.rules.flatMap((r) => r.steps);
       const modes = new Set(steps.map((s) => (s.mode === "any" ? "any" : "all")));
       const mode: DocumentRule["mode"] = modes.size > 1 ? "mixed" : modes.has("any") ? "any" : "all";

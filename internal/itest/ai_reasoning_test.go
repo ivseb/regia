@@ -28,7 +28,7 @@ import (
 
 // Ragionamento configurabile per livello e per funzione, e riassunto delle conversazioni
 // lunghe, con il fornitore finto a scenari (nessuna chiave vera).
-func TestAIRagionamentoERiassunto(t *testing.T) {
+func TestAIReasoningAndSummary(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

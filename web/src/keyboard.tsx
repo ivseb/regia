@@ -13,7 +13,7 @@ import { riskApi } from "./riskApi";
 import { testingApi } from "./testingApi";
 import { Dialog } from "./pages/work-ui";
 import { Select } from "./select";
-import { ErrorNote, useInvioUnico } from "./ui";
+import { ErrorNote, useSingleSubmission } from "./ui";
 import { useT } from "./i18n/react";
 import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
@@ -237,7 +237,7 @@ export function CreateDialog({
 
   const label = useKindLabel();
 
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: async (): Promise<{ key: string; document?: boolean }> => {
       const name = title.trim();
       const text = description.trim();

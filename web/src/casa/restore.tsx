@@ -23,7 +23,7 @@ export type Esito = { kind: "salvato"; testo: string } | { kind: "proposta"; tes
  * sensibile e chi ripristina non amministra, il salvataggio diventa una proposta (quattro occhi,
  * risposta `{proposed: true, proposal_id}`): il ripristino aspetta un secondo responsabile.
  */
-export function esitoRipristino(risposta: unknown, testo: string): Esito {
+export function restoreOutcome(risposta: unknown, testo: string): Esito {
   if (isProposed(risposta)) {
     const id = String((risposta as { proposal_id?: unknown }).proposal_id ?? "");
     return { kind: "proposta", testo: tr("settings.ripristino.proposta"), id };
@@ -33,11 +33,11 @@ export function esitoRipristino(risposta: unknown, testo: string): Esito {
 
 // Un ripristino di processo svuota il salvataggio automatico dell'editor: altrimenti, al
 // rimontarsi, l'editor riscriverebbe nella bozza i suoi cambiamenti non salvati.
-let saltaSalvataggio: string | null = null;
-export const evitaSalvataggioEditor = (chiave: string) => void (saltaSalvataggio = chiave);
-export function haDaSaltareSalvataggio(chiave: string): boolean {
-  const s = saltaSalvataggio === chiave;
-  if (s) saltaSalvataggio = null;
+let skipSave: string | null = null;
+export const avoidEditorSave = (chiave: string) => void (skipSave = chiave);
+export function shouldSkipSave(chiave: string): boolean {
+  const s = skipSave === chiave;
+  if (s) skipSave = null;
   return s;
 }
 
@@ -46,21 +46,21 @@ export function nomeCampo(field: string): string {
   const [first, ...rest] = field.split(".");
   const base = lookup(`settings.ripristino.campo.${first}`) ?? first;
   if (rest.length === 0) return base;
-  const parti = rest.map((p) =>
+  const parts = rest.map((p) =>
     /^\d+$/.test(p) ? `#${Number(p) + 1}` : (lookup(`settings.ripristino.parte.${p}`) ?? p),
   );
-  return `${base} · ${parti.join(" · ")}`;
+  return `${base} · ${parts.join(" · ")}`;
 }
 
 /** Un valore in parole: sì/no per i booleani, «(vuoto)» per niente. */
-export function valoreLeggibile(v: string, t: ReturnType<typeof useT>): string {
+export function readableValue(v: string, t: ReturnType<typeof useT>): string {
   if (v === "") return t("settings.ripristino.vuoto");
   if (v === "true") return t("settings.ripristino.si");
   if (v === "false") return t("settings.ripristino.no");
   return v;
 }
 
-export function EsitoRipristino({ esito }: { esito: Esito }) {
+export function RestoreOutcome({ esito }: { esito: Esito }) {
   const t = useT();
   if (esito.kind === "proposta") {
     return (
@@ -104,8 +104,8 @@ export function TabellaCambi({ changes }: { changes: RestoreChange[] }) {
           {changes.map((c) => (
             <tr key={c.field} className="border-b border-hair align-top">
               <td className="py-1 pr-3 [overflow-wrap:anywhere]">{nomeCampo(c.field)}</td>
-              <td className="py-1 pr-3 text-muted [overflow-wrap:anywhere]">{valoreLeggibile(c.from, t)}</td>
-              <td className="py-1 font-semibold [overflow-wrap:anywhere]">{valoreLeggibile(c.to, t)}</td>
+              <td className="py-1 pr-3 text-muted [overflow-wrap:anywhere]">{readableValue(c.from, t)}</td>
+              <td className="py-1 font-semibold [overflow-wrap:anywhere]">{readableValue(c.to, t)}</td>
             </tr>
           ))}
         </tbody>
@@ -118,11 +118,11 @@ export function TabellaCambi({ changes }: { changes: RestoreChange[] }) {
  * «Ripristina questi valori» su un evento di modifica: anteprima («Cosa cambia», con le modifiche
  * venute dopo) e conferma. Si monta solo sugli eventi `restorable`.
  */
-export function RipristinaValori({ seq }: { seq: number }) {
+export function RestoreValues({ seq }: { seq: number }) {
   const t = useT();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [esito, setEsito] = useState<Esito | null>(null);
+  const [esito, setOutcome] = useState<Esito | null>(null);
   const preview = useQuery({
     queryKey: ["config-restore", seq],
     queryFn: () => adminApi.restorePreview(seq),
@@ -133,12 +133,12 @@ export function RipristinaValori({ seq }: { seq: number }) {
   const run = useMutation({
     mutationFn: () => adminApi.restore(seq),
     onSuccess: (r) => {
-      setEsito(esitoRipristino(r, t("settings.ripristino.fatto")));
+      setOutcome(restoreOutcome(r, t("settings.ripristino.fatto")));
       setOpen(false);
       void qc.invalidateQueries();
     },
   });
-  if (esito) return <EsitoRipristino esito={esito} />;
+  if (esito) return <RestoreOutcome esito={esito} />;
   if (!open) {
     return (
       <button

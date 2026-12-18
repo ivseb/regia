@@ -24,24 +24,24 @@ export function oreDi(p: Fasi, f: Fase): number {
 }
 
 /** La fase in corso, se è una delle quattro (eccezione e chiusura non lo sono). */
-export function faseInCorso(current: string | null | undefined): Fase | null {
+export function stageInProgress(current: string | null | undefined): Fase | null {
   return (FASI as string[]).includes(current ?? "") ? (current as Fase) : null;
 }
 
-export type Durata = { unit: "none" } | { unit: "lt1h" } | { unit: "hours" | "days"; n: number };
+export type Duration = { unit: "none" } | { unit: "lt1h" } | { unit: "hours" | "days"; n: number };
 
 /**
  * Una durata in ore detta a parole: sotto un'ora «meno di un'ora», fino a 48 ore in ore,
  * oltre in giorni (arrotondati). Nulla o non valida: nessun dato.
  */
-export function durata(h: number | null | undefined): Durata {
+export function durata(h: number | null | undefined): Duration {
   if (h == null || !Number.isFinite(h) || h < 0) return { unit: "none" };
   if (h < 1) return { unit: "lt1h" };
   if (h < 48) return { unit: "hours", n: Math.round(h) };
   return { unit: "days", n: Math.round(h / 24) };
 }
 
-export type Segmento = { fase: Fase; ore: number; percento: number; inCorso: boolean };
+export type Segmento = { fase: Fase; ore: number; percent: number; inProgress: boolean };
 
 /** Larghezza minima (in percento) di una fase breve, perché resti visibile nella barra. */
 export const MIN_PERCENTO = 4;
@@ -51,15 +51,15 @@ export const MIN_PERCENTO = 4;
  * minimo di MIN_PERCENTO per le fasi brevi. La somma fa 100 (al decimo); nessuna fase con del
  * tempo, nessun tratto.
  */
-export function segmentiFasi(p: Fasi): Segmento[] {
+export function stageSegments(p: Fasi): Segmento[] {
   const vive = FASI.filter((f) => oreDi(p, f) > 0);
   const tot = vive.reduce((s, f) => s + oreDi(p, f), 0);
   if (tot <= 0) return [];
   const grezzi = vive.map((f) => (oreDi(p, f) / tot) * 100);
-  const piccoli = grezzi.map((x) => x < MIN_PERCENTO);
-  const fissi = piccoli.filter(Boolean).length * MIN_PERCENTO;
-  const resto = grezzi.reduce((s, x, i) => (piccoli[i] ? s : s + x), 0);
-  const pct = grezzi.map((x, i) => (piccoli[i] ? MIN_PERCENTO : (x / resto) * (100 - fissi)));
+  const small = grezzi.map((x) => x < MIN_PERCENTO);
+  const fissi = small.filter(Boolean).length * MIN_PERCENTO;
+  const resto = grezzi.reduce((s, x, i) => (small[i] ? s : s + x), 0);
+  const pct = grezzi.map((x, i) => (small[i] ? MIN_PERCENTO : (x / resto) * (100 - fissi)));
   const tondi = pct.map((x) => Math.round(x * 10) / 10);
   // Il resto dell'arrotondamento va al tratto più lungo: la barra è sempre piena.
   const scarto = Math.round((100 - tondi.reduce((s, x) => s + x, 0)) * 10) / 10;
@@ -67,17 +67,17 @@ export function segmentiFasi(p: Fasi): Segmento[] {
     const i = tondi.indexOf(Math.max(...tondi));
     tondi[i] = Math.round((tondi[i] + scarto) * 10) / 10;
   }
-  const corrente = faseInCorso(p.current);
-  return vive.map((f, i) => ({ fase: f, ore: oreDi(p, f), percento: tondi[i], inCorso: f === corrente }));
+  const corrente = stageInProgress(p.current);
+  return vive.map((f, i) => ({ fase: f, ore: oreDi(p, f), percent: tondi[i], inProgress: f === corrente }));
 }
 
 /** Le fasi da elencare sotto la barra: quelle con del tempo e quella in corso, anche se appena iniziata. */
-export function legendaFasi(p: Fasi): { fase: Fase; ore: number; inCorso: boolean }[] {
-  const corrente = faseInCorso(p.current);
+export function stageLegend(p: Fasi): { fase: Fase; ore: number; inProgress: boolean }[] {
+  const corrente = stageInProgress(p.current);
   return FASI.filter((f) => oreDi(p, f) > 0 || f === corrente).map((f) => ({
     fase: f,
     ore: oreDi(p, f),
-    inCorso: f === corrente,
+    inProgress: f === corrente,
   }));
 }
 
@@ -102,22 +102,22 @@ export function ambito(st: {
  * L'EPSS (da 0 a 1) in percentuale: intera da 10% in su, al decimo sotto. Un valore positivo
  * più piccolo di un decimo si dice «meno di 0,1%». Nullo o fuori intervallo: niente.
  */
-export function epssPercento(e: number | null | undefined): { n: number; meno: boolean } | null {
+export function epssPercent(e: number | null | undefined): { n: number; less: boolean } | null {
   if (e == null || !Number.isFinite(e) || e < 0 || e > 1) return null;
   const p = e * 100;
-  if (p > 0 && p < 0.1) return { n: 0.1, meno: true };
-  return { n: p >= 10 ? Math.round(p) : Math.round(p * 10) / 10, meno: false };
+  if (p > 0 && p < 0.1) return { n: 0.1, less: true };
+  return { n: p >= 10 ? Math.round(p) : Math.round(p * 10) / 10, less: false };
 }
 
 /** Data «AAAA-MM-GG» nel giorno locale, tra n giorni da now. */
-export function piuGiorni(n: number, now: Date = new Date()): string {
+export function moreDays(n: number, now: Date = new Date()): string {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
   const p = (x: number) => String(x).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /** Giorni interi alla scadenza (negativi se passata), contati come il server: troncati. */
-export function giorniAlla(due: string | null | undefined, now: Date = new Date()): number | null {
+export function daysTo(due: string | null | undefined, now: Date = new Date()): number | null {
   if (!due) return null;
   const at = new Date(due).getTime();
   if (Number.isNaN(at)) return null;
@@ -140,7 +140,7 @@ export type Modulo = {
  * Cosa manca al modulo di triage perché si possa inviare: la risposta, l'ambito, il motivo
  * (solo per «non ci riguarda»), la nota e una scadenza futura entro maxDays.
  */
-export function mancaNelModulo(
+export function missingInModule(
   m: Modulo,
   maxDays: number,
   now: Date = new Date(),
@@ -150,13 +150,13 @@ export function mancaNelModulo(
   if (!m.scope) out.push("scope");
   if (m.status === "not_affected" && !m.justification) out.push("justification");
   if (!m.note.trim()) out.push("note");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.until) || m.until < piuGiorni(1, now) || m.until > piuGiorni(maxDays, now))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.until) || m.until < moreDays(1, now) || m.until > moreDays(maxDays, now))
     out.push("until");
   return out;
 }
 
 /** Il corpo di POST …/vuln/statements dal modulo: senza pacchetto né applicazione se valgono per tutti. */
-export function corpoDichiarazione(
+export function declarationBody(
   cve: string,
   pkg: string,
   m: Modulo,

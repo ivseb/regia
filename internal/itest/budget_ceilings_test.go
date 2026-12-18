@@ -21,14 +21,14 @@ func (e *budgetEnv) eventi(u *user, event string) []map[string]any {
 
 // I budget inviati e non ancora decisi si vedono dagli altri sul nodo; un budget
 // respinto non sembra una bozza nuova.
-func TestBudgetInApprovazioneSulNodo(t *testing.T) {
+func TestBudgetInApprovalOnNode(t *testing.T) {
 	e := newBudgetEnv(t, "btet")
 	_, ids := e.baseTree() // Sviluppo: 150.000 €
 	cat := e.categories()["CONS"]
-	k1, _ := e.richiestaConUnita("Primo progetto", e.dsv)
-	k2, _ := e.richiestaConUnita("Secondo progetto", e.dsv)
-	a := e.nuovoBudget(k1, cat, 10_000_000, nil)
-	b := e.nuovoBudget(k2, cat, 8_000_000, nil)
+	k1, _ := e.requestWithUnit("Primo progetto", e.dsv)
+	k2, _ := e.requestWithUnit("Secondo progetto", e.dsv)
+	a := e.newBudget(k1, cat, 10_000_000, nil)
+	b := e.newBudget(k2, cat, 8_000_000, nil)
 	node := func(opts map[string]any) map[string]any {
 		for _, x := range opts["items"].([]any) {
 			if m := x.(map[string]any); m["id"] == ids["dev"] {
@@ -69,13 +69,13 @@ func TestBudgetInApprovazioneSulNodo(t *testing.T) {
 
 // Con la base «residuo» il cumulato non ricontano i budget già approvati; una richiesta
 // il cui budget è approvato non sta mai sotto la linea di taglio.
-func TestLineaDiTaglioSenzaDoppioConteggio(t *testing.T) {
+func TestCutLineNoDoubleCount(t *testing.T) {
 	e := newBudgetEnv(t, "btag")
 	_, ids := e.baseTree() // Sviluppo: 150.000 €
 	cat := e.categories()["CONS"]
 	e.admin.do("PUT", "/api/v1/portfolio/settings", map[string]any{"excluded_phases": []string{}}, http.StatusOK) // anche le bozze in graduatoria
-	k1, id1 := e.richiestaConUnita("Prima richiesta", e.dsv)
-	k2, id2 := e.richiestaConUnita("Seconda richiesta", e.dsv)
+	k1, id1 := e.requestWithUnit("Prima richiesta", e.dsv)
+	k2, id2 := e.requestWithUnit("Seconda richiesta", e.dsv)
 	for i, id := range []string{id1, id2} {
 		cents := []int64{2_000_000, 12_000_000}[i] // 20.000 € e 120.000 €
 		if _, err := e.d.Owner.Exec(t.Context(), `update ext_demand set estimate_high_cents = $2, score = $3 where element_id = $1`, id, cents, 90-i*10); err != nil {
@@ -96,7 +96,7 @@ func TestLineaDiTaglioSenzaDoppioConteggio(t *testing.T) {
 		t.Fatalf("prima dell'approvazione: %v", a)
 	}
 	// Approvato il primo (20.000 €): il residuo scende a 130.000; la seconda (120.000) ci sta, anche se 20+120 supera il residuo.
-	b := e.nuovoBudget(k1, cat, 2_000_000, nil)
+	b := e.newBudget(k1, cat, 2_000_000, nil)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 	if n := e.tree(e.fin, e.periods(e.fy)[0]["id"].(string))["Sviluppo"]; i64(n["residual_cents"]) != 13_000_000 {
@@ -119,8 +119,8 @@ func TestOreCheFannoSforare(t *testing.T) {
 	e := newBudgetEnv(t, "bore")
 	e.baseTree()
 	cat := e.categories()["CONS"]
-	key, _ := e.richiestaConUnita("Lavoro a ore", e.dsv)
-	b := e.nuovoBudget(key, cat, 100_000, nil) // 1.000 €
+	key, _ := e.requestWithUnit("Lavoro a ore", e.dsv)
+	b := e.newBudget(key, cat, 100_000, nil) // 1.000 €
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 	e.fin.do("POST", "/api/v1/finance/rates", map[string]any{"role_key": "backend", "hourly_cents": 5000, "valid_from": "2026-01-01"}, http.StatusCreated)
@@ -136,7 +136,7 @@ func TestOreCheFannoSforare(t *testing.T) {
 
 // Un trasferimento fra aree senza responsabile sopra e senza soglia vale subito, ma il
 // responsabile dell'unità che cede lo viene a sapere.
-func TestTrasferimentoSenzaApprovazioneAvvisaChiCede(t *testing.T) {
+func TestTransferWithoutApprovalWarnsGiver(t *testing.T) {
 	e := newBudgetEnv(t, "btrs")
 	_, ids := e.baseTree()
 	e.request("Aggancio per le approvazioni")

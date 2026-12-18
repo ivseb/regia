@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectNoHorizontalScroll, login, reteFerma } from "../fixtures";
+import { expectNoHorizontalScroll, login, networkStalled } from "../fixtures";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -51,7 +51,7 @@ test("tra telefono e desktop lo scorrimento resta dentro le tabelle e le schede"
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
     if (path === "/compliance") {
       const rail = page.locator("main .ux-rail").first();

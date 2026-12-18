@@ -3,7 +3,7 @@
 // «modifica → anteprima → pubblica», «Quando si apre» e righe per esiti e ruoli nel tipo di
 // valutazione, import unificati con i modelli CSV. Una parte in inglese.
 import { test, expect } from "@playwright/test";
-import { call, login, uniq, scegli, apriGruppiConfigurazione } from "../fixtures";
+import { call, login, uniq, scegli, openConfigGroups } from "../fixtures";
 
 test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli elementi", async ({ page }) => {
   await login(page, "admin");
@@ -22,12 +22,12 @@ test("condizione costruita visivamente: righe, gruppi, frase e conteggio degli e
 
   // Un secondo gruppo alternativo («oppure») con la sua riga.
   await builder.getByRole("button", { name: "+ Aggiungi un gruppo alternativo (oppure)" }).click();
-  const gruppo2 = builder.getByRole("group", { name: "Gruppo 2" });
-  await expect(gruppo2).toBeVisible();
-  await gruppo2.getByRole("button", { name: "+ Aggiungi una riga" }).click();
-  await scegli(gruppo2.getByLabel("Dato").first(), /^Motivazione principale/);
-  await gruppo2.getByLabel("Aggiungi un valore").first().fill("strategico");
-  await gruppo2.getByLabel("Aggiungi un valore").first().press("Enter");
+  const group2 = builder.getByRole("group", { name: "Gruppo 2" });
+  await expect(group2).toBeVisible();
+  await group2.getByRole("button", { name: "+ Aggiungi una riga" }).click();
+  await scegli(group2.getByLabel("Dato").first(), /^Motivazione principale/);
+  await group2.getByLabel("Aggiungi un valore").first().fill("strategico");
+  await group2.getByLabel("Aggiungi un valore").first().press("Enter");
   await expect(builder.getByTestId("cond-frase")).toContainText(/normativo.* oppure .*strategico/);
 
   // La sintassi testuale resta in «avanzato»: qui è conforme al linguaggio dei processi.
@@ -95,7 +95,7 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
     await expect(page.getByTestId(`obiettivo-${g}`)).toBeVisible();
   }
   // Raccoglie anche le impostazioni che stanno nelle pagine operative (i gruppi oltre i primi quattro partono chiusi).
-  await apriGruppiConfigurazione(page);
+  await openConfigGroups(page);
   await expect(page.getByRole("link", { name: "Apri Applicabilità delle norme" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri Tariffe e ore" })).toBeVisible();
@@ -123,7 +123,7 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   await login(page, "dev");
   await page.goto("/settings");
   await expect(page.getByRole("link", { name: "Apri Persone, ruoli e gruppi" })).toHaveCount(0);
-  await apriGruppiConfigurazione(page);
+  await openConfigGroups(page);
   await expect(page.getByRole("link", { name: "Apri Aspetto" })).toBeVisible();
 });
 

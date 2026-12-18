@@ -5,12 +5,12 @@ import { call } from "../http";
 import { useT } from "../i18n/react";
 import { useMe } from "../shell";
 import { ErrorNote, Loading } from "../ui";
-import { avvioApi, type LaunchTask } from "../setupApi";
-import { responsabiliApi } from "../ownersApi";
+import { setupApi, type LaunchTask } from "../setupApi";
+import { ownersApi } from "../ownersApi";
 import { objectLink, ownerText } from "./OwnersUi";
 import { GuidedTool } from "./LaunchPeople";
 
-const Owners = lazy(() => import("./OwnersConfig").then((m) => ({ default: m.ResponsabiliTab })));
+const Owners = lazy(() => import("./OwnersConfig").then((m) => ({ default: m.OwnersTab })));
 type State = LaunchTask["state"];
 const path = "/setup/assignments";
 export function useLaunchTasks(enabled: boolean) {
@@ -18,7 +18,7 @@ export function useLaunchTasks(enabled: boolean) {
   return useQuery({
     queryKey: ["avvio", "incarichi", active?.tenant_id, active?.member_id],
     enabled,
-    queryFn: avvioApi.tasks,
+    queryFn: setupApi.tasks,
     retry: false,
   });
 }
@@ -27,7 +27,7 @@ export function LaunchTasks({ admin = false }: { admin?: boolean }) {
   const t = useT(),
     qc = useQueryClient();
   const tasks = useLaunchTasks(true);
-  const all = useQuery({ queryKey: ["config-owners", "all"], queryFn: () => responsabiliApi.owners(), enabled: admin });
+  const all = useQuery({ queryKey: ["config-owners", "all"], queryFn: () => ownersApi.owners(), enabled: admin });
   const change = useMutation({
     mutationFn: (input: { owner: string; state: State | "cancel"; revision: number }) => call("POST", path, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["avvio"] }),

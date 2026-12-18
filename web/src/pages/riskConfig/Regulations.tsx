@@ -2,18 +2,18 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle } from "../../ui";
-import { normeApi } from "../../regulations";
+import { regulationsApi } from "../../regulations";
 import { useT } from "../../i18n/react";
 
-export function NormeEditor() {
+export function RegulationsEditor() {
   const t = useT();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["norme"], queryFn: normeApi.get });
+  const q = useQuery({ queryKey: ["norme"], queryFn: regulationsApi.get });
   const [dora, setDora] = useState(false);
   useEffect(() => {
     if (q.data) setDora(q.data.dora);
   }, [q.data]);
-  const save = useMutation({ mutationFn: () => normeApi.save(dora), onSuccess: () => qc.invalidateQueries() });
+  const save = useMutation({ mutationFn: () => regulationsApi.save(dora), onSuccess: () => qc.invalidateQueries() });
   if (!q.data) return q.error ? <ErrorNote error={q.error} /> : null;
   const canEdit = q.data.can_edit;
   const changed = dora !== q.data.dora;

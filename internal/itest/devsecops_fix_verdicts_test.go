@@ -31,7 +31,7 @@ import (
 // SBOM della nuova versione; il giallo e il rosso aspettano la firma e il cancello di rilascio
 // blocca la versione finché non c'è; una correzione che rompe si ritira; Renovate legge i
 // pacchetti da non toccare; il debito degli override si apre e si chiude.
-func TestDevsecopsCorrezioni(t *testing.T) {
+func TestDevsecopsFixes(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "fix-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

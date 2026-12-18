@@ -44,8 +44,8 @@ func planWindow(start, end string) (s, e any, err error) {
 	return ts.UTC(), te.UTC(), nil
 }
 
-// finestre dà la finestra per numero di change e per piano: quella del change prevale su quella del piano.
-func finestre(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*RelFinestra, err error) {
+// windows dà la finestra per numero di change e per piano: quella del change prevale su quella del piano.
+func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*RelFinestra, err error) {
 	byChange, byPlan = map[string]*RelFinestra{}, map[string]*RelFinestra{}
 	if len(numbers) > 0 {
 		rows, err := tx.Query(ctx, `select c.number, coalesce(e.fields->>'`+FieldChangeStart+`', ''), coalesce(e.fields->>'`+FieldChangeEnd+`', '')
@@ -127,7 +127,7 @@ func calendarReleases(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]C
 			numbers = append(numbers, x.Change)
 		}
 	}
-	byChange, byPlan, err := finestre(ctx, tx, numbers, ids)
+	byChange, byPlan, err := windows(ctx, tx, numbers, ids)
 	if err != nil {
 		return nil, err
 	}

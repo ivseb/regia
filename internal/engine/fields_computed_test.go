@@ -2,7 +2,7 @@ package engine
 
 import "testing"
 
-func TestCampoCalcolatoTabella(t *testing.T) {
+func TestComputedFieldTable(t *testing.T) {
 	f := &Formula{Kind: "matrix", Rows: "tipo", Cols: "crit", Options: []string{"A", "B"},
 		Cells: map[string]map[string]string{"r1": {"c1": "A", "c2": "B"}}}
 	defs := []FieldDef{{Key: "classe", DataType: "computed", Settings: FieldSettings{Formula: f}}}
@@ -40,7 +40,7 @@ func TestCampoCalcolatoTabella(t *testing.T) {
 	}
 }
 
-func TestCampoCalcolatoPercentuale(t *testing.T) {
+func TestComputedFieldPercentage(t *testing.T) {
 	rate := 15.0
 	defs := []FieldDef{
 		{Key: "test", DataType: "computed", Settings: FieldSettings{Formula: &Formula{Kind: "percent", Of: "sviluppo", Rate: &rate}}},

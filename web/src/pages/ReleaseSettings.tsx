@@ -3,7 +3,7 @@
 // certificazione del rilascio accese e in ordine. Un solo «Salva»; senza permesso, sola lettura.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rilasciApi, CERT_SECTIONS, type CertSection, type ReleaseSettings } from "../releasesApi";
+import { releasesApi, CERT_SECTIONS, type CertSection, type ReleaseSettings } from "../releasesApi";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { Select } from "../select";
 import { useT } from "../i18n/react";
@@ -22,7 +22,7 @@ const SECTION_NAME: Record<CertSection, Key> = {
 
 export function ReleaseSettingsSection() {
   const t = useT();
-  const q = useQuery({ queryKey: ["release-settings"], queryFn: rilasciApi.settings });
+  const q = useQuery({ queryKey: ["release-settings"], queryFn: releasesApi.settings });
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={t("releases.certificazione.impostazioni.titolo")}>
       <SectionTitle>{t("releases.certificazione.impostazioni.titolo")}</SectionTitle>
@@ -45,7 +45,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
   const [rows, setRows] = useState<SectionRow[]>(() => sectionRows(s.cert_sections, CERT_SECTIONS));
   const names = new Map(s.spaces.map((sp) => [sp.key.toUpperCase(), sp.name]));
   const save = useMutation({
-    mutationFn: () => rilasciApi.saveSettings(settingsInput(close, rows, spaces)),
+    mutationFn: () => releasesApi.saveSettings(settingsInput(close, rows, spaces)),
     onSuccess: (res) => {
       qc.setQueryData(["release-settings"], res);
       qc.invalidateQueries({ queryKey: ["certification"] });

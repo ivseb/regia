@@ -4,13 +4,13 @@
 // - Application360: la vista unica dell'applicazione, con ciò che richiede azione in cima e un riquadro per
 //   area che porta al dettaglio.
 // Una richiesta sola per sintesi (summaryApi.ts): i numeri vengono dalle funzioni delle pagine che li mostrano.
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../api";
 import {
-  schedaApi,
+  tabApi,
   type App360,
   type App360Node,
   type RequestSummary,
@@ -248,7 +248,7 @@ function RiskList({ items, empty }: { items: SumRisk[]; empty: string }) {
 
 export function RequestSummaryTab({ detail, onTab }: { detail: ElementDetail; onTab: (t: SummaryTab) => void }) {
   const key = detail.element.key || detail.element.id;
-  const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => schedaApi.request(key) });
+  const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => tabApi.request(key) });
   if (q.isPending) return <Loading className="text-muted" />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <RequestSummaryBody detail={detail} s={q.data} onTab={onTab} />;
@@ -653,7 +653,7 @@ function RequestSummaryBody({
 
 export function Application360({ detail, onTab }: { detail: ElementDetail; onTab: (t: SummaryTab) => void }) {
   const key = detail.element.key || detail.element.id;
-  const q = useQuery({ queryKey: ["element", key, "360"], queryFn: () => schedaApi.application(key) });
+  const q = useQuery({ queryKey: ["element", key, "360"], queryFn: () => tabApi.application(key) });
   if (q.isPending) return <Loading className="text-muted" />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <Application360Body detail={detail} s={q.data} onTab={onTab} />;
@@ -817,7 +817,7 @@ function Application360Body({
                   {t("summary.app.releaseLine", {
                     service: x.service,
                     version: x.version,
-                    env: nomeAmbiente(x.environment),
+                    env: environmentName(x.environment),
                   })}
                 </span>
                 <span className="text-[12.5px] text-muted">
@@ -864,7 +864,7 @@ function Application360Body({
               <li key={c.environment} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
                 <span className={`min-w-0 flex-1 ${c.result === "fail" ? "font-semibold text-danger" : ""}`}>
                   {t("summary.app.gateCell", {
-                    env: nomeAmbiente(c.environment),
+                    env: environmentName(c.environment),
                     result: c.result
                       ? (lookup(`summary.app.gateResult.${c.result}`) ?? c.result)
                       : t("summary.app.gateNoDecision"),

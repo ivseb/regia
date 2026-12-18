@@ -6,13 +6,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ElementDetail } from "../api";
 import { EntitySelect, Select } from "../select";
 import { useCanWrite } from "../fields";
-import { ErrorNote, date, useInvioUnico } from "../ui";
+import { ErrorNote, date, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { errorText } from "../i18n/core";
 import { useWorkTypes } from "../typesApi";
 import { useMe } from "../shell";
 import { tempoApi } from "../tempoApi";
-import { gestibileApi, type Follower } from "../manageableApi";
+import { manageableApi, type Follower } from "../manageableApi";
 
 // ---------------------------------------------------------------------
 // Scadenza
@@ -23,7 +23,7 @@ export function DueRow({ detail, onDone }: { detail: ElementDetail; onDone: () =
   const el = detail.element;
   const key = el.key || el.id;
   const canWrite = useCanWrite(detail);
-  const set = useMutation({ mutationFn: (due: string) => gestibileApi.setDue(key, due), onSuccess: onDone });
+  const set = useMutation({ mutationFn: (due: string) => manageableApi.setDue(key, due), onSuccess: onDone });
   const cur = el.due_at ? el.due_at.slice(0, 10) : "";
   if (!canWrite && !cur) return null;
   return (
@@ -67,10 +67,10 @@ export function DueRow({ detail, onDone }: { detail: ElementDetail; onDone: () =
 function LabelsBody({ refKey, canEdit }: { refKey: string; canEdit: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["labels", refKey], queryFn: () => gestibileApi.labels(refKey) });
+  const q = useQuery({ queryKey: ["labels", refKey], queryFn: () => manageableApi.labels(refKey) });
   const [draft, setDraft] = useState("");
-  const m = useInvioUnico({
-    mutationFn: (c: { add?: string[]; remove?: string[] }) => gestibileApi.setLabels(refKey, c),
+  const m = useSingleSubmission({
+    mutationFn: (c: { add?: string[]; remove?: string[] }) => manageableApi.setLabels(refKey, c),
     onSuccess: (data) => {
       qc.setQueryData(["labels", refKey], data);
       setDraft("");
@@ -142,7 +142,7 @@ function LabelsBody({ refKey, canEdit }: { refKey: string; canEdit: boolean }) {
 }
 
 function useLabelsState(refKey: string, canEdit: boolean) {
-  const q = useQuery({ queryKey: ["labels", refKey], queryFn: () => gestibileApi.labels(refKey) });
+  const q = useQuery({ queryKey: ["labels", refKey], queryFn: () => manageableApi.labels(refKey) });
   return { visible: canEdit || (q.data?.labels.length ?? 0) > 0 };
 }
 
@@ -191,13 +191,13 @@ export function FollowersList({ refKey }: { refKey: string }) {
   const t = useT();
   const qc = useQueryClient();
   const me = useMe().data?.active_tenant?.member_id;
-  const q = useQuery({ queryKey: ["watchers", refKey], queryFn: () => gestibileApi.watchers(refKey) });
+  const q = useQuery({ queryKey: ["watchers", refKey], queryFn: () => manageableApi.watchers(refKey) });
   const done = (v: unknown) => {
     qc.setQueryData(["watchers", refKey], v);
     void qc.invalidateQueries({ queryKey: ["watch", refKey] });
   };
-  const add = useMutation({ mutationFn: (id: string) => gestibileApi.addWatcher(refKey, id), onSuccess: done });
-  const remove = useMutation({ mutationFn: (id: string) => gestibileApi.removeWatcher(refKey, id), onSuccess: done });
+  const add = useMutation({ mutationFn: (id: string) => manageableApi.addWatcher(refKey, id), onSuccess: done });
+  const remove = useMutation({ mutationFn: (id: string) => manageableApi.removeWatcher(refKey, id), onSuccess: done });
   const d = q.data;
   if (!d) return q.error ? <ErrorNote error={q.error} /> : null;
   const why = (f: Follower) =>
@@ -312,9 +312,9 @@ function DeletePanel({ detail, onClose }: { detail: ElementDetail; onClose: () =
   const nav = useNavigate();
   const el = detail.element;
   const key = el.key || el.id;
-  const q = useQuery({ queryKey: ["work", "deletion", key], queryFn: () => gestibileApi.deletion(key) });
+  const q = useQuery({ queryKey: ["work", "deletion", key], queryFn: () => manageableApi.deletion(key) });
   const [reason, setReason] = useState("");
-  const run = useInvioUnico({
+  const run = useSingleSubmission({
     mutationFn: () => tempoApi.bulk([el.id], [{ kind: "delete" }], {}),
     onSuccess: (r) => {
       const item = r.items[0];
@@ -366,12 +366,12 @@ function MovePanel({ detail, onClose }: { detail: ElementDetail; onClose: () => 
   const nav = useNavigate();
   const el = detail.element;
   const key = el.key || el.id;
-  const q = useQuery({ queryKey: ["work", "move", key], queryFn: () => gestibileApi.moveInfo(key) });
+  const q = useQuery({ queryKey: ["work", "move", key], queryFn: () => manageableApi.moveInfo(key) });
   const [space, setSpace] = useState("");
   const d = q.data;
   const target = space || d?.targets[0]?.key || "";
-  const run = useInvioUnico({
-    mutationFn: () => gestibileApi.move(key, target),
+  const run = useSingleSubmission({
+    mutationFn: () => manageableApi.move(key, target),
     onSuccess: (r) => {
       void qc.invalidateQueries();
       void nav({ to: "/e/$key", params: { key: r.key } });
@@ -425,12 +425,12 @@ function TypePanel({ detail, onClose }: { detail: ElementDetail; onClose: () => 
   const qc = useQueryClient();
   const el = detail.element;
   const key = el.key || el.id;
-  const q = useQuery({ queryKey: ["work", "change-type", key], queryFn: () => gestibileApi.typeChoices(key) });
+  const q = useQuery({ queryKey: ["work", "change-type", key], queryFn: () => manageableApi.typeChoices(key) });
   const [pick, setPick] = useState("");
   const items = q.data?.items ?? [];
   const sel = items.find((c) => c.key === pick) ?? items.find((c) => !c.blocker) ?? items[0];
-  const run = useInvioUnico({
-    mutationFn: () => gestibileApi.changeType(key, sel!.key),
+  const run = useSingleSubmission({
+    mutationFn: () => manageableApi.changeType(key, sel!.key),
     onSuccess: () => {
       void qc.invalidateQueries();
       onClose();

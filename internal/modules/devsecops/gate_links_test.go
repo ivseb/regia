@@ -4,7 +4,7 @@ import "testing"
 
 // Un link del gate chiede una scheda solo se il tipo di elemento la ha: altrimenti la pagina si aprirebbe
 // su un'altra senza dire niente.
-func TestElementLinkOfTaceLeSchedeCheNonCi(t *testing.T) {
+func TestElementLinkOfSilencesTabsThatAreNotThere(t *testing.T) {
 	s := &Service{}
 	for _, c := range []struct{ typeKey, key, tab, want string }{
 		{"application", "ARC-7", "gate", "/e/ARC-7?tab=gate"},

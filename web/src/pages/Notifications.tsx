@@ -3,7 +3,7 @@ import { SECTION_ID } from "./TodoParts";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab, type Notification, type NotificationKind, type NotificationPrefs } from "../api";
-import { dafareApi } from "../todoApi";
+import { todoApi } from "../todoApi";
 import { PageHeader, useMe } from "../shell";
 import { ElementTitle, ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
@@ -620,7 +620,7 @@ function moduleOfKind(kind: NotificationKind): UiModule | undefined {
 const InTodo = createContext<(n: Notification) => string | null>(() => null);
 
 function useInTodo(enabled: boolean): (n: Notification) => string | null {
-  const todo = useQuery({ queryKey: ["todo"], queryFn: dafareApi.todo, enabled, staleTime: 30_000 });
+  const todo = useQuery({ queryKey: ["todo"], queryFn: todoApi.todo, enabled, staleTime: 30_000 });
   const d = todo.data;
   return (n) => {
     if (!d) return null;
@@ -1015,9 +1015,9 @@ export function Notifications() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
   const read = useMutation({ mutationFn: (id: string) => collab.markRead(id), onSuccess: refresh });
   const readAll = useMutation({ mutationFn: collab.markAllRead, onSuccess: refresh });
-  const silenced = useQuery({ queryKey: ["notifications", "silenced"], queryFn: dafareApi.silenced });
+  const silenced = useQuery({ queryKey: ["notifications", "silenced"], queryFn: todoApi.silenced });
   const silence = useMutation({
-    mutationFn: ({ g, on }: { g: Group; on: boolean }) => dafareApi.silence(g.key, on),
+    mutationFn: ({ g, on }: { g: Group; on: boolean }) => todoApi.silence(g.key, on),
     onSuccess: () => {
       refresh();
       qc.invalidateQueries({ queryKey: ["todo"] });

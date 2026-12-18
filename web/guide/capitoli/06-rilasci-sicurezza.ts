@@ -186,7 +186,7 @@ film(F, async (s) => {
   await opening(s, F);
 
   /** Porta un elemento a metà schermo, così la didascalia non lo copre, e lo mette in evidenza. */
-  const mostra = async (l: Locator) => {
+  const show = async (l: Locator) => {
     await l.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
     await s.pause(700);
     await s.spot(l);
@@ -211,7 +211,7 @@ film(F, async (s) => {
       it: "Giulia Sala, della sicurezza, apre DevSecOps. «Da decidere» elenca solo ciò che chiede una decisione.",
     },
     async () => {
-      await mostra(page.getByTestId("decisione").filter({ hasText: svc }).first());
+      await show(page.getByTestId("decisione").filter({ hasText: svc }).first());
     },
   );
   await s.step(
@@ -233,7 +233,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(page.getByTestId("numero-critiche"));
-      await mostra(inProd);
+      await show(inProd);
     },
   );
   await s.step(
@@ -254,7 +254,7 @@ film(F, async (s) => {
     },
     async () => {
       await s.click(scheda("Vulnerabilities", "Vulnerabilità"));
-      await mostra(page.getByTestId("intervento").filter({ hasText: svc }).first());
+      await show(page.getByTestId("intervento").filter({ hasText: svc }).first());
     },
   );
   await s.step(
@@ -280,7 +280,7 @@ film(F, async (s) => {
     },
     async () => {
       await openRow(cveCrit);
-      await mostra(row(cveCrit));
+      await show(row(cveCrit));
     },
   );
 
@@ -320,7 +320,7 @@ film(F, async (s) => {
     async () => {
       await page.goto(`/e/${appKey}?tab=gate`);
       await s.settle();
-      await mostra(page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).last());
+      await show(page.getByText(new RegExp(`${svc} 1\\.4\\.0`)).last());
     },
   );
 
@@ -334,7 +334,7 @@ film(F, async (s) => {
       await page.goto(`/devsecops/vulnerabilities?q=${svc}`);
       await s.settle();
       await openRow(cveHigh);
-      await mostra(row(cveHigh));
+      await show(row(cveHigh));
     },
   );
   await s.step(
@@ -380,7 +380,7 @@ film(F, async (s) => {
           .getByTestId("vulnerabilita-viste")
           .getByRole("button", { name: t("Decisions and exceptions", "Decisioni ed eccezioni"), exact: true }),
       );
-      await mostra(eccezione());
+      await show(eccezione());
     },
   );
   await s.step(
@@ -429,7 +429,7 @@ film(F, async (s) => {
       await call(fed, "POST", `/api/v1/approvals/steps/${mine!.step_id}/decision`, { decision: "approved" });
       await fed.dispose();
       await s.login("sicurezza", "/devsecops/vulnerabilities?view=exceptions");
-      await mostra(eccezione());
+      await show(eccezione());
     },
   );
 
@@ -472,7 +472,7 @@ film(F, async (s) => {
     async () => {
       await page.goto(`/devsecops/applications/${appKey}`);
       await s.settle();
-      await mostra(page.getByTestId(`ramo-${FIX}`));
+      await show(page.getByTestId(`ramo-${FIX}`));
     },
   );
   await s.step(
@@ -514,7 +514,7 @@ film(F, async (s) => {
       await s.click(page.getByRole("button", { name: t("Closed and resolved", "Chiuse e risolte"), exact: true }));
       await s.type(page.getByRole("searchbox", { name: t("Search", "Cerca"), exact: true }), cveCrit);
       await expect(row(cveCrit)).toBeVisible();
-      await mostra(row(cveCrit));
+      await show(row(cveCrit));
     },
   );
   await s.step(

@@ -7,18 +7,18 @@ import { DeliveryGuide } from "./change/DeliveryGuide";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { calendarioChangeApi, type CalChange, type CalMeeting, type ChangeCalendar } from "../changeCalendarApi";
+import { changeCalendarApi, type CalChange, type CalMeeting, type ChangeCalendar } from "../changeCalendarApi";
 import { MonthCalendar, monthRange, ymd, type CalendarEvent, type CalendarTone } from "../components/MonthCalendar";
 import { pathOn } from "../modules";
 import { PageHeader, useMe } from "../shell";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../ui";
 import { crumbs } from "../crumbs";
-import { RilasciTabs } from "./portfolio-ui";
+import { ReleasesTabs } from "./portfolio-ui";
 import { useT } from "../i18n/react";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { PlanButton } from "./devsecops/PlanButton";
-import { finestraTesto } from "./devsecops/ReleaseWindow";
-import { BottoneNuovoChange, NewChangeDialog, useCanCreateChange } from "./change/NewChangeDialog";
+import { windowText } from "./devsecops/ReleaseWindow";
+import { NewChangeButton, NewChangeDialog, useCanCreateChange } from "./change/NewChangeDialog";
 
 const CLASS_TONE: Record<string, CalendarTone> = {
   standard: "ok",
@@ -51,7 +51,7 @@ export function ChangeCalendarPage() {
   const cal = useQuery({
     queryKey: ["change-calendar", from, to],
     enabled: !registry,
-    queryFn: () => calendarioChangeApi.calendar(from, to),
+    queryFn: () => changeCalendarApi.calendar(from, to),
   });
   const data = useMemo(
     () =>
@@ -95,7 +95,7 @@ export function ChangeCalendarPage() {
       // Senza finestra, il giorno previsto; con la finestra, il giorno in cui comincia (in ora locale).
       const day = r.finestra ? localDay(r.finestra.start) : r.day;
       if (!day) continue;
-      const quando = r.finestra ? finestraTesto(r.finestra) : t("releases.calendario.senza_finestra");
+      const quando = r.finestra ? windowText(r.finestra) : t("releases.calendario.senza_finestra");
       out.push({
         id: `r-${r.id}`,
         start: day,
@@ -154,7 +154,7 @@ export function ChangeCalendarPage() {
                   {t("calendar.title")}
                 </Link>
               )}
-              {registry && canCreate && !creating && <BottoneNuovoChange onClick={() => setCreating(true)} />}
+              {registry && canCreate && !creating && <NewChangeButton onClick={() => setCreating(true)} />}
               {cab && (
                 <Link to="/change/cab" className="btn no-underline">
                   {t("releases.desk.cab")}
@@ -164,7 +164,7 @@ export function ChangeCalendarPage() {
           ) : undefined
         }
       />
-      <RilasciTabs />
+      <ReleasesTabs />
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
         {canCreate && creating && <NewChangeDialog onClose={() => setCreating(false)} />}
         {registry ? (
@@ -173,7 +173,7 @@ export function ChangeCalendarPage() {
           <>
             {!creating && data && (
               <DeliveryGuide
-                change={canCreate && <BottoneNuovoChange onClick={() => setCreating(true)} />}
+                change={canCreate && <NewChangeButton onClick={() => setCreating(true)} />}
                 plan={releases && <PlanButton canPlan={!!data.can_plan} />}
               />
             )}
@@ -335,7 +335,7 @@ function AgendaList({
                     {t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}
                   </button>{" "}
                   <span className="text-muted">
-                    · {r.finestra ? finestraTesto(r.finestra) : t("releases.calendario.senza_finestra")}
+                    · {r.finestra ? windowText(r.finestra) : t("releases.calendario.senza_finestra")}
                     {r.change ? ` · ${r.change}` : ""}
                   </span>
                 </span>
@@ -412,9 +412,9 @@ function Conflicts({ data }: { data: ChangeCalendar }) {
 function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit: boolean; onChanged: () => void }) {
   const t = useT();
   const [form, setForm] = useState({ from: "", to: "", label: "", environments: "" });
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () =>
-      calendarioChangeApi.createBlackout({
+      changeCalendarApi.createBlackout({
         from: form.from,
         to: form.to || form.from,
         label: form.label.trim(),
@@ -428,8 +428,8 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
       onChanged();
     },
   });
-  const remove = useInvioUnico({
-    mutationFn: (id: string) => calendarioChangeApi.deleteBlackout(id),
+  const remove = useSingleSubmission({
+    mutationFn: (id: string) => changeCalendarApi.deleteBlackout(id),
     onSuccess: onChanged,
   });
   const submit = (e: FormEvent) => {

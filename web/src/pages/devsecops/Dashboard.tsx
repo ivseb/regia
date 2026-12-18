@@ -4,42 +4,42 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FiltroOrigine, useOrigine, nomeAmbiente, serveEtichettaProduzione } from "../../environments";
+import { SourceFilter, useSource, environmentName, needsProductionLabel } from "../../environments";
 import {
   PERIODI,
   andamento,
-  bloccata,
+  blocked,
   daAnalizzare,
   filtra,
   gruppi,
   perChange,
   perGravita,
-  perIntervallo,
-  rispettoASettimana,
+  byInterval,
+  weeklyCompliance,
   servizi,
   somma,
   type Cruscotto,
-  type CruscottoSearch,
+  type DashboardSearch,
   type Gruppo,
-  type InstallazioneOggi,
+  type InstallationToday,
   type Solo,
 } from "../../dashboard";
 import { tr } from "../../i18n/core";
 import { fmtDate, fmtNumber } from "../../i18n/format";
-import { pannelliApi } from "../../panelsApi";
+import { panelsApi } from "../../panelsApi";
 import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { ALTA, CRITICA, Colonne, Legenda, Linea } from "./charts";
-import { Mono, Pannello, Scelta, Sezione, giorno } from "./parts";
-import { TabellaInstallazioni } from "./InstallationsStatus";
+import { Mono, Panel, Scelta, Sezione, giorno } from "./parts";
+import { InstallationsTable } from "./InstallationsStatus";
 
 const PRIMA = 20;
 const USCITE = 8;
 
-type Cambia = (next: Partial<CruscottoSearch>) => void;
+type Change = (next: Partial<DashboardSearch>) => void;
 
 /** Un numero in cima. Si accende e filtra la tabella in fondo; `delta` è la differenza con sette giorni fa. */
-function Perimetro({ items }: { items: InstallazioneOggi[] }) {
+function Perimetro({ items }: { items: InstallationToday[] }) {
   const absent = items.filter((x) => !x.today).length;
   const old = items.filter((x) => x.today && x.old_scan).length;
   return (
@@ -74,7 +74,7 @@ function Numero({
   partial = false,
   label,
   delta,
-  sotto,
+  below,
   solo,
   search,
   cambia,
@@ -83,19 +83,19 @@ function Numero({
   partial?: boolean;
   label: string;
   delta?: number | null;
-  sotto?: ReactNode;
+  below?: ReactNode;
   solo: Solo;
-  search: CruscottoSearch;
-  cambia: Cambia;
+  search: DashboardSearch;
+  cambia: Change;
 }) {
-  const acceso = search.only === solo;
+  const lit = search.only === solo;
   return (
     <button
       type="button"
-      aria-pressed={acceso}
-      onClick={() => cambia({ only: acceso ? undefined : solo })}
+      aria-pressed={lit}
+      onClick={() => cambia({ only: lit ? undefined : solo })}
       data-testid={`numero-${solo}`}
-      className={`flex min-w-0 cursor-pointer flex-col items-start gap-0.5 border-0 border-t-4 bg-transparent px-0 pt-2.5 pb-1 text-left text-fg ${acceso ? "border-accent" : "border-hair hover:border-fg"}`}
+      className={`flex min-w-0 cursor-pointer flex-col items-start gap-0.5 border-0 border-t-4 bg-transparent px-0 pt-2.5 pb-1 text-left text-fg ${lit ? "border-accent" : "border-hair hover:border-fg"}`}
     >
       <span className={`text-[34px] leading-none font-bold ${n > 0 ? "" : partial ? "text-flag" : "text-ok"}`}>
         {partial && n === 0 ? "—" : fmtNumber(n)}
@@ -114,33 +114,33 @@ function Numero({
                 })}
         </span>
       )}
-      {sotto && <span className="text-[13px] text-muted">{sotto}</span>}
+      {below && <span className="text-[13px] text-muted">{below}</span>}
     </button>
   );
 }
 
-function Numeri({
+function Numbers({
   items,
   d,
   search,
   cambia,
 }: {
-  items: InstallazioneOggi[];
+  items: InstallationToday[];
   d: Cruscotto;
-  search: CruscottoSearch;
-  cambia: Cambia;
+  search: DashboardSearch;
+  cambia: Change;
 }) {
   const s = somma(items);
-  const crit = rispettoASettimana(items, "critical");
-  const alte = rispettoASettimana(items, "high");
+  const crit = weeklyCompliance(items, "critical");
+  const alte = weeklyCompliance(items, "high");
   const prod = items.filter((x) => x.production);
-  const blocco = servizi(items, bloccata);
-  const fermi = servizi(items, (x) => x.stale);
-  const senzaEsito = servizi(items, (x) => x.checks === "none");
+  const blocco = servizi(items, blocked);
+  const stalled = servizi(items, (x) => x.stale);
+  const withoutOutcome = servizi(items, (x) => x.checks === "none");
   const mai = items.filter((x) => !x.today).length;
   const vecchie = items.filter(daAnalizzare).length;
   const su = (c: typeof crit) =>
-    c && c.su < s.analizzate ? tr("panels.cru.confrontabili", { n: c.su, totale: s.analizzate }) : undefined;
+    c && c.su < s.analyzed ? tr("panels.cru.confrontabili", { n: c.su, totale: s.analyzed }) : undefined;
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 xl:grid-cols-5" data-testid="numeri">
       <Numero
@@ -148,7 +148,7 @@ function Numeri({
         n={s.critical}
         label={tr("panels.cru.n.critiche")}
         delta={crit ? crit.diff : null}
-        sotto={su(crit)}
+        below={su(crit)}
         solo="critical"
         search={search}
         cambia={cambia}
@@ -158,7 +158,7 @@ function Numeri({
         n={s.high}
         label={tr("panels.cru.n.alte")}
         delta={alte ? alte.diff : null}
-        sotto={su(alte)}
+        below={su(alte)}
         solo="high"
         search={search}
         cambia={cambia}
@@ -167,15 +167,15 @@ function Numeri({
         n={blocco}
         label={tr("panels.cru.n.controlli", { count: blocco })}
         delta={prod.length === items.length ? blocco - servizi(prod, (x) => x.week.blocking) : undefined}
-        sotto={senzaEsito > 0 ? tr("panels.cru.senza_esito", { count: senzaEsito }) : undefined}
+        below={withoutOutcome > 0 ? tr("panels.cru.senza_esito", { count: withoutOutcome }) : undefined}
         solo="controls"
         search={search}
         cambia={cambia}
       />
       <Numero
-        n={fermi}
-        label={tr("panels.cru.n.fermi", { count: fermi, giorni: d.stale_days })}
-        delta={prod.length > 0 ? fermi - servizi(prod, (x) => x.week.stale) : undefined}
+        n={stalled}
+        label={tr("panels.cru.n.fermi", { count: stalled, giorni: d.stale_days })}
+        delta={prod.length > 0 ? stalled - servizi(prod, (x) => x.week.stale) : undefined}
         solo="stalled"
         search={search}
         cambia={cambia}
@@ -183,7 +183,7 @@ function Numeri({
       <Numero
         n={vecchie}
         label={tr("panels.cru.n.analisi")}
-        sotto={
+        below={
           mai > 0
             ? tr("panels.cru.mai", { count: mai })
             : tr(vecchie > 0 ? "panels.cru.entro" : "panels.cru.tutte_analizzate", { count: d.scan_days })
@@ -196,10 +196,10 @@ function Numeri({
   );
 }
 
-function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
+function Trend({ items, d }: { items: InstallationToday[]; d: Cruscotto }) {
   const serie = useMemo(() => andamento(items, d.points.length), [items, d.points.length]);
   const primo = serie.findIndex((v) => v);
-  const meno = primo >= 0 && (serie[primo]?.analizzate ?? 0) < (serie[serie.length - 1]?.analizzate ?? 0);
+  const less = primo >= 0 && (serie[primo]?.analyzed ?? 0) < (serie[serie.length - 1]?.analyzed ?? 0);
   const una = (che: "critical" | "high", titolo: string, color: string) => (
     <div className="min-w-0">
       <h3 className="mb-1.5 flex items-center gap-2">
@@ -220,7 +220,7 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
           serie[i] ? (
             <>
               {titolo}: {fmtNumber(serie[i][che])}
-              <span className="block text-muted">{tr("panels.cru.analizzate", { count: serie[i].analizzate })}</span>
+              <span className="block text-muted">{tr("panels.cru.analizzate", { count: serie[i].analyzed })}</span>
             </>
           ) : (
             <span className="text-muted">{tr("panels.cru.senza_dati")}</span>
@@ -233,11 +233,11 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
     <Sezione
       title={tr("panels.cru.andamento")}
       note={
-        meno
+        less
           ? tr("panels.cru.andamento_parziale", {
               day: giorno(d.points[primo]),
-              count: serie[primo]?.analizzate ?? 0,
-              totale: serie[serie.length - 1]?.analizzate ?? 0,
+              count: serie[primo]?.analyzed ?? 0,
+              totale: serie[serie.length - 1]?.analyzed ?? 0,
             })
           : tr("panels.cru.andamento_nota")
       }
@@ -277,7 +277,7 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
                               {fmtNumber(serie[i].high)}
                             </td>
                             <td data-l={tr("panels.cru.col.analizzate")} className="tabular">
-                              {serie[i].analizzate}
+                              {serie[i].analyzed}
                             </td>
                           </tr>
                         ),
@@ -296,7 +296,7 @@ function Andamento({ items, d }: { items: InstallazioneOggi[]; d: Cruscotto }) {
 const CAMPO: Record<Gruppo, "area" | "asset" | "app"> = { area: "area", asset: "asset", app: "app" };
 
 /** Area, asset o applicazione per riga, ambienti in colonna. Il colore più carico è la casella con più critiche e alte. */
-function Griglia({
+function Grid({
   d,
   items,
   per,
@@ -304,12 +304,12 @@ function Griglia({
   cambia,
 }: {
   d: Cruscotto;
-  items: InstallazioneOggi[];
+  items: InstallationToday[];
   per: Gruppo;
-  search: CruscottoSearch;
-  cambia: Cambia;
+  search: DashboardSearch;
+  cambia: Change;
 }) {
-  const [tutte, setTutte] = useState(false);
+  const [tutte, setAll] = useState(false);
   // La griglia non si restringe per l'ambiente e per la riga scelti: servono per cambiarli.
   const righe = useMemo(
     () =>
@@ -330,7 +330,7 @@ function Griglia({
     }),
   );
   const max = Math.max(1, ...caselle.flat().map((c) => (c ? c.critical + c.high : 0)));
-  const mostra = tutte ? righe : righe.slice(0, PRIMA);
+  const show = tutte ? righe : righe.slice(0, PRIMA);
   const opzioni: { key: Gruppo; label: string }[] = [
     { key: "area", label: tr("panels.cru.per.area") },
     ...(d.assets.length > 0 ? [{ key: "asset" as const, label: tr("panels.cru.per.asset") }] : []),
@@ -360,8 +360,8 @@ function Griglia({
                   scope="col"
                   className="min-w-[120px] px-2.5 py-1 text-left text-[12.5px] font-semibold text-muted"
                 >
-                  {nomeAmbiente(e.name)}
-                  {serveEtichettaProduzione(e.name, e.production) && (
+                  {environmentName(e.name)}
+                  {needsProductionLabel(e.name, e.production) && (
                     <span className="block font-normal">{tr("panels.amb.produzione")}</span>
                   )}
                 </th>
@@ -369,7 +369,7 @@ function Griglia({
             </tr>
           </thead>
           <tbody>
-            {mostra.map((r, i) => (
+            {show.map((r, i) => (
               <tr key={r.key}>
                 <th
                   scope="row"
@@ -386,18 +386,18 @@ function Griglia({
                         <span className="sr-only">{tr("panels.amb.non_gira")}</span>
                       </td>
                     );
-                  const acceso = search[CAMPO[per]] === r.key && search.env === e.name;
-                  const mai = c.n - c.analizzate;
+                  const lit = search[CAMPO[per]] === r.key && search.env === e.name;
+                  const mai = c.n - c.analyzed;
                   return (
                     <td key={e.name} className="p-0">
                       <button
                         type="button"
-                        aria-pressed={acceso}
+                        aria-pressed={lit}
                         data-testid={`casella-${r.title}-${e.name}`}
                         disabled={per === "asset" && !r.key}
                         onClick={() =>
                           cambia(
-                            acceso ? { [CAMPO[per]]: undefined, env: undefined } : { [CAMPO[per]]: r.key, env: e.name },
+                            lit ? { [CAMPO[per]]: undefined, env: undefined } : { [CAMPO[per]]: r.key, env: e.name },
                           )
                         }
                         style={
@@ -406,7 +406,7 @@ function Griglia({
                           } as React.CSSProperties
                         }
                       >
-                        {c.analizzate === 0 ? (
+                        {c.analyzed === 0 ? (
                           <span className="font-semibold">{tr("panels.mai_analizzata")}</span>
                         ) : (
                           <span className="block tabular">
@@ -416,7 +416,7 @@ function Griglia({
                             </span>
                           </span>
                         )}
-                        {c.analizzate > 0 && mai > 0 && (
+                        {c.analyzed > 0 && mai > 0 && (
                           <span className="block text-[12.5px]">{tr("panels.cru.mai", { count: mai })}</span>
                         )}
                       </button>
@@ -429,7 +429,7 @@ function Griglia({
         </table>
       </div>
       {righe.length > PRIMA && (
-        <button type="button" className="btn mt-2 self-start" onClick={() => setTutte((v) => !v)}>
+        <button type="button" className="btn mt-2 self-start" onClick={() => setAll((v) => !v)}>
           {tutte ? tr("panels.cru.mostra_meno") : tr("panels.cru.mostra_tutte", { count: righe.length })}
         </button>
       )}
@@ -438,33 +438,33 @@ function Griglia({
 }
 
 /** Che cosa è uscito nel periodo, e insieme a che cosa: un change può portare più servizi. */
-function Rilasci({ d, items }: { d: Cruscotto; items: InstallazioneOggi[] }) {
+function Rilasci({ d, items }: { d: Cruscotto; items: InstallationToday[] }) {
   const chiavi = new Map(items.map((x) => [`${x.service_id} ${x.environment}`, x.service]));
-  const arrivi = d.releases.filter((r) => chiavi.has(`${r.service_id} ${r.environment}`));
-  const colonne = perIntervallo(arrivi, d.points);
-  const uscite = perChange(arrivi);
+  const arrivals = d.releases.filter((r) => chiavi.has(`${r.service_id} ${r.environment}`));
+  const colonne = byInterval(arrivals, d.points);
+  const uscite = perChange(arrivals);
   const passo = Math.round((new Date(d.points[1]).getTime() - new Date(d.points[0]).getTime()) / 86_400_000);
   return (
     <Sezione
       title={tr("panels.cru.rilasci")}
       note={
-        arrivi.length > 0
+        arrivals.length > 0
           ? tr(passo > 1 ? "panels.cru.rilasci_nota_giorni" : "panels.cru.rilasci_nota", {
-              count: arrivi.length,
+              count: arrivals.length,
               giorni: passo,
             })
           : undefined
       }
       testid="rilasci"
     >
-      {arrivi.length === 0 ? (
+      {arrivals.length === 0 ? (
         <p className="mt-3 mb-0 text-muted">{tr("panels.cru.rilasci_vuoto")}</p>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2">
           <Colonne
             points={d.points}
             values={colonne}
-            label={tr("panels.cru.rilasci_nota", { count: arrivi.length })}
+            label={tr("panels.cru.rilasci_nota", { count: arrivals.length })}
             dettaglio={(i) => tr("panels.cru.arrivi", { count: colonne[i] })}
             testid="colonne-rilasci"
           />
@@ -522,19 +522,19 @@ export function CruscottoPage({
   search,
   onSearch,
 }: {
-  search: CruscottoSearch;
-  onSearch: (next: CruscottoSearch) => void;
+  search: DashboardSearch;
+  onSearch: (next: DashboardSearch) => void;
 }) {
-  const { origine, setOrigine } = useOrigine();
+  const { origine, setSource } = useSource();
   const giorni = search.days ?? 30;
   const q = useQuery({
     queryKey: ["pannelli", "cruscotto", giorni, "", origine],
-    queryFn: () => pannelliApi.cruscotto(giorni, { origin: origine || undefined }),
+    queryFn: () => panelsApi.cruscotto(giorni, { origin: origine || undefined }),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
   const [tutti, setTutti] = useState(false);
-  const cambia: Cambia = (next) => onSearch({ ...search, ...next });
+  const cambia: Change = (next) => onSearch({ ...search, ...next });
   const d = q.data;
   const tutte = d?.installs ?? [];
   // «solo» vale per la tabella: i numeri in cima restano interi, altrimenti non si potrebbe confrontarli.
@@ -554,7 +554,7 @@ export function CruscottoPage({
   const attivi = !!(search.asset || search.area || search.env || search.app || search.only);
   const app = search.app ? tutte.find((x) => (x.application_ref ?? x.service_id) === search.app) : undefined;
   return (
-    <Pannello title={tr("panels.cruscotto")} testid="pannello-cruscotto">
+    <Panel title={tr("panels.cruscotto")} testid="pannello-cruscotto">
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={6} />}
       {d && (
@@ -610,7 +610,7 @@ export function CruscottoPage({
                 ))}
               </Select>
             </label>
-            <FiltroOrigine origine={origine} setOrigine={setOrigine} className="min-w-[170px] max-md:w-full" />
+            <SourceFilter origine={origine} setSource={setSource} className="min-w-[170px] max-md:w-full" />
             <Scelta
               label={tr("panels.cru.periodo")}
               value={String(giorni)}
@@ -654,11 +654,11 @@ export function CruscottoPage({
               ) : (
                 <>
                   <Perimetro items={vista} />
-                  <Numeri items={vista} d={d} search={search} cambia={cambia} />
-                  <Andamento items={vista} d={d} />
+                  <Numbers items={vista} d={d} search={search} cambia={cambia} />
+                  <Trend items={vista} d={d} />
                 </>
               )}
-              <Griglia d={d} items={tutte} per={per} search={search} cambia={cambia} />
+              <Grid d={d} items={tutte} per={per} search={search} cambia={cambia} />
               {vista.length > 0 && (
                 <>
                   <Sezione
@@ -669,7 +669,7 @@ export function CruscottoPage({
                     {righe.length === 0 ? (
                       <p className="mt-3 mb-0 text-muted">{tr("panels.cru.nessuna")}</p>
                     ) : (
-                      <TabellaInstallazioni items={tutti ? righe : righe.slice(0, PRIMA)} testid="tabella-servizi" />
+                      <InstallationsTable items={tutti ? righe : righe.slice(0, PRIMA)} testid="tabella-servizi" />
                     )}
                     {righe.length > PRIMA && (
                       <button type="button" className="btn mt-3 self-start" onClick={() => setTutti((v) => !v)}>
@@ -684,6 +684,6 @@ export function CruscottoPage({
           )}
         </>
       )}
-    </Pannello>
+    </Panel>
   );
 }

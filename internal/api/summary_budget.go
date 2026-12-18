@@ -35,7 +35,7 @@ type sumBudget struct {
 	Pending *demand.PendingBudget `json:"pending,omitempty"`
 }
 
-func (s *Server) schedaBudgetRoutes(mux *http.ServeMux) {
+func (s *Server) budgetTabRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/elements/{ref}/budget-check", inTenant(s.setBudgetCheck))
 }
 

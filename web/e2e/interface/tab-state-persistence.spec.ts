@@ -4,14 +4,14 @@
 // questionario salva l'ultima risposta uscendo, i filtri dei registri restano con «indietro»,
 // l'eliminazione torna all'elenco di provenienza.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, apriSezione, call, login, newRequest, scegli, uniq, valoreScelto } from "../fixtures";
+import { apiAs, openSection, call, login, newRequest, scegli, uniq, chosenValue } from "../fixtures";
 
 /** Passa alla scheda «Attività» dell'elemento e torna a quella di prima. */
-async function cambiaSchedaETorna(page: Page) {
+async function switchTabAndReturn(page: Page) {
   const prima = page.getByRole("tab", { selected: true }).first();
   const nome = (await prima.innerText()).trim();
-  const gruppoPrima = page.locator("[data-gruppo][aria-current]");
-  const gruppo = (await gruppoPrima.count()) > 0 ? await gruppoPrima.getAttribute("data-gruppo") : null;
+  const groupBefore = page.locator("[data-gruppo][aria-current]");
+  const gruppo = (await groupBefore.count()) > 0 ? await groupBefore.getAttribute("data-gruppo") : null;
   const attivita = page.getByRole("tab", { name: /^Attività/ }).first();
   // Il progetto raggruppa le schede: «Attività» sta in «Storia».
   if (!(await attivita.isVisible())) await page.locator('[data-gruppo="storia"]').click();
@@ -45,7 +45,7 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   await form.getByLabel("Minimo k€").fill("12");
   await form.getByLabel("Massimo k€").fill("18");
 
-  await cambiaSchedaETorna(page);
+  await switchTabAndReturn(page);
   await expect(form).toBeVisible();
   await expect(form.getByLabel("Minimo k€")).toHaveValue("12");
   await expect(form.getByLabel("Massimo k€")).toHaveValue("18");
@@ -138,16 +138,16 @@ test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando s
   const sal = page.getByTestId("sal-form");
   await sal.getByTestId("sal-percent").fill("40");
   await sal.getByLabel("Nota (facoltativa)").fill("Primo rilascio");
-  await cambiaSchedaETorna(page);
+  await switchTabAndReturn(page);
   await expect(contratto.getByLabel("Riferimento del contratto")).toHaveValue("Ordine 77/B");
   await expect(sal.getByTestId("sal-percent")).toHaveValue("40");
   await expect(sal.getByLabel("Nota (facoltativa)")).toHaveValue("Primo rilascio");
 
   await page.goto(`/e/${p.key}?tab=overview`);
-  await apriSezione(page, "Altri dettagli");
+  await openSection(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-scadenza");
   await box.getByLabel("Scadenza del progetto").fill("2033-01-15");
-  await cambiaSchedaETorna(page);
+  await switchTabAndReturn(page);
   await expect(box.getByLabel("Scadenza del progetto")).toHaveValue("2033-01-15");
   await req.dispose();
 });
@@ -159,8 +159,8 @@ test("BIA: la cella scelta resta cambiando scheda", async ({ page }) => {
   await page.goto(`/e/${bia.key}`);
   const section = page.getByRole("region", { name: "Impatto nel tempo" });
   await scegli(section.getByLabel("Economico, dopo 4 ore"), /^4 · /);
-  expect(await valoreScelto(section.getByLabel("Economico, dopo 4 ore"))).toBe("4");
-  await cambiaSchedaETorna(page);
+  expect(await chosenValue(section.getByLabel("Economico, dopo 4 ore"))).toBe("4");
+  await switchTabAndReturn(page);
   await expect(section).toBeVisible();
   await expect(section.getByLabel("Economico, dopo 4 ore")).toHaveAttribute("data-value", "4");
 });
@@ -186,17 +186,17 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
   const name = uniq("App doppio clic");
   await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Crea", exact: true }).dblclick();
-  const quante = async () =>
+  const howMany = async () =>
     (await call<{ items: { name: string }[] }>(req, "GET", "/api/v1/architecture/applications")).items.filter(
       (a) => a.name === name,
     ).length;
-  await expect.poll(quante).toBeGreaterThan(0);
+  await expect.poll(howMany).toBeGreaterThan(0);
   await page.waitForTimeout(1500);
-  expect(await quante()).toBe(1);
+  expect(await howMany()).toBe(1);
   await req.dispose();
 });
 
-async function settimanaConVoce(playwright: Parameters<typeof apiAs>[0], baseURL: string) {
+async function weekWithEntry(playwright: Parameters<typeof apiAs>[0], baseURL: string) {
   const admin = await apiAs(playwright, baseURL, "admin");
   const team = uniq("Team ore a parole");
   await call(admin.req, "POST", "/api/v1/teams", { name: team });
@@ -214,7 +214,7 @@ test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'er
   playwright,
   baseURL,
 }) => {
-  const { admin, item } = await settimanaConVoce(playwright, baseURL!);
+  const { admin, item } = await weekWithEntry(playwright, baseURL!);
   const dev = await apiAs(playwright, baseURL!, "dev");
   const week = pastWeek();
   await call(dev.req, "POST", `/api/v1/work/elements/${item.key}/time`, { duration: "1h", date: week });
@@ -250,7 +250,7 @@ test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'er
 });
 
 test("correzione delle ore approvate: la data della richiesta si legge", async ({ page, playwright, baseURL }) => {
-  const { admin, item } = await settimanaConVoce(playwright, baseURL!);
+  const { admin, item } = await weekWithEntry(playwright, baseURL!);
   await call(admin.req, "PUT", "/api/v1/work/time/settings", { require_approval: true, approver_mode: "admin" });
   const dev = await apiAs(playwright, baseURL!, "dev");
   const member = dev.me.active_tenant!.member_id;

@@ -9,7 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useModuleDraft } from "../../ui";
 import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { useTypeNames } from "../../typesApi";
@@ -36,15 +36,15 @@ export function SupplierPanel({
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   // Un'azione alla volta, con un controllo sincrono: un doppio clic non dichiara due SAL.
-  const inCorso = useRef(false);
+  const inProgress = useRef(false);
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="text-muted" />;
   const v = q.data;
 
   /** Dopo ogni mutazione: la vista del fornitore, la voce e i numeri del piano e della panoramica. */
   const run: Run = async (fn) => {
-    if (inCorso.current) return;
-    inCorso.current = true;
+    if (inProgress.current) return;
+    inProgress.current = true;
     setBusy(true);
     setErr(null);
     try {
@@ -62,7 +62,7 @@ export function SupplierPanel({
     } catch (e) {
       setErr(e);
     } finally {
-      inCorso.current = false;
+      inProgress.current = false;
       setBusy(false);
     }
   };
@@ -126,14 +126,14 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
   // Il modulo modifica i dati scritti sul work package; quelli del contratto collegato fanno da segnaposto.
   const own = v.contract.own_amount_cents;
   // Ciò che si scrive resta cambiando scheda; quando i dati salvati cambiano il modulo riparte da lì.
-  const bozza = useBozzaModulo(
+  const bozza = useModuleDraft(
     {
       ref: v.contract.own_ref ?? "",
       amount: own == null ? "" : String(own / 100),
       currency: v.contract.currency || "EUR",
     },
     edit ? `fornitore.${v.item_id}.contratto` : null,
-    { avvisa: edit },
+    { notifies: edit },
   );
   const { ref, amount, currency } = bozza.draft;
   const setRef = (x: string) => bozza.patch({ ref: x });
@@ -517,7 +517,7 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
   const t = useT();
   const name = useClaimName();
   // Il SAL che si sta scrivendo resta cambiando scheda (useBozzaModulo).
-  const bozza = useBozzaModulo(
+  const bozza = useModuleDraft(
     { percent: "", amount: "", period: "", note: "", accept: false },
     `fornitore.${itemId}.sal`,
   );

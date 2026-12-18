@@ -6,7 +6,7 @@ import type { Proposal, SensitiveSettings } from "./fourEyesModel";
 
 export * from "./fourEyesModel";
 
-export const quattroOcchiApi = {
+export const fourEyesApi = {
   list: (f: { status?: string; kind?: string; key?: string; mine?: boolean; todo?: boolean } = {}) => {
     const p = new URLSearchParams();
     if (f.status) p.set("status", f.status);
@@ -29,7 +29,7 @@ export const quattroOcchiApi = {
 export function usePendingProposals(kind: string, key = "", enabled = true) {
   return useQuery({
     queryKey: ["config-proposals", "pending", kind, key],
-    queryFn: () => quattroOcchiApi.list({ kind, key }),
+    queryFn: () => fourEyesApi.list({ kind, key }),
     enabled,
     staleTime: 15_000,
   });

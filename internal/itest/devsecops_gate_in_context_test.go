@@ -19,7 +19,7 @@ import (
 // Il gate di rilascio dove si lavora: il pannello sul change, i link dei
 // motivi che portano a schede che esistono, la versione da valutare presa dal rilascio pianificato o dall'ultimo
 // deploy (e «indica la versione e il change» quando non si sa), la prova per versione e istante con l'override.
-func TestGateDoveSiLavora(t *testing.T) {
+func TestGateWhereWorkHappens(t *testing.T) {
 	e := newAvantiEnv(t, "gatelav")
 	ctx := context.Background()
 	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nVUO;Senza storia;bassa\n"}, http.StatusOK)
@@ -70,7 +70,7 @@ func TestGateDoveSiLavora(t *testing.T) {
 		if err != nil || ca == nil {
 			t.Fatalf("change: %+v %v", ca, err)
 		}
-		return devsecops.SetChangeAuthorized(ctx, tx, engine.Actor{MemberID: e.admin.member}, ca.ID, devsecops.ChangeViaResponsabile, "")
+		return devsecops.SetChangeAuthorized(ctx, tx, engine.Actor{MemberID: e.admin.member}, ca.ID, devsecops.ChangeViaOwner, "")
 	})
 	pol := cellOf(panel(e.rm, "POL"), "POL", "7.0.0")
 	if pol == nil || pol["source"] != "deployed" || pol["change"] != number || pol["needs_input"] == true {

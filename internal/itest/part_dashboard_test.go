@@ -9,7 +9,7 @@ import (
 
 // Il cruscotto della parte: chi la segue ritrova le sue parti su tutti i progetti, collega i rischi della sua
 // area (che chi coordina vede nella panoramica), aggiunge e consegna i suoi deliverable. Chi non la segue no.
-func TestCruscottoDellaParte(t *testing.T) {
+func TestPartDashboard(t *testing.T) {
 	e := newDpEnv(t, "cru")
 	admin, lead, area, altro := e.users["admin"], e.users["lead"], e.users["estraneo"], e.users["membro"]
 	team := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Area sinistri", "lead_id": lead.member}, http.StatusCreated)

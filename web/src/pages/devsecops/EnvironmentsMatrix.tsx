@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  EtichettaTerzeParti,
+  ThirdPartyLabel,
   envApi,
   type BranchCell,
   type EnvColumn,
@@ -223,7 +223,7 @@ function AppHead({ a }: { a: MatrixApp }) {
   return (
     <span className="flex flex-wrap items-baseline gap-x-3">
       <AppName a={a} />
-      <EtichettaTerzeParti origin={a.origin} />
+      <ThirdPartyLabel origin={a.origin} />
       {a.team && <span className="text-[12px] text-muted">{a.team}</span>}
       <span className="text-[12px] text-muted">
         {tr("environments.matrice.n_servizi", { count: a.services.length })}
@@ -234,7 +234,7 @@ function AppHead({ a }: { a: MatrixApp }) {
 
 export function EnvironmentsMatrix({ data, env, oneApp, note }: Props) {
   const narrow = useNarrow();
-  if (narrow) return <MatriceStretta data={data} env={env} oneApp={oneApp} note={note} />;
+  if (narrow) return <NarrowMatrix data={data} env={env} oneApp={oneApp} note={note} />;
   const envs = data.envs;
   // Nella scheda dell'applicazione la colonna è stretta: i rami vanno sotto la tabella.
   const branchCol = data.has_branches && !oneApp;
@@ -364,7 +364,7 @@ function ServiceRow({
 }
 
 /** Sul telefono: una scheda per servizio, con l'elenco ambiente → versione → CVE. */
-function MatriceStretta({ data, env, oneApp, note }: Props) {
+function NarrowMatrix({ data, env, oneApp, note }: Props) {
   return (
     <div className="flex flex-col gap-4" data-testid="matrice-ambienti">
       {data.apps.map((a) => (
@@ -438,7 +438,7 @@ function ServiceCard({ s, envs, env, note }: { s: MatrixService; envs: EnvColumn
  * «Dove gira» nella scheda di un'applicazione: la matrice dei suoi soli servizi. Non mostra nulla
  * se nessun servizio ha deploy o analisi (la scheda ha già il suo messaggio).
  */
-export function DoveGiraApplicazione({ application, note }: { application: string; note?: CellNote }) {
+export function WhereApplicationRuns({ application, note }: { application: string; note?: CellNote }) {
   const m = useQuery({
     queryKey: ["devsecops", "env-matrix", { application }],
     queryFn: () => envApi.matrix({ application }),

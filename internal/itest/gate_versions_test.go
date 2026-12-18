@@ -27,7 +27,7 @@ import (
 // Le regole del gate hanno le versioni («Torna a questa»): ogni cambiamento ne scrive una, un salvataggio identico no,
 // togliere le regole non cancella la storia. Le modifiche alla configurazione si leggono a parte dalle decisioni della
 // pipeline; il gate nei rilasci dice perché blocca.
-func TestGateVersioniEPagineRilascio(t *testing.T) {
+func TestGateVersionsAndReleasePages(t *testing.T) {
 	d := needDB(t)
 	slug := "gv-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,

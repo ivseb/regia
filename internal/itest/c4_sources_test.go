@@ -9,7 +9,7 @@ import (
 
 // Il diagramma C4 dice da dove vengono i riquadri: il riepilogo delle fonti conta ciò che il
 // calcolo ha trovato per quella radice e quel livello, e segue i dati.
-func TestDiagrammiC4Fonti(t *testing.T) {
+func TestC4DiagramsSources(t *testing.T) {
 	srv := c4Server(t)
 	e := newEAEnv(t, srv.URL, "c4fonti")
 	arch := e.arch

@@ -5,7 +5,7 @@
 // vede la notifica al Garante anche nella vista di crisi, segnala una violazione o sa a chi chiederla e non
 // legge note interne; la compliance collega un controllo dal requisito; l'auditor ha una briciola leggibile.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "../fixtures";
+import { apiAs, call, login, newRequest, scegli, uniq, chosenValue } from "../fixtures";
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
@@ -39,14 +39,14 @@ test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta
   await page.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(prob).toHaveCount(0);
   // Il passo successivo è scritto: scegliere il trattamento, con il pulsante che apre il modulo.
-  const prossimo = page.getByTestId("rischio-prossimo-passo");
-  await expect(prossimo).toContainText("Scegli il trattamento");
+  const nextItem = page.getByTestId("rischio-prossimo-passo");
+  await expect(nextItem).toContainText("Scegli il trattamento");
   await page.getByRole("button", { name: "Valuta", exact: true }).click();
   // «Valutato» chiede conferma (con nota facoltativa) prima di passare.
   await page.getByRole("button", { name: "Conferma", exact: true }).click();
   await expect(page.getByRole("button", { name: "Avvia il trattamento" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Compila il campo" })).toHaveCount(0);
-  await prossimo.getByRole("button", { name: "Valuta e tratta" }).click();
+  await nextItem.getByRole("button", { name: "Valuta e tratta" }).click();
   await expect(page.getByRole("combobox", { name: "Probabilità inerente" })).toBeVisible();
 });
 
@@ -97,13 +97,13 @@ test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto
   // «Nuova seduta» propone l'organo di cui è segretario, non il primo dell'elenco.
   await page.goto("/governance");
   await page.getByRole("button", { name: "Nuova seduta" }).click();
-  const scelto = await valoreScelto(page.getByRole("combobox", { name: "Organo" }));
+  const chosen = await chosenValue(page.getByRole("combobox", { name: "Organo" }));
   const organo = (await call<{ items: Body[] }>(pmo.req, "GET", "/api/v1/governance/bodies")).items.find(
-    (b) => b.id === scelto,
+    (b) => b.id === chosen,
   );
   expect(
     organo && (organo.secretary_id === pmoId || organo.chair_id === pmoId),
-    `organo proposto: ${scelto}`,
+    `organo proposto: ${chosen}`,
   ).toBeTruthy();
 
   // Iniziare la seduta cinque giorni prima lo dice e chiede «Inizia lo stesso»; il segretario risulta presente.

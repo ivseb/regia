@@ -4,11 +4,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 import { PageMarkdown } from "../kbMarkdown";
-import { dafareApi } from "../todoApi";
+import { todoApi } from "../todoApi";
 import { testingApi, type AcceptanceReview, type PageToSign, type StepDecided } from "../testingApi";
 import { ExitLines, TraceTable } from "./test/Acceptance";
 import { OutcomeTag } from "./test/ui";
@@ -21,8 +21,8 @@ export function PortalSignature({ step }: { step: string }) {
   const [done, setDone] = useState<"approved" | "rejected" | null>(null);
   // firmare e respingere non si annullano: prima una conferma con il riepilogo di cosa succede.
   const [confirm, setConfirm] = useState<"approved" | "rejected" | null>(null);
-  const decide = useInvioUnico({
-    mutationFn: (d: "approved" | "rejected") => dafareApi.decide(step, d, note.trim()).then(() => d),
+  const decide = useSingleSubmission({
+    mutationFn: (d: "approved" | "rejected") => todoApi.decide(step, d, note.trim()).then(() => d),
     onSuccess: (d) => {
       setDone(d);
       window.scrollTo({ top: 0 });

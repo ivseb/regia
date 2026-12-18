@@ -24,7 +24,7 @@ import (
 // «Non mi serve più»: il richiedente ritira da solo in Bozza e Inviata; dalla
 // presa in carico in poi chiede di chiudere la richiesta con il motivo, la decide il demand manager (o
 // l'amministratore, d'ufficio) e la richiesta compare nel suo «Da fare».
-func TestRitiroDelRichiedente(t *testing.T) {
+func TestRequesterWithdrawal(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("rit-"+time.Now().Format("150405.000"), ".", "")

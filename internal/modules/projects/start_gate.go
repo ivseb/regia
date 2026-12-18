@@ -98,7 +98,7 @@ func (s *Service) gateBlocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 		return nil, nil
 	}
 	// Accettare la parte non è avviare il lavoro: l'area la prende in carico anche prima del cancello di fase.
-	if step.To.Meaning == engine.MeaningAccettata {
+	if step.To.Meaning == engine.MeaningAccepted {
 		return nil, nil
 	}
 	g, err := closedGateOf(ctx, tx, el.ID)

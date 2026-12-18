@@ -123,7 +123,7 @@ export type PlanTemplate = {
   archived: boolean;
 };
 
-export const pianodocApi = {
+export const plandocApi = {
   config: () => call<PlanPackage>("GET", "/projects/document-plan"),
   save: (p: PlanPackage) => call<PlanPackage>("PUT", "/projects/document-plan", p),
   preview: (p: PlanPackage) => call<PlanPreview>("POST", "/projects/document-plan/preview", p),

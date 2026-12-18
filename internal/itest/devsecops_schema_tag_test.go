@@ -31,7 +31,7 @@ import (
 // (v1.1.0 e chart-0.2.0). La scoperta chiede quale è il rilascio vero, la risposta diventa il
 // tag_filter di un profilo nuovo collegato all'integrazione, i rilasci già letti dello schema
 // scartato si tolgono e la domanda non torna.
-func TestSchemaTagRilasci(t *testing.T) {
+func TestReleaseTagSchema(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "st-" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")

@@ -110,12 +110,12 @@ export async function advance(req: APIRequestContext, id: string, ...states: str
  * della prova. Qui si aspetta al più qualche secondo e poi si va avanti: i controlli che seguono
  * riprovano da soli.
  */
-export async function reteFerma(page: Page, ms = 5000) {
+export async function networkStalled(page: Page, ms = 5000) {
   await page.waitForLoadState("networkidle", { timeout: ms }).catch(() => {});
 }
 
 /** «Per Regia sei…» di «Da fare» parte chiuso: lo apre, se serve, e lo restituisce aperto. */
-export async function apriChiSei(page: Page) {
+export async function openWhoYouAre(page: Page) {
   const box = page.getByTestId("chi-sei");
   await expect(box).toBeVisible();
   if ((await box.getAttribute("aria-expanded")) === "false") await box.click();
@@ -123,7 +123,7 @@ export async function apriChiSei(page: Page) {
 }
 
 /** Apre un gruppo chiudibile della pagina (la sezione col titolo dato), se è chiuso. */
-export async function apriGruppo(page: Page, titolo: string) {
+export async function openGroup(page: Page, titolo: string) {
   const gruppo = page
     .locator("details")
     .filter({ has: page.getByRole("heading", { name: titolo }) })
@@ -133,14 +133,14 @@ export async function apriGruppo(page: Page, titolo: string) {
 }
 
 /** Portafoglio: il pannello «Simula» (cursore del budget, passi e linea di taglio) parte chiuso. */
-export async function apriSimula(page: Page) {
+export async function openSimulate(page: Page) {
   const b = page.getByTestId("cabina-simula-apri");
   await expect(b).toBeVisible();
   if ((await b.getAttribute("aria-expanded")) === "false") await b.click();
 }
 
 /** Un passaggio che sta nel menu «Altro» della scheda (indietro, sospensioni). */
-export async function passaggioInAltro(page: Page, nome: RegExp) {
+export async function handoffToOther(page: Page, nome: RegExp) {
   await page.getByLabel("Altro: altre azioni").click();
   return page.getByRole("menuitem", { name: nome });
 }
@@ -150,18 +150,18 @@ export async function passaggioInAltro(page: Page, nome: RegExp) {
  * altri» chiusa: apre tutte le sezioni chiuse e clicca ogni «Mostra tutte (N)», così le prove trovano la
  * voce cercata anche tra le altre. Si chiama dopo `page.goto("/todo")` (o dopo una ricarica).
  */
-export async function mostraTutteDaFare(page: Page) {
-  const sezioni = page.locator('section[id^="da-fare-"]');
+export async function showAllTodo(page: Page) {
+  const sections = page.locator('section[id^="da-fare-"]');
   // Aspetta che la pagina abbia caricato tutte le sezioni (ognuna ha la sua richiesta) prima di cercare i
   // pulsanti: altrimenti una sezione che arriva dopo resta a cinque voci.
-  await sezioni
+  await sections
     .first()
     .waitFor({ timeout: 8000 })
     .catch(() => {});
-  await reteFerma(page, 8000);
+  await networkStalled(page, 8000);
   for (let giro = 0; giro < 6; giro++) {
-    const chiuse = sezioni.locator('h2 button[aria-expanded="false"]');
-    const altre = sezioni.getByRole("button", { name: /^Mostra tutte \(\d+\)$|^Show all \(\d+\)$/ });
+    const chiuse = sections.locator('h2 button[aria-expanded="false"]');
+    const altre = sections.getByRole("button", { name: /^Mostra tutte \(\d+\)$|^Show all \(\d+\)$/ });
     const n = (await chiuse.count()) + (await altre.count());
     if (n === 0) break;
     while ((await chiuse.count()) > 0) await chiuse.first().click();
@@ -173,14 +173,14 @@ export async function mostraTutteDaFare(page: Page) {
  * La casa del portale tiene in vista le prime cinque richieste aperte e i primi tre documenti da scrivere
  * («Mostra tutte (N)», «Mostra tutti (N)»): li apre, così le prove trovano la voce cercata anche tra le altre.
  */
-export async function mostraTuttoPortale(page: Page) {
+export async function showAllPortal(page: Page) {
   const altre = page.getByRole("button", { name: /^Mostra tutt[ei] \(\d+\)$|^Show all \(\d+\)$/ });
   await page
     .getByRole("heading", { level: 2 })
     .first()
     .waitFor({ timeout: 4000 })
     .catch(() => {});
-  await reteFerma(page, 3000);
+  await networkStalled(page, 3000);
   for (let giro = 0; giro < 4 && (await altre.count()) > 0; giro++) {
     while ((await altre.count()) > 0) await altre.first().click();
   }
@@ -192,7 +192,7 @@ export async function mostraTuttoPortale(page: Page) {
  * «Chi è coinvolto», «Il lavoro che ne nasce», «Cosa succede dopo», «I numeri per decidere» della richiesta.
  * Idempotente. Restituisce la sezione (`details`).
  */
-export async function apriSezione(page: Page, nome: string | RegExp) {
+export async function openSection(page: Page, nome: string | RegExp) {
   const sommario = page.locator("details > summary").filter({ hasText: nome }).first();
   await expect(sommario).toBeVisible();
   await sommario.evaluate((el) => {
@@ -256,7 +256,7 @@ export async function scegli(
  * Nel portale, se il passo corrente chiede l'unità richiedente (obbligatoria all'invio nelle organizzazioni
  * nuove) e non è già scelta, sceglie la prima della lista. Nessun effetto negli altri passi.
  */
-export async function compilaUnita(page: Page) {
+export async function fillInUnits(page: Page) {
   const unita = page.getByRole("combobox", { name: /Per quale unità/ });
   // Il passo si disegna un attimo dopo il titolo: si aspetta il selettore, se c'è.
   const c = await unita.waitFor({ state: "visible", timeout: 2500 }).then(
@@ -268,19 +268,19 @@ export async function compilaUnita(page: Page) {
 }
 
 /** Un'unità richiedente del tenant (la crea se non ce n'è), per le richieste da inviare: serve un amministratore. */
-export async function unitaRichiedente(admin: APIRequestContext): Promise<string> {
+export async function requesterUnit(admin: APIRequestContext): Promise<string> {
   const { items } = await call<{ items: { id: string }[] }>(admin, "GET", "/api/v1/org/units");
   if (items[0]) return items[0].id;
   return (await call<{ id: string }>(admin, "POST", "/api/v1/org/units", { name: "Area dei test" })).id;
 }
 
 /** Valore scelto di un selettore comune (al posto di `toHaveValue`/`inputValue`). */
-export async function valoreScelto(trigger: Locator): Promise<string> {
+export async function chosenValue(trigger: Locator): Promise<string> {
   return (await trigger.getAttribute("data-value")) ?? "";
 }
 
 /** Indice della Configurazione: a schermo largo i primi gruppi sono aperti e gli altri chiusi; li apre tutti. */
-export async function apriGruppiConfigurazione(page: Page) {
+export async function openConfigGroups(page: Page) {
   const chiusi = page.locator('[data-testid^="obiettivo-"] h2 button[aria-expanded="false"]');
   // I gruppi dipendono dal ruolo: si aspetta il primo, qualunque sia.
   await expect(page.locator('[data-testid^="obiettivo-"]').first()).toBeVisible();
@@ -291,7 +291,7 @@ export async function apriGruppiConfigurazione(page: Page) {
  * «Chi approva» con tre o più regole: ognuna parte chiusa (titolo e riassunto). Apre la regola indicata se è
  * chiusa; con meno regole non c'è niente da aprire. Restituisce la regola.
  */
-export async function apriRegolaChiApprova(politica: Locator) {
+export async function openRuleWhoApproves(politica: Locator) {
   await expect(politica).toBeVisible();
   const apri = politica.getByTestId("chi-approva-apri");
   if ((await apri.count()) > 0 && (await apri.getAttribute("aria-expanded")) === "false") await apri.click();

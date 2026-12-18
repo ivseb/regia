@@ -8,7 +8,7 @@ import { ErrorNote, SectionTitle, date } from "../../ui";
 import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { ritornoApi, ritornoKeys, type RitornoProject, type RitornoRecord } from "../../sendbackApi";
+import { returnApi, returnKeys, type ReturnProject, type ReturnRecord } from "../../sendbackApi";
 import { BudgetRefund } from "../budget/BudgetRefund";
 
 const toCents = (s: string): number | null => {
@@ -26,7 +26,7 @@ type Row = { text: string; cost: string; days: string };
  */
 export function RequestSendback({ refKey, part = "resto" }: { refKey: string; part?: "attesa" | "resto" }) {
   const t = useT();
-  const q = useQuery({ queryKey: ritornoKeys.project(refKey), queryFn: () => ritornoApi.project(refKey) });
+  const q = useQuery({ queryKey: returnKeys.project(refKey), queryFn: () => returnApi.project(refKey) });
   const [form, setForm] = useState<{ reviewId: string } | null>(null);
   const [closing, setClosing] = useState(false);
   const d = q.data;
@@ -151,7 +151,7 @@ export function RequestSendback({ refKey, part = "resto" }: { refKey: string; pa
   );
 }
 
-function Waiting({ r }: { r: RitornoRecord }) {
+function Waiting({ r }: { r: ReturnRecord }) {
   const t = useT();
   return (
     <div
@@ -188,7 +188,7 @@ function ReturnForm({
   onDone,
 }: {
   refKey: string;
-  data: RitornoProject;
+  data: ReturnProject;
   reviewId: string;
   onDone: () => void;
 }) {
@@ -204,7 +204,7 @@ function ReturnForm({
   const set = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const create = useMutation({
     mutationFn: () =>
-      ritornoApi.create(refKey, {
+      returnApi.create(refKey, {
         request_id: request || undefined,
         review_id: review || undefined,
         reason: reason.trim(),
@@ -219,7 +219,7 @@ function ReturnForm({
       }),
     onSuccess: () => {
       for (const k of [
-        ritornoKeys.project(refKey),
+        returnKeys.project(refKey),
         ["project-overview", refKey],
         ["project-plan", refKey],
         ["element"],

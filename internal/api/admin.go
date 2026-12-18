@@ -612,7 +612,7 @@ func auditFilters(w http.ResponseWriter, r *http.Request) (auditFilter, bool) {
 	}
 	f.action, f.entityType = str("action", 80), str("entity_type", 80)
 	if a := strings.TrimSpace(q.Get("area")); a != "" {
-		if !audit.AreaValida(a) {
+		if !audit.AreaValid(a) {
 			writeProblem(w, r, http.StatusBadRequest, "request.invalid_param", "area non riconosciuta")
 			return f, false
 		}

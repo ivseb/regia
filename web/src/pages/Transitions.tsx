@@ -12,17 +12,17 @@ import { primaryFirst } from "../transitions";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
-import type { Passaggio } from "../goBackApi";
+import type { Transition } from "../goBackApi";
 import { RemedyButton, type Remedy } from "./Remedy";
 import { namesPhase, sentence, waitsOnlyProject } from "./block";
-import { useChiRivede, trovaRevisione } from "./DeveloperWork";
+import { useWhoReviews, findReview } from "./DeveloperWork";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
 const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
 
 type Gate = GateResult & { warning?: boolean; remedy?: Remedy | null };
-const warningsOf = (tv: Passaggio) => (tv.gates as Gate[]).filter((g) => g.warning);
-const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 0;
+const warningsOf = (tv: Transition) => (tv.gates as Gate[]).filter((g) => g.warning);
+const needsConfirm = (tv: Transition) => !!tv.confirm || warningsOf(tv).length > 0;
 
 // Nel rischio ogni passaggio di fase (valutazione, avvio e fine del trattamento, chiusura) chiede prima
 // conferma, con una nota facoltativa che resta nella cronologia.
@@ -50,7 +50,7 @@ const MASCHILI = [
 ];
 
 export function backLine(
-  t: Passaggio,
+  t: Transition,
   detail: ElementDetail,
   nm: (n: string) => string,
   tr: ReturnType<typeof useT>,
@@ -81,7 +81,7 @@ export function backLine(
  * I passaggi che escono o tornano indietro stanno nel menu «Altro». Restano pulsanti «Riprendi» (è il modo di uscire
  * da una sospensione) e quelli fermi per un controllo: sotto il pulsante c'è il rimedio.
  */
-export const vaInAltro = (x: Passaggio, gateFirst = false) =>
+export const goesToOther = (x: Transition, gateFirst = false) =>
   (x.forward === false && !x.back && (x.blocked.length === 0 || !!x.can_override)) ||
   (gateFirst && x.forward !== false && !x.override && !x.back && !x.blocked.length && !warningsOf(x).length);
 
@@ -113,12 +113,12 @@ export function Transitions({
   const key = detail.element.key || detail.element.id;
   // Passaggi riservati a un ruolo che chi guarda non ha (engine/reserved.go): chi amministra li forza,
   // con la motivazione; gli altri leggono a chi spettano.
-  const reserved = (detail.reserved_transitions ?? []) as Passaggio[];
+  const reserved = (detail.reserved_transitions ?? []) as Transition[];
   const others = reserved.filter((t) => !t.override);
-  const list = [...(detail.transitions as Passaggio[]), ...reserved.filter((t) => t.override)];
+  const list = [...(detail.transitions as Transition[]), ...reserved.filter((t) => t.override)];
   // Il passaggio in attesa: con la conferma o solo con la motivazione da scrivere. force: chi amministra
   // scavalca d'ufficio i controlli non superati (engine/by_admin.go), sempre con la motivazione.
-  const [pending, setPending] = useState<(Passaggio & { force?: boolean }) | null>(null);
+  const [pending, setPending] = useState<(Transition & { force?: boolean }) | null>(null);
   const [comment, setComment] = useState("");
   // Conferma con nota facoltativa (rischio): la nota non è obbligatoria.
   const [note, setNote] = useState(false);
@@ -128,10 +128,10 @@ export function Transitions({
   const request = detail.element.type === "business_request";
   // Lavoro finito: nella story, nel task e nel bug un solo pulsante principale «Ho finito: manda in
   // revisione»; «Chiudi» passa tra le azioni secondarie. Si dice chi rivede, prima e dopo l'invio.
-  const rev = quietForward ? undefined : trovaRevisione(detail, list);
-  const reviewer = useChiRivede(detail, !!rev);
+  const rev = quietForward ? undefined : findReview(detail, list);
+  const reviewer = useWhoReviews(detail, !!rev);
   const run = useMutation({
-    mutationFn: (t: Passaggio & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
+    mutationFn: (t: Transition & { force?: boolean }) => api.transition(detail.element.id, t.to, comment, t.force),
     onSuccess: (_r, t) => {
       setDone(
         rev && t.to === rev.review.to
@@ -150,7 +150,7 @@ export function Transitions({
       onDone();
     },
   });
-  const start = (t: Passaggio) => {
+  const start = (t: Transition) => {
     setNote(false);
     setDone(null);
     if (t.blocked.length > 0 && t.can_override) return setPending({ ...t, force: true, comment_required: true });
@@ -160,12 +160,12 @@ export function Transitions({
   };
   useEffect(() => {
     if (!menuPick) return;
-    const tv = (detail.transitions as Passaggio[]).find((x) => x.to === menuPick.to);
+    const tv = (detail.transitions as Transition[]).find((x) => x.to === menuPick.to);
     if (tv) start(tv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuPick?.n]);
   // «Riprendi» (back) resta un pulsante: è il modo di uscire da «Sospeso».
-  const inMenu = (x: Passaggio) => quietInMenu && vaInAltro(x, gateFirst) && !x.override;
+  const inMenu = (x: Transition) => quietInMenu && goesToOther(x, gateFirst) && !x.override;
   const doneNote = done && (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="passaggio-fatto">
       {done}
@@ -176,7 +176,7 @@ export function Transitions({
   const shown = list.filter((x) => !inMenu(x));
   // La riga sotto ogni pulsante; quella uguale per due o più pulsanti (di solito «Lo forzi da amministratore: spetta a…»)
   // si scrive una volta sola sotto la fila, non ripetuta sotto ciascuno.
-  const lineOf = (t: Passaggio): { text: string; flag: boolean; testId: string } | null => {
+  const lineOf = (t: Transition): { text: string; flag: boolean; testId: string } | null => {
     const blocked = t.blocked.length > 0 && !t.can_override;
     const forced = t.blocked.length > 0 && !!t.can_override;
     const isReview = !!rev && t === rev.review && !blocked && !forced;
@@ -215,7 +215,7 @@ export function Transitions({
   const buttons = shown.length > 0 && (
     <div className="flex flex-wrap items-start gap-2">
       {/* Un passaggio che aspetta solo il progetto della richiesta non ha pulsante: lo fa il progetto; sotto resta il motivo. */}
-      {(primaryFirst(shown) as Passaggio[])
+      {(primaryFirst(shown) as Transition[])
         .filter((t) => t !== rev?.close && !waitsOnlyProject(t))
         .map((t, i) => {
           const blocked = t.blocked.length > 0 && !t.can_override;

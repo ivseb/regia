@@ -22,13 +22,13 @@ import {
   type Item,
   type Triage,
 } from "../../vulnApi";
-import { giorniAlla } from "../../vulnTriage";
-import { dataOra, Due, Segni, SevBadge, day, testoEpss } from "./parts";
+import { daysTo } from "../../vulnTriage";
+import { dataOra, Due, Segni, SevBadge, day, epssText } from "./parts";
 import { StatementList, TriageForm } from "./Triage";
-import { PreparaCorrezione } from "./Operations";
-import { CampagneDellaCVE } from "./VulnCampaigns";
-import { CorrezioneDellaCVE } from "./Fixes";
-import { StatoOperazione } from "./Operations";
+import { PrepareFix } from "./Operations";
+import { CVECampaigns } from "./VulnCampaigns";
+import { CVEFix } from "./Fixes";
+import { OperationStatus } from "./Operations";
 
 const PAGE = 25;
 
@@ -75,7 +75,7 @@ const STAGES: { key: CVEStage; label: string }[] = [
 /** La scadenza più vicina tra le vulnerabilità da correggere di una CVE. */
 function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
   if (c.open === 0) return <span className="text-muted">—</span>;
-  const d = giorniAlla(c.due_at);
+  const d = daysTo(c.due_at);
   if (d == null) return <span className="text-muted">{tr("governance.vulnerabilities.nessuno_sla")}</span>;
   return (
     <span className="tabular">
@@ -96,9 +96,9 @@ function DueCVE({ c, soon }: { c: CVERow; soon: number }) {
 }
 
 function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boolean; onOpen: () => void }) {
-  const pronte = c.ready ?? 0;
+  const readyF = c.ready ?? 0;
   const others = [
-    pronte > 0 ? tr("vulnerabilities.cve.pronte", { count: pronte }) : "",
+    readyF > 0 ? tr("vulnerabilities.cve.pronte", { count: readyF }) : "",
     c.not_affected > 0 ? tr("vulnerabilities.cve.non_ci_riguardano", { count: c.not_affected }) : "",
     c.exception > 0 ? tr("vulnerabilities.cve.in_eccezione", { count: c.exception }) : "",
     c.closed > 0 ? tr("vulnerabilities.cve.chiuse", { count: c.closed }) : "",
@@ -129,7 +129,7 @@ function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boo
         </div>
         <div className="min-w-0 text-[12.5px]">
           <span className="font-medium tabular">
-            {tr("vulnerabilities.cve.da_correggere", { count: c.open - pronte })}
+            {tr("vulnerabilities.cve.da_correggere", { count: c.open - readyF })}
           </span>
           {c.open > 0 && (
             <span className="block text-muted tabular">
@@ -139,7 +139,7 @@ function CVELine({ c, soon, open, onOpen }: { c: CVERow; soon: number; open: boo
           {others.length > 0 && <span className="block text-muted tabular">{others.join(" · ")}</span>}
         </div>
         <div className="min-w-0 text-[12.5px]">
-          {!(pronte > 0 && pronte === c.open) && (
+          {!(readyF > 0 && readyF === c.open) && (
             <span
               className={`font-medium ${c.triage === "none" ? "text-flag" : c.triage === "closed" ? "text-muted" : ""}`}
             >
@@ -167,11 +167,11 @@ const VIVE = ["checking", "running"];
  * e, per le chiuse da sole, quale versione (e quale change) le ha chiuse.
  */
 /** Per questa riga una correzione o una richiesta è già in corso: non se ne offre un'altra, c'è il collegamento. */
-const giaInCorso = (it: Item, fixes: CVEDetail["fixes"], ops: CVEDetail["operations"]) =>
+const alreadyInProgress = (it: Item, fixes: CVEDetail["fixes"], ops: CVEDetail["operations"]) =>
   fixes.some((f) => f.service_id === it.service_id && !["withdrawn", "abandoned", "failed"].includes(f.status)) ||
   ops.some((o) => o.service_id === it.service_id && VIVE.includes(o.status) && !o.stale);
 
-function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"]; ops: CVEDetail["operations"] }) {
+function HowItCloses({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"]; ops: CVEDetail["operations"] }) {
   const aperta = ["open", "taken", "in_progress"].includes(it.stage);
   if (aperta) {
     const fx = fixes.find(
@@ -226,9 +226,9 @@ function ComeSiChiude({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"];
  * «E come la chiudo?»: la CVE si chiude da sola quando la produzione non ha più la versione che la contiene;
  * qui le correzioni e le richieste che ci portano, con la linea del tempo e i collegamenti.
  */
-function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
+function HowTheCVECloses({ d }: { d: CVEDetail }) {
   const fixes = d.fixes.filter((f) => f.status !== "withdrawn" && f.status !== "abandoned");
-  const ritirate = d.fixes.length - fixes.length;
+  const withdrawnF = d.fixes.length - fixes.length;
   const ops = d.operations.filter((o) => VIVE.includes(o.status) || o.status === "succeeded" || o.stale);
   return (
     <section
@@ -244,12 +244,12 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
       {fixes.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {fixes.map((f) => (
-            <CorrezioneDellaCVE key={f.id} f={f} />
+            <CVEFix key={f.id} f={f} />
           ))}
         </ul>
       )}
-      {ritirate > 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.cve.come.ritirate", { count: ritirate })}</p>
+      {withdrawnF > 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.cve.come.ritirate", { count: withdrawnF })}</p>
       )}
       {ops.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={tr("vulnerabilities.cve.come.richieste")}>
@@ -267,7 +267,7 @@ function ComeSiChiudeLaCVE({ d }: { d: CVEDetail }) {
                 {o.code}
               </Link>
               <span>{o.service}</span>
-              <StatoOperazione op={o} />
+              <OperationStatus op={o} />
               <span className="text-muted">{ago(o.updated_at)}</span>
               {o.fix_code && (
                 <Link
@@ -305,7 +305,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
   const table = first ? q.data : rows.data;
   const [msg, setMsg] = useState("");
   const d = q.data && only ? { ...q.data, operations: [] } : q.data;
-  const e = testoEpss(d?.epss);
+  const e = epssText(d?.epss);
   return (
     <div className="flex flex-col gap-4 border-t border-hair bg-sel/40 px-3 py-3 md:px-4" data-testid="dettaglio-cve">
       <ErrorNote error={q.error} />
@@ -345,7 +345,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
               </button>
             </p>
           )}
-          {d.open > 0 && <ComeSiChiudeLaCVE d={d} />}
+          {d.open > 0 && <HowTheCVECloses d={d} />}
           <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.cve.colpite")}>
             <span className="label text-muted">{tr("vulnerabilities.cve.colpite")}</span>
             {!first && <ErrorNote error={rows.error} />}
@@ -422,7 +422,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                         {it.exception_until && it.stage !== "exception" && (
                           <span className="block">{tr("cveOps.exception", { day: day(it.exception_until) })}</span>
                         )}
-                        <ComeSiChiude it={it} fixes={d.fixes} ops={d.operations} />
+                        <HowItCloses it={it} fixes={d.fixes} ops={d.operations} />
                         {it.statement && (
                           <span className="block text-muted">
                             <span className="font-mono">{it.statement}</span>
@@ -434,8 +434,8 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                           </span>
                         )}
                         {["open", "taken", "in_progress"].includes(it.stage) &&
-                          !giaInCorso(it, d.fixes, d.operations) && (
-                            <PreparaCorrezione origin={it.application_origin} finding={it.id} compact />
+                          !alreadyInProgress(it, d.fixes, d.operations) && (
+                            <PrepareFix origin={it.application_origin} finding={it.id} compact />
                           )}
                       </td>
                       <td className="block py-0.5 md:table-cell md:px-2 md:py-2">
@@ -469,7 +469,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
                 {tr("vulnerabilities.triage.non_serve")}
               </p>
             )}
-            <CampagneDellaCVE d={d} />
+            <CVECampaigns d={d} />
           </div>
         </>
       )}

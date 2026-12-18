@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
 /** Un processo nuovo copiato dallo standard delle richieste, con priorità alta (valgono prima gli altri). */
-async function nuovoProcesso(page: Page, priority: number, name = uniq("Processo guidato")) {
+async function newProcess(page: Page, priority: number, name = uniq("Processo guidato")) {
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/processes", {
     key,
@@ -21,7 +21,7 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
   page,
 }) => {
   await login(page, "admin");
-  const { key } = await nuovoProcesso(page, 910);
+  const { key } = await newProcess(page, 910);
   await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "Aggiungi un passo" }).click();
   const form = page.getByRole("form", { name: "Aggiungi un passo al processo" });
@@ -54,7 +54,7 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
     .getByRole("button", { name: /^Collaudo utente/ });
   await expect(nodo).toBeVisible();
   const box = page.locator("#editor-diagram .overflow-x-auto").first();
-  const dentro = await nodo.evaluate(
+  const inside = await nodo.evaluate(
     (el, b) => {
       const r = el.getBoundingClientRect();
       const c = (b as Element).getBoundingClientRect();
@@ -62,7 +62,7 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
     },
     await box.elementHandle(),
   );
-  expect(dentro, "la fase nuova sta dentro al riquadro del diagramma").toBe(true);
+  expect(inside, "la fase nuova sta dentro al riquadro del diagramma").toBe(true);
 
   // La definizione salvata ha fase, passaggio con ruolo e condizione, e il gate.
   await page.getByRole("button", { name: "Salva bozza" }).click();
@@ -75,10 +75,10 @@ test("aggiungi un passo: condizione e gate nello stesso riquadro, fase già sele
     .toContain("Collaudo utente");
   const d = await salvata();
   expect(d.phases.map((x: { name: string }) => x.name)).toContain("Collaudo utente");
-  const entra = d.transitions.find((t: { to: string }) => t.to === "Collaudo utente");
-  expect(entra.when).toBe("estimate_max: >1000");
-  expect(entra.roles?.length).toBe(1);
-  expect(entra.gates?.length).toBe(1);
+  const enters = d.transitions.find((t: { to: string }) => t.to === "Collaudo utente");
+  expect(enters.when).toBe("estimate_max: >1000");
+  expect(enters.roles?.length).toBe(1);
+  expect(enters.gates?.length).toBe(1);
   expect(d.gates.find((g: { name: string }) => g.name === "Stima presente").condition).toBe("estimate_max: presente");
 });
 
@@ -116,8 +116,8 @@ test("diagramma: adatta, zoom e centra sulla fase selezionata", async ({ page })
 
 test("a parità di priorità l'avviso chiede quale deve vincere", async ({ page }) => {
   await login(page, "admin");
-  const a = await nuovoProcesso(page, 920, uniq("Pari A"));
-  await nuovoProcesso(page, 920, uniq("Pari B"));
+  const a = await newProcess(page, 920, uniq("Pari A"));
+  await newProcess(page, 920, uniq("Pari B"));
   await page.goto(`/processes/${a.key}`);
   const avviso = page.getByTestId("parita-priorita");
   await expect(avviso).toContainText("quale deve vincere");
@@ -154,11 +154,11 @@ test("accettazione del rischio e scadenze degli incidenti a righe e menu", async
   await expect(regole.first()).toBeVisible();
   await politica.getByRole("button", { name: "Modifica" }).click();
   await expect(regole.first().getByRole("combobox").first()).toBeVisible();
-  const avanzato = politica.getByTestId("chi-approva-avanzate");
-  await expect(avanzato).not.toHaveAttribute("open", "");
-  await expect(avanzato.getByRole("textbox").first()).toBeHidden();
-  await avanzato.locator("summary").click();
-  await expect(avanzato.getByRole("textbox").first()).toBeVisible();
+  const advanced = politica.getByTestId("chi-approva-avanzate");
+  await expect(advanced).not.toHaveAttribute("open", "");
+  await expect(advanced.getByRole("textbox").first()).toBeHidden();
+  await advanced.locator("summary").click();
+  await expect(advanced.getByRole("textbox").first()).toBeVisible();
 
   // Scadenze: una linea del tempo e, in modifica, righe con quantità, unità e punto di partenza.
   const linea = page.getByTestId("linea-del-tempo").first();

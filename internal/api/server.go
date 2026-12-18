@@ -307,7 +307,7 @@ func New(o Options) *Server {
 		s.kb = knowledge.Register(o.Engine, o.Approvals)
 	}
 	// Piano documentale dei progetti: serve Knowledge e i progetti (docplan.go).
-	s.pianodocInit()
+	s.plandocInit()
 	// DevSecOps: connettore GitHub e profili di pipeline (devsecops_github.go).
 	s.githubInit(o)
 	// DevSecOps: connettore GitLab (devsecops_gitlab.go).
@@ -391,20 +391,20 @@ func (s *Server) Handler() http.Handler {
 	s.accessRoutes(mux)
 	s.moduleRoutes(mux)
 	mux.HandleFunc("POST /api/v1/auth/setup", s.initialSetup)
-	s.avvioRoutes(mux)
-	s.mappaRoutes(mux)
-	s.percorsoRoutes(mux)
-	s.coinvolgiRoutes(mux)
-	s.azioniProntePage(mux)
-	s.provaRoutes(mux)
-	s.schedaRoutes(mux)
-	s.percorsoRichiestaRoutes(mux)
-	s.ritornoRoutes(mux)
+	s.setupRoutes(mux)
+	s.mapRoutes(mux)
+	s.pathRoutes(mux)
+	s.involveRoutes(mux)
+	s.readyActionsPage(mux)
+	s.sandboxRoutes(mux)
+	s.tabRoutes(mux)
+	s.requestPathRoutes(mux)
+	s.returnRoutes(mux)
 	s.estimatesAwaitedRoutes(mux) // stime attese dai team, con il sollecito (expected_estimates.go)
 	s.guideRoutes(mux)
 	s.projectRoutes(mux)
-	s.pianodocRoutes(mux)
-	s.configProgettoRoutes(mux)
+	s.plandocRoutes(mux)
+	s.projectConfigRoutes(mux)
 	s.portalDocumentsRoutes(mux) // documenti da scrivere dal portale (portal_documents.go)
 	s.aiRoutes(mux)
 	s.guidedRoutes(mux)
@@ -420,20 +420,20 @@ func (s *Server) Handler() http.Handler {
 	s.configOwnerRoutes(mux)
 	// Chi concede ruoli e deleghe, per dire a chi chiedere dove manca un permesso.
 	s.grantorRoutes(mux)
-	s.chiFaCosaRoutes(mux)
+	s.whoDoesWhatRoutes(mux)
 	s.configAuditRoutes(mux)
 	s.configRestoreRoutes(mux)
 	s.calendarRoutes(mux)
 	// Quattro occhi: proposte di modifica sensibile e approvazione di un secondo responsabile.
-	s.quattroOcchiRoutes(mux)
+	s.fourEyesRoutes(mux)
 	// Avvisi dell'organizzazione: regole di notifica per processo, dei responsabili.
-	s.avvisiOrgRoutes(mux)
+	s.noticesOrgRoutes(mux)
 	// Editor dei ruoli nella scheda: persone e gruppi per ruolo.
 	s.stakeholderRoutes(mux)
 	// Comitati: correzioni delle decisioni e condizioni (committees.go).
 	s.comitatiRoutes(mux)
-	s.proposteRoutes(mux)         // «Proponi al comitato»
-	s.condizioniAperteRoutes(mux) // condizioni dell'approvazione aperte (Sintesi, Panoramica)
+	s.proposalsRoutes(mux)      // «Proponi al comitato»
+	s.openConditionsRoutes(mux) // condizioni dell'approvazione aperte (Sintesi, Panoramica)
 	// Consegne alla sospensione, eliminazione e archiviazione (housekeeping.go).
 	s.usabilita4bRoutes(mux)
 
@@ -485,7 +485,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/teams", inTenant(s.createTeam))
 	mux.HandleFunc("PATCH /api/v1/teams/{id}", inTenant(s.updateTeam))
 	s.criticalityRoutes(mux)
-	s.conformitaGestibileRoutes(mux)
+	s.manageableComplianceRoutes(mux)
 	mux.HandleFunc("GET /api/v1/architecture/assets", inTenant(internalOnly(s.listAssets)))
 	mux.HandleFunc("POST /api/v1/architecture/assets", inTenant(s.createAsset))
 	mux.HandleFunc("POST /api/v1/architecture/assets/{id}/components", inTenant(s.addComponent))
@@ -559,14 +559,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/portfolio/ranking.csv", inTenant(s.rankingCSV))
 	mux.HandleFunc("PUT /api/v1/portfolio/ranking/{ref}", inTenant(s.moveInRanking))
 	mux.HandleFunc("PUT /api/v1/portfolio/settings", inTenant(s.updatePortfolioSettings))
-	mux.HandleFunc("GET /api/v1/portfolio/control-room", inTenant(s.getCabina))
+	mux.HandleFunc("GET /api/v1/portfolio/control-room", inTenant(s.getCab))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/outcome", inTenant(s.outcome))
 	mux.HandleFunc("POST /api/v1/elements/{ref}/outcome", inTenant(s.outcome))
 	mux.HandleFunc("GET /api/v1/portfolio/checkpoints", inTenant(s.myCheckpoints))
 	mux.HandleFunc("POST /api/v1/portfolio/scenarios", inTenant(s.saveScenario))
 	mux.HandleFunc("DELETE /api/v1/portfolio/scenarios/{id}", inTenant(s.deleteScenario))
-	mux.HandleFunc("GET /api/v1/portfolio/meetings/{id}/pack", inTenant(s.getSedutaPackage))
-	mux.HandleFunc("POST /api/v1/portfolio/meetings/{id}/minutes", inTenant(s.generateVerbale))
+	mux.HandleFunc("GET /api/v1/portfolio/meetings/{id}/pack", inTenant(s.getSessionPackage))
+	mux.HandleFunc("POST /api/v1/portfolio/meetings/{id}/minutes", inTenant(s.generateMinutes))
 
 	// Governance: organi e sedute.
 	s.gov = governance.New(s.eng, s.approvals)
@@ -575,7 +575,7 @@ func (s *Server) Handler() http.Handler {
 	s.cabInit(mux)
 	s.campagnaInit(mux) // campagna di demand per esercizio
 	// Indicatori e monitoraggio per eccezione: indicators.go.
-	s.indicatoriInit(mux)
+	s.indicatorsInit(mux)
 	s.agendaInit(mux) // agenda prenotabile degli organi
 	mux.HandleFunc("GET /api/v1/governance/bodies", inTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", inTenant(s.createBody))
@@ -607,7 +607,7 @@ func (s *Server) Handler() http.Handler {
 	// Requisiti, matrice, verifica, deroghe e gate di rilascio (requirements.go).
 	s.requirementsRoutes(mux)
 	// Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda delle scadenze (waivers.go).
-	s.derogheRoutes(mux)
+	s.waiversRoutes(mux)
 	// Linguaggio di query: autocompletamento e campi (query.go).
 	mux.HandleFunc("GET /api/v1/query/suggest", inTenant(s.querySuggest))
 	mux.HandleFunc("GET /api/v1/query/fields", inTenant(s.queryFields))
@@ -626,7 +626,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/members", inTenant(s.listMembers))
 	// Persone e accessi, verifica dell'audit, MFA, link monouso e webhook (admin.go).
 	s.adminRoutes(mux)
-	s.simulaRoutes(mux) // simulare un utente (impersonate.go)
+	s.simulateRoutes(mux) // simulare un utente (impersonate.go)
 	// Organizzazioni dall'interfaccia, solo per il superamministratore (platform.go).
 	s.platformRoutes(mux)
 	// Viste salvate delle liste, preferiti e vista predefinita (views.go).

@@ -10,12 +10,12 @@ import { tr } from "../../i18n/core";
 import { ErrorNote, ago } from "../../ui";
 import { pulsante } from "../../vulnOps";
 import { opsApi, type RequestInput } from "../../vulnOpsApi";
-import { SPENTO, SbloccaCon, StatoOperazione } from "./Operations";
+import { SPENTO, UnlockWith, OperationStatus } from "./Operations";
 
 /** «Cerca aggiornamenti» sul servizio (id o nome). `nome`: da mostrare quando nella pagina i servizi sono più d'uno. */
-export function CercaAggiornamenti({ servizio, nome }: { servizio: string; nome?: string }) {
+export function SearchUpdates({ servizio, nome }: { servizio: string; nome?: string }) {
   return (
-    <AzioneRenovate
+    <ActionRenovate
       target={{ kind: "renovate", service: servizio }}
       etichetta={tr("vulnerabilities.rnv.azione.cerca")}
       prova="cerca-aggiornamenti"
@@ -25,30 +25,30 @@ export function CercaAggiornamenti({ servizio, nome }: { servizio: string; nome?
 }
 
 /** «Chiedi la proposta» per un aggiornamento in attesa di approvazione; per gli altri non c'è nulla. */
-export function ChiediProposta({ aggiornamento }: { aggiornamento: { id: string; state: string; service?: string } }) {
+export function AskProposal({ aggiornamento }: { aggiornamento: { id: string; state: string; service?: string } }) {
   if (aggiornamento.state !== "pending_approval") return null;
   return (
-    <AzioneRenovate
+    <ActionRenovate
       target={{ kind: "renovate", update: aggiornamento.id }}
       etichetta={tr("vulnerabilities.rnv.azione.proposta")}
       prova="chiedi-proposta"
-      zittoSenzaAzione
+      silentWithoutAction
     />
   );
 }
 
 // zittoSenzaAzione: se l'azione non è configurata non lo ripete riga per riga (lo dice già «Cerca aggiornamenti» sul servizio).
-function AzioneRenovate({
+function ActionRenovate({
   target,
   etichetta,
   prova,
-  zittoSenzaAzione,
+  silentWithoutAction,
   nome,
 }: {
   target: RequestInput;
   etichetta: string;
   prova: string;
-  zittoSenzaAzione?: boolean;
+  silentWithoutAction?: boolean;
   nome?: string;
 }) {
   const qc = useQueryClient();
@@ -63,8 +63,8 @@ function AzioneRenovate({
   if (!a) return <ErrorNote error={av.error} />;
   // Aggiornamento già chiuso: niente da chiedere.
   if (a.state === "closed") return null;
-  const p = pulsante(a.state, { senzaAzioneSpento: true });
-  if (zittoSenzaAzione && p.show && !p.enabled && p.reason === "none" && !a.last) return null;
+  const p = pulsante(a.state, { withoutActionOff: true });
+  if (silentWithoutAction && p.show && !p.enabled && p.reason === "none" && !a.last) return null;
   const last = m.data ?? a.last;
   const attiva = a.running ?? (m.data && (m.data.status === "running" || m.data.status === "checking") ? m.data : null);
   return (
@@ -103,7 +103,7 @@ function AzioneRenovate({
               {tr("remedies.op.sblocca.azioni")}
             </Link>
           ) : (
-            <SbloccaCon reason={p.reason} />
+            <UnlockWith reason={p.reason} />
           )}
         </span>
       )}
@@ -116,7 +116,7 @@ function AzioneRenovate({
           >
             {last.code}
           </Link>
-          <StatoOperazione op={last} />
+          <OperationStatus op={last} />
           <span className="text-muted">{ago(last.updated_at)}</span>
         </span>
       )}

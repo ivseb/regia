@@ -33,7 +33,7 @@ export type OpenApproval = {
   timesheet_week: string | null;
 };
 
-export const approvazioniApi = {
+export const approvalsApi = {
   open: () => call<{ items: OpenApproval[] }>("GET", "/approvals/open"),
   withdraw: (requestId: string, reason: string) =>
     call<void>("POST", `/approvals/requests/${q(requestId)}/withdraw`, { reason }),

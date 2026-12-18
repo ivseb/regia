@@ -1,7 +1,7 @@
-import { axeGravi } from "../sdlc-regulated-helpers";
+import { axeSevere } from "../sdlc-regulated-helpers";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { call, compilaUnita, createTenant, login } from "../fixtures";
+import { call, fillInUnits, createTenant, login } from "../fixtures";
 
 test.use({ bypassCSP: true });
 
@@ -45,7 +45,7 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   await expect(desk.getByTestId("guide-impact")).toContainText("PREMI");
   await shot(page, "domanda");
   await shot(page, "mobile", 375);
-  expect(await axeGravi(page)).toEqual([]);
+  expect(await axeSevere(page)).toEqual([]);
   await page.setViewportSize({ width: 1440, height: 960 });
   const ai = desk.getByTestId("guide-ai");
   await ai.locator("summary").click();
@@ -187,7 +187,7 @@ test("Bozza guidata · il portale conserva il suo modulo e genera una sola richi
   await next.click();
   await expect(page.getByRole("combobox", { name: /Per quale unità/ })).toBeVisible();
   await expect(next).toBeDisabled();
-  await compilaUnita(page);
+  await fillInUnits(page);
   await next.click();
   const altri = page.getByRole("heading", { name: "Altri dettagli", level: 2 });
   const send = page.getByRole("heading", { name: "Controlla e invia", level: 2 });

@@ -5,7 +5,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "../fixtures";
-import { reteFerma, scegli } from "../fixtures";
+import { networkStalled, scegli } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -112,12 +112,12 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   await expect(app).toHaveCount(1);
 
   // --- I dettagli tecnici sono ripiegati; l'esempio per il job settimanale è lì dentro.
-  const tecnici = settimanale.locator("details").first();
-  await expect(tecnici).not.toHaveAttribute("open", /.*/);
-  await tecnici.locator("summary").click();
-  await expect(tecnici.getByTestId("pezzo-codice")).toContainText("scan --dir .");
+  const technical = settimanale.locator("details").first();
+  await expect(technical).not.toHaveAttribute("open", /.*/);
+  await technical.locator("summary").click();
+  await expect(technical.getByTestId("pezzo-codice")).toContainText("scan --dir .");
 
-  await reteFerma(page);
+  await networkStalled(page);
   expect(await axeSerious(page, '[data-testid="prepara-vulnerabilita"]'), "accessibilità della pagina").toEqual([]);
 
   // --- Il pulsante del passo porta alla pagina dei token personali.

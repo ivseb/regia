@@ -320,7 +320,7 @@ export type SupplierWaiting = {
 
 export type Decision = "approved" | "approved_with_conditions" | "deferred" | "rejected";
 
-export const dafareApi = {
+export const todoApi = {
   todo: () => call<Todo>("GET", "/todo"),
   count: () => call<TodoCounts>("GET", "/todo/count"),
   /** Con le condizioni una per una (responsabile e scadenza), il testo resta il commento della decisione. */

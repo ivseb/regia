@@ -108,7 +108,7 @@ const qs = (f: DeadlineFilter) => {
   return s ? `?${s}` : "";
 };
 
-export const derogheApi = {
+export const waiversApi = {
   classes: () => call<{ items: WaiverClass[]; kinds: { kind: string; label: string }[] }>("GET", "/waiver-classes"),
   createClass: (b: WaiverClassInput) => call<WaiverClass>("POST", "/waiver-classes", b),
   saveClass: (id: string, b: Partial<WaiverClassInput>) => call<WaiverClass>("PATCH", `/waiver-classes/${id}`, b),

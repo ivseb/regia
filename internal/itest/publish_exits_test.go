@@ -23,7 +23,7 @@ import (
 
 // Regola predefinita della pubblicazione: oltre alle fasi iniziali passano alla versione nuova le fasi
 // di cui la bozza cambia i passaggi in uscita (ChangedExits).
-func testRegolaUsciteCambiate(t *testing.T) {
+func testRuleExitsChanged(t *testing.T) {
 	t.Helper()
 	prev := &engine.Workflow{
 		Phases: []engine.Phase{
@@ -127,7 +127,7 @@ func testRegolaUsciteCambiate(t *testing.T) {
 // Pubblicazione dall'editor: le richieste ferme in «Ritirata», anche su versioni vecchie, passano alla
 // versione nuova se la bozza aggiunge un'uscita da lì. L'editor lo dice prima (check → moving),
 // l'anteprima lo propone (auto) e la pubblicazione con la regola dell'anteprima le sposta.
-func TestPubblicazioneUsciteCambiate(t *testing.T) {
+func TestPublicationChangedOutputs(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("usc-"+time.Now().Format("150405.000"), ".", "")
@@ -152,13 +152,13 @@ func TestPubblicazioneUsciteCambiate(t *testing.T) {
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 	const proc = "/api/v1/processes/demand_standard"
-	fromRitirata := func(tr any) bool { return slices.Contains(list(obj(tr)["from"]), any("Ritirata")) }
+	fromWithdrawn := func(tr any) bool { return slices.Contains(list(obj(tr)["from"]), any("Ritirata")) }
 	// Definizione in vigore, con o senza l'uscita da «Ritirata».
 	definition := func(withResume bool) map[string]any {
 		def := obj(admin.do("GET", proc, nil, http.StatusOK)["current"])
 		var trs []any
 		for _, tr := range list(def["transitions"]) {
-			if !fromRitirata(tr) {
+			if !fromWithdrawn(tr) {
 				trs = append(trs, tr)
 			}
 		}
@@ -210,7 +210,7 @@ func TestPubblicazioneUsciteCambiate(t *testing.T) {
 		t.Fatalf("fasi con le uscite cambiate: %v", pv["exits_changed"])
 	}
 	plan := obj(pv["plan"])
-	ritirate, triage := 0, false
+	withdrawnF, triage := 0, false
 	for _, g := range list(plan["groups"]) {
 		g := obj(g)
 		switch g["phase"] {
@@ -218,7 +218,7 @@ func TestPubblicazioneUsciteCambiate(t *testing.T) {
 			if g["mode"] != engine.ModeAuto || g["target_phase"] != "Ritirata" {
 				t.Fatalf("Ritirata v%v: %v", g["from_version"], g)
 			}
-			ritirate += int(g["count"].(float64))
+			withdrawnF += int(g["count"].(float64))
 		case "Triage":
 			triage = true
 			if g["mode"] != engine.ModeStay {
@@ -226,8 +226,8 @@ func TestPubblicazioneUsciteCambiate(t *testing.T) {
 			}
 		}
 	}
-	if ritirate != 2 || !triage {
-		t.Fatalf("ritirate nell'anteprima: %d (%v)", ritirate, plan["groups"])
+	if withdrawnF != 2 || !triage {
+		t.Fatalf("ritirate nell'anteprima: %d (%v)", withdrawnF, plan["groups"])
 	}
 
 	// Pubblicazione con la regola dell'anteprima (come fa l'interfaccia): le ritirate passano e si riprendono.

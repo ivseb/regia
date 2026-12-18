@@ -15,7 +15,7 @@ import (
 // `settings.audit.action.<azione>` in un web/src/i18n/{it,en}/settings-*.ts
 // (vedi docs/sviluppo/registro-config.md).
 
-var reChiaveEtichetta = regexp.MustCompile(`"settings\.audit\.action\.([a-z_.0-9]+)"\s*:\s*"([^"]*)"`)
+var reKeyLabel = regexp.MustCompile(`"settings\.audit\.action\.([a-z_.0-9]+)"\s*:\s*"([^"]*)"`)
 
 // etichette legge le etichette di una lingua da tutti i file settings*.ts.
 func etichette(t *testing.T, root, lingua string) map[string]string {
@@ -30,17 +30,17 @@ func etichette(t *testing.T, root, lingua string) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, m := range reChiaveEtichetta.FindAllStringSubmatch(string(b), -1) {
+		for _, m := range reKeyLabel.FindAllStringSubmatch(string(b), -1) {
 			out[m[1]] = m[2]
 		}
 	}
 	return out
 }
 
-// azioniDinamiche: le azioni composte a runtime («"timesheet." + stato»); il codice non le
+// dynamicActions: le azioni composte a runtime («"timesheet." + stato»); il codice non le
 // scrive per intero, quindi si elencano qui i valori possibili. Chi aggiunge un valore lo
 // aggiunge anche qui.
-var azioniDinamiche = []string{
+var dynamicActions = []string{
 	"discovery.create",
 	"discovery.settings",
 	"discovery.grant",
@@ -81,15 +81,15 @@ var azioniDinamiche = []string{
 	"testing.acceptance.signed", "testing.acceptance.rejected", "testing.acceptance.withdrawn",
 }
 
-// tutteLeAzioni: quelle scritte nel codice più le dinamiche.
-func tutteLeAzioni(t *testing.T) (map[string]string, *scansione) {
+// allActions: quelle scritte nel codice più le dinamiche.
+func allActions(t *testing.T) (map[string]string, *scan) {
 	t.Helper()
-	sc := scandisciAzioni(t, radiceRepo(t))
+	sc := scanActions(t, repoRoot(t))
 	out := map[string]string{}
 	for a, f := range sc.azioni {
 		out[a] = f
 	}
-	for _, a := range azioniDinamiche {
+	for _, a := range dynamicActions {
 		if _, ok := out[a]; !ok {
 			out[a] = "(dinamica)"
 		}
@@ -103,9 +103,9 @@ func ordina(s []string) []string {
 	return out
 }
 
-func TestOgniAzioneHaLEtichetta(t *testing.T) {
-	root := radiceRepo(t)
-	azioni, sc := tutteLeAzioni(t)
+func TestEveryActionHasLabel(t *testing.T) {
+	root := repoRoot(t)
+	azioni, sc := allActions(t)
 	if len(azioni) < 200 {
 		t.Fatalf("la scansione ha trovato solo %d azioni: il controllo non funziona più", len(azioni))
 	}

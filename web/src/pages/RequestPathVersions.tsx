@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { date } from "../ui";
 import { useT } from "../i18n/react";
-import { percorsoApi, type PcGuide, type DependencyPath } from "../requestPathApi";
+import { pathApi, type PcGuide, type DependencyPath } from "../requestPathApi";
 import { guideHref } from "./ProcessGuides";
 import { ConfirmButton, MutError } from "./adminUi";
 
@@ -30,7 +30,7 @@ function GuideLink({ g }: { g: PcGuide }) {
 }
 
 /** «Guida di questa fase»: le guide della fase attuale, poi quelle di tutto il processo. */
-export function PercorsoGuide({ p, phaseName }: { p: DependencyPath; phaseName: string }) {
+export function PathGuides({ p, phaseName }: { p: DependencyPath; phaseName: string }) {
   const t = useT();
   const inPhase = p.guides.filter((g) => g.phase !== null);
   const whole = p.guides.filter((g) => g.phase === null);
@@ -106,7 +106,7 @@ export function ResumeOffer({ p }: { p: DependencyPath }) {
   const o = p.resume_offer;
   const [doneLabel, setDoneLabel] = useState<string | null>(null);
   const enable = useMutation({
-    mutationFn: () => percorsoApi.enableResume(p.key),
+    mutationFn: () => pathApi.enableResume(p.key),
     onSuccess: () => {
       setDoneLabel(o?.label ?? null);
       void qc.invalidateQueries({ queryKey: ["element"] });

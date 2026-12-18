@@ -100,7 +100,7 @@ func TestFrasiInglesi(t *testing.T) {
 }
 
 // L'elenco delle modifiche alle regole si legge per intero in inglese.
-func TestModificheAlleRegoleInInglese(t *testing.T) {
+func TestRuleChangesInEnglish(t *testing.T) {
 	from := &PolicyDef{Controls: []Control{{Key: "a", Name: "Licenze"}, {Key: "b", Name: "Firma"}}, ExposureField: "x",
 		Classes:  []Class{{Key: "k", Name: "Critiche", Criticality: []string{"Alta"}, Modes: map[string]string{"a": "off"}}, {Key: "v", Name: "Vecchia"}},
 		Fallback: Class{Key: "z", Name: "Altre"}}

@@ -6,7 +6,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -247,7 +247,7 @@ test.describe("AI, ondata 5: GRC assistito", () => {
     const box = page.getByTestId("assistant-grc");
     await box.getByRole("button", { name: "Proponi i controlli che soddisfa" }).click();
     await expect(box.getByTestId("risposta-grc")).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);

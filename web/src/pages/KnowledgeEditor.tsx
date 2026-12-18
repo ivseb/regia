@@ -22,8 +22,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useMe } from "../shell";
 import { pathVisible } from "../modules";
 import { testingApi } from "../testingApi";
-import { rilasciApi, type Certification } from "../releasesApi";
-import { pianodocApi } from "../docplanApi";
+import { releasesApi, type Certification } from "../releasesApi";
+import { plandocApi } from "../docplanApi";
 import { useNarrow } from "./timeline";
 import { useT, useLang } from "../i18n/react";
 import { fmtDateTime, fmtTime } from "../i18n/format";
@@ -186,14 +186,14 @@ function ReleaseSource({ suggestions, insert }: { suggestions: string[]; insert:
   const [version, choose] = useState<number>();
   const live = useQuery({
     queryKey: ["kb", "release-source", number],
-    queryFn: () => rilasciApi.certification(number),
+    queryFn: () => releasesApi.certification(number),
     enabled: open && !!number,
     retry: false,
     staleTime: 0,
   });
   const saved = useQuery({
     queryKey: ["kb", "release-source", number, version],
-    queryFn: () => rilasciApi.certification(number, version),
+    queryFn: () => releasesApi.certification(number, version),
     enabled: open && !!number && !!version,
     retry: false,
     staleTime: 0,
@@ -323,7 +323,7 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
   const plan = useQuery({
     queryKey: ["pianodoc", "page", page],
     enabled: moduleOn(useMe().data, "projects"),
-    queryFn: () => pianodocApi.print(page),
+    queryFn: () => plandocApi.print(page),
     staleTime: 60_000,
     retry: false,
   });

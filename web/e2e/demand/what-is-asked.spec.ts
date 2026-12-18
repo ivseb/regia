@@ -8,7 +8,7 @@ import { budgetApprovato } from "../budget";
 
 type Detail = { element: { version: number }; approvals: { steps: { id: string; can_decide: boolean }[] }[] };
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1440, 1000, "1440"],
     [375, 900, "375"],
@@ -92,7 +92,7 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     // Il pannello «Campi» non ripete i campi che stanno nel riquadro.
     await expect(page.locator("aside").getByText(obiettivi.name)).toHaveCount(0);
     await expect(page.locator("aside").getByText(requisiti.name)).toHaveCount(0);
-    await foto(page, "richiesta");
+    await photo(page, "richiesta");
 
     // Nelle altre schede il riquadro non c'è e i campi tornano nel pannello.
     await page.goto(`/e/${key}?tab=activity`);
@@ -112,7 +112,7 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
     await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
       version: el.element.version,
-      fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+      fields: { release_plan: "https://intranet.example.com/releases/piano" },
     });
     await advance(dm.req, id, "Approvazione");
     const deciders: APIRequestContext[] = [];
@@ -146,7 +146,7 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     await expect(page.getByText("tre cartelle").first()).toBeVisible();
     await expect(riq).toContainText("per tutti gli uffici");
     await expect(riq.getByRole("button", { name: /Modifica|Aggiungi/ })).toHaveCount(0);
-    await foto(page, "progetto");
+    await photo(page, "progetto");
   } finally {
     for (const f of [obiettivi, requisiti]) await admin.delete(`/api/v1/fields/${f.key}/types/business_request`);
     await admin.dispose();

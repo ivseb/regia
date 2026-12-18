@@ -1,7 +1,7 @@
 // La colonna laterale della scheda: una sezione compare solo se dice qualcosa o se ci si può fare qualcosa.
 // Nata dal caso di test, dove «Campi» e «Persone e ruoli» dicevano solo «nessuno» e non si modificava niente.
 import { expect, test } from "@playwright/test";
-import { call, expectNoHorizontalScroll, login, reteFerma, scegli, uniq } from "../fixtures";
+import { call, expectNoHorizontalScroll, login, networkStalled, scegli, uniq } from "../fixtures";
 
 const COLONNA = { name: "Fase, campi e persone" };
 
@@ -37,7 +37,7 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
   await login(page, "admin");
   await call(page.request, "POST", "/api/v1/testing/cases", { space: "WEB", title: uniq("Caso nuovo") });
   // Un elemento per tipo, aperto se ce n'è uno.
-  const scelti = new Map<string, { key: string; chiuso: boolean }>();
+  const chosenOnes = new Map<string, { key: string; chiuso: boolean }>();
   let cursor = "";
   for (let i = 0; i < 30; i++) {
     const l = await call<{ items: { key: string; type: string; state_category: string }[]; next?: string }>(
@@ -47,22 +47,22 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
     );
     for (const e of l.items) {
       const chiuso = ["done", "cancelled"].includes(e.state_category);
-      if (e.key && (!scelti.has(e.type) || (scelti.get(e.type)!.chiuso && !chiuso)))
-        scelti.set(e.type, { key: e.key, chiuso });
+      if (e.key && (!chosenOnes.has(e.type) || (chosenOnes.get(e.type)!.chiuso && !chiuso)))
+        chosenOnes.set(e.type, { key: e.key, chiuso });
     }
     if (!l.next) break;
     cursor = l.next;
   }
-  expect(scelti.size).toBeGreaterThan(10);
-  const vuote: string[] = [];
-  for (const [tipo, { key }] of scelti) {
+  expect(chosenOnes.size).toBeGreaterThan(10);
+  const emptyF: string[] = [];
+  for (const [tipo, { key }] of chosenOnes) {
     await page.goto(`/e/${key}`);
-    const colonna = page.getByRole("complementary", COLONNA);
-    await colonna.waitFor({ timeout: 8000 }).catch(() => {});
-    if ((await colonna.count()) === 0) continue; // pagina propria, senza colonna laterale
-    await reteFerma(page, 3000);
-    vuote.push(
-      ...(await colonna
+    const column = page.getByRole("complementary", COLONNA);
+    await column.waitFor({ timeout: 8000 }).catch(() => {});
+    if ((await column.count()) === 0) continue; // pagina propria, senza colonna laterale
+    await networkStalled(page, 3000);
+    emptyF.push(
+      ...(await column
         .locator(":scope > details")
         .evaluateAll(
           (ds, t) =>
@@ -78,5 +78,5 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
         )),
     );
   }
-  expect(vuote).toEqual([]);
+  expect(emptyF).toEqual([]);
 });

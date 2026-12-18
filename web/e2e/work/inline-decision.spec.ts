@@ -8,7 +8,7 @@ import {
   call,
   expectNoHorizontalScroll,
   login,
-  mostraTutteDaFare,
+  showAllTodo,
   newRequest,
   scegli,
   uniq,
@@ -36,7 +36,7 @@ async function requestInApproval(
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
@@ -56,7 +56,7 @@ test("decisione in linea: motivazione e Invio, con il contesto della richiesta",
   const { key, title } = await requestInApproval(playwright, baseURL!, "Archivio digitale delle delibere");
   await login(page, "sponsor");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   await expect(page.getByRole("heading", { name: "Da fare", level: 1 })).toBeVisible();
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card).toBeVisible();
@@ -83,7 +83,7 @@ test("decisione in linea: approva con una nota facoltativa", async ({ page, play
   const { key } = await requestInApproval(playwright, baseURL!, "Registro dei trattamenti fornitori");
   await login(page, "sponsor");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await card.getByRole("button", { name: "Approva", exact: true }).click();
   await card.getByRole("button", { name: "Invia", exact: true }).click();
@@ -118,7 +118,7 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
   try {
     await login(page, "admin");
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     const card = page.getByRole("listitem", { name: key, exact: true });
     await expect(card).toBeVisible();
     await expect(card.getByText("Questo organo vuole che si apra il pacchetto prima di decidere.")).toBeVisible();
@@ -128,7 +128,7 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
     // Con l'impostazione di nuovo «in linea» i pulsanti tornano.
     await patch(true);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await expect(
       page.getByRole("listitem", { name: key, exact: true }).getByRole("button", { name: "Approva", exact: true }),
     ).toBeVisible();
@@ -165,7 +165,7 @@ test("impatti del mio team: il referente accetta il perimetro dalla pagina", asy
 
   await login(page, "lead");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: impact.key, exact: true });
   await expect(card).toBeVisible();
   await expect(card.getByText("Stima: 4 giorni")).toBeVisible();
@@ -195,7 +195,7 @@ test("impatto: la stima si inserisce dalla riga e «Rifiuta» chiede il motivo",
   await dm.req.dispose();
   await login(page, "lead");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: impact.key, exact: true });
   await expect(card.getByText("Nessuna stima")).toBeVisible();
   await card.getByRole("button", { name: "Stima", exact: true }).click();
@@ -252,7 +252,7 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   await expect(bell).toBeVisible();
   // La menzione è nella sezione «Menzioni» di Da fare.
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const men = page.getByRole("region", { name: /^Menzioni/ });
   await expect(men.getByText("serve il tuo parere", { exact: false })).toBeVisible();
   // Attività: i commenti dello stesso elemento in una sola riga, silenziabile.
@@ -296,7 +296,7 @@ test("stato vuoto utile e vecchie code che rimandano a Da fare", async ({ page, 
   test.skip(!who, "nessun accesso di prova senza voci in Da fare");
   await login(page, who);
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   await expect(
     page.getByRole("heading", { name: /^(Hai finito|Hai del lavoro aperto|Niente è assegnato a te)\./ }),
   ).toBeVisible();
@@ -319,7 +319,7 @@ test.describe("telefono (375 px)", () => {
     const { key, title } = await requestInApproval(playwright, baseURL!, "Registro delle consegne");
     await login(page, "sponsor");
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     const card = page.getByRole("listitem", { name: key, exact: true });
     await expect(card).toBeVisible();
     await expectNoHorizontalScroll(page);
@@ -350,7 +350,7 @@ test.describe("in inglese", () => {
     await login(page, "sponsor");
     {
       await page.goto("/todo");
-      await mostraTutteDaFare(page);
+      await showAllTodo(page);
       await expect(page.getByRole("heading", { name: "To do", level: 1 })).toBeVisible();
       const card = page.getByRole("listitem", { name: key, exact: true });
       await expect(card.getByRole("link", { name: title })).toBeVisible();
@@ -502,9 +502,9 @@ test("backlog: creazione rapida in fondo allo sprint e sprint scelto nel dialogo
   await page.goto(`/delivery/backlog?space=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   // Titolo e Invio in fondo allo sprint: l'elemento nasce già dentro.
-  const rapido = page.getByRole("textbox", { name: "Aggiungi un elemento a Sprint rapido" });
-  await rapido.fill("Voce scritta in linea");
-  await rapido.press("Enter");
+  const quick = page.getByRole("textbox", { name: "Aggiungi un elemento a Sprint rapido" });
+  await quick.fill("Voce scritta in linea");
+  await quick.press("Enter");
   await expect(page.getByText(/ aggiunto\.$/)).toBeVisible();
   const sezione = page.getByRole("region", { name: "Sprint rapido" });
   await expect(sezione.getByText("Voce scritta in linea")).toBeVisible();

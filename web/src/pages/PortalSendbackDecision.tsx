@@ -7,7 +7,7 @@ import { ErrorNote, date } from "../ui";
 import { moneyExact } from "../money";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
-import { ritornoApi, ritornoKeys, type RitornoDecision, type RitornoRecord } from "../sendbackApi";
+import { returnApi, returnKeys, type ReturnDecision, type ReturnRecord } from "../sendbackApi";
 
 const toCents = (s: string): number => {
   const clean = s.replace(/[^\d,.]/g, "").replace(",", ".");
@@ -17,7 +17,7 @@ const toCents = (s: string): number => {
 
 export function PortalSendbackDecision({ refKey, ended = false }: { refKey: string; ended?: boolean }) {
   const t = useT();
-  const q = useQuery({ queryKey: ritornoKeys.request(refKey), queryFn: () => ritornoApi.request(refKey) });
+  const q = useQuery({ queryKey: returnKeys.request(refKey), queryFn: () => returnApi.request(refKey) });
   const v = q.data;
   if (!v?.return) return null;
   const r = v.return;
@@ -64,7 +64,7 @@ export function PortalSendbackDecision({ refKey, ended = false }: { refKey: stri
   );
 }
 
-function Decided({ r, ended }: { r: RitornoRecord; ended: boolean }) {
+function Decided({ r, ended }: { r: ReturnRecord; ended: boolean }) {
   const t = useT();
   return (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]" data-testid="portale-ritorno-deciso">
@@ -78,17 +78,17 @@ function Decided({ r, ended }: { r: RitornoRecord; ended: boolean }) {
   );
 }
 
-function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: RitornoRecord; byAdmin: boolean }) {
+function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; byAdmin: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const [choice, setChoice] = useState<RitornoDecision>("proceed");
+  const [choice, setChoice] = useState<ReturnDecision>("proceed");
   const [alt, setAlt] = useState<number | null>(r.alternatives.length === 1 ? 0 : null);
   const [note, setNote] = useState("");
   const [budget, setBudget] = useState("");
   const [days, setDays] = useState("");
   const decide = useMutation({
     mutationFn: () =>
-      ritornoApi.decide(refKey, {
+      returnApi.decide(refKey, {
         decision: choice,
         alternative: choice === "proceed" && alt != null ? alt : undefined,
         note: note.trim(),
@@ -96,7 +96,7 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: RitornoRecord; 
         extra_days: choice === "variation" && days ? Number(days) : undefined,
       }),
     onSuccess: () => {
-      for (const k of [ritornoKeys.request(refKey), ["portal"], ["portal-request", refKey], ["notifications"]])
+      for (const k of [returnKeys.request(refKey), ["portal"], ["portal-request", refKey], ["notifications"]])
         void qc.invalidateQueries({ queryKey: k });
     },
   });
@@ -107,7 +107,7 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: RitornoRecord; 
     e.preventDefault();
     if (!needsAlt && !needsNote && !needsVar && !decide.isPending) decide.mutate();
   };
-  const choices: RitornoDecision[] = ["proceed", "variation", "close"];
+  const choices: ReturnDecision[] = ["proceed", "variation", "close"];
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" data-testid="portale-ritorno-decidi">
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">

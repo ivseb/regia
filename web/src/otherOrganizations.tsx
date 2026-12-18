@@ -8,18 +8,18 @@ import { ApiError, api, call, type Me } from "./api";
 import { useT } from "./i18n/react";
 import { ErrorNote } from "./ui";
 
-type DaFareAltrove = { items: { tenant_id: string; total: number }[] };
+type TodoElsewhere = { items: { tenant_id: string; total: number }[] };
 type Dove = { items: { tenant_id: string; name: string }[] };
 
 /**
  * Le cose da fare nelle altre organizzazioni, per tenant_id. Si chiedono solo quando la persona si avvicina al
  * selettore (`wanted`), non a ogni pagina. Vuoto con una sola organizzazione.
  */
-export function useDaFareAltrove(me: Me, wanted: boolean): Map<string, number> {
+export function useTodoElsewhere(me: Me, wanted: boolean): Map<string, number> {
   const several = me.tenants.length > 1 && !!me.active_tenant && wanted;
   const q = useQuery({
     queryKey: ["da-fare-altrove", me.active_tenant?.tenant_id],
-    queryFn: () => call<DaFareAltrove>("GET", "/me/todo-elsewhere"),
+    queryFn: () => call<TodoElsewhere>("GET", "/me/todo-elsewhere"),
     enabled: several,
     staleTime: 60_000,
   });
@@ -27,7 +27,7 @@ export function useDaFareAltrove(me: Me, wanted: boolean): Map<string, number> {
 }
 
 /** La chiave di un elemento in un indirizzo («/e/REQ-12», «/projects/PRJ-3/plan»), se c'è. */
-export function chiaveNelPercorso(path: string): string | null {
+export function keyInPath(path: string): string | null {
   const m = /(?:^|\/)([A-Za-z][A-Za-z0-9_]*-\d+)(?:\/|$)/.exec(path);
   return m ? m[1].toUpperCase() : null;
 }
@@ -36,11 +36,11 @@ export function chiaveNelPercorso(path: string): string | null {
  * Se la chiave esiste in un'altra organizzazione della persona, dice dov'è e offre di andarci.
  * Non mostra nulla se non c'è (o se la persona ha una sola organizzazione).
  */
-export function AltraOrganizzazione({ me, refKey }: { me: Me; refKey?: string }) {
+export function OtherOrganization({ me, refKey }: { me: Me; refKey?: string }) {
   const t = useT();
   const qc = useQueryClient();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const key = refKey ?? chiaveNelPercorso(path);
+  const key = refKey ?? keyInPath(path);
   const q = useQuery({
     queryKey: ["dove", me.active_tenant?.tenant_id, key?.toUpperCase()],
     queryFn: () => call<Dove>("GET", `/me/where?key=${encodeURIComponent(key!)}`),
@@ -87,7 +87,7 @@ export function AltraOrganizzazione({ me, refKey }: { me: Me; refKey?: string })
  * al posto di «non trovato» dice dov'è. Condivide la richiesta della scheda (stessa chiave), quindi non
  * costa nulla finché l'elemento si trova.
  */
-export function ElementoOAltrove({ refKey, children }: { refKey: string; children: ReactNode }) {
+export function ElementOrElsewhere({ refKey, children }: { refKey: string; children: ReactNode }) {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
   const mancante = detail.error instanceof ApiError && detail.error.status === 404;
@@ -98,6 +98,6 @@ export function ElementoOAltrove({ refKey, children }: { refKey: string; childre
     staleTime: 60_000,
   });
   if (mancante && me.data && (dove.data?.items.length ?? 0) > 0)
-    return <AltraOrganizzazione me={me.data} refKey={refKey} />;
+    return <OtherOrganization me={me.data} refKey={refKey} />;
   return <>{children}</>;
 }

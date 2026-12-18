@@ -10,7 +10,7 @@ import { crumbs } from "../crumbs";
 import { useT } from "../i18n/react";
 import { DevsecopsTabs } from "./portfolio-ui";
 import { DecisionRow, ReleaseHistory, groupReleases } from "./GatePanel";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 
 type Group = { latest: DecisionView; older: DecisionView[] };
 
@@ -19,9 +19,9 @@ function note(t: ReturnType<typeof useT>, g: Group): string | null {
   const l = g.latest;
   if (l.overridden) return t("gate.decisioni.nota.override");
   if (l.result === "fail" && l.release_id)
-    return t("gate.decisioni.nota.arrivata", { env: nomeAmbiente(l.environment) });
+    return t("gate.decisioni.nota.arrivata", { env: environmentName(l.environment) });
   if (l.result === "warn" && l.raw_result === "fail" && l.mode === "warn")
-    return t("gate.decisioni.nota.avviso", { env: nomeAmbiente(l.environment) });
+    return t("gate.decisioni.nota.avviso", { env: environmentName(l.environment) });
   if (l.result !== "fail" && (l.history?.prior_failed || g.older.some((o) => o.result === "fail" && !o.after_install)))
     return t("gate.decisioni.nota.poiPassata", { when: ago(l.at) });
   return null;

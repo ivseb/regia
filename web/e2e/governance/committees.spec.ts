@@ -3,17 +3,7 @@
 // voci con un responsabile che arrivano in «Da fare», «Chi approva» propone gli organi uno per uno e
 // avvisa se un tipo di organo è ambiguo.
 import { test, expect } from "@playwright/test";
-import {
-  advance,
-  apiAs,
-  call,
-  login,
-  mostraTutteDaFare,
-  newRequest,
-  scegli,
-  uniq,
-  apriRegolaChiApprova,
-} from "../fixtures";
+import { advance, apiAs, call, login, showAllTodo, newRequest, scegli, uniq, openRuleWhoApproves } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 /** Un organo di prova con l'amministratore presidente e unico votante, e una richiesta da mettere all'ordine del giorno. */
@@ -149,7 +139,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
@@ -173,7 +163,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await page.context().clearCookies();
   await login(page, "dm");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const sezione = page.getByRole("region", { name: /^Condizioni da soddisfare/ });
   const voce = sezione
     .getByRole("listitem")
@@ -189,7 +179,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   await expect(page.getByTestId("condizioni-richiesta")).toContainText("1 di 2 soddisfatte");
   await expect(prima).toContainText("soddisfatta da Sara Villa");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   await expect(
     page.getByRole("listitem").filter({ hasText: "Contratto di manutenzione firmato" }).filter({ hasText: key }),
   ).toHaveCount(0);
@@ -213,17 +203,17 @@ test("chi approva: gli organi si scelgono uno per uno e un tipo ambiguo è segna
   });
   await page.goto("/processes/demand_standard?view=who-approves");
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
-  await apriRegolaChiApprova(politica);
+  await openRuleWhoApproves(politica);
   await expect(politica.getByTestId("chi-approva-ambiguo")).toContainText(
     "Comitato investimenti o Comitato investimenti digitali",
   );
   await expect(politica.getByText("più organi: scegli quale").first()).toBeVisible();
   // In modifica il selettore propone gli organi della demo, ognuno con il suo nome.
   await politica.getByRole("button", { name: "Modifica" }).click();
-  const oltre = politica.getByTestId("chi-approva-soglia").last();
-  await expect(oltre.getByText(/Ci sono più organi di questo tipo/).first()).toBeVisible();
-  await oltre.getByRole("button", { name: "Aggiungi chi approva dopo" }).click();
-  const scelta = oltre.getByRole("combobox", { name: /^Chi approva al passo/ }).last();
+  const beyond = politica.getByTestId("chi-approva-soglia").last();
+  await expect(beyond.getByText(/Ci sono più organi di questo tipo/).first()).toBeVisible();
+  await beyond.getByRole("button", { name: "Aggiungi chi approva dopo" }).click();
+  const scelta = beyond.getByRole("combobox", { name: /^Chi approva al passo/ }).last();
   await scelta.click();
   await expect(page.getByRole("option", { name: "Comitato investimenti", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");

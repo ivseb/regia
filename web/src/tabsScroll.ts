@@ -7,7 +7,7 @@
 const SEL = '[role="tablist"]';
 
 /** Porta la scheda selezionata dentro la barra, al centro se c'è spazio. */
-export function mostraSchedaAttiva(bar: HTMLElement): void {
+export function showActiveTab(bar: HTMLElement): void {
   if (bar.scrollWidth <= bar.clientWidth + 1) return;
   const on = bar.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
   if (!on) return;
@@ -21,36 +21,36 @@ export function mostraSchedaAttiva(bar: HTMLElement): void {
 let installato = false;
 
 /** Da chiamare una volta all'avvio (main.tsx). */
-export function installaScorrimentoSchede(): void {
+export function installTabScrolling(): void {
   if (installato || typeof MutationObserver === "undefined") return;
   installato = true;
   const da = new Set<HTMLElement>();
-  let pianificato = false;
-  const pianifica = (bar: HTMLElement | null) => {
+  let planned = false;
+  const plan = (bar: HTMLElement | null) => {
     if (!bar) return;
     da.add(bar);
-    if (pianificato) return;
-    pianificato = true;
+    if (planned) return;
+    planned = true;
     // Dopo il disegno: la larghezza della barra e la posizione delle schede sono quelle vere.
     requestAnimationFrame(() => {
-      pianificato = false;
+      planned = false;
       const barre = [...da];
       da.clear();
-      barre.forEach((b) => b.isConnected && mostraSchedaAttiva(b));
+      barre.forEach((b) => b.isConnected && showActiveTab(b));
     });
   };
   new MutationObserver((records) => {
     for (const r of records) {
       if (r.type === "attributes") {
-        pianifica((r.target as Element).closest<HTMLElement>(SEL));
+        plan((r.target as Element).closest<HTMLElement>(SEL));
       } else {
         r.addedNodes.forEach((n) => {
           if (!(n instanceof HTMLElement)) return;
-          if (n.matches(SEL)) pianifica(n);
-          else n.querySelectorAll<HTMLElement>(SEL).forEach(pianifica);
+          if (n.matches(SEL)) plan(n);
+          else n.querySelectorAll<HTMLElement>(SEL).forEach(plan);
         });
       }
     }
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected"] });
-  document.querySelectorAll<HTMLElement>(SEL).forEach(pianifica);
+  document.querySelectorAll<HTMLElement>(SEL).forEach(plan);
 }

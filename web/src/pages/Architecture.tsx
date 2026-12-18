@@ -7,17 +7,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Asset, type ImportReport } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { CatalogId } from "../catalogId";
-import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading, useInvioUnico } from "../ui";
+import { CRITICALITY, Criticality, ErrorNote, SectionTitle, Loading, useSingleSubmission } from "../ui";
 import { useCriticalityLabels } from "../criticality";
 import { DataKindsPicker, dataText } from "./ApplicationData";
 import { workApi } from "../workApi";
 import { AreaTabs } from "./ea/tabs";
 import { useTypeNames } from "../typesApi";
 import { tr } from "../i18n/core";
-import { useNorme } from "../regulations";
+import { useRegulations } from "../regulations";
 import { Trans } from "../i18n/Trans";
 import { crumbs } from "../crumbs";
-import { EtichettaTerzeParti } from "../environments";
+import { ThirdPartyLabel } from "../environments";
 import { CreateAssistant } from "./CreateAssistant";
 import { useDebounced } from "../lib/useDebounced";
 
@@ -61,7 +61,7 @@ function Assets({ canWrite }: { canWrite: boolean }) {
   const assets = useQuery({ queryKey: ["assets"], queryFn: api.assets });
   const [name, setName] = useState("");
   const [kind, setKind] = useState("product");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => api.createAsset({ name, kind }),
     onSuccess: () => {
       setName("");
@@ -142,7 +142,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
     qc.invalidateQueries({ queryKey: ["assets"] });
     qc.invalidateQueries({ queryKey: ["applications"] });
   };
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => api.addComponent(asset.id, appId, rel),
     onSuccess: () => {
       setAppId("");
@@ -343,7 +343,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                   >
                     {a.name}
                   </Link>{" "}
-                  <EtichettaTerzeParti origin={a.origin} />
+                  <ThirdPartyLabel origin={a.origin} />
                 </td>
                 <td data-l={tr("governance.architecture.team_owner")} className="px-3 py-2">
                   {a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}
@@ -388,7 +388,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
 
 function NewApplication() {
   useCriticalityLabels();
-  const norme = useNorme();
+  const norme = useRegulations();
   const tn = useTypeNames();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -401,7 +401,7 @@ function NewApplication() {
     data: "",
     origin: "internal",
   });
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       api.createApplication({
         name: f.name,
@@ -614,7 +614,7 @@ function ImportCSV() {
 function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean }) {
   const qc = useQueryClient();
   const spaces = useQuery({ queryKey: ["work", "spaces"], queryFn: workApi.spaces, staleTime: 30_000 });
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: (key: string) => workApi.createSpace(teamId, key),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["work", "spaces"] }),
   });

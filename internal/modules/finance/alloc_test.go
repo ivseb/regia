@@ -19,7 +19,7 @@ func TestSplitFiscalYear(t *testing.T) {
 	cases := []struct {
 		name       string
 		start, end string
-		gran       string
+		granShort  string
 		want       []string // nome|inizio|fine
 	}{
 		{"FY2026", "2026-01-01", "2026-12-31", "year", []string{"FY2026|2026-01-01|2026-12-31"}},
@@ -41,30 +41,30 @@ func TestSplitFiscalYear(t *testing.T) {
 			"nov 2026|2026-11-01|2026-11-30", "dic 2026|2026-12-01|2026-12-31", "gen 2027|2027-01-01|2027-01-15"}},
 	}
 	for _, c := range cases {
-		got := splitFiscalYear(c.name, day(c.start), day(c.end), c.gran)
+		got := splitFiscalYear(c.name, day(c.start), day(c.end), c.granShort)
 		var lines []string
 		for i, p := range got {
 			if p.Ordinal != i+1 {
-				t.Errorf("%s/%s: ordinale %d alla posizione %d", c.name, c.gran, p.Ordinal, i)
+				t.Errorf("%s/%s: ordinale %d alla posizione %d", c.name, c.granShort, p.Ordinal, i)
 			}
 			lines = append(lines, fmt.Sprintf("%s|%s|%s", p.Name, p.start.Format(time.DateOnly), p.end.Format(time.DateOnly)))
 		}
 		if strings.Join(lines, "\n") != strings.Join(c.want, "\n") {
-			t.Errorf("%s/%s:\n%s\natteso:\n%s", c.name, c.gran, strings.Join(lines, "\n"), strings.Join(c.want, "\n"))
+			t.Errorf("%s/%s:\n%s\natteso:\n%s", c.name, c.granShort, strings.Join(lines, "\n"), strings.Join(c.want, "\n"))
 		}
 	}
 }
 
 func TestSplitFiscalYearCoversWithoutGaps(t *testing.T) {
 	start, end := day("2026-02-10"), day("2027-03-20")
-	for _, gran := range []string{"semester", "quarter", "month"} {
-		ps := splitFiscalYear("FY", start, end, gran)
+	for _, granShort := range []string{"semester", "quarter", "month"} {
+		ps := splitFiscalYear("FY", start, end, granShort)
 		if !ps[0].start.Equal(start) || !ps[len(ps)-1].end.Equal(end) {
-			t.Errorf("%s: i periodi non coprono l'esercizio", gran)
+			t.Errorf("%s: i periodi non coprono l'esercizio", granShort)
 		}
 		for i := 1; i < len(ps); i++ {
 			if !ps[i].start.Equal(ps[i-1].end.AddDate(0, 0, 1)) {
-				t.Errorf("%s: buco o sovrapposizione tra %s e %s", gran, ps[i-1].Name, ps[i].Name)
+				t.Errorf("%s: buco o sovrapposizione tra %s e %s", granShort, ps[i-1].Name, ps[i].Name)
 			}
 		}
 	}

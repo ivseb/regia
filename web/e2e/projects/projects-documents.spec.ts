@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1400, 1000, "1400"],
     [375, 900, "375"],
@@ -16,7 +16,7 @@ async function foto(page: Page, nome: string) {
   await page.setViewportSize({ width: 1400, height: 1000 });
 }
 
-async function nuovoSpazio(req: Parameters<typeof call>[0]) {
+async function newSpace(req: Parameters<typeof call>[0]) {
   const key = "P" + Math.random().toString(36).slice(2, 6).toUpperCase();
   const name = uniq("Documentazione progetti");
   await call(req, "POST", "/api/v1/kb/spaces", { key, name });
@@ -29,7 +29,7 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
   baseURL,
 }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const spazio = await nuovoSpazio(req);
+  const spazio = await newSpace(req);
   const titolo = uniq("Portale fornitori");
   const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
     title: titolo,
@@ -48,12 +48,12 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
   await expect(tab.getByText("Nessun documento collegato")).toBeVisible();
   await expect(tab.getByRole("button", { name: "Scrivi la scheda di progetto" })).toBeVisible();
   await expect(tab.getByRole("button", { name: "Collega una pagina esistente" })).toBeVisible();
-  await foto(page, "documenti-vuoto");
+  await photo(page, "documenti-vuoto");
 
   await tab.getByRole("button", { name: "Scrivi la scheda di progetto" }).click();
   const form = tab.getByRole("form", { name: "Scrivi la scheda di progetto" });
   if (await form.isVisible().catch(() => false)) {
-    await foto(page, "documenti-scelta-spazio");
+    await photo(page, "documenti-scelta-spazio");
     await scegli(form.getByRole("combobox", { name: "Spazio di documentazione" }), spazio.name);
     await form.getByRole("button", { name: "Crea la scheda" }).click();
   }
@@ -84,20 +84,20 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
   await expect(
     page.getByTestId("evidence-panel").getByRole("heading", { name: "Questo documento riguarda…" }),
   ).toBeVisible();
-  await foto(page, "documento-scheda");
+  await photo(page, "documento-scheda");
 
   await page.goto(`/e/${p.key}?tab=documents`);
   const elenco = page.getByTestId("progetto-documenti-elenco");
   await expect(elenco.getByRole("link", { name: new RegExp(`${titolo}: scheda di progetto`) })).toBeVisible();
   await expect(elenco).toContainText(/aggiornata (il |l')/);
   await expect(page.getByText("Nessun documento collegato")).toHaveCount(0);
-  await foto(page, "documenti-elenco");
+  await photo(page, "documenti-elenco");
   await req.dispose();
 });
 
 test("collega una pagina esistente dalla scheda Documenti", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const spazio = await nuovoSpazio(req);
+  const spazio = await newSpace(req);
   const pagina = uniq("Verbale di avvio");
   await call(req, "POST", `/api/v1/kb/spaces/${spazio.key}/pages`, { title: pagina, body: "Si parte." });
   const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
@@ -109,7 +109,7 @@ test("collega una pagina esistente dalla scheda Documenti", async ({ page, playw
   await page.goto(`/e/${p.key}?tab=documents`);
   const tab = page.getByTestId("progetto-documenti");
   await tab.getByRole("button", { name: "Collega una pagina esistente" }).click();
-  await foto(page, "documenti-collega");
+  await photo(page, "documenti-collega");
   await scegli(tab.getByRole("combobox", { name: "Pagina da collegare" }), pagina, { cerca: pagina });
   await expect(
     tab.getByTestId("progetto-documenti-elenco").getByRole("link", { name: new RegExp(pagina) }),

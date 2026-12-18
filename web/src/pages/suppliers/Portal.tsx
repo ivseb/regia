@@ -10,8 +10,8 @@ import { Suspense, lazy, useEffect, useId, useState, type ReactNode } from "reac
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type Me, type Notification } from "../../api";
-import { fornitoriApi, type PortalAction, type PortalApp } from "../../suppliersApi";
-import { azioniPer, tempoRimasto } from "../../suppliersModel";
+import { providersApi, type PortalAction, type PortalApp } from "../../suppliersApi";
+import { actionsFor, tempoRimasto } from "../../suppliersModel";
 import type { BulkResult, Item } from "../../vulnApi";
 import { Logo, SourceLink } from "../../brand";
 import { ThemeSwitch, useMe } from "../../shell";
@@ -20,7 +20,7 @@ import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
 import { Describe } from "../Notifications";
-import { giornoTesto } from "./parts";
+import { dayText } from "./parts";
 import { SupplierWork } from "./ExternalWork";
 
 // Profilo: secondo fattore e lingua (API consentite ai fornitori: /me/mfa, /me/language). Niente sezione
@@ -35,7 +35,7 @@ const REFRESH = 120_000;
 type T = ReturnType<typeof useT>;
 
 const usePortal = (enabled = true) =>
-  useQuery({ queryKey: ["supplier-portal"], queryFn: fornitoriApi.portal, enabled, refetchInterval: REFRESH });
+  useQuery({ queryKey: ["supplier-portal"], queryFn: providersApi.portal, enabled, refetchInterval: REFRESH });
 
 // ---------------------------------------------------------------------------
 // Guscio
@@ -261,7 +261,7 @@ function Actions({
   onAct: (a: PortalAction) => void;
 }) {
   const t = useT();
-  const acts = azioniPer(v.stage, v.severity);
+  const acts = actionsFor(v.stage, v.severity);
   return (
     <div className="flex flex-col items-start gap-1.5">
       {acts.length > 0 && (
@@ -293,7 +293,7 @@ function useAct() {
   const qc = useQueryClient();
   const [said, setSaid] = useState("");
   const act = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: PortalAction }) => fornitoriApi.act([id], action),
+    mutationFn: ({ id, action }: { id: string; action: PortalAction }) => providersApi.act([id], action),
     onSuccess: (r, { action }) => {
       setSaid(resultText(t, action, r));
       void qc.invalidateQueries({ queryKey: ["supplier-portal"] });
@@ -351,7 +351,7 @@ function Problems({ app, appTitle }: { app?: string; appTitle?: string }) {
   const [limit, setLimit] = useState(STEP);
   const list = useQuery({
     queryKey: ["supplier-vulns", app ?? "", limit],
-    queryFn: () => fornitoriApi.vulns({ application: app, limit }),
+    queryFn: () => providersApi.vulns({ application: app, limit }),
     refetchInterval: REFRESH,
     placeholderData: (p) => p,
   });
@@ -492,7 +492,7 @@ function Applications({ apps, chosen }: { apps: PortalApp[]; chosen?: string }) 
                 <td className={td}>{num(a.overdue, "text-danger")}</td>
                 <td className={td}>{a.next_due ? <Due due={a.next_due} /> : <span className="text-muted">—</span>}</td>
                 <td className={td}>{a.team ?? <span className="text-muted">{t("suppliers.apps.noTeam")}</span>}</td>
-                <td className={`${td} pr-0`}>{giornoTesto(a.ends_on)}</td>
+                <td className={`${td} pr-0`}>{dayText(a.ends_on)}</td>
               </tr>
             ))}
           </tbody>
@@ -509,7 +509,7 @@ export function FornitoreProblema({ id }: { id: string }) {
   const t = useT();
   const d = useQuery({
     queryKey: ["supplier-vuln", id],
-    queryFn: () => fornitoriApi.vuln(id),
+    queryFn: () => providersApi.vuln(id),
     refetchInterval: REFRESH,
   });
   const { act, said } = useAct();
@@ -557,7 +557,7 @@ export function FornitoreProblema({ id }: { id: string }) {
               pending={act.isPending}
               onAct={(action) => act.mutate({ id: v.id, action })}
             />
-            {azioniPer(v.stage, v.severity).length === 0 && v.severity !== "critical" && (
+            {actionsFor(v.stage, v.severity).length === 0 && v.severity !== "critical" && (
               <p className="m-0 text-muted">{t("suppliers.detail.nothingToDo")}</p>
             )}
           </section>

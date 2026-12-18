@@ -28,7 +28,7 @@ export function groupByPurpose<T extends { purpose?: string }>(items: T[]): Grup
 /** Le intestazioni dei gruppi servono se c'è più di uno scopo, o se l'unico non è la decisione. */
 export const showHeads = (g: Gruppo<unknown>[]) => g.length > 1 || (g.length === 1 && g[0].purpose !== "decision");
 
-export function IntestazioneScopo({ purpose, count }: { purpose: Purpose; count: number }) {
+export function ScopeHeader({ purpose, count }: { purpose: Purpose; count: number }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-0.5 border-b-2 border-rule pb-1 pt-2" data-testid={`scopo-${purpose}`}>
@@ -42,7 +42,7 @@ export function IntestazioneScopo({ purpose, count }: { purpose: Purpose; count:
 }
 
 /** Il nome dell'esito di un punto con uno scopo particolare; undefined se vale il nome di sempre. */
-export function esitoScopo(purpose: string | undefined, outcome: string): Key | undefined {
+export function scopeOutcome(purpose: string | undefined, outcome: string): Key | undefined {
   const p = purposeOf(purpose);
   if (p === "decision" || p === "information") return undefined;
   return `cab.esito.${p}.${outcome}` as Key;
@@ -73,7 +73,7 @@ const SCELTE: Partial<Record<Purpose, { outcome: string; primary?: boolean; dang
 };
 
 /** I pulsanti di decisione di un punto che non è una decisione di approvazione. */
-export function EsitiScopo({
+export function ScopeOutcomes({
   purpose,
   quorumReached,
   pending,
@@ -96,10 +96,10 @@ export function EsitiScopo({
       </div>
     );
   }
-  const scelte = SCELTE[purpose] ?? [];
+  const choices = SCELTE[purpose] ?? [];
   return (
     <div className="decisioni">
-      {scelte.map((s) => (
+      {choices.map((s) => (
         <button
           key={s.outcome}
           className={`btn py-1.5 ${s.primary ? "btn-primary" : ""} ${s.danger ? "btn-danger" : ""}`}
@@ -115,7 +115,7 @@ export function EsitiScopo({
 }
 
 /** Che cosa è il punto e, per un change, il suo fascicolo (la certificazione del change). */
-export function TipoPunto({ type, typeName, itemKey }: { type?: string; typeName?: string; itemKey: string }) {
+export function ItemKind({ type, typeName, itemKey }: { type?: string; typeName?: string; itemKey: string }) {
   const t = useT();
   if (!type || type === "business_request") return null;
   return (

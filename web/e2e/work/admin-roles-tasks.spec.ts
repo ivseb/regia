@@ -20,10 +20,10 @@ test("admin: i ruoli dicono a cosa servono e quelli per le macchine stanno a par
   ).toBeVisible();
   // I ruoli tecnici non stanno fra quelli delle persone: sono in un riquadro chiuso.
   await expect(persone.getByRole("checkbox", { name: "Pipeline", exact: true })).toHaveCount(0);
-  const macchine = page.getByTestId("ruoli-macchine");
-  await expect(macchine.getByRole("checkbox", { name: "Pipeline", exact: true })).toBeHidden();
-  await macchine.getByText("Ruoli per le macchine (token API)").click();
-  await expect(macchine.getByRole("checkbox", { name: "Raccolta evidenze" })).toBeVisible();
+  const machines = page.getByTestId("ruoli-macchine");
+  await expect(machines.getByRole("checkbox", { name: "Pipeline", exact: true })).toBeHidden();
+  await machines.getByText("Ruoli per le macchine (token API)").click();
+  await expect(machines.getByRole("checkbox", { name: "Raccolta evidenze" })).toBeVisible();
   await expect(page.getByText(/segretario e membri di un comitato non sono ruoli/)).toBeVisible();
 });
 

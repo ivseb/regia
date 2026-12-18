@@ -32,8 +32,8 @@ import (
 
 const personaKey = "persona_sola"
 
-// avvioParams sono i parametri facoltativi di un modello (oggi solo di persona_sola).
-type avvioParams struct {
+// setupParams sono i parametri facoltativi di un modello (oggi solo di persona_sola).
+type setupParams struct {
 	BoardKey string `json:"board_key"` // chiave dello spazio e della board (HL)
 	TeamName string `json:"team_name"` // nome del team (Home lab)
 }
@@ -78,9 +78,9 @@ const personaNotes = "Persona sola / home lab: Da fare, In corso, Fatto"
 
 var personaPhaseNames = []string{"Da fare", "In corso", "Fatto", "Annullato"}
 
-// avvioParamsOf legge i parametri: dalla query nell'anteprima (GET), dal corpo, se c'è, nell'applicazione.
-func avvioParamsOf(w http.ResponseWriter, r *http.Request) (avvioParams, bool) {
-	var par avvioParams
+// setupParamsOf legge i parametri: dalla query nell'anteprima (GET), dal corpo, se c'è, nell'applicazione.
+func setupParamsOf(w http.ResponseWriter, r *http.Request) (setupParams, bool) {
+	var par setupParams
 	if r.Method == http.MethodGet {
 		par.BoardKey, par.TeamName = r.URL.Query().Get("board_key"), r.URL.Query().Get("team_name")
 		return par, true
@@ -118,7 +118,7 @@ func personaAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, typeKey st
 }
 
 // runPersona esegue il modello e restituisce l'elenco di ciò che nasce e di ciò che c'era già.
-func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, par avvioParams, lang string) ([]avvioItem, error) {
+func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, par setupParams, lang string) ([]setupItem, error) {
 	before, err := takeSnap(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -130,17 +130,17 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	}
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin, "tenant.admin")
-	var items []avvioItem
+	var items []setupItem
 
 	// Moduli.
 	for _, mod := range personaOn {
 		if def, ok := moduleByKey(mod); ok {
-			items = append(items, avvioItem{Kind: "module", Key: mod, Name: def.Name, State: personaState(!before.modules[mod])})
+			items = append(items, setupItem{Kind: "module", Key: mod, Name: def.Name, State: personaState(!before.modules[mod])})
 		}
 	}
 	for _, mod := range personaOff {
 		if def, ok := moduleByKey(mod); ok {
-			items = append(items, avvioItem{Kind: "module", Key: mod, Name: def.Name, State: personaState(before.modules[mod]), Off: true})
+			items = append(items, setupItem{Kind: "module", Key: mod, Name: def.Name, State: personaState(before.modules[mod]), Off: true})
 		}
 	}
 	for mod, on := range map[string]bool{"work": true, "devsecops": true, "knowledge": true, "architecture": true, "demand": false, "grc": false} {
@@ -154,12 +154,12 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if err != nil {
 		return nil, err
 	}
-	items = append(items, avvioItem{Kind: "type", Key: "task", Name: "Attività", State: personaState(renamed == 0)})
+	items = append(items, setupItem{Kind: "type", Key: "task", Name: "Attività", State: personaState(renamed == 0)})
 	bugName, err := setup.BugTypeName(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	items = append(items, avvioItem{Kind: "type", Key: "bug", Name: bugName, State: "present"})
+	items = append(items, setupItem{Kind: "type", Key: "bug", Name: bugName, State: "present"})
 
 	// Idea: tipo nuovo del modulo work copiato dall'Attività (fasi, campi e spazi); se esiste archiviato si ripristina.
 	ideaNew := false
@@ -184,7 +184,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if err := setup.LabelIdeaEnglish(ctx, tx); err != nil {
 		return nil, err
 	}
-	items = append(items, avvioItem{Kind: "type", Key: "idea", Name: "Idea", State: personaState(!ideaNew)})
+	items = append(items, setupItem{Kind: "type", Key: "idea", Name: "Idea", State: personaState(!ideaNew)})
 
 	// Campi: solo la priorità.
 	removed, err := setup.RemoveTypeFields(ctx, tx, personaTypes, []string{work.FieldPoints, work.FieldEstimate})
@@ -195,7 +195,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if err != nil {
 		return nil, err
 	}
-	items = append(items, avvioItem{Kind: "field", Key: work.FieldPriority, Name: prio, State: personaState(removed == 0)})
+	items = append(items, setupItem{Kind: "field", Key: work.FieldPriority, Name: prio, State: personaState(removed == 0)})
 
 	// Flusso: nuova versione del processo di ciascun tipo, se non è già quello.
 	for _, tk := range personaTypes {
@@ -214,7 +214,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	for _, x := range list {
 		switch {
 		case x.Archived:
-			items = append(items, avvioItem{Kind: "type", Key: x.Key, Name: x.Name, State: "present", Off: true})
+			items = append(items, setupItem{Kind: "type", Key: x.Key, Name: x.Name, State: "present", Off: true})
 		case x.Empty:
 			if err := setup.ArchiveType(ctx, tx, x.Key); err != nil {
 				return nil, err
@@ -222,7 +222,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 			if err := personaAudit(ctx, tx, actor, x.Key); err != nil {
 				return nil, err
 			}
-			items = append(items, avvioItem{Kind: "type", Key: x.Key, Name: x.Name, State: "new", Off: true})
+			items = append(items, setupItem{Kind: "type", Key: x.Key, Name: x.Name, State: "new", Off: true})
 		}
 	}
 
@@ -237,7 +237,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 		return nil, err
 	}
 	order := map[string]int{"module": 0, "type": 1, "field": 2, "process": 3, "team": 4, "board": 5}
-	slices.SortStableFunc(items, func(a, b avvioItem) int {
+	slices.SortStableFunc(items, func(a, b setupItem) int {
 		if a.Kind != b.Kind {
 			return order[a.Kind] - order[b.Kind]
 		}
@@ -253,16 +253,16 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 }
 
 // personaFlow pubblica sul processo del tipo la versione col flusso del modello, se la corrente è diversa.
-func (s *Server) personaFlow(ctx context.Context, tx pgx.Tx, adm engine.Actor, typeKey string) (avvioItem, error) {
+func (s *Server) personaFlow(ctx context.Context, tx pgx.Tx, adm engine.Actor, typeKey string) (setupItem, error) {
 	ref, err := setup.FirstProcessKey(ctx, tx, typeKey)
 	if err != nil {
-		return avvioItem{}, fmt.Errorf("processo del tipo %s: %w", typeKey, err)
+		return setupItem{}, fmt.Errorf("processo del tipo %s: %w", typeKey, err)
 	}
 	info, err := s.eng.GetProcess(ctx, tx, adm, ref)
 	if err != nil {
-		return avvioItem{}, err
+		return setupItem{}, err
 	}
-	it := avvioItem{Kind: "process", Key: ref, Name: info.Name, State: "present"}
+	it := setupItem{Kind: "process", Key: ref, Name: info.Name, State: "present"}
 	cur := info.Current
 	same := cur != nil && len(cur.Gates) == 0 && len(cur.Phases) == len(personaPhaseNames)
 	if same {
@@ -274,10 +274,10 @@ func (s *Server) personaFlow(ctx context.Context, tx pgx.Tx, adm engine.Actor, t
 	}
 	if !same {
 		if _, err := s.eng.SaveDraft(ctx, tx, adm, ref, []byte(personaFlow), personaNotes); err != nil {
-			return avvioItem{}, err
+			return setupItem{}, err
 		}
 		if _, problems, err := s.eng.Publish(ctx, tx, adm, ref, personaNotes); err != nil {
-			return avvioItem{}, fmt.Errorf("flusso del tipo %s: %w %v", typeKey, err, problems)
+			return setupItem{}, fmt.Errorf("flusso del tipo %s: %w %v", typeKey, err, problems)
 		}
 		it.State = "new"
 	}
@@ -305,7 +305,7 @@ func checkBoardKey(ctx context.Context, tx pgx.Tx, key string) error {
 
 // personaBoard crea il team (il referente è chi applica il modello), lo spazio di delivery e la board
 // kanban senza sprint, con i tipi task, bug e idea e le sole colonne che hanno fasi.
-func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal, adm engine.Actor, par avvioParams) ([]avvioItem, error) {
+func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal, adm engine.Actor, par setupParams) ([]setupItem, error) {
 	name := strings.TrimSpace(par.TeamName)
 	if name == "" {
 		name = personaDefaultTeam
@@ -316,9 +316,9 @@ func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal,
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	teamItem := avvioItem{Kind: "team", Key: "team", Name: name, State: "present"}
+	teamItem := setupItem{Kind: "team", Key: "team", Name: name, State: "present"}
 	if hasTeam && spaceID != nil {
-		return []avvioItem{teamItem, {Kind: "board", Key: *spaceKey, Name: *spaceKey + " · Kanban", State: "present"}}, nil
+		return []setupItem{teamItem, {Kind: "board", Key: *spaceKey, Name: *spaceKey + " · Kanban", State: "present"}}, nil
 	}
 	key := strings.ToUpper(strings.TrimSpace(par.BoardKey))
 	if key == "" {
@@ -358,5 +358,5 @@ func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal,
 	if err := setup.UpsertBoardView(ctx, tx, db.NewID(), "Board "+key, raw, id, "board:"+id); err != nil {
 		return nil, err
 	}
-	return []avvioItem{teamItem, {Kind: "board", Key: key, Name: key + " · Kanban", State: "new"}}, nil
+	return []setupItem{teamItem, {Kind: "board", Key: key, Name: key + " · Kanban", State: "new"}}, nil
 }

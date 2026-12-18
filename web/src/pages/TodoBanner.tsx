@@ -2,12 +2,12 @@
 // raggiungibili, ma ciò che aspetta la persona è ora in «Da fare».
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { dafareApi } from "../todoApi";
+import { todoApi } from "../todoApi";
 import { useT } from "../i18n/react";
 
 export function TodoBanner() {
   const t = useT();
-  const count = useQuery({ queryKey: ["todo", "count"], queryFn: dafareApi.count });
+  const count = useQuery({ queryKey: ["todo", "count"], queryFn: todoApi.count });
   return (
     <div
       role="note"

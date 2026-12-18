@@ -115,11 +115,11 @@ test("due organi dello stesso tipo: «Riunisci questi organi» mostra cosa si sp
   // Il tipo non è una chiave grezza.
   await expect(page.getByText(tipo, { exact: true })).toHaveCount(0);
   // Altri test lasciano organi doppi di altri tipi: si guarda il gruppo di questo tipo.
-  const doppi = page.getByTestId("organi-doppi").locator(":scope > div").filter({ hasText: a });
-  await expect(doppi).toContainText(b);
-  await doppi.getByTestId("organi-riunisci").click();
-  await expect(doppi.getByTestId("riunisci-anteprima")).toBeVisible();
-  await doppi.getByTestId("riunisci-conferma").click();
+  const doubles = page.getByTestId("organi-doppi").locator(":scope > div").filter({ hasText: a });
+  await expect(doubles).toContainText(b);
+  await doubles.getByTestId("organi-riunisci").click();
+  await expect(doubles.getByTestId("riunisci-anteprima")).toBeVisible();
+  await doubles.getByTestId("riunisci-conferma").click();
   await expect(page.getByTestId("organi-riuniti")).toBeVisible();
   // Ne resta uno solo dei due: l'altro è archiviato.
   await expect

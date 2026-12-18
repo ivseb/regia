@@ -8,20 +8,20 @@ import (
 
 // Ogni azione del codice ha un'area per regola (non per ripiego sul tipo di entità), e il filtro
 // SQL (che usa PrefissiArea) dà lo stesso risultato di AreaOf: un'azione non può comparire in due aree.
-func TestOgniAzioneHaUnArea(t *testing.T) {
-	azioni, _ := tutteLeAzioni(t)
+func TestEveryActionHasArea(t *testing.T) {
+	azioni, _ := allActions(t)
 	var senza []string
 	for a, f := range azioni {
 		area := AreaOf(a, "")
-		if area == AreaAltro {
+		if area == AreaOther {
 			senza = append(senza, a+" ("+f+")")
 			continue
 		}
 		// Il filtro SQL di ogni area sceglie l'azione solo se è dell'area di AreaOf.
 		for _, altra := range Aree {
-			dentro := slices.ContainsFunc(PrefissiArea(altra), func(p string) bool { return corrisponde(p, a) })
-			if dentro != (altra == area) {
-				t.Errorf("azione %q: AreaOf dice %s, ma il filtro dell'area %s la %s", a, area, altra, map[bool]string{true: "include", false: "esclude"}[dentro])
+			inside := slices.ContainsFunc(PrefissiArea(altra), func(p string) bool { return matches(p, a) })
+			if inside != (altra == area) {
+				t.Errorf("azione %q: AreaOf dice %s, ma il filtro dell'area %s la %s", a, area, altra, map[bool]string{true: "include", false: "esclude"}[inside])
 			}
 		}
 	}
@@ -31,24 +31,24 @@ func TestOgniAzioneHaUnArea(t *testing.T) {
 }
 
 func TestAreaOf(t *testing.T) {
-	casi := []struct{ azione, entita, area string }{
-		{"process.publish", "process", AreaProcessi},
-		{"avvio.process.restore", "", AreaProcessi},
+	casi := []struct{ azione, entity, area string }{
+		{"process.publish", "process", AreaProcesses},
+		{"avvio.process.restore", "", AreaProcesses},
 		{"avvio.catalog.verify", "", AreaOrganizzazione},
-		{"approval.policy.update", "approval_policy", AreaApprovazioni},
-		{"tenant.security.update", "tenant", AreaSicurezza},
+		{"approval.policy.update", "approval_policy", AreaApprovals},
+		{"tenant.security.update", "tenant", AreaSecurity},
 		{"tenant.modules.update", "tenant", AreaOrganizzazione},
 		{"devsecops.gate", "", AreaDevSecOps},
-		{"risk_matrix.save", "", AreaRischi},
-		{"budget.create", "", AreaFinanza},
-		{"element.update", "process", AreaContenuti},
+		{"risk_matrix.save", "", AreaRisks},
+		{"budget.create", "", AreaFinance},
+		{"element.update", "process", AreaContents},
 		// Azione sconosciuta: ripiega sul tipo di entità, altrimenti «altro».
-		{"qualcosa.di_nuovo", "portal_entry", AreaPortale},
-		{"qualcosa.di_nuovo", "boh", AreaAltro},
+		{"qualcosa.di_nuovo", "portal_entry", AreaPortal},
+		{"qualcosa.di_nuovo", "boh", AreaOther},
 	}
 	for _, c := range casi {
-		if got := AreaOf(c.azione, c.entita); got != c.area {
-			t.Errorf("AreaOf(%q, %q) = %s, atteso %s", c.azione, c.entita, got, c.area)
+		if got := AreaOf(c.azione, c.entity); got != c.area {
+			t.Errorf("AreaOf(%q, %q) = %s, atteso %s", c.azione, c.entity, got, c.area)
 		}
 	}
 	for _, a := range Aree {

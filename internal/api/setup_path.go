@@ -17,37 +17,37 @@ import (
 // processi non pubblicati, spazi senza responsabile...), mostrate sotto il passo che le riguarda.
 //
 //	GET /api/v1/setup/path   le tappe, con conteggi e incoerenze (tenant.admin)
-func (s *Server) percorsoRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/setup/path", can(rbac.TenantAdmin, s.avvioPercorso))
+func (s *Server) pathRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/setup/path", can(rbac.TenantAdmin, s.setupPath))
 }
 
-// percorsoIssue è un'incoerenza trovata: il codice sceglie la frase, Count dice quante volte.
-type percorsoIssue struct {
+// issuePath è un'incoerenza trovata: il codice sceglie la frase, Count dice quante volte.
+type issuePath struct {
 	Code  string `json:"code"`
 	Count int    `json:"count"`
 }
 
-type percorsoModule struct {
+type pathModule struct {
 	Key     string `json:"key"`
 	Name    string `json:"name"`
 	Enabled bool   `json:"enabled"`
 }
 
-// percorsoTappa: Status è done | partial | todo. Optional: la tappa non conta nel progresso.
-type percorsoTappa struct {
-	Key       string           `json:"key"`
-	Status    string           `json:"status"`
-	Optional  bool             `json:"optional,omitempty"`
-	NotNeeded bool             `json:"not_needed,omitempty"`
-	Counts    map[string]int   `json:"counts"`
-	Issues    []percorsoIssue  `json:"issues"`
-	Modules   []percorsoModule `json:"modules,omitempty"`
+// stagePath: Status è done | partial | todo. Optional: la tappa non conta nel progresso.
+type stagePath struct {
+	Key       string         `json:"key"`
+	Status    string         `json:"status"`
+	Optional  bool           `json:"optional,omitempty"`
+	NotNeeded bool           `json:"not_needed,omitempty"`
+	Counts    map[string]int `json:"counts"`
+	Issues    []issuePath    `json:"issues"`
+	Modules   []pathModule   `json:"modules,omitempty"`
 }
 
-type percorsoState struct {
-	Tappe []percorsoTappa `json:"stages"`
-	Done  int             `json:"done"`
-	Total int             `json:"total"`
+type pathState struct {
+	Tappe []stagePath `json:"stages"`
+	Done  int         `json:"done"`
+	Total int         `json:"total"`
 	// Fresh: organizzazione appena nata (una persona, nessun team, nessun modello): si parte dalla scelta del modello.
 	Fresh  bool   `json:"fresh"`
 	Model  string `json:"model"`
@@ -57,7 +57,7 @@ type percorsoState struct {
 }
 
 // statusFor dà lo stato di una tappa: nessun oggetto = da fare; oggetti con incoerenze = parziale.
-func statusFor(count int, issues []percorsoIssue) string {
+func statusFor(count int, issues []issuePath) string {
 	if count == 0 {
 		return "todo"
 	}
@@ -69,8 +69,8 @@ func statusFor(count int, issues []percorsoIssue) string {
 	return "done"
 }
 
-func keepIssues(in ...percorsoIssue) []percorsoIssue {
-	out := []percorsoIssue{}
+func keepIssues(in ...issuePath) []issuePath {
+	out := []issuePath{}
 	for _, i := range in {
 		if i.Count > 0 {
 			out = append(out, i)
@@ -79,16 +79,16 @@ func keepIssues(in ...percorsoIssue) []percorsoIssue {
 	return out
 }
 
-func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string) (*percorsoState, error) {
+func (s *Server) computePath(ctx context.Context, tx pgx.Tx, tenantID string) (*pathState, error) {
 	off, err := s.modulesOff(ctx, tenantID)
 	if err != nil {
 		off = map[string]bool{}
 	}
-	av, err := s.computeAvvio(ctx, tx, tenantID)
+	av, err := s.computeSetup(ctx, tx, tenantID)
 	if err != nil {
 		return nil, err
 	}
-	out := &percorsoState{Tappe: []percorsoTappa{}, Model: av.Model, Closed: av.Closed}
+	out := &pathState{Tappe: []stagePath{}, Model: av.Model, Closed: av.Closed}
 
 	// 1. Organizzazione e persone.
 	people, err := setup.StandardMembers(ctx, tx)
@@ -103,8 +103,8 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t1 := percorsoTappa{Key: "people", Counts: map[string]int{"people": people, "invited": invited, "units": units},
-		Issues: keepIssues(percorsoIssue{Code: "uncovered_roles", Count: av.RoleGaps})}
+	t1 := stagePath{Key: "people", Counts: map[string]int{"people": people, "invited": invited, "units": units},
+		Issues: keepIssues(issuePath{Code: "uncovered_roles", Count: av.RoleGaps})}
 	switch {
 	case people+invited > 1 && av.RoleGaps > 0:
 		t1.Status = "partial"
@@ -130,13 +130,13 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t2 := percorsoTappa{Key: "team", Counts: map[string]int{"teams": teams},
-		Issues: keepIssues(percorsoIssue{"team_without_members", noMembers}, percorsoIssue{"team_without_space", noSpace})}
+	t2 := stagePath{Key: "team", Counts: map[string]int{"teams": teams},
+		Issues: keepIssues(issuePath{"team_without_members", noMembers}, issuePath{"team_without_space", noSpace})}
 	t2.Status = statusFor(teams, t2.Issues)
 	out.Tappe = append(out.Tappe, t2)
 
 	// Mappa dei processi: serve a processi, valutazioni e approvazioni (incoerenze tra regole e configurazione).
-	mp, err := loadMappa(ctx, tx)
+	mp, err := loadMap(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -170,14 +170,14 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	t3 := percorsoTappa{Key: "processes", NotNeeded: off["demand"],
+	t3 := stagePath{Key: "processes", NotNeeded: off["demand"],
 		Counts: map[string]int{"processes": published, "types": types, "custom": custom},
-		Issues: keepIssues(percorsoIssue{"process_not_published", len(mp.Unpublished)})}
+		Issues: keepIssues(issuePath{"process_not_published", len(mp.Unpublished)})}
 	t3.Status = statusFor(published, t3.Issues)
 	if t3.Status == "done" && custom == 0 && av.Model == "" {
 		// Solo i processi di partenza: vanno bene, ma non sono stati ancora adattati.
 		t3.Status = "partial"
-		t3.Issues = append(t3.Issues, percorsoIssue{"starter_process", published})
+		t3.Issues = append(t3.Issues, issuePath{"starter_process", published})
 	}
 	out.Tappe = append(out.Tappe, t3)
 
@@ -208,12 +208,12 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 			unused++
 		}
 	}
-	t4 := percorsoTappa{Key: "assessments", NotNeeded: off["demand"],
+	t4 := stagePath{Key: "assessments", NotNeeded: off["demand"],
 		Counts: map[string]int{"review_teams": rteams, "review_types": rtypes, "policies": policies},
-		Issues: keepIssues(percorsoIssue{"assessment_team_without_members", emptyTeams},
-			percorsoIssue{"assessment_without_rule", unused},
-			percorsoIssue{"missing_assessment_rule", missingReview},
-			percorsoIssue{"approval_without_policy", missingApproval})}
+		Issues: keepIssues(issuePath{"assessment_team_without_members", emptyTeams},
+			issuePath{"assessment_without_rule", unused},
+			issuePath{"missing_assessment_rule", missingReview},
+			issuePath{"approval_without_policy", missingApproval})}
 	t4.Status = statusFor(rtypes+policies, t4.Issues)
 	if t4.Status == "todo" && rteams > 0 {
 		t4.Status = "partial"
@@ -232,17 +232,17 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	if err != nil {
 		return nil, err
 	}
-	noReferente, err := setup.DeliveryTeamsWithoutLead(ctx, tx)
+	noContact, err := setup.DeliveryTeamsWithoutLead(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	t5 := percorsoTappa{Key: "spaces", Counts: map[string]int{"spaces": spaces},
-		Issues: keepIssues(percorsoIssue{"space_without_owner", noLead}, percorsoIssue{"team_space_without_contact", noReferente})}
+	t5 := stagePath{Key: "spaces", Counts: map[string]int{"spaces": spaces},
+		Issues: keepIssues(issuePath{"space_without_owner", noLead}, issuePath{"team_space_without_contact", noContact})}
 	t5.Status = statusFor(spaces, t5.Issues)
 	out.Tappe = append(out.Tappe, t5)
 
 	// 6. Moduli facoltativi: non contano nel progresso, ma si vede cosa è acceso.
-	t6 := percorsoTappa{Key: "modules", Optional: true, Counts: map[string]int{}, Issues: []percorsoIssue{}, Modules: []percorsoModule{}}
+	t6 := stagePath{Key: "modules", Optional: true, Counts: map[string]int{}, Issues: []issuePath{}, Modules: []pathModule{}}
 	on := 0
 	for _, m := range moduleDefs {
 		if m.Key == "demand" || m.Key == "work" {
@@ -252,7 +252,7 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 		if e {
 			on++
 		}
-		t6.Modules = append(t6.Modules, percorsoModule{Key: m.Key, Name: m.Name, Enabled: e})
+		t6.Modules = append(t6.Modules, pathModule{Key: m.Key, Name: m.Name, Enabled: e})
 	}
 	t6.Counts["enabled"], t6.Counts["total"] = on, len(t6.Modules)
 	configured, err := setup.ModuleRows(ctx, tx)
@@ -281,8 +281,8 @@ func (s *Server) computePercorso(ctx context.Context, tx pgx.Tx, tenantID string
 	return out, nil
 }
 
-func (s *Server) avvioPercorso(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*percorsoState, error) {
-		return s.computePercorso(r.Context(), tx, p.TenantID)
+func (s *Server) setupPath(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pathState, error) {
+		return s.computePath(r.Context(), tx, p.TenantID)
 	})
 }

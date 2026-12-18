@@ -17,7 +17,7 @@ import (
 
 // Modello «SDLC regolato»: applicato a un'organizzazione nuova accende il processo regolato con i
 // contenuti d'esempio; riapplicato non duplica niente.
-func TestSdlcRegolato(t *testing.T) {
+func TestSdlcRegulated(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sdlcr-"+time.Now().Format("150405.000"), ".", "")
@@ -35,10 +35,10 @@ func TestSdlcRegolato(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if res == nil || res.Regolato == nil {
+		if res == nil || res.Regulated == nil {
 			t.Fatalf("il modello non ha dato un esito: %+v", res)
 		}
-		return res.Regolato
+		return res.Regulated
 	}
 	count := func(r *regulated.Result, kind string, isNew bool) int {
 		n := 0

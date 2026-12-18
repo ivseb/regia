@@ -46,7 +46,7 @@ func transitionTo(t *testing.T, u *user, key, to string) map[string]any {
 	return nil
 }
 
-func TestCondizioniAllAvvioDellaRichiesta(t *testing.T) {
+func TestConditionsAtRequestSetup(t *testing.T) {
 	e := newOndataEnv(t, "condavvio")
 	key, id := e.request("Firma digitale dei contratti", 2_000_000)
 	budgetApprovato(t, id)
@@ -120,8 +120,8 @@ func TestCondizioniAllAvvioDellaRichiesta(t *testing.T) {
 	}
 }
 
-func TestCondizioniAllAvvioDelProgetto(t *testing.T) {
-	e := newRuoliEnv(t, "condprj")
+func TestConditionsAtProjectSetup(t *testing.T) {
+	e := newRolesEnv(t, "condprj")
 	u := e.users
 	br := u["admin"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Portale dei fornitori", "sponsor_id": u["sponsor"].member}, http.StatusCreated)
 	key, id := br["key"].(string), br["id"].(string)

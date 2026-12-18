@@ -94,7 +94,7 @@ func (s *Server) launchGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			if n != 1 {
 				return nil, staleGuide()
 			}
-			if err := avvioAudit(ctx, tx, r, p, "avvio.step.guida", map[string]any{"step": d.Plan.Step, "modules": d.Plan.Modules, "revision": d.Revision + 1}); err != nil {
+			if err := setupAudit(ctx, tx, r, p, "avvio.step.guida", map[string]any{"step": d.Plan.Step, "modules": d.Plan.Modules, "revision": d.Revision + 1}); err != nil {
 				return nil, err
 			}
 		}

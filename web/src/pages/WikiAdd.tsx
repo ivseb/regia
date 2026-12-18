@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { wikiApi } from "../wikiApi";
 import { Select } from "../select";
-import { ErrorNote, useInvioUnico } from "../ui";
+import { ErrorNote, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 
 const NEW = "";
@@ -28,7 +28,7 @@ export function WikiAdd({ element, text, compact = false }: { element?: string; 
   const defaultTitle = t("ai.wiki.addDefaultTitle");
   const notes = pages.find((p) => p.title.toLowerCase() === defaultTitle.toLowerCase());
   const value = page || notes?.id || NEW;
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () =>
       wikiApi.add({
         element,

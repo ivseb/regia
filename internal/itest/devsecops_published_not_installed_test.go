@@ -32,7 +32,7 @@ import (
 // deploy. L'applicazione mai installata non risulta in produzione ma le sue vulnerabilità si seguono
 // sull'ultima versione pubblicata; quella installata in due ambienti li mostra entrambi. La
 // migrazione 0300 corregge i rilasci a cui Regia aveva dato «prod» da sola.
-func TestPubblicatoNonEInstallato(t *testing.T) {
+func TestPublishedIsNotInstalled(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "pub-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

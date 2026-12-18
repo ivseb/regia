@@ -20,9 +20,9 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
     impacted: [code],
   });
   // Un incidente su dati personali è «da valutare»: l'orologio delle 72 ore corre solo dopo che il DPO l'ha segnato come violazione.
-  const daValutare = uniq("Accesso dubbio");
+  const toAssess = uniq("Accesso dubbio");
   await call(admin, "POST", "/api/v1/incidents", {
-    title: daValutare,
+    title: toAssess,
     description: "Creato dai test end-to-end.",
     impacted: [code],
   });
@@ -94,12 +94,12 @@ test("DPO: home, trattamento, DPIA, violazione con 72 ore, CSV e telefono", asyn
   await expect(breach.getByText("Notifica entro 72 ore")).toBeVisible();
   await expect(breach.getByRole("timer")).toContainText("mancano");
   // L'altro incidente è da valutare: nessun orologio, e «Non è una violazione» lo toglie dall'elenco.
-  const aside = page.getByTestId("violazioni-da-valutare").getByRole("listitem").filter({ hasText: daValutare });
+  const aside = page.getByTestId("violazioni-da-valutare").getByRole("listitem").filter({ hasText: toAssess });
   await expect(aside).toBeVisible();
   await expect(aside.getByRole("timer")).toHaveCount(0);
   await expect(aside.getByRole("button", { name: "È una violazione", exact: true })).toBeVisible();
   await aside.getByRole("button", { name: "Non è una violazione", exact: true }).click();
-  await expect(page.getByText(daValutare)).toHaveCount(0);
+  await expect(page.getByText(toAssess)).toHaveCount(0);
   await breach.getByRole("button", { name: "Registra la notifica" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

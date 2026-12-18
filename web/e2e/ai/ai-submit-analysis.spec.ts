@@ -7,7 +7,7 @@
 // Anche a 375 px, con axe. Fornitore finto, in un'organizzazione creata apposta.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, unitaRichiedente } from "../fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, requesterUnit } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -99,7 +99,7 @@ test.describe("Analisi all'invio della richiesta", () => {
   }) => {
     const { req: rich } = await apiAs(playwright, baseURL!, "richiedente", TENANT);
     const { req: adm } = await apiAs(playwright, baseURL!, "admin", TENANT);
-    const key = await submit(rich, "Pagamenti più sicuri contro le frodi", await unitaRichiedente(adm));
+    const key = await submit(rich, "Pagamenti più sicuri contro le frodi", await requesterUnit(adm));
     await adm.dispose();
     // Il richiedente non legge l'esito né le proposte.
     expect((await rich.get(`/api/v1/demand/requests/${key}/ai-intake`)).status()).toBe(403);
@@ -154,7 +154,7 @@ test.describe("Analisi all'invio della richiesta", () => {
   test("a 375 px l'analisi all'invio non scorre in orizzontale e passa axe", async ({ page, playwright, baseURL }) => {
     const { req: rich } = await apiAs(playwright, baseURL!, "richiedente", TENANT);
     const { req: adm } = await apiAs(playwright, baseURL!, "admin", TENANT);
-    const key = await submit(rich, "Pagamenti sicuri anche di notte", await unitaRichiedente(adm));
+    const key = await submit(rich, "Pagamenti sicuri anche di notte", await requesterUnit(adm));
     await adm.dispose();
     await rich.dispose();
     await page.setViewportSize({ width: 375, height: 812 });

@@ -85,7 +85,7 @@ function chi(t: ReturnType<typeof useT>, open: Step[]): string {
  * Un trasferimento tra due aree in attesa: chi decide, il comando per deciderlo e quelli di chi l'ha chiesto
  * («Sollecita», «Ritira»). Non riguarda nessuna richiesta: si decide qui e in «Da fare».
  */
-export function DecidiTrasferimento({
+export function DecideTransfer({
   approval,
   onDone,
 }: {
@@ -110,7 +110,7 @@ export function DecidiTrasferimento({
 }
 
 /** Il rimando all'approvazione di un trasferimento: chi può decidere trova lì i pulsanti. */
-export function ApriApprovazione({ elementKey }: { elementKey: string }) {
+export function OpenApproval({ elementKey }: { elementKey: string }) {
   const t = useT();
   return (
     <Link

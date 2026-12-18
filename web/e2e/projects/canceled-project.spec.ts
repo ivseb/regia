@@ -99,12 +99,12 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   // --- Sulla richiesta: i due passaggi sono pulsanti, la pagina dice che tocca decidere ----------------------
   await expect(page).toHaveURL(new RegExp(`/e/${br.key}`));
   const chiudi = page.getByRole("button", { name: "Chiudi la richiesta", exact: true });
-  const rimetti = page.getByRole("button", { name: "Rimetti in portafoglio", exact: true });
+  const putBack = page.getByRole("button", { name: "Rimetti in portafoglio", exact: true });
   await expect(chiudi).toBeVisible();
-  await expect(rimetti).toBeVisible();
+  await expect(putBack).toBeVisible();
   // Pulsanti pieni, non discreti, e senza la riga dei passaggi «all'indietro».
   await expect(chiudi).not.toHaveClass(/btn-quiet/);
-  await expect(rimetti).not.toHaveClass(/btn-quiet/);
+  await expect(putBack).not.toHaveClass(/btn-quiet/);
   await expect(page.getByText("chi l'aveva mandata la corregge", { exact: false })).toHaveCount(0);
   await expect(page.getByText("decidi tu che cosa farne", { exact: false })).toBeVisible();
   await expect(page.getByTestId("progetto-annullato")).toContainText(
@@ -113,13 +113,13 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   await expect(page.getByTestId("progetto-nato")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("progetto-annullato-1400.png"), fullPage: false });
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(rimetti).toBeVisible();
+  await expect(putBack).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("progetto-annullato-375.png"), fullPage: false });
   await page.setViewportSize({ width: 1400, height: 900 });
 
   // --- Rimetterla in portafoglio chiede il motivo e fa nascere un progetto nuovo ------------------------------
-  await rimetti.click();
+  await putBack.click();
   await page.getByRole("textbox").last().fill("Si riparte con un altro fornitore");
   await page
     .getByRole("button", { name: /Conferma|Rimetti in portafoglio/ })

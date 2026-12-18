@@ -8,7 +8,7 @@ import { api, processEditorApi, type ProcessInfo } from "../api";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { describeDiff, normalize } from "./processEditor/model";
-import { esitoRipristino, type Esito } from "../casa/restore";
+import { restoreOutcome, type Esito } from "../casa/restore";
 
 export function RestoreVersion({
   proc,
@@ -48,7 +48,7 @@ export function RestoreVersion({
       qc.setQueryData(["process", proc.key], p);
       void qc.invalidateQueries({ queryKey: ["processes"] });
       void qc.invalidateQueries({ queryKey: ["config-audit"] });
-      onRestored(esitoRipristino(p, t("settings.torna.processo.fatto", { version: number })));
+      onRestored(restoreOutcome(p, t("settings.torna.processo.fatto", { version: number })));
     },
   });
   return (

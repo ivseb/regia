@@ -4,13 +4,13 @@ import { Pages } from "../components/Pages";
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
 // compiti, tema «Rilasci»; server: devsecops/plans.go, docs/rilasci.md). In testa si dice chi crea
 // un rilascio e da dove: la pipeline, oppure il release manager da qui.
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   grantorNames,
-  rilasciApi,
+  releasesApi,
   type ReleaseFilter,
   type ReleaseList,
   type ReleaseRow,
@@ -23,14 +23,14 @@ import { useT } from "../i18n/react";
 import { ChangeField } from "./devsecops/ChangeField";
 import type { Key } from "../i18n/core";
 import { crumbs } from "../crumbs";
-import { RilasciTabs } from "./portfolio-ui";
+import { ReleasesTabs } from "./portfolio-ui";
 import { Scelta } from "./devsecops/parts";
 import { PlanButton } from "./devsecops/PlanButton";
 import { ReleaseWindowFields } from "./devsecops/ReleaseWindowFields";
 import { ReleaseWindow, localToIso } from "./devsecops/ReleaseWindow";
 import { FormAsset } from "./devsecops/AssetRelease";
 import { ManualNote } from "./PlannedRelease";
-import { BottoneNuovoChange, NewChangeDialog, useCanCreateChange } from "./change/NewChangeDialog";
+import { NewChangeButton, NewChangeDialog, useCanCreateChange } from "./change/NewChangeDialog";
 
 export type ReleasesSearch = {
   page?: number;
@@ -87,7 +87,11 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
     status: search.status ?? "",
     application: search.app ?? "",
   };
-  const q = useQuery({ queryKey: ["releases", f], queryFn: () => rilasciApi.list(f), placeholderData: (prev) => prev });
+  const q = useQuery({
+    queryKey: ["releases", f],
+    queryFn: () => releasesApi.list(f),
+    placeholderData: (prev) => prev,
+  });
   const d = q.data;
   const [planning, setPlanning] = useState(!!search.plan);
   const canCreate = useCanCreateChange();
@@ -95,7 +99,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
   return (
     <>
       <PageHeader path={crumbs("delivery")} title={t("releases.manage.titolo")} />
-      <RilasciTabs />
+      <ReleasesTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link
           to="/releases"
@@ -107,7 +111,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
         {d && !newChange && !planning && (
           <DeliveryGuide
             plan={<PlanButton canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} />}
-            change={canCreate && <BottoneNuovoChange onClick={() => setNewChange(true)} />}
+            change={canCreate && <NewChangeButton onClick={() => setNewChange(true)} />}
           />
         )}
         {d?.can_plan && planning && <p className="m-0 text-muted">{t("scale.planNotice")}</p>}
@@ -118,7 +122,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           <WhoCreates d={d} />
         </details>
         {canCreate && newChange && <NewChangeDialog onClose={() => setNewChange(false)} />}
-        {d?.can_plan && planning && <Pianifica d={d} search={search} onClose={() => setPlanning(false)} />}
+        {d?.can_plan && planning && <Plan d={d} search={search} onClose={() => setPlanning(false)} />}
         <section className="flex min-w-0 flex-col gap-3" aria-label={t("releases.manage.elenco")}>
           <SectionTitle
             aside={
@@ -229,7 +233,7 @@ function Filters({
           <option value="">{t("releases.manage.filtro.tutti")}</option>
           {(d?.environments ?? []).map((e) => (
             <option key={e} value={e}>
-              {nomeAmbiente(e)}
+              {environmentName(e)}
             </option>
           ))}
         </Select>
@@ -274,10 +278,10 @@ function Filters({
 
 /** Dove: l'ambiente del rilascio o, per una versione pubblicata, dove gira adesso. */
 function whereText(t: ReturnType<typeof useT>, r: ReleaseRow): string {
-  if (r.environment) return nomeAmbiente(r.environment);
+  if (r.environment) return environmentName(r.environment);
   if (r.kind === "plan") return "—";
   return r.running_in?.length
-    ? t("environments.pubblicata.gira_in", { ambienti: r.running_in.map(nomeAmbiente).join(", ") })
+    ? t("environments.pubblicata.gira_in", { ambienti: r.running_in.map(environmentName).join(", ") })
     : t("environments.pubblicata.non_installata");
 }
 
@@ -379,7 +383,7 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
 }
 
 /** Una sola applicazione, oppure più applicazioni di un asset con un solo change. */
-function Pianifica({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; onClose: () => void }) {
+function Plan({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; onClose: () => void }) {
   const t = useT();
   const [che, setChe] = useState<"una" | "asset">(search.asset || search.modifica ? "asset" : "una");
   return (
@@ -429,7 +433,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
   const [winEnd, setWinEnd] = useState("");
   const plan = useMutation({
     mutationFn: () =>
-      rilasciApi.plan({
+      releasesApi.plan({
         version: version.trim(),
         application: app || undefined,
         space: space || undefined,
@@ -518,7 +522,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
             <option value="">{t("releases.manage.piano.ambiente_produzione")}</option>
             {d.environments.map((e) => (
               <option key={e} value={e}>
-                {nomeAmbiente(e)}
+                {environmentName(e)}
               </option>
             ))}
           </Select>

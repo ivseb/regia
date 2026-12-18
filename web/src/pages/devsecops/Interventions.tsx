@@ -6,33 +6,33 @@ import { ExposureBlock } from "./ExposureBlock";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FiltroOrigine, useOrigine } from "../../environments";
+import { SourceFilter, useSource } from "../../environments";
 import { tr } from "../../i18n/core";
-import { pannelliApi, type Intervento, type StatoIntervento } from "../../panelsApi";
+import { panelsApi, type Intervento, type InterventionStatus } from "../../panelsApi";
 import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
-import { AssegnaRilievo } from "./Assign";
+import { AssignFinding } from "./Assign";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 import { OperationalCycle } from "../vulnerabilities/OperationalCycle";
 import { sampleDeadline, scheduleConflict } from "../../vulnOperations";
 import { dataOra, SevBadge } from "../vulnerabilities/parts";
-import { Apri, Azione, NomeServizio, Pannello, Sezione, giorno, gravi } from "./parts";
+import { Apri, Azione, ServiceName, Panel, Sezione, giorno, gravi } from "./parts";
 
-export const STATI: StatoIntervento[] = ["todo", "ready", "nofix", "decided"];
-const TITOLO: Record<StatoIntervento, () => string> = {
+export const STATI: InterventionStatus[] = ["todo", "ready", "nofix", "decided"];
+const TITOLO: Record<InterventionStatus, () => string> = {
   todo: () => tr("panels.vul.todo"),
   ready: () => tr("cveOps.ready"),
   nofix: () => tr("panels.vul.nofix"),
   decided: () => tr("panels.vul.decided"),
 };
-const NOTA: Record<StatoIntervento, () => string> = {
+const NOTA: Record<InterventionStatus, () => string> = {
   todo: () => tr("panels.vul.todo.nota"),
   ready: () => tr("cveOps.readyNote"),
   nofix: () => tr("panels.vul.nofix.nota"),
   decided: () => tr("panels.vul.decided.nota"),
 };
-const COLORE: Record<StatoIntervento, string> = {
+const COLORE: Record<InterventionStatus, string> = {
   todo: "bg-danger",
   ready: "bg-accent",
   nofix: "bg-flag",
@@ -54,7 +54,7 @@ const TIPO: Record<Intervento["kind"], () => string> = {
 const MOTORE: Record<string, string> = { renovate: "Renovate", dependabot: "Dependabot" };
 
 /** Che cosa c'è da fare, in poche parole. */
-export function titoloIntervento(i: Intervento): string {
+export function interventionTitle(i: Intervento): string {
   switch (i.kind) {
     case "image":
       return tr(i.state === "nofix" ? "panels.vul.immagine_senza" : "panels.vul.ricostruire");
@@ -76,7 +76,7 @@ export function titoloIntervento(i: Intervento): string {
 }
 
 /** Chi lo sta già facendo, o perché non si muove. */
-export function dettaglioIntervento(i: Intervento): string {
+export function interventionDetail(i: Intervento): string {
   if (i.state === "ready") {
     return [
       i.where.length > 0 ? tr("panels.vul.gira_in", { envs: i.where.join(", ") }) : "",
@@ -120,10 +120,10 @@ export function dettaglioIntervento(i: Intervento): string {
   return out.join(". ");
 }
 
-export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
+export function DoIntervention({ i }: { i: Intervento }): ReactNode {
   const me = useMe().data;
   const only = !featureOn(me, i.state === "ready" ? "releases" : "operations");
-  const assegna = i.finding_ids.length ? <AssegnaRilievo ids={i.finding_ids} /> : null;
+  const assegna = i.finding_ids.length ? <AssignFinding ids={i.finding_ids} /> : null;
   if (i.state === "decided") return null;
   if (only || i.state === "nofix") return assegna;
   if (i.state === "ready")
@@ -140,22 +140,20 @@ export function FaiIntervento({ i }: { i: Intervento }): ReactNode {
     return (
       <Azione
         r={{ kind: "renovate", service: i.service_id, update: i.update.id }}
-        altrimenti={assegna}
+        otherwise={assegna}
         label={tr("panels.vul.chiedi")}
       />
     );
   if (i.update?.url) return <Apri url={i.update.url} label={tr("panels.vul.apri_proposta")} />;
-  if (i.kind === "image") return <Azione r={{ kind: "rebuild_image", service: i.service_id }} altrimenti={assegna} />;
+  if (i.kind === "image") return <Azione r={{ kind: "rebuild_image", service: i.service_id }} otherwise={assegna} />;
   if (i.kind === "library" && i.target && i.finding_ids[0])
-    return (
-      <Azione r={{ kind: "prepare_fix", service: i.service_id, finding: i.finding_ids[0] }} altrimenti={assegna} />
-    );
+    return <Azione r={{ kind: "prepare_fix", service: i.service_id, finding: i.finding_ids[0] }} otherwise={assegna} />;
   return assegna;
 }
 
-function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }) {
+function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[] }) {
   const only = !featureOn(useMe().data, "releases");
-  const quante = stato === "nofix" || stato === "decided" ? tr("panels.vul.col.quante") : tr("panels.vul.col.chiude");
+  const howMany = stato === "nofix" || stato === "decided" ? tr("panels.vul.col.quante") : tr("panels.vul.col.chiude");
   return (
     <table className="tab-schede" data-testid={`interventi-${stato}`}>
       <thead>
@@ -171,7 +169,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
           </th>
           <th scope="col">{tr("panels.col.applicazione")}</th>
           <th scope="col">{tr("panels.vul.col.tipo")}</th>
-          <th scope="col">{quante}</th>
+          <th scope="col">{howMany}</th>
           <th scope="col">{tr("panels.col.scadenza")}</th>
           <th scope="col">
             <span className="sr-only">{tr("panels.col.azione")}</span>
@@ -180,13 +178,13 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
       </thead>
       <tbody>
         {items.map((i) => {
-          const det = dettaglioIntervento(i);
+          const det = interventionDetail(i);
           const cve =
             i.kind === "secret" || i.kind === "code" || i.kind === "config" || i.kind === "license" ? [] : i.cves;
           return (
             <tr key={i.id} data-testid="intervento" data-tipo={i.kind}>
               <td className="intera">
-                <b className="[overflow-wrap:anywhere]">{titoloIntervento(i)}</b>
+                <b className="[overflow-wrap:anywhere]">{interventionTitle(i)}</b>
                 {i.kev && (
                   <span className="ml-2 text-[13px] font-semibold text-danger" title={tr("vulnerabilities.kev.title")}>
                     {tr("vulnerabilities.kev.label")}
@@ -240,7 +238,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
               </td>
               <td data-l={tr("panels.col.applicazione")}>
                 <div>
-                  <NomeServizio name={i.service} app={i.application_ref} title={i.application} origin={i.origin} />
+                  <ServiceName name={i.service} app={i.application_ref} title={i.application} origin={i.origin} />
                   {(i.assignees?.length || i.team) && (
                     <span className="block text-[13px] text-muted">{i.assignees?.join(", ") || i.team}</span>
                   )}
@@ -250,7 +248,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
               <td className="corta" data-l={tr("panels.vul.col.tipo")}>
                 {TIPO[i.kind]()}
               </td>
-              <td data-l={quante}>
+              <td data-l={howMany}>
                 <div>
                   <b className="tabular">{i.count}</b>
                   {i.max_severity && (
@@ -278,7 +276,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                 )}
               </td>
               <td className="fai">
-                <FaiIntervento i={i} />
+                <DoIntervention i={i} />
               </td>
             </tr>
           );
@@ -290,23 +288,23 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
 
 const PRIME = 40;
 
-export type InterventiSearch = { app?: string; all?: boolean };
+export type InterventionsSearch = { app?: string; all?: boolean };
 
 export function InterventiPage({
   search,
   onSearch,
 }: {
-  search: InterventiSearch;
-  onSearch: (s: InterventiSearch) => void;
+  search: InterventionsSearch;
+  onSearch: (s: InterventionsSearch) => void;
 }) {
   const only = !featureOn(useMe().data, "operations");
-  const { origine, setOrigine } = useOrigine({ chiave: "regia.vulnerabilita.origine", soloPagina: !!search.app });
+  const { origine, setSource } = useSource({ chiave: "regia.vulnerabilita.origine", soloPagina: !!search.app });
   const [view, setView] = useState<"work" | "release" | "decisions">("work");
-  const [intere, setIntere] = useState<StatoIntervento[]>([]);
+  const [intere, setIntere] = useState<InterventionStatus[]>([]);
   // L'elenco intero serve anche alla scelta dell'applicazione: i filtri si applicano qui.
   const q = useQuery({
     queryKey: ["pannelli", "interventi", origine],
-    queryFn: () => pannelliApi.interventi({ origin: origine || undefined }),
+    queryFn: () => panelsApi.interventi({ origin: origine || undefined }),
     refetchInterval: 60_000,
   });
   const d = q.data;
@@ -317,11 +315,11 @@ export function InterventiPage({
         .map((i) => [i.application_ref!, i.application ?? i.service]),
     ),
   ].sort((a, b) => a[1].localeCompare(b[1]));
-  const delleApp = (d?.items ?? []).filter((i) => !search.app || i.application_ref === search.app);
+  const ofApps = (d?.items ?? []).filter((i) => !search.app || i.application_ref === search.app);
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
-  const importanti = delleApp.filter((i) => i.important);
-  const items = search.all ? delleApp : importanti.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
-  const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
+  const importantOnes = ofApps.filter((i) => i.important);
+  const items = search.all ? ofApps : importantOnes.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
+  const n = (s: InterventionStatus) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
   // Una riga può rappresentare riscontri già contati altrove: resta consultabile anche con distinct=0.
   const stati = STATI.filter(
     (s) =>
@@ -330,9 +328,9 @@ export function InterventiPage({
   const totale = items.reduce((a, i) => a + i.distinct, 0);
   // Vulnerabilità da correggere (non righe): lo stesso conto di «Da fare».
   const daFare = n("todo");
-  const minori = delleApp.length - importanti.length;
+  const minori = ofApps.length - importantOnes.length;
   return (
-    <Pannello
+    <Panel
       title={tr("panels.vulnerabilita")}
       testid="pannello-vulnerabilita"
       actions={
@@ -347,7 +345,7 @@ export function InterventiPage({
             {items.length === 0 ? (
               <>
                 {minori > 0 ? tr("panels.vul.nessuna_grave") : tr("panels.vul.vuoto")}
-                {delleApp.length === 0 && !d.operations?.installs.length && !search.app && (
+                {ofApps.length === 0 && !d.operations?.installs.length && !search.app && (
                   <>
                     {" "}
                     <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
@@ -389,7 +387,7 @@ export function InterventiPage({
               </Select>
             </label>
           )}
-          <FiltroOrigine origine={origine} setOrigine={setOrigine} />
+          <SourceFilter origine={origine} setSource={setSource} />
           <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
             <input
               type="checkbox"
@@ -517,7 +515,7 @@ export function InterventiPage({
                   })}
                 </span>
               )}
-              <Righe stato={s} items={vista} />
+              <Rows stato={s} items={vista} />
               {tutti.length > vista.length && (
                 <button
                   type="button"
@@ -531,6 +529,6 @@ export function InterventiPage({
           </div>
         );
       })}
-    </Pannello>
+    </Panel>
   );
 }

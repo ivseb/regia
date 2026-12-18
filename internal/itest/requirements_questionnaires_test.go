@@ -30,7 +30,7 @@ import (
 // prescrizione da accettare ma un «requisito proposto» che, alla chiusura della valutazione
 // (esito favorevole o con prescrizioni), diventa un requisito del modulo requisiti: di
 // applicazione per la valutazione di un impatto, di progetto per quella della richiesta.
-func TestRequisitiDaQuestionari(t *testing.T) {
+func TestRequirementsFromQuestionnaires(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("reqq-"+time.Now().Format("150405.000"), ".", "")
@@ -74,7 +74,7 @@ func TestRequisitiDaQuestionari(t *testing.T) {
 	// --- Un modello con due regole «requirement» e una «prescription», sui tipi di valutazione
 	// di un impatto (design review) e della richiesta (parere compliance).
 	// Testi oltre i 2000 caratteri: una voce di catalogo intera ci deve stare (limite 10000).
-	lungo := strings.Repeat(" Dettaglio della voce di catalogo.", 80)
+	long := strings.Repeat(" Dettaglio della voce di catalogo.", 80)
 	tpl := map[string]any{
 		"name": "Requisiti dal questionario",
 		"sections": []any{map[string]any{"key": "generale", "title": "Generale", "questions": []any{
@@ -83,8 +83,8 @@ func TestRequisitiDaQuestionari(t *testing.T) {
 		}}},
 		"derivations": []any{
 			map[string]any{"key": "r_mfa", "when": "mfa: no", "kind": "requirement", "title": "MFA obbligatoria", "text": "Attivare la MFA per tutti gli accessi.", "category": "Identità"},
-			map[string]any{"key": "r_cifr", "when": "cifr: no", "kind": "requirement", "text": "Cifrare i dati a riposo." + lungo},
-			map[string]any{"key": "p_mfa", "when": "mfa: no", "text": "Valutare un token hardware." + lungo},
+			map[string]any{"key": "r_cifr", "when": "cifr: no", "kind": "requirement", "text": "Cifrare i dati a riposo." + long},
+			map[string]any{"key": "p_mfa", "when": "mfa: no", "text": "Valutare un token hardware." + long},
 		},
 	}
 	// Titolo e metodo valgono solo per i requisiti; l'evidenza vuole il controllo.

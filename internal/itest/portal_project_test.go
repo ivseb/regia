@@ -26,7 +26,7 @@ import (
 // Il portale dice a chi ha chiesto a che punto è il progetto nato dalla sua richiesta: stato, fasi del piano,
 // avanzamento, prossima milestone, ultimo status report pubblicato e chi coordina. Chi ha chiesto non ha permessi
 // sui progetti e il progetto non lo apre: i dati passano dal dettaglio della richiesta, senza importi né testi.
-func TestPortaleProgettoAvanzamento(t *testing.T) {
+func TestPortalProjectProgress(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("ppr-"+time.Now().Format("150405.000"), ".", "")

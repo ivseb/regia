@@ -27,7 +27,7 @@ import (
 // Metriche di consegna spiegate: con ?explain=1 il cruscotto dice cosa ha contato ogni metrica
 // nell'ultimo periodo concluso (per servizio e per fonte), cosa manca quando è vuota, e i deploy
 // riusciti per ambiente. I numeri restano quelli della produzione.
-func TestDevsecopsMetricheSpiegate(t *testing.T) {
+func TestDevsecopsExplainedMetrics(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "mts-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

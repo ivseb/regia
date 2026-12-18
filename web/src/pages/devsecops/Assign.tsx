@@ -12,27 +12,27 @@ import { Dialog } from "../work-ui";
 type Esito = { changed: number; skipped: number; notes: string[]; reserved?: number };
 
 /** Come canAct del server (vulnlife.go): chi lavora sugli elementi e chi fa sicurezza. */
-export function usePuoAgire(): boolean {
+export function useCanAct(): boolean {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   return ["*", "element.write", "devsecops.vuln", "tenant.admin"].some((p) => perms.includes(p));
 }
 
-export function AssegnaRilievo({
+export function AssignFinding({
   id,
   ids,
   primary,
-  altrimenti = null,
+  otherwise = null,
 }: {
   id?: string;
   ids?: string[];
   primary?: boolean;
-  altrimenti?: ReactNode;
+  otherwise?: ReactNode;
 }) {
   const qc = useQueryClient();
-  const puo = usePuoAgire();
+  const can = useCanAct();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<Esito | null>(null);
-  if (!puo) return <>{altrimenti}</>;
+  if (!can) return <>{otherwise}</>;
   if (done)
     return (
       <span role="status" className="text-[13.5px]">

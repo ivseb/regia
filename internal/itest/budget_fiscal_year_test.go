@@ -13,14 +13,14 @@ import (
 func (e *budgetEnv) approvaBudget(title, cat string, amount int64) string {
 	e.t.Helper()
 	key, _ := e.request(title)
-	b := e.nuovoBudget(key, cat, amount, nil)
+	b := e.newBudget(key, cat, amount, nil)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 	return key
 }
 
-// esercizioPiccolo crea l'esercizio 2026 con plafond 10.000 € (un solo passo di approvazione) e ne restituisce il periodo.
-func (e *budgetEnv) esercizioPiccolo() string {
+// smallExercise crea l'esercizio 2026 con plafond 10.000 € (un solo passo di approvazione) e ne restituisce il periodo.
+func (e *budgetEnv) smallExercise() string {
 	e.t.Helper()
 	e.fy = e.fiscalYear("2026", "2026-01-01", "2026-12-31", 1_000_000)
 	return e.periods(e.fy)[0]["id"].(string)
@@ -28,9 +28,9 @@ func (e *budgetEnv) esercizioPiccolo() string {
 
 // Il plafond dell'esercizio vale anche per i budget senza area: non si inviano né si approvano oltre il plafond, e
 // l'albero mostra i budget approvati senza area con i totali dell'esercizio.
-func TestBudgetPlafondEsercizio(t *testing.T) {
+func TestBudgetCeilingFiscalYear(t *testing.T) {
 	e := newBudgetEnv(t, "bpla")
-	period := e.esercizioPiccolo() // plafond 10.000 €
+	period := e.smallExercise() // plafond 10.000 €
 	cat := e.categories()["CONS"]
 	e.approvaBudget("Primo senza area", cat, 600_000) // 6.000 €
 
@@ -56,7 +56,7 @@ func TestBudgetPlafondEsercizio(t *testing.T) {
 
 	// Invio oltre il plafond: rifiutato con plafond, approvato e disponibile, senza decimali inutili.
 	key, _ := e.request("Oltre il plafond")
-	b := e.nuovoBudget(key, cat, 500_000, nil) // 5.000 € su 4.000 disponibili
+	b := e.newBudget(key, cat, 500_000, nil) // 5.000 € su 4.000 disponibili
 	id := b["id"].(string)
 	r := e.fin.doRaw("POST", "/api/v1/finance/budgets/"+id+"/submit", nil)
 	if r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "budget_over_ceiling") || !strings.Contains(r.body, "4.000") ||
@@ -68,13 +68,13 @@ func TestBudgetPlafondEsercizio(t *testing.T) {
 }
 
 // Alla chiusura della catena il controllo si ripete: due budget inviati insieme non superano il plafond approvandoli.
-func TestBudgetPlafondAllApprovazione(t *testing.T) {
+func TestBudgetCeilingAtApproval(t *testing.T) {
 	e := newBudgetEnv(t, "bpl2")
-	e.esercizioPiccolo()
+	e.smallExercise()
 	cat := e.categories()["CONS"]
 	for _, title := range []string{"Uno", "Due"} {
 		key, _ := e.request(title)
-		b := e.nuovoBudget(key, cat, 600_000, nil) // 6.000 € ciascuno: da soli entrano, insieme no
+		b := e.newBudget(key, cat, 600_000, nil) // 6.000 € ciascuno: da soli entrano, insieme no
 		e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	}
 	var steps []string
@@ -94,7 +94,7 @@ func TestBudgetPlafondAllApprovazione(t *testing.T) {
 }
 
 // Senza plafond impostato non c'è alcun controllo sul totale.
-func TestBudgetSenzaPlafondNessunControllo(t *testing.T) {
+func TestBudgetWithoutCeilingNoCheck(t *testing.T) {
 	e := newBudgetEnv(t, "bpl3")
 	e.fy = e.fin.do("POST", "/api/v1/finance/fiscal-years", map[string]any{"name": "2026", "start_date": "2026-01-01", "end_date": "2026-12-31"}, http.StatusCreated)["id"].(string)
 	cat := e.categories()["CONS"]
@@ -103,13 +103,13 @@ func TestBudgetSenzaPlafondNessunControllo(t *testing.T) {
 
 // Chiusura del periodo: l'area con budget approvati sul proprio nodo restituisce solo il non impegnato; lo stanziato
 // resta pari all'impegnato, nessun residuo diventa negativo e l'annullamento riporta i numeri di prima.
-func TestBudgetChiusuraTieneL_Impegnato(t *testing.T) {
+func TestBudgetClosureKeepsCommitted(t *testing.T) {
 	e := newBudgetEnv(t, "bchi2")
 	period, _ := e.baseTree() // Sviluppo 150.000 €
 	e.openPeriods(e.periods(e.fy))
 	cat := e.categories()["CONS"]
-	key, _ := e.richiestaConUnita("Impegno su Sviluppo", e.dsv)
-	b := e.nuovoBudget(key, cat, 4_000_000, nil) // 40.000 € sul nodo di Sviluppo
+	key, _ := e.requestWithUnit("Impegno su Sviluppo", e.dsv)
+	b := e.newBudget(key, cat, 4_000_000, nil) // 40.000 € sul nodo di Sviluppo
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 
@@ -144,7 +144,7 @@ func TestBudgetChiusuraTieneL_Impegnato(t *testing.T) {
 }
 
 // Un costo con data in un periodo chiuso è rifiutato: si riapre il periodo o si usa una data successiva.
-func TestCostoInPeriodoChiusoRifiutato(t *testing.T) {
+func TestCostInClosedPeriodRejected(t *testing.T) {
 	e := newBudgetEnv(t, "bcpc")
 	period, _ := e.baseTree()
 	e.openPeriods(e.periods(e.fy))

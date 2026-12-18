@@ -34,7 +34,7 @@ import (
 // aperti sono in ritardo. La configurazione di Renovate di un servizio è deterministica e blocca
 // i pacchetti in correzione; il CI manda gli aggiornamenti aperti dal robot e Regia segnala quelli
 // che litigano con una correzione o introducono un override. Il team legge e non agisce sugli altri.
-func TestDevsecopsCampagne(t *testing.T) {
+func TestDevsecopsCampaigns(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "cmp-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

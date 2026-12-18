@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
@@ -126,7 +126,7 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
   const [parts, setParts] = useState<Part[]>(PARTS);
   const [selected, setSelected] = useState<string[]>([]);
   const [controls, setControls] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => {
       const input: CampaignInput = {
         kind,

@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { problemApi, type ProblemContext, type ProblemKind, type ProblemLink } from "../crisisApi";
 import { vulnApi } from "../vulnApi";
 import { EntitySelect } from "../select";
-import { ErrorNote, useInvioUnico } from "../ui";
+import { ErrorNote, useSingleSubmission } from "../ui";
 import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
@@ -55,7 +55,7 @@ export function ProblemActions({
           {x.links.map((l) => (
             <li key={`${l.action}-${l.id}`} className="text-[12.5px]">
               <LinkLine l={l} />
-              {x.can.work_item && l.action === "work_item" && !l.derived && <TogliCollegamento l={l} kind={kind} />}
+              {x.can.work_item && l.action === "work_item" && !l.derived && <RemoveLink l={l} kind={kind} />}
             </li>
           ))}
         </ul>
@@ -98,7 +98,7 @@ export function ProblemActions({
         <WorkDialog kind={kind} refKey={refKey} control={control} ctx={x} onClose={() => setDialog(null)} />
       )}
       {dialog === "link_work" && (
-        <CollegaLavoro kind={kind} refKey={refKey} control={control} onClose={() => setDialog(null)} />
+        <LinkWork kind={kind} refKey={refKey} control={control} onClose={() => setDialog(null)} />
       )}
       {dialog === "exception" && <ExceptionDialog refKey={refKey} ctx={x} onClose={() => setDialog(null)} />}
     </section>
@@ -106,7 +106,7 @@ export function ProblemActions({
 }
 
 /** «Togli» accanto a un lavoro collegato: chiede conferma e dice che il lavoro resta. */
-function TogliCollegamento({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
+function RemoveLink({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
   const t = useT();
   const qc = useQueryClient();
   const [ask, setAsk] = useState(false);
@@ -156,7 +156,7 @@ function TogliCollegamento({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
 }
 
 /** «Collega un lavoro che c'è»: si cerca tra task, storie, bug ed epic del team. */
-function CollegaLavoro({
+function LinkWork({
   kind,
   refKey,
   control,
@@ -170,7 +170,7 @@ function CollegaLavoro({
   const t = useT();
   const qc = useQueryClient();
   const [work, setWork] = useState("");
-  const m = useInvioUnico({
+  const m = useSingleSubmission({
     mutationFn: () => problemApi.linkWork({ kind, ref: refKey, control, work }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["problems"] });
@@ -270,7 +270,7 @@ function WorkDialog({
   const [body, setBody] = useState(ctx.body);
   const [team, setTeam] = useState(ctx.team?.id ?? "");
   const [due, setDue] = useState("");
-  const m = useInvioUnico({
+  const m = useSingleSubmission({
     mutationFn: () =>
       problemApi.createWork({
         kind,

@@ -25,12 +25,12 @@ import {
   type PreviewFile,
   type Status,
 } from "../policyApi";
-import { ErrorNote, SectionTitle, ago, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, ago, Loading, useSingleSubmission } from "../ui";
 import { StatusBadge, StatusCounts } from "./PipelinePolicy";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { AderenzaGuida, ObservedSection } from "./adherence/Observed";
+import { AdherenceGuide, ObservedSection } from "./adherence/Observed";
 import { useDebounced } from "../lib/useDebounced";
 
 const STATUSES: Status[] = ["fuori_politica", "parziale", "non_in_pipeline", "aderente"];
@@ -121,7 +121,7 @@ function ServiceRows({ app }: { app: AppAdherence }) {
 // Portafoglio
 
 /** Chi segue la politica: la scheda «Chi la segue» di Configurazione → Politica della pipeline. */
-export function Aderenza() {
+export function Adherence() {
   const q = useQuery({ queryKey: ["pol-adherence"], queryFn: polApi.adherence });
   const d = q.data;
   const [view, setView] = useState<"app" | "asset">("app");
@@ -141,7 +141,7 @@ export function Aderenza() {
       <div className="flex min-w-0 flex-col gap-7">
         <ErrorNote error={q.error} />
         {q.isPending && <Loading className="m-0 text-muted" />}
-        {d && !d.configured && <AderenzaGuida obs={d.observed} />}
+        {d && !d.configured && <AdherenceGuide obs={d.observed} />}
         {d && !d.configured && d.observed && <ObservedSection obs={d.observed} configured={false} />}
         {d?.configured && (
           <>
@@ -699,7 +699,7 @@ export function AdoptionWizard({
     retry: false,
   });
   const pv = preview.data;
-  const open = useInvioUnico({
+  const open = useSingleSubmission({
     mutationFn: () => polApi.openPR(input),
     onSuccess: () => {
       for (const k of ["pol-pipeline", "pol-adoption", "pol-adherence"]) qc.invalidateQueries({ queryKey: [k] });

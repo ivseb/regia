@@ -5,17 +5,8 @@
 // creata apposta, così l'AI accesa e le richieste create non cambiano le pagine degli altri test.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import {
-  apiAs,
-  call,
-  createTenant,
-  expectNoHorizontalScroll,
-  login,
-  mostraTutteDaFare,
-  scegli,
-  uniq,
-} from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, showAllTodo, scegli, uniq } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 // axe-core come in a11y.spec.ts: la CSP dell'app blocca lo script iniettato, solo nei test la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -165,7 +156,7 @@ test.describe("AI: fondamenta e assistente", () => {
     await expect(page.getByRole("heading", { name: "Consumo dell'AI" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();
     const panel = await ask(page, "cerca magazzino");
@@ -180,11 +171,11 @@ test.describe("AI: fondamenta e assistente", () => {
     await enableFake(page.request);
     await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { level: 1, name: "Intelligenza artificiale" })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.goto("/settings/ai/usage");
     await expect(page.getByRole("heading", { level: 1, name: "Consumo dell'AI" })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.getByTestId("apri-assistente").click();
     const panel = await ask(page, "cerca magazzino");

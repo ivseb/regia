@@ -129,9 +129,9 @@ func (e *changeEnv) gate(change string) (string, string) {
 	return "", ""
 }
 
-// TestChangeCiclo: il change creato in Regia, approvato dal responsabile, fa passare il gate senza richiesta e
+// TestChangeCycle: il change creato in Regia, approvato dal responsabile, fa passare il gate senza richiesta e
 // senza override; il deploy lo porta in osservazione e le verifiche in consegna.
-func TestChangeCiclo(t *testing.T) {
+func TestChangeCycle(t *testing.T) {
 	e := newChangeEnv(t, "chgc", []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision})
 	ctx := context.Background()
 	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\n"}, http.StatusOK)
@@ -181,7 +181,7 @@ func TestChangeCiclo(t *testing.T) {
 	}
 	e.inTxFn(func(tx pgx.Tx) error {
 		ca, err := devsecops.ChangeAuthorization(ctx, tx, key)
-		if err != nil || !ca.Authorized() || ca.Via != devsecops.ChangeViaResponsabile || ca.RequestID != nil || ca.ElementID == nil {
+		if err != nil || !ca.Authorized() || ca.Via != devsecops.ChangeViaOwner || ca.RequestID != nil || ca.ElementID == nil {
 			t.Fatalf("autorizzazione sull'anagrafica: %+v %v", ca, err)
 		}
 		return nil
@@ -270,10 +270,10 @@ func TestChangeCiclo(t *testing.T) {
 	// La certificazione si trova anche per chiave dell'elemento quando il numero è esterno.
 }
 
-// TestChangeRollbackEAutorizzazioneRevocata: il rollback scrive l'esito; annullare un change autorizzato
+// TestChangeRollbackAndRevokedAuthorization: il rollback scrive l'esito; annullare un change autorizzato
 // toglie l'autorizzazione e il gate torna a fermarlo; un numero esterno prende l'elemento e la chiave resta
 // un alias.
-func TestChangeRollbackEAutorizzazioneRevocata(t *testing.T) {
+func TestChangeRollbackAndRevokedAuthorization(t *testing.T) {
 	e := newChangeEnv(t, "chgr", []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision})
 	ctx := context.Background()
 	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\n"}, http.StatusOK)
@@ -360,9 +360,9 @@ func (e *changeEnv) count(sql string) int {
 	return n
 }
 
-// TestChangeRilascioCreaElemento: un change che nasce da un rilascio ha il suo elemento in «Registrato», con
+// TestChangeReleaseCreatesElement: un change che nasce da un rilascio ha il suo elemento in «Registrato», con
 // l'origine nella storia; la stessa pipeline che ripete il rilascio non ne crea un secondo.
-func TestChangeRilascioCreaElemento(t *testing.T) {
+func TestChangeReleaseCreatesElement(t *testing.T) {
 	e := newChangeEnv(t, "chgi", []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision})
 	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\n"}, http.StatusOK)
 	e.release("collaudo", "2.0.0", "CHG-EXT-77")

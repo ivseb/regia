@@ -3,11 +3,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
 import { projectKeys, projectsApi } from "../../projectsApi";
-import { pianodocApi } from "../../docplanApi";
+import { plandocApi } from "../../docplanApi";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
 import { Select } from "../../select";
-import { ErrorNote, useInvioUnico } from "../../ui";
+import { ErrorNote, useSingleSubmission } from "../../ui";
 
 type Match = { status: string; key?: string; title?: string };
 
@@ -21,14 +21,14 @@ export function AlreadyStarted() {
   const phases = useQuery({
     queryKey: ["brief-phases", tenant, null],
     queryFn: async () => {
-      const [settings, templates] = await Promise.all([projectsApi.settings(), pianodocApi.templates()]);
+      const [settings, templates] = await Promise.all([projectsApi.settings(), plandocApi.templates()]);
       return (
         templates.items.find((m) => !m.archived && m.key === settings.default_template)?.phases.map((p) => p.name) ?? []
       );
     },
   });
   const ready = !!values.title.trim() && !!values.origin.trim() && !!values.summary.trim();
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       call<Match>("POST", "/projects/brief", {
         tenant,

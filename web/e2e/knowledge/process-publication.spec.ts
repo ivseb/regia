@@ -6,7 +6,7 @@ import { call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 const MOBILE = { width: 375, height: 812 };
 
 /** Un processo nuovo copiato dallo standard, già pubblicato (v1) e con una bozza uguale alla corrente (v2). */
-async function processoConBozza(page: Page, priority: number) {
+async function processWithDraft(page: Page, priority: number) {
   const name = uniq("Versioni");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/processes", {
@@ -29,7 +29,7 @@ function tomorrow() {
 
 test("pubblica con una data: passi, anteprima della transizione, versione programmata", async ({ page }) => {
   await login(page, "admin");
-  const { key } = await processoConBozza(page, 920);
+  const { key } = await processWithDraft(page, 920);
   await page.goto(`/processes/${key}`);
   const flow = page.getByRole("region", { name: "Pubblica con una data" });
   await expect(flow).toBeVisible();
@@ -61,7 +61,7 @@ test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel pe
   page,
 }) => {
   await login(page, "admin");
-  const { key } = await processoConBozza(page, 930);
+  const { key } = await processWithDraft(page, 930);
   await page.goto(`/processes/${key}`);
   const guide = page.getByRole("region", { name: "Guide allegate" });
   await expect(guide.getByText("Nessuna guida allegata.")).toBeVisible();
@@ -92,7 +92,7 @@ test("guide allegate: si aggiungono dalla pagina del processo e si vedono nel pe
 test("telefono a 375 px: pagina del processo con la pubblicazione e le guide", async ({ page }) => {
   await page.setViewportSize(MOBILE);
   await login(page, "admin");
-  const { key } = await processoConBozza(page, 940);
+  const { key } = await processWithDraft(page, 940);
   await page.goto(`/processes/${key}`);
   const flow = page.getByRole("region", { name: "Pubblica con una data" });
   await flow.getByRole("button", { name: "Vedi l'anteprima" }).click();

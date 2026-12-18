@@ -14,7 +14,7 @@ import { useT } from "../../i18n/react";
 import { projectsApi } from "../../projectsApi";
 import { accessApi } from "../../accessApi";
 import {
-  pianodocApi,
+  plandocApi,
   type PlanChange,
   type PlanPackage,
   type PlanRow,
@@ -87,7 +87,7 @@ const norm = (p: PlanPackage) =>
 function PlanForm() {
   const t = useT();
   const qc = useQueryClient();
-  const cfg = useQuery({ queryKey: ["pianodoc", "config"], queryFn: pianodocApi.config });
+  const cfg = useQuery({ queryKey: ["pianodoc", "config"], queryFn: plandocApi.config });
   const roles = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
   const spaces = useQuery({ queryKey: ["kb", "spaces"], queryFn: kb.spaces, staleTime: 30_000 });
   // il gruppo si sceglie da una tendina (prima era testo libero, senza suggerimenti).
@@ -115,7 +115,7 @@ function PlanForm() {
   const sig = useDebounced(pkg ? norm(pkg) : "", 350);
   const preview = useQuery({
     queryKey: ["pianodoc", "preview", sig],
-    queryFn: () => pianodocApi.preview({ rows: pkg!.rows, settings: pkg!.settings }),
+    queryFn: () => plandocApi.preview({ rows: pkg!.rows, settings: pkg!.settings }),
     enabled: dirty && !ro && !!pkg,
     retry: false,
   });
@@ -124,7 +124,7 @@ function PlanForm() {
       // Le righe nuove prendono la chiave dal nome.
       const taken = new Set(p.rows.map((r) => r.key).filter(Boolean));
       const rows = p.rows.map((r) => (r.key ? r : { ...r, key: slug(r.name, taken) }));
-      return pianodocApi.save({ rows, settings: p.settings, ...(restoredFrom ? { restored_from: restoredFrom } : {}) });
+      return plandocApi.save({ rows, settings: p.settings, ...(restoredFrom ? { restored_from: restoredFrom } : {}) });
     },
     onSuccess: (x) => {
       setDone({ version: x.version ?? 0, existing: preview.data?.existing ?? 0 });
@@ -725,7 +725,7 @@ function History({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const h = useQuery({ queryKey: ["pianodoc", "history", version], queryFn: pianodocApi.history, enabled: open });
+  const h = useQuery({ queryKey: ["pianodoc", "history", version], queryFn: plandocApi.history, enabled: open });
   return (
     <details
       className="max-w-3xl text-[12.5px]"

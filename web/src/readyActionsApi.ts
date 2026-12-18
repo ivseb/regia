@@ -1,18 +1,18 @@
 // Azioni pronte: anteprima e conferma (internal/api/ready_actions.go).
 import { call } from "./api";
-import type { AzioneNome } from "./readyActionsModel";
+import type { ActionName } from "./readyActionsModel";
 
-export { AZIONI, isAzione, type AzioneNome, type AzioneSearch } from "./readyActionsModel";
+export { AZIONI, isAction, type ActionName, type ActionSearch } from "./readyActionsModel";
 
-export type AzioneLink = {
+export type ActionLink = {
   kind: "process" | "template" | "proposal" | "vulns" | "requirement";
   key?: string;
   /** Un secondo dato per l'indirizzo (la normativa di un requisito). */
   extra?: string;
 };
 
-export type AzioneResult = {
-  action: AzioneNome;
+export type ActionResult = {
+  action: ActionName;
   /** Le frasi, già nella lingua di chi conferma. */
   sentences: string[];
   warnings: string[];
@@ -21,14 +21,14 @@ export type AzioneResult = {
   proposal_id?: string;
   /** La conferma è stata eseguita (l'anteprima no). */
   applied: boolean;
-  links: AzioneLink[];
+  links: ActionLink[];
   data: Record<string, unknown>;
 };
 
 /** Il corpo dell'azione: i campi cambiano da un'azione all'altra (vedi internal/api/azioni_pronte*.go). */
-export type AzioneInput = Record<string, unknown>;
+export type ActionInput = Record<string, unknown>;
 
-export const azioniApi = {
-  preview: (nome: AzioneNome, body: AzioneInput) => call<AzioneResult>("POST", `/ready-actions/${nome}/preview`, body),
-  apply: (nome: AzioneNome, body: AzioneInput) => call<AzioneResult>("POST", `/ready-actions/${nome}`, body),
+export const actionsApi = {
+  preview: (nome: ActionName, body: ActionInput) => call<ActionResult>("POST", `/ready-actions/${nome}/preview`, body),
+  apply: (nome: ActionName, body: ActionInput) => call<ActionResult>("POST", `/ready-actions/${nome}`, body),
 };

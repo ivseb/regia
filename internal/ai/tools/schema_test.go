@@ -8,7 +8,7 @@ import (
 
 // Gli schemi degli strumenti (anche quelli delle proposte del server MCP) sono JSON Schema validi per tutti i fornitori: niente elenchi nulli
 // (Gemini rifiuta «required»: null), sempre un oggetto con le proprietà.
-func TestSchemiValidi(t *testing.T) {
+func TestValidSchemas(t *testing.T) {
 	var all []Spec
 	for _, tl := range (&Services{}).List() {
 		all = append(all, Spec{Name: tl.Name, Schema: tl.Schema})
@@ -30,7 +30,7 @@ func TestSchemiValidi(t *testing.T) {
 }
 
 // I nomi degli strumenti delle proposte non si scontrano con quelli di tools.Services.
-func TestNomiUnici(t *testing.T) {
+func TestUniqueNames(t *testing.T) {
 	seen := map[string]bool{}
 	for _, tl := range (&Services{}).List() {
 		seen[tl.Name] = true
@@ -47,7 +47,7 @@ func TestNomiUnici(t *testing.T) {
 }
 
 // «fields» si accetta come oggetto o come testo JSON; altro è un errore leggibile.
-func TestCampiComeTesto(t *testing.T) {
+func TestFieldsAsText(t *testing.T) {
 	for in, want := range map[string]int{`{"fields":{"a":1}}`: 1, `{"fields":"{\"a\":1,\"b\":2}"}`: 2, `{"fields":""}`: 0, `{}`: 0} {
 		var x updateIn
 		if err := decode([]byte(in), &x); err != nil || len(x.Fields) != want {

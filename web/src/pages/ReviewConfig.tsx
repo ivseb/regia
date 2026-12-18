@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../reviewsApi";
 import { fieldsApi } from "../fieldsApi";
 import { OwnerLine } from "./OwnersUi";
-import { AzioneLink } from "./ReadyActionsLink";
+import { ActionLink } from "./ReadyActionsLink";
 import { LatestChanges } from "../casa/LatestChanges";
 import {
   api,
@@ -20,7 +20,7 @@ import {
 import { keyFrom } from "./processEditor/model";
 import { ruleSentence, type RuleRefs } from "./processEditor/RuleSentence";
 import { PageHeader } from "../shell";
-import { ErrorNote, ROLE_NAMES, useInvioUnico } from "../ui";
+import { ErrorNote, ROLE_NAMES, useSingleSubmission } from "../ui";
 import { QuestionnaireEditor } from "./questionnaireEditor/Editor";
 import { ReviewOutputs, cleanOutputs } from "./ReviewOutputs";
 import { useT } from "../i18n/react";
@@ -49,7 +49,7 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
         actions={
           <>
             {cfg.data?.templates.some((x) => x.can_edit) && (
-              <AzioneLink
+              <ActionLink
                 nome="domanda"
                 oggetto={tab === "models" ? template : undefined}
                 className="btn no-underline"
@@ -202,7 +202,7 @@ function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDon
     escalation_days: team?.escalation_days ?? 0,
     archived: team?.archived ?? false,
   });
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => (team ? reviewsApi.updateTeam(team.id, { ...f, key: undefined }) : reviewsApi.createTeam(f)),
     onSuccess: () => {
       refresh();
@@ -691,7 +691,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
     output_fields: (type?.output_fields ?? []).map((o): ReviewOutputField => ({ ...o, map: { ...o.map } })),
     archived: type?.archived ?? false,
   });
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => {
       const body = {
         ...f,

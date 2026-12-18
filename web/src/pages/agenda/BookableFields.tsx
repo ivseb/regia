@@ -3,22 +3,22 @@
 import type { GovBody } from "../../api";
 import { useT } from "../../i18n/react";
 
-export type CampiAgenda = { bookable: boolean; slotMinutes: string; outcomeDays: string };
+export type AgendaFields = { bookable: boolean; slotMinutes: string; outcomeDays: string };
 
-export const campiAgendaDi = (body?: GovBody): CampiAgenda => ({
+export const agendaFieldsOf = (body?: GovBody): AgendaFields => ({
   bookable: body?.bookable ?? false,
   slotMinutes: String(body?.slot_minutes ?? 30),
   outcomeDays: String(body?.outcome_days ?? 10),
 });
 
 /** Quel che il modulo manda al server. */
-export const campiAgendaInput = (c: CampiAgenda) => ({
+export const agendaFieldsInput = (c: AgendaFields) => ({
   bookable: c.bookable,
   slot_minutes: Number(c.slotMinutes) || 30,
   outcome_days: Number(c.outcomeDays) || 10,
 });
 
-export function BookableFields({ value, onChange }: { value: CampiAgenda; onChange: (v: CampiAgenda) => void }) {
+export function BookableFields({ value, onChange }: { value: AgendaFields; onChange: (v: AgendaFields) => void }) {
   const t = useT();
   return (
     <>

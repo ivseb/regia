@@ -7,7 +7,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-func TestChangeFinestraLettura(t *testing.T) {
+func TestChangeWindowReading(t *testing.T) {
 	for in, want := range map[string]string{"Emergenza": ChangeClassEmerg, "emergency": ChangeClassEmerg, "Standard": ChangeClassStandard,
 		"Normale": ChangeClassNormal, "normal": ChangeClassNormal, "": "", "boh": ""} {
 		if got := classOf(in); got != want {
@@ -52,7 +52,7 @@ func TestChangeFinestraLettura(t *testing.T) {
 	}
 }
 
-func TestVerdettoFascicoloChange(t *testing.T) {
+func TestChangeFileVerdict(t *testing.T) {
 	d := &CertData{ChangeFile: &ChangeFile{
 		Verifications: []ChangeFileCheck{{Item: "Log puliti", Outcome: "ok"}, {Item: "Conti tornano", Outcome: "ko"}},
 		Conditions:    []ChangeFileCond{{Text: "rollback provato", Status: "open"}, {Text: "avviso ai clienti", Status: "met"}},

@@ -28,7 +28,7 @@ import (
 // «Devono firmare tutti» / «ne basta uno» su ogni passo, un gruppo
 // come approvatore, l'avviso di «Chi approva» per un passo che nessuno può fare e il messaggio dell'invio
 // che dice dove si rimedia.
-func TestApprovazioneTuttiOUno(t *testing.T) {
+func TestApprovalAllOrOne(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	prov := []tenant.Provisioner{demand.Provision, knowledge.Provision}

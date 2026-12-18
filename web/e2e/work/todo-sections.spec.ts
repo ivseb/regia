@@ -3,7 +3,7 @@
 // fornitore si accetta in un passo, dalla Panoramica del progetto e da «Da fare»; sul telefono niente
 // scorrimento laterale.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newRequest, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, showAllTodo, newRequest, uniq } from "../fixtures";
 
 type Item = { id: string; key: string; title: string };
 
@@ -39,7 +39,7 @@ test("richiesta inviata: il demand manager la prende in carico da Da fare", asyn
   await req.dispose();
   await login(page, "dm");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const sec = page.getByRole("region", { name: /^Richieste da far avanzare/ });
   const card = sec.getByRole("listitem", { name: key, exact: true });
   await expect(card).toBeVisible();
@@ -68,7 +68,7 @@ test("richiesta rimandata: tocca al richiedente, con il motivo, e la rinvia da D
   await dm.req.dispose();
   await login(page, "arch");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByText("Rimandata a te")).toBeVisible();
   await expect(card.getByText(/Manca il preventivo del fornitore\./)).toBeVisible();
@@ -105,7 +105,7 @@ test("SAL da accettare: anche da Da fare, con il collegamento al work package", 
   const { wp, claim } = await supplierClaim(req);
   await login(page, "admin");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const sec = page.getByRole("region", { name: /^Progetti/ });
   const card = sec.getByRole("listitem", { name: claim, exact: true });
   await expect(card.getByRole("link", { name: "Apri il work package" })).toHaveAttribute("href", `/e/${wp.key}`);
@@ -133,7 +133,7 @@ test.describe("telefono (375 px)", () => {
     await req.dispose();
     await login(page, "dm");
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     const card = page.getByRole("listitem", { name: key, exact: true });
     await expect(card).toBeVisible();
     await expectNoHorizontalScroll(page);

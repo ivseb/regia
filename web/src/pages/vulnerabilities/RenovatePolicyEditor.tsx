@@ -9,7 +9,7 @@ import { tr, type Key } from "../../i18n/core";
 import { ErrorNote, SectionTitle } from "../../ui";
 import { CRIT_NAME, type FixCrit } from "../../vulnApi";
 import { campaignApi, type RenovatePolicy, type RenovatePolicyView } from "../../vulnCampaignApi";
-import { problemiPolitica } from "../../vulnCampaign";
+import { policyProblems } from "../../vulnCampaign";
 
 export const UNIONE: Record<string, string> = {
   get none() {
@@ -68,7 +68,7 @@ function Editor({ v }: { v: RenovatePolicyView }) {
   const [p, setP] = useState<RenovatePolicy>(() => copy(v.policy));
   const crits = (v.criticalities.length ? v.criticalities : ["low", "medium", "high", "critical"]) as FixCrit[];
   const dirty = JSON.stringify(p) !== JSON.stringify(v.policy);
-  const problems = problemiPolitica(p.classes, crits, v.max_days);
+  const problems = policyProblems(p.classes, crits, v.max_days);
   const save = useMutation({
     mutationFn: () => campaignApi.saveRenovatePolicy(p),
     onSuccess: (r) => {

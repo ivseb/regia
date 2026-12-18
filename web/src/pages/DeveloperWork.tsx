@@ -23,10 +23,7 @@ const categoryOf = (d: ElementDetail, phase: string) => d.phases?.find((p) => p.
  * fase di revisione davanti (una fase aperta diversa da quella attuale) e una di chiusura. Senza l'una o
  * l'altra non c'è nulla da riordinare.
  */
-export function trovaRevisione<T extends TransitionView>(
-  d: ElementDetail,
-  list: T[],
-): { review: T; close: T } | undefined {
+export function findReview<T extends TransitionView>(d: ElementDetail, list: T[]): { review: T; close: T } | undefined {
   if (!LAVORO.includes(d.element.type) || d.element.state_category !== "in_progress") return undefined;
   const open = list.filter((t) => !t.override);
   const review = open.find(
@@ -40,7 +37,7 @@ export function trovaRevisione<T extends TransitionView>(
  * Chi rivede, a parole: la persona con un ruolo di revisore sull'elemento, se c'è; altrimenti chi ha il permesso
  * di lavorare sull'elemento («chi può»). Vuoto se non si sa.
  */
-export function useChiRivede(d: ElementDetail, enabled: boolean): string | null {
+export function useWhoReviews(d: ElementDetail, enabled: boolean): string | null {
   const rev = d.stakeholders.filter((s) => /review|revis/i.test(s.role) && s.name);
   const who = useWhoCan("element.write", enabled && rev.length === 0);
   if (!enabled) return null;
@@ -52,7 +49,7 @@ export function useChiRivede(d: ElementDetail, enabled: boolean): string | null 
 }
 
 /** «Registra ore» in alto, vicino al titolo: apre il modulo sul posto. Chi non può registrare non vede nulla. */
-export function RegistraOre({ detail }: { detail: ElementDetail }) {
+export function RecordHours({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const key = detail.element.key || detail.element.id;
   const q = useQuery({
@@ -106,7 +103,7 @@ export function RegistraOre({ detail }: { detail: ElementDetail }) {
 }
 
 /** I criteri di accettazione al centro: letti qui e modificabili sul posto; se mancano, l'invito a scriverli. */
-export function CriteriInVista({ detail }: { detail: ElementDetail }) {
+export function CriteriaInView({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const canEdit = useCanEditData(detail);
   const f = (detail.custom_fields ?? []).find((x) => x.key === CRITERI && x.visible);

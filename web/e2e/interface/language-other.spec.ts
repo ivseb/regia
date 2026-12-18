@@ -10,7 +10,7 @@ test.use({ locale: "en-US" });
 const ITALIANO =
   /\b(Annulla|Salva|Elimina|Nessun[ao]?|Nuov[ao]|Cerca|Chiudi|Apri|Importa|Spazi|Impostazioni|Modifica|Architettura|Configurazione|Crea|Aggiungi|Esporta|Conferma|Torna)\b/;
 
-async function senzaItaliano(page: Page, dove: string) {
+async function withoutItalian(page: Page, dove: string) {
   const testo = await page.locator("body").innerText();
   const trovata = ITALIANO.exec(testo);
   expect(trovata, `${dove}: parola italiana «${trovata?.[0]}»`).toBeNull();
@@ -39,15 +39,15 @@ test("shell, ⌘K, Knowledge, mappa dell'architettura e import in inglese", asyn
   // Knowledge.
   await page.goto("/documents");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await senzaItaliano(page, "Knowledge");
+  await withoutItalian(page, "Knowledge");
 
   // Mappa dell'architettura.
   await page.goto("/architecture/map");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await senzaItaliano(page, "mappa dell'architettura");
+  await withoutItalian(page, "mappa dell'architettura");
 
   // Import.
   await page.goto("/settings/import");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await senzaItaliano(page, "import");
+  await withoutItalian(page, "import");
 });

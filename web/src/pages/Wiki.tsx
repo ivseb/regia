@@ -20,7 +20,7 @@ import { kb } from "../knowledgeApi";
 import { PageMarkdown } from "../kbMarkdown";
 import { EntitySelect, Select } from "../select";
 import { PageHeader } from "../shell";
-import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, ago, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 
@@ -158,7 +158,7 @@ function NewPage({ onDone }: { onDone: () => void }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => wikiApi.create(title, body),
     onSuccess: (v) => {
       invalidate();

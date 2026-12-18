@@ -9,7 +9,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, scegli, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -116,12 +116,12 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
   await expect(det.locator(`[data-servizio="${svcA}"] [data-stato]`)).toHaveAttribute("data-stato", "todo");
   await expect(det.locator(`[data-servizio="${svcB}"] [data-stato]`)).toHaveAttribute("data-stato", "todo");
   // I dettagli tecnici sono chiusi.
-  const tecnici = det.getByTestId("dettagli-tecnici");
-  await expect(tecnici.getByText("Come si calcola")).toBeHidden();
-  await tecnici.getByText("Dettagli tecnici").click();
-  await expect(tecnici).toContainText("direct");
+  const technical = det.getByTestId("dettagli-tecnici");
+  await expect(technical.getByText("Come si calcola")).toBeHidden();
+  await technical.getByText("Dettagli tecnici").click();
+  await expect(technical).toContainText("direct");
 
-  await reteFerma(page);
+  await networkStalled(page);
   expect(
     await axeSerious(page, '[data-testid="dettaglio-campagna"]'),
     "accessibilità del dettaglio della campagna",
@@ -227,7 +227,7 @@ test("campagne: aperta dalla CVE, bersagli che avanzano, strada peggiore, Renova
     `https://git.example.test/negozio/${svcB}/pull/12`,
   );
   await expect(aggiornamenti).toContainText("lodash 4.17.21 → 4.17.22");
-  await reteFerma(page);
+  await networkStalled(page);
   expect(await axeSerious(page, '[data-testid="tabella-aggiornamenti"]'), "accessibilità degli aggiornamenti").toEqual(
     [],
   );

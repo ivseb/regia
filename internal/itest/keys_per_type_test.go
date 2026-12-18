@@ -36,7 +36,7 @@ import (
 // e non tocca updated_at né la versione; una chiave vecchia porta ancora all'elemento dall'API,
 // dalla ricerca e dai messaggi di commit; dopo la rinumerazione la creazione prosegue dal contatore;
 // i prefissi non si usano come chiavi di spazio.
-func TestChiaviPerTipo(t *testing.T) {
+func TestKeysByType(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "chiavi-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

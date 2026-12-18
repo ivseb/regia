@@ -70,7 +70,7 @@ export type AppContext = {
   vulns: { critical: number; high: number };
 };
 
-export const contestoApi = {
+export const contextApi = {
   context: (ref: string) => call<AppContext>("GET", `/devsecops/elements/${q(ref)}/context`),
   pipelines: (ref: string) => call<ApplicationPipelines>("GET", `/devsecops/elements/${q(ref)}/pipelines`),
 };

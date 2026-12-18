@@ -15,8 +15,8 @@ import (
 // dei requisiti di business secondo il piano documentale. Non legge lo spazio dei documenti, ma scrive la sola pagina
 // del suo documento dal portale: la legge, prende il blocco dell'editor, salva le versioni e la manda in revisione.
 // Chi non è autore non la vede; respinta, torna a lei con la nota; approvata, il documento del piano è a posto.
-func TestAutoreDalPortale(t *testing.T) {
-	e := newDafareEnv(t)
+func TestAuthorFromPortal(t *testing.T) {
+	e := newTodoEnv(t)
 	admin, pm, spo, altro := e.users["admin"], e.users["pm"], e.users["spo"], e.users["altro"]
 	if _, err := tenant.AddMember(context.Background(), needDB(t), tenant.MemberInput{TenantSlug: e.slug, Email: "biz@" + e.slug + ".test",
 		Name: "Bea Business", Password: testPassword, MemberType: "requester", Roles: []string{"requester"}}); err != nil {

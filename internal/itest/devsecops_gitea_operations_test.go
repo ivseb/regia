@@ -35,7 +35,7 @@ import (
 // contro un Gitea finto in httptest. Il token di lettura dell'integrazione legge i file; l'avvio
 // usa solo il token di avvio dell'azione; la pull request parte sempre da un branch nuovo.
 
-const gtAvvio = "token-di-avvio-del-finto-gitea"
+const gtSetup = "token-di-avvio-del-finto-gitea"
 
 type gtDispatch struct {
 	Path   string
@@ -134,7 +134,7 @@ func (f *fakeGiteaOps) server() *httptest.Server {
 		f.mu.Lock()
 		f.dispatched = append(f.dispatched, x)
 		f.mu.Unlock()
-		if x.Auth != "token "+gtAvvio {
+		if x.Auth != "token "+gtSetup {
 			fail(w, http.StatusForbidden, "user should have a permission to write to a repo")
 			return
 		}
@@ -233,7 +233,7 @@ func TestDevsecopsOperazioniGitea(t *testing.T) {
 	if !slices.Contains(list(cat["engines"]), any("gitea")) {
 		t.Fatalf("motori del catalogo: %s", jsonString(cat["engines"]))
 	}
-	in := map[string]any{"kind": "rescan", "name": "Rilancia l'analisi", "engine": "gitea", "workflow": wf, "ref": "main", "trigger_token": gtAvvio}
+	in := map[string]any{"kind": "rescan", "name": "Rilancia l'analisi", "engine": "gitea", "workflow": wf, "ref": "main", "trigger_token": gtSetup}
 	admin.do("POST", O+"/catalog", in, http.StatusUnprocessableEntity)
 	in["integration_id"] = integID
 	for _, bad := range []string{"regia-rescan.yml", ".gitlab/workflows/regia-rescan.yml", ".gitea/regia-rescan.yml"} {
@@ -270,7 +270,7 @@ func TestDevsecopsOperazioniGitea(t *testing.T) {
 	if op["status"] != "running" || op["engine"] != "gitea" || op["sha"] != sha || op["run_url"] != fakeURL+"/acme/ordini/actions?workflow=regia-rescan.yml" {
 		t.Fatalf("operazione su Gitea: %s", jsonString(op))
 	}
-	if s, _, _ := fake.snapshot(); len(s) != 1 || s[0].Ref != "main" || s[0].Inputs["regia_operation"] != op["code"] || s[0].Auth != "token "+gtAvvio ||
+	if s, _, _ := fake.snapshot(); len(s) != 1 || s[0].Ref != "main" || s[0].Inputs["regia_operation"] != op["code"] || s[0].Auth != "token "+gtSetup ||
 		s[0].Path != "/api/v1/repos/acme/ordini/actions/workflows/regia-rescan.yml/dispatches" {
 		t.Fatalf("chiamate di avvio: %+v", s)
 	}

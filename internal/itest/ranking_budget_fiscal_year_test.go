@@ -26,7 +26,7 @@ import (
 
 // Il budget della graduatoria viene dal plafond dell'esercizio in corso: il collegamento nasce da solo se
 // nessuno ha già scelto, e la graduatoria dice da dove viene il budget (o propone l'esercizio).
-func TestGraduatoriaBudgetDalPlafond(t *testing.T) {
+func TestBudgetRankingFromCeiling(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	mk := func(prefix string) (*user, *user) {

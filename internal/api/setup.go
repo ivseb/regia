@@ -28,24 +28,24 @@ import (
 //	POST   /api/v1/setup/applied/catalogs/{key}/verify   conferma che i testi sono stati verificati
 //
 // Tutto richiede tenant.admin: i passi sono per chi configura l'organizzazione.
-func (s *Server) avvioRoutes(mux *http.ServeMux) {
+func (s *Server) setupRoutes(mux *http.ServeMux) {
 	s.launchRoutes(mux)
-	mux.HandleFunc("GET /api/v1/setup", can(rbac.TenantAdmin, s.avvioSteps))
-	mux.HandleFunc("POST /api/v1/setup/steps/{key}/reviewed", can(rbac.TenantAdmin, s.avvioReviewed(true)))
-	mux.HandleFunc("DELETE /api/v1/setup/steps/{key}/reviewed", can(rbac.TenantAdmin, s.avvioReviewed(false)))
-	mux.HandleFunc("POST /api/v1/setup/close", can(rbac.TenantAdmin, s.avvioClose(true)))
-	mux.HandleFunc("DELETE /api/v1/setup/close", can(rbac.TenantAdmin, s.avvioClose(false)))
-	mux.HandleFunc("GET /api/v1/setup/models", can(rbac.TenantAdmin, s.avvioModels))
-	mux.HandleFunc("GET /api/v1/setup/models/{key}", can(rbac.TenantAdmin, s.avvioPreview))
-	mux.HandleFunc("POST /api/v1/setup/models/{key}", can(rbac.TenantAdmin, s.avvioApply))
-	mux.HandleFunc("GET /api/v1/setup/applied", can(rbac.TenantAdmin, s.avvioApplied))
-	mux.HandleFunc("GET /api/v1/setup/applied/processes/{key}", can(rbac.TenantAdmin, s.avvioRestorePreview))
-	mux.HandleFunc("POST /api/v1/setup/applied/processes/{key}/restore", can(rbac.TenantAdmin, s.avvioRestore))
-	mux.HandleFunc("POST /api/v1/setup/applied/catalogs/{key}/verify", can(rbac.TenantAdmin, s.avvioVerify))
+	mux.HandleFunc("GET /api/v1/setup", can(rbac.TenantAdmin, s.setupSteps))
+	mux.HandleFunc("POST /api/v1/setup/steps/{key}/reviewed", can(rbac.TenantAdmin, s.setupReviewed(true)))
+	mux.HandleFunc("DELETE /api/v1/setup/steps/{key}/reviewed", can(rbac.TenantAdmin, s.setupReviewed(false)))
+	mux.HandleFunc("POST /api/v1/setup/close", can(rbac.TenantAdmin, s.setupClose(true)))
+	mux.HandleFunc("DELETE /api/v1/setup/close", can(rbac.TenantAdmin, s.setupClose(false)))
+	mux.HandleFunc("GET /api/v1/setup/models", can(rbac.TenantAdmin, s.setupModels))
+	mux.HandleFunc("GET /api/v1/setup/models/{key}", can(rbac.TenantAdmin, s.setupPreview))
+	mux.HandleFunc("POST /api/v1/setup/models/{key}", can(rbac.TenantAdmin, s.setupApply))
+	mux.HandleFunc("GET /api/v1/setup/applied", can(rbac.TenantAdmin, s.setupApplied))
+	mux.HandleFunc("GET /api/v1/setup/applied/processes/{key}", can(rbac.TenantAdmin, s.setupRestorePreview))
+	mux.HandleFunc("POST /api/v1/setup/applied/processes/{key}/restore", can(rbac.TenantAdmin, s.setupRestore))
+	mux.HandleFunc("POST /api/v1/setup/applied/catalogs/{key}/verify", can(rbac.TenantAdmin, s.setupVerify))
 }
 
-// avvioStep è un passo della checklist; lo stato lo calcola il sistema da ciò che c'è nel tenant.
-type avvioStep struct {
+// setupStep è un passo della checklist; lo stato lo calcola il sistema da ciò che c'è nel tenant.
+type setupStep struct {
 	Key string `json:"key"`
 	// Done: il passo è fatto (o non serve, con NotNeeded).
 	Done      bool `json:"done"`
@@ -62,8 +62,8 @@ type avvioStep struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-type avvioState struct {
-	Steps  []avvioStep `json:"steps"`
+type setupState struct {
+	Steps  []setupStep `json:"steps"`
 	Done   int         `json:"done"`
 	Total  int         `json:"total"`
 	Closed bool        `json:"closed"`
@@ -74,12 +74,12 @@ type avvioState struct {
 	RoleGaps int `json:"role_gaps"`
 }
 
-func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (*avvioState, error) {
+func (s *Server) computeSetup(ctx context.Context, tx pgx.Tx, tenantID string) (*setupState, error) {
 	off, err := s.modulesOff(ctx, tenantID)
 	if err != nil {
 		off = map[string]bool{}
 	}
-	out := &avvioState{Steps: []avvioStep{}}
+	out := &setupState{Steps: []setupStep{}}
 	model, err := setup.LastAppliedModel(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	out.Model = model
 	hasModel := out.Model != ""
 	add := func(key string, count int, done, notNeeded bool) {
-		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded})
+		out.Steps = append(out.Steps, setupStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded})
 	}
 	// Passi con contenuti di partenza: fatti se qualcuno li ha riguardati o cambiati a mano, altrimenti «di partenza».
 	reviewed, err := setup.ReviewedSteps(ctx, tx)
@@ -96,7 +96,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	}
 	addStarter := func(key string, count int, hasContent, byHand, notNeeded bool) {
 		done := slices.Contains(reviewed, key) || byHand
-		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: (done && hasContent) || notNeeded, NotNeeded: notNeeded, Starter: hasContent && !done && !notNeeded})
+		out.Steps = append(out.Steps, setupStep{Key: key, Count: count, Done: (done && hasContent) || notNeeded, NotNeeded: notNeeded, Starter: hasContent && !done && !notNeeded})
 	}
 
 	n, err := setup.LanguageRows(ctx, tx)
@@ -202,48 +202,48 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 	return out, err
 }
 
-func (s *Server) avvioSteps(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*avvioState, error) {
-		return s.computeAvvio(r.Context(), tx, p.TenantID)
+func (s *Server) setupSteps(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {
+		return s.computeSetup(r.Context(), tx, p.TenantID)
 	})
 }
 
-func (s *Server) avvioClose(closed bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
+func (s *Server) setupClose(closed bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioState, error) {
+		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {
 			ctx := r.Context()
 			if err := setup.SetClosed(ctx, tx, closed, p.MemberID); err != nil {
 				return nil, err
 			}
-			return s.computeAvvio(ctx, tx, p.TenantID)
+			return s.computeSetup(ctx, tx, p.TenantID)
 		})
 	}
 }
 
-// avvioAudit registra nel registro di audit un'azione del primo avvio.
-func avvioAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action string, payload map[string]any) error {
+// setupAudit registra nel registro di audit un'azione del primo avvio.
+func setupAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "avvio", Payload: payload,
 		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: clientIP(r)})
 }
 
-// avvioReviewed conferma (o toglie la conferma) che un passo con contenuti di partenza è stato riguardato:
+// setupReviewed conferma (o toglie la conferma) che un passo con contenuti di partenza è stato riguardato:
 // da «di partenza, da rivedere» diventa «fatto». Solo i passi che possono avere contenuti di partenza.
-func (s *Server) avvioReviewed(on bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
+func (s *Server) setupReviewed(on bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		step := r.PathValue("key")
 		if !slices.Contains([]string{"spaces", "process", "assessments", "bodies"}, step) {
 			s.engineError(w, r, engine.InvalidCode("validation.avvio.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
 			return
 		}
-		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioState, error) {
+		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {
 			ctx := r.Context()
 			if err := setup.SetStepReviewed(ctx, tx, step, p.MemberID, on); err != nil {
 				return nil, err
 			}
-			if err := avvioAudit(ctx, tx, r, p, "avvio.step.review", map[string]any{"step": step, "reviewed": on}); err != nil {
+			if err := setupAudit(ctx, tx, r, p, "avvio.step.review", map[string]any{"step": step, "reviewed": on}); err != nil {
 				return nil, err
 			}
-			return s.computeAvvio(ctx, tx, p.TenantID)
+			return s.computeSetup(ctx, tx, p.TenantID)
 		})
 	}
 }

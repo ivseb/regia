@@ -37,7 +37,7 @@ func errCode(t *testing.T, u *user, method, path string, body any, want int) str
 	return c
 }
 
-func TestScalataChiusa(t *testing.T) {
+func TestClosedEscalation(t *testing.T) {
 	e := newAdminEnv(t)
 	adminRole := e.roleID("tenant_admin")
 	editor := e.roleID("editor")
@@ -185,7 +185,7 @@ func groupNames(m map[string]any) string {
 	return strings.Join(out, ",")
 }
 
-func TestIdentitaAziendaleOIDC(t *testing.T) {
+func TestCorporateIdentityOIDC(t *testing.T) {
 	e := newIdPEnv(t)
 	domain := e.slug + ".test"
 	editori := e.admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Editori " + e.slug}, http.StatusCreated)["id"].(string)
@@ -332,7 +332,7 @@ func patchOp(ops ...map[string]any) map[string]any {
 	return map[string]any{"schemas": []string{"urn:ietf:params:scim:api:messages:2.0:PatchOp"}, "Operations": ops}
 }
 
-func TestIdentitaAziendaleSCIM(t *testing.T) {
+func TestCorporateIdentitySCIM(t *testing.T) {
 	e := newIdPEnv(t)
 	domain := e.slug + ".test"
 	tok := e.admin.do("POST", "/api/v1/admin/idp/scim-tokens", map[string]any{"name": "Entra ID"}, http.StatusCreated)

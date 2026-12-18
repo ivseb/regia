@@ -14,8 +14,8 @@ import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } f
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
 import { StartButton } from "./CyclesPage";
 import { Markdown } from "../../markdown";
-import { passiDaRileggere } from "./context";
-import { nomeAmbiente } from "../../environments";
+import { stepsToRecheck } from "./context";
+import { environmentName } from "../../environments";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },
@@ -32,7 +32,7 @@ export function RunPage({ id }: { id: string }) {
   const [focus, setFocus] = useState<number | null>(null);
   const [bugStep, setBugStep] = useState<RunStep | null>(null);
   const d = run.data;
-  const check = d?.cycle ? passiDaRileggere(d.cycle.environment, d.steps) : [];
+  const check = d?.cycle ? stepsToRecheck(d.cycle.environment, d.steps) : [];
   const done = d ? d.steps.filter((s) => s.status !== "no_run").length : 0;
   return (
     <div>
@@ -51,7 +51,7 @@ export function RunPage({ id }: { id: string }) {
                 className="flex max-w-3xl flex-wrap gap-2 border-l-4 border-flag pl-3"
                 data-testid="ambiente-passi"
               >
-                {t("testing.context.mismatch", { env: nomeAmbiente(d.cycle.environment), steps: check.join(", ") })}
+                {t("testing.context.mismatch", { env: environmentName(d.cycle.environment), steps: check.join(", ") })}
                 {d.case && (
                   <Link to="/e/$key" params={{ key: d.case.key }} className="text-accent underline">
                     {t("testing.context.review", { key: d.case.key })}
@@ -117,7 +117,7 @@ function RunHeader({ d, done }: { d: RunView; done: number }) {
           {[
             d.cycle.application,
             d.cycle.version && t("testing.cycle.versionShort", { v: d.cycle.version }),
-            d.cycle.environment && nomeAmbiente(d.cycle.environment),
+            d.cycle.environment && environmentName(d.cycle.environment),
             d.cycle.change_number,
           ]
             .filter(Boolean)

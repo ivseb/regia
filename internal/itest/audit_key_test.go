@@ -20,7 +20,7 @@ import (
 // Registro di audit (migrazione 0085): la numerazione è per tenant, quindi due tenant possono
 // scrivere lo stesso numero nello stesso istante. Prima la chiave primaria (at, seq) li faceva
 // scontrare: due organizzazioni create insieme davano 500.
-func TestAuditChiavePerTenant(t *testing.T) {
+func TestAuditKeyPerTenant(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := time.Now().Format("150405.000000")

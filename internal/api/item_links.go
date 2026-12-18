@@ -11,7 +11,7 @@ import (
 
 // Collegamenti dalla scheda di un elemento (engine/item_links.go): si aggiungono e si tolgono
 // da dove si leggono. Rispondono con l'elenco aggiornato dei collegamenti.
-func (s *Server) collegamentiRoutes(mux *http.ServeMux) {
+func (s *Server) linksRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/elements/{ref}/links", inTenant(s.addElementLink))
 	mux.HandleFunc("DELETE /api/v1/elements/{ref}/links/{relation_id}", inTenant(s.removeElementLink))
 }

@@ -9,7 +9,7 @@ import { useT } from "../i18n/react";
 
 type Dir = "up" | "down";
 
-export function useAreeOrdine(requestKey: string, impacts: Impact[], canEdit: boolean) {
+export function useAreasOrder(requestKey: string, impacts: Impact[], canEdit: boolean) {
   const t = useT();
   const qc = useQueryClient();
   const [said, setSaid] = useState("");

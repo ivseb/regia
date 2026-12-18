@@ -31,7 +31,7 @@ test("il project manager collega i rischi ai suoi progetti e toglie solo i suoi"
   });
   const titolo = uniq("Fornitore in ritardo");
   const mio = await call<{ key: string }>(req, "POST", "/api/v1/risks", { title: titolo });
-  const suo = await call<{ key: string }>(req, "POST", "/api/v1/risks", {
+  const his = await call<{ key: string }>(req, "POST", "/api/v1/risks", {
     title: uniq("Rischio del risk manager"),
     targets: [p.key],
   });
@@ -50,8 +50,8 @@ test("il project manager collega i rischi ai suoi progetti e toglie solo i suoi"
   const togli = page.getByTestId(`rischio-togli-${mio.key}`);
   await expect(togli).toBeVisible();
   // Il collegamento messo da chi gestisce i rischi si vede ma non si toglie.
-  await expect(page.getByRole("link", { name: new RegExp(suo.key) }).first()).toBeVisible();
-  await expect(page.getByTestId(`rischio-togli-${suo.key}`)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: new RegExp(his.key) }).first()).toBeVisible();
+  await expect(page.getByTestId(`rischio-togli-${his.key}`)).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("pm-1400.png"), fullPage: true });
   await page.setViewportSize({ width: 375, height: 800 });
   await togli.scrollIntoViewIfNeeded();

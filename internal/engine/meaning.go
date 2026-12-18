@@ -13,28 +13,28 @@ import (
 // così i processi già pubblicati non cambiano comportamento.
 const (
 	// Richiesta.
-	MeaningBozza         = "bozza"
-	MeaningInviata       = "inviata"
-	MeaningPresaInCarico = "presa_in_carico"
-	MeaningValutazione   = "valutazione"
-	MeaningPriorita      = "priorita"
-	MeaningApprovazione  = "approvazione"
-	MeaningApprovata     = "approvata"
-	// MeaningEsecuzione vale sia per la richiesta sia per il progetto.
-	MeaningEsecuzione = "esecuzione"
+	MeaningDraft         = "bozza"
+	MeaningSent          = "inviata"
+	MeaningTakenInCharge = "presa_in_carico"
+	MeaningAssessment    = "valutazione"
+	MeaningPriority      = "priorita"
+	MeaningApproval      = "approvazione"
+	MeaningApproved      = "approvata"
+	// MeaningExecution vale sia per la richiesta sia per il progetto.
+	MeaningExecution = "esecuzione"
 	// Progetto.
-	MeaningPianificazione = "pianificazione"
-	MeaningChiusura       = "chiusura"
+	MeaningPlanning = "pianificazione"
+	MeaningClosure  = "chiusura"
 	// Parte del progetto (work package): chi la realizza l'ha accettata, il lavoro non è ancora partito.
-	MeaningAccettata = "accettata"
+	MeaningAccepted = "accettata"
 )
 
 // Meanings è il vocabolario ammesso, nell'ordine in cui lo si presenta.
 var Meanings = []string{
-	MeaningBozza, MeaningInviata, MeaningPresaInCarico, MeaningValutazione, MeaningPriorita,
-	MeaningApprovazione, MeaningApprovata, MeaningEsecuzione,
-	MeaningPianificazione, MeaningChiusura,
-	MeaningAccettata,
+	MeaningDraft, MeaningSent, MeaningTakenInCharge, MeaningAssessment, MeaningPriority,
+	MeaningApproval, MeaningApproved, MeaningExecution,
+	MeaningPlanning, MeaningClosure,
+	MeaningAccepted,
 }
 
 // IsMeaning dice se il significato sta nel vocabolario (la stringa vuota, cioè «non dichiarato», no).
@@ -49,18 +49,18 @@ func IsMeaning(m string) bool {
 
 // meaningFromName è il ripiego sul nome delle fasi dei processi predefiniti (chiavi in minuscolo).
 var meaningFromName = map[string]string{
-	"bozza":             MeaningBozza,
-	"inviata":           MeaningInviata,
-	"triage":            MeaningPresaInCarico,
-	"valutazione":       MeaningValutazione,
-	"stima di massima":  MeaningValutazione,
-	"prioritizzazione":  MeaningPriorita,
-	"approvazione":      MeaningApprovazione,
-	"pianificazione":    MeaningApprovata,
-	"in esecuzione":     MeaningEsecuzione,
-	"in pianificazione": MeaningPianificazione,
-	"in chiusura":       MeaningChiusura,
-	"accettato":         MeaningAccettata,
+	"bozza":             MeaningDraft,
+	"inviata":           MeaningSent,
+	"triage":            MeaningTakenInCharge,
+	"valutazione":       MeaningAssessment,
+	"stima di massima":  MeaningAssessment,
+	"prioritizzazione":  MeaningPriority,
+	"approvazione":      MeaningApproval,
+	"pianificazione":    MeaningApproved,
+	"in esecuzione":     MeaningExecution,
+	"in pianificazione": MeaningPlanning,
+	"in chiusura":       MeaningClosure,
+	"accettato":         MeaningAccepted,
 }
 
 // ResolveMeaning dà il significato effettivo di una fase: quello dichiarato se c'è, altrimenti quello
@@ -126,10 +126,10 @@ type MeaningInfo struct {
 
 // meaningsByType: quali significati hanno un effetto, per tipo di elemento. Gli altri tipi non ne hanno.
 var meaningsByType = map[string][]string{
-	"business_request": {MeaningBozza, MeaningInviata, MeaningPresaInCarico, MeaningValutazione, MeaningPriorita,
-		MeaningApprovazione, MeaningApprovata, MeaningEsecuzione},
-	"project":      {MeaningPianificazione, MeaningEsecuzione, MeaningChiusura},
-	"work_package": {MeaningAccettata},
+	"business_request": {MeaningDraft, MeaningSent, MeaningTakenInCharge, MeaningAssessment, MeaningPriority,
+		MeaningApproval, MeaningApproved, MeaningExecution},
+	"project":      {MeaningPlanning, MeaningExecution, MeaningClosure},
+	"work_package": {MeaningAccepted},
 }
 
 // meaningDefaultNames: i nomi di fase dei processi di partenza, nell'ordine in cui si presentano.

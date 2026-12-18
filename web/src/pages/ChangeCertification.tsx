@@ -48,7 +48,7 @@ function viaText(t: ReturnType<typeof useT>, a: NonNullable<ChangeFile["authoriz
   return a.via === "standard" && a.ref ? `${base} ${a.ref}` : base;
 }
 
-export function ChangeFascicolo({ f }: { f: ChangeFile }) {
+export function ChangeDossier({ f }: { f: ChangeFile }) {
   const t = useT();
   const dec = (d: string) => (DECISION[d] ? t(DECISION[d]) : d);
   const risk = [

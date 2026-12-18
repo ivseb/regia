@@ -10,13 +10,13 @@ import (
 
 // Un budget che supera il disponibile del nodo proposto dall'unità richiedente non parte.
 // Prima l'invio scollegava il nodo e il budget veniva approvato fuori dai tetti.
-func TestBudgetOltreIlNodoPropostoNonParte(t *testing.T) {
+func TestBudgetBeyondProposedNodeDoesNotStart(t *testing.T) {
 	e := newBudgetEnv(t, "bvb1")
 	_, ids := e.baseTree() // Sviluppo: 150.000 €
 	cat := e.categories()["CONS"]
-	key, _ := e.richiestaConUnita("Data warehouse su cloud", e.dsv)
+	key, _ := e.requestWithUnit("Data warehouse su cloud", e.dsv)
 
-	b := e.nuovoBudget(key, cat, 20_000_000, nil) // 200.000 € su 150.000
+	b := e.newBudget(key, cat, 20_000_000, nil) // 200.000 € su 150.000
 	if b["allocation_id"] != ids["dev"] {
 		t.Fatalf("il nodo dell'unità è proposto anche se non basta: %v", b)
 	}
@@ -36,12 +36,12 @@ func TestBudgetOltreIlNodoPropostoNonParte(t *testing.T) {
 
 // Speso e impegnato oltre il budget approvato si vedono subito (nella risposta e nei
 // totali) e lo sponsor viene avvisato una volta sola.
-func TestSforamentoDelBudgetSiSegnala(t *testing.T) {
+func TestBudgetOverrunIsFlagged(t *testing.T) {
 	e := newBudgetEnv(t, "bvb2")
 	e.baseTree()
 	cat := e.categories()["CONS"]
-	key, _ := e.richiestaConUnita("Rinnovo delle casse", e.dsv)
-	b := e.nuovoBudget(key, cat, 1_000_000, nil) // 10.000 €
+	key, _ := e.requestWithUnit("Rinnovo delle casse", e.dsv)
+	b := e.newBudget(key, cat, 1_000_000, nil) // 10.000 €
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 

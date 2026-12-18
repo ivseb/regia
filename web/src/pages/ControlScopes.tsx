@@ -12,7 +12,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { grcApi, type ControlView, type DecisionView, type Scope, type ScopeDecision } from "../grcApi";
 import { isProposed } from "../fourEyesModel";
-import { quattroOcchiApi } from "../fourEyesApi";
+import { fourEyesApi } from "../fourEyesApi";
 import { ErrorNote, SectionTitle, date } from "../ui";
 import { tr } from "../i18n/core";
 import { scopeLabel } from "./grc-ui";
@@ -34,10 +34,10 @@ function manual(c: ControlView): ScopeDecision[] {
 
 /** Le decisioni della proposta in attesa sul controllo (null se non ce n'è una). */
 async function pendingDecisions(refKey: string): Promise<ScopeDecision[] | null> {
-  const list = await quattroOcchiApi.list({ kind: "control_applicability", key: refKey });
+  const list = await fourEyesApi.list({ kind: "control_applicability", key: refKey });
   const p = list.items.find((x) => x.status === "pending");
   if (!p) return null;
-  const d = await quattroOcchiApi.get(p.id);
+  const d = await fourEyesApi.get(p.id);
   const items = (d.after as { items?: ScopeDecision[] } | undefined)?.items;
   return Array.isArray(items) ? items : null;
 }

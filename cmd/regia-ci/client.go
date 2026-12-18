@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const maxCorpoStampato = 2000
+const maxPrintedBody = 2000
 
 type risposta struct {
 	Stato int
@@ -22,13 +22,13 @@ type risposta struct {
 // invia manda una richiesta a Regia. Restituisce (nil, nil) con --dry-run. Gli errori di rete e
 // le risposte 502/503/504 si ritentano (tre tentativi in tutto); ogni altra risposta fuori da
 // 2xx e da `accetta` si stampa e dà errore (uscita 2). Gli errori sono già stampati.
-func (a *app) invia(percorso, tipo string, corpo []byte, gz bool, accetta ...int) (*risposta, error) {
+func (a *app) invia(percorso, tipo string, corpo []byte, gz bool, accepts ...int) (*risposta, error) {
 	base := strings.TrimRight(a.g.url, "/")
 	if a.g.dry {
 		if base == "" {
 			base = "<REGIA_URL>"
 		}
-		a.stampaProva("POST", base+percorso, corpo)
+		a.printSandbox("POST", base+percorso, corpo)
 		return nil, nil
 	}
 	if base == "" {
@@ -49,11 +49,11 @@ func (a *app) invia(percorso, tipo string, corpo []byte, gz bool, accetta ...int
 		invio = b.Bytes()
 	}
 	var ultimo error
-	for tentativo := 0; tentativo < 3; tentativo++ {
-		if tentativo > 0 {
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
 			attesa := time.Duration(0)
-			if tentativo-1 < len(a.attese) {
-				attesa = a.attese[tentativo-1]
+			if attempt-1 < len(a.attese) {
+				attesa = a.attese[attempt-1]
 			}
 			time.Sleep(attesa)
 		}
@@ -82,25 +82,25 @@ func (a *app) invia(percorso, tipo string, corpo []byte, gz bool, accetta ...int
 		if resp.StatusCode/100 == 2 {
 			return r, nil
 		}
-		for _, s := range accetta {
+		for _, s := range accepts {
 			if s == resp.StatusCode {
 				return r, nil
 			}
 		}
-		return nil, a.erroreHTTP(r, percorso)
+		return nil, a.httpError(r, percorso)
 	}
 	return nil, a.fallito("%v (dopo 3 tentativi)", ultimo)
 }
 
 func (a *app) fallito(formato string, v ...any) error {
 	a.errore(formato, v...)
-	return errUscita
+	return errExit
 }
 
-var errUscita = fmt.Errorf("uscita 2")
+var errExit = fmt.Errorf("uscita 2")
 
-// erroreHTTP stampa stato, code e detail del problem+json di Regia e, per 401 e 403, cosa fare.
-func (a *app) erroreHTTP(r *risposta, percorso string) error {
+// httpError stampa stato, code e detail del problem+json di Regia e, per 401 e 403, cosa fare.
+func (a *app) httpError(r *risposta, percorso string) error {
 	var p struct {
 		Code   string `json:"code"`
 		Detail string `json:"detail"`
@@ -121,13 +121,13 @@ func (a *app) erroreHTTP(r *risposta, percorso string) error {
 		riga += " (campo " + p.Field + ")"
 	}
 	a.errore("%s", riga)
-	if s := suggerimento(r.Stato, percorso, p.Detail); s != "" {
+	if s := suggestion(r.Stato, percorso, p.Detail); s != "" {
 		fmt.Fprintln(a.err, "  Suggerimento: "+s)
 	}
-	return errUscita
+	return errExit
 }
 
-func suggerimento(stato int, percorso, detail string) string {
+func suggestion(stato int, percorso, detail string) string {
 	switch stato {
 	case 401:
 		return "il token è sbagliato, scaduto o revocato: crea un token nuovo e aggiorna il segreto REGIA_TOKEN."
@@ -150,9 +150,9 @@ func suggerimento(stato int, percorso, detail string) string {
 	return ""
 }
 
-func (a *app) stampaProva(metodo, indirizzo string, corpo []byte) {
+func (a *app) printSandbox(metodo, indirizzo string, corpo []byte) {
 	fmt.Fprintf(a.out, "[dry-run] %s %s\n", metodo, indirizzo)
-	fmt.Fprintf(a.out, "%s\n", troncato(string(corpo), maxCorpoStampato))
+	fmt.Fprintf(a.out, "%s\n", troncato(string(corpo), maxPrintedBody))
 }
 
 func troncato(s string, n int) string {
@@ -162,13 +162,13 @@ func troncato(s string, n int) string {
 	return s[:n] + fmt.Sprintf("… (troncato, %d caratteri in tutto)", len(s))
 }
 
-// inviaJSON serializza il corpo e lo manda; gz per i corpi grandi.
-func (a *app) inviaJSON(percorso string, corpo any, gz bool, accetta ...int) (*risposta, error) {
+// sendJSON serializza il corpo e lo manda; gz per i corpi grandi.
+func (a *app) sendJSON(percorso string, corpo any, gz bool, accepts ...int) (*risposta, error) {
 	b, err := json.Marshal(corpo)
 	if err != nil {
 		return nil, a.fallito("corpo non serializzabile: %v", err)
 	}
-	return a.invia(percorso, "application/json", b, gz, accetta...)
+	return a.invia(percorso, "application/json", b, gz, accepts...)
 }
 
 // riassunto stampa la riga col summary della risposta di Regia.

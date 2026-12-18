@@ -23,15 +23,15 @@ export function tempoRimasto(due: string | null | undefined, now: Date = new Dat
   return { kind, unit: "days", n: Math.floor(hours / 24) };
 }
 
-export type AzionePortale = "take" | "start" | "resolve";
+export type ActionPortal = "take" | "start" | "resolve";
 
 /**
  * Azioni del fornitore su una vulnerabilità, la principale per prima: aperta → «Prendo io» e
  * «Inizio»; presa in carico → «Inizio» e «Risolta»; in correzione → «Risolta». Le critiche non le
  * chiude il fornitore (le chiude chi ne risponde nell'azienda): per loro niente «Risolta».
  */
-export function azioniPer(stage: string, severity: string): AzionePortale[] {
-  const out: AzionePortale[] =
+export function actionsFor(stage: string, severity: string): ActionPortal[] {
+  const out: ActionPortal[] =
     stage === "open"
       ? ["take", "start"]
       : stage === "taken"
@@ -55,7 +55,7 @@ export function ymd(d: Date): string {
 }
 
 /** Lo stesso giorno, `months` mesi dopo (a fine mese si ferma all'ultimo giorno del mese). */
-export function piuMesi(d: Date, months: number): Date {
+export function moreMonths(d: Date, months: number): Date {
   const out = new Date(d.getFullYear(), d.getMonth() + months, 1);
   const last = new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate();
   out.setDate(Math.min(d.getDate(), last));
@@ -63,7 +63,7 @@ export function piuMesi(d: Date, months: number): Date {
 }
 
 /** Fine proposta per un nuovo affidamento (sei mesi) e fine massima consentita (un anno). */
-export function fineProposta(oggi: Date = new Date()): { proposta: string; minima: string; massima: string } {
+export function proposalEnd(oggi: Date = new Date()): { proposta: string; minima: string; maximum: string } {
   const domani = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + 1);
-  return { proposta: ymd(piuMesi(oggi, 6)), minima: ymd(domani), massima: ymd(piuMesi(oggi, 12)) };
+  return { proposta: ymd(moreMonths(oggi, 6)), minima: ymd(domani), maximum: ymd(moreMonths(oggi, 12)) };
 }

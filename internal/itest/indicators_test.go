@@ -122,7 +122,7 @@ func (e *indEnv) expect(by map[string]map[string]any, key, status string, value 
 	return c
 }
 
-func TestIndicatoriPacchettoDiPartenza(t *testing.T) {
+func TestIndicatorsStarterPack(t *testing.T) {
 	e := newIndEnv(t)
 	ctx := context.Background()
 
@@ -291,7 +291,7 @@ func TestIndicatoriPacchettoDiPartenza(t *testing.T) {
 	}
 }
 
-func TestIndicatoriConfigurazioneEPermessi(t *testing.T) {
+func TestIndicatorsConfigAndPermissions(t *testing.T) {
 	e := newIndEnv(t)
 	// Chi legge vede gli indicatori e il catalogo, ma non configura.
 	e.viewer.do("GET", "/api/v1/indicators", nil, http.StatusOK)
@@ -371,7 +371,7 @@ func TestIndicatoriConfigurazioneEPermessi(t *testing.T) {
 	e.admin.do("GET", "/api/v1/indicators/bug_aperti", nil, http.StatusUnprocessableEntity)
 }
 
-func TestMonitoraggioPerEccezione(t *testing.T) {
+func TestMonitoringByException(t *testing.T) {
 	e := newIndEnv(t)
 	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice,nome\nIDP,Identity provider\nCRM,CRM clienti\n"}, http.StatusOK)
 	apps := map[string]string{}

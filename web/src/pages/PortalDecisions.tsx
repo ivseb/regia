@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type InboxItem } from "../api";
-import { dafareApi, type Decision } from "../todoApi";
+import { todoApi, type Decision } from "../todoApi";
 import { moneyExact } from "../money";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
@@ -20,7 +20,7 @@ import { CRProposal } from "./projects/ProjectBaseline";
 const KEY = ["portal", "decisioni"];
 
 /** I passi che aspettano la decisione della persona (non i timesheet); un trasferimento tra due aree non ha una richiesta. */
-export function useDaDecidere() {
+export function useToDecide() {
   return useQuery({
     queryKey: KEY,
     queryFn: async () => (await api.inbox()).items.filter((i) => i.approval_subject !== "timesheet"),
@@ -29,9 +29,9 @@ export function useDaDecidere() {
 }
 
 /** «Da decidere» in cima alla casa del portale: una riga per richiesta, con l'importo e «Apri e decidi». */
-export function DaDecidereHome() {
+export function ToDecideHome() {
   const t = useT();
-  const q = useDaDecidere();
+  const q = useToDecide();
   const all = q.data ?? [];
   const items = all.filter((i) => i.element_key);
   const sole = all.filter((i) => !i.element_key);
@@ -100,9 +100,9 @@ export function DaDecidereHome() {
 }
 
 /** Il riquadro nella pagina della richiesta: compare solo se la persona ha un passo in attesa su quell'elemento. */
-export function DaDecidereRichiesta({ refKey, project = false }: { refKey: string; project?: boolean }) {
+export function ToDecideRequest({ refKey, project = false }: { refKey: string; project?: boolean }) {
   const t = useT();
-  const q = useDaDecidere();
+  const q = useToDecide();
   const [done, setDone] = useState<{ what: string; decision: Decision } | null>(null);
   const items = (q.data ?? []).filter((i) => i.element_key === refKey);
   if (items.length === 0 && done) {
@@ -144,7 +144,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const decide = useMutation({
-    mutationFn: (d: Decision) => dafareApi.decide(item.step_id, d, text.trim()),
+    mutationFn: (d: Decision) => todoApi.decide(item.step_id, d, text.trim()),
     onSuccess: (_r, d) => {
       onDone(d);
       setText("");

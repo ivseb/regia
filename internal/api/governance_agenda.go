@@ -17,7 +17,7 @@ import (
 // pubblica finestre, chi porta un progetto, una richiesta o un work package ne prenota una, e dopo la seduta
 // l'organo promette e consegna l'esito.
 func (s *Server) agendaInit(mux *http.ServeMux) {
-	s.gov.SetMilestones(s.esitoMilestone)
+	s.gov.SetMilestones(s.milestoneOutcome)
 	mux.HandleFunc("GET /api/v1/governance/slots", inTenant(s.listSlots))
 	mux.HandleFunc("GET /api/v1/governance/bodies/{id}/slots", inTenant(s.listBodySlots))
 	mux.HandleFunc("POST /api/v1/governance/bodies/{id}/slots", inTenant(s.publishSlots))
@@ -34,9 +34,9 @@ func (s *Server) agendaInit(mux *http.ServeMux) {
 // Governance è il servizio degli organi (per i lavori a tempo di cmd/regia).
 func (s *Server) Governance() *governance.Service { return s.gov }
 
-// esitoMilestone crea o sposta la milestone «Esito <organo>» nel piano del progetto. Agisce per conto del
+// milestoneOutcome crea o sposta la milestone «Esito <organo>» nel piano del progetto. Agisce per conto del
 // sistema: chi promette l'esito non pianifica il progetto.
-func (s *Server) esitoMilestone(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, existingID, title string, date time.Time) (string, error) {
+func (s *Server) milestoneOutcome(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, existingID, title string, date time.Time) (string, error) {
 	if s.proj == nil {
 		return "", nil
 	}

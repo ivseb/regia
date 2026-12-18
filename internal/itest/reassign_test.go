@@ -25,7 +25,7 @@ import (
 // sponsor a quella della persona nuova, che decide e fa avanzare la richiesta; storia e audit
 // registrano la riassegnazione. Chi amministra solo la finanza non tocca uno stage-gate, chi non
 // amministra non vede il pulsante, la motivazione è obbligatoria e un passo deciso non si sposta.
-func TestRiassegnaPassoFermo(t *testing.T) {
+func TestReassignStalledStep(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("ria-"+time.Now().Format("150405.000"), ".", "")

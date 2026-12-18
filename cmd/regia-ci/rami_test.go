@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-var ramoPR = map[string]string{"GITHUB_REF_TYPE": "branch", "GITHUB_REF_NAME": "214/merge", "GITHUB_REF": "refs/pull/214/merge", "GITHUB_HEAD_REF": "feature/ritiro-serale", "GITHUB_BASE_REF": "develop"}
+var prBranch = map[string]string{"GITHUB_REF_TYPE": "branch", "GITHUB_REF_NAME": "214/merge", "GITHUB_REF": "refs/pull/214/merge", "GITHUB_HEAD_REF": "feature/ritiro-serale", "GITHUB_BASE_REF": "develop"}
 
-func primoRamo(t *testing.T, c chiamata) map[string]any {
+func firstBranch(t *testing.T, c call) map[string]any {
 	t.Helper()
 	l, ok := c.Corpo["items"].([]any)
 	if !ok || len(l) != 1 {
@@ -17,9 +17,9 @@ func primoRamo(t *testing.T, c chiamata) map[string]any {
 }
 
 // La pull request si ricava dalla CI e dal file dell'evento, senza opzioni.
-func TestRamoDallaPullRequest(t *testing.T) {
+func TestBranchFromPullRequest(t *testing.T) {
 	env := map[string]string{"GITHUB_EVENT_PATH": scrivi(t, "evento.json", `{"pull_request":{"title":"Ritiro serale","html_url":"https://example/pull/214","state":"open","draft":true,"created_at":"2026-12-01T08:00:00Z","head":{"sha":"abc123"}}}`)}
-	for k, v := range ramoPR {
+	for k, v := range prBranch {
 		env[k] = v
 	}
 	p := nuova(t, env, nil)
@@ -28,7 +28,7 @@ func TestRamoDallaPullRequest(t *testing.T) {
 	}
 	c := p.uno(t)
 	controlla(t, c, "/api/v1/devsecops/branches")
-	r := primoRamo(t, c)
+	r := firstBranch(t, c)
 	for k, v := range map[string]any{"ref": "feature/ritiro-serale", "kind": "pull_request", "number": float64(214), "title": "Ritiro serale", "target": "develop", "state": "draft", "origin": "person", "commit": "abc123", "url": "https://example/pull/214"} {
 		if r[k] != v {
 			t.Errorf("%s = %v, atteso %v", k, r[k], v)
@@ -41,7 +41,7 @@ func TestRamo(t *testing.T) {
 	if c := p.a.run([]string{"branch", "--target", "develop"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
-	r := primoRamo(t, p.uno(t))
+	r := firstBranch(t, p.uno(t))
 	if r["kind"] != "branch" || r["origin"] != "bot" || r["target"] != "develop" || r["number"] != nil {
 		t.Errorf("ramo: %v", r)
 	}
@@ -50,7 +50,7 @@ func TestRamo(t *testing.T) {
 	if c := p.a.run([]string{"branch", "--ref", "vecchio", "--state", "deleted"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
-	if r := primoRamo(t, p.uno(t)); r["state"] != "deleted" || r["commit"] != nil {
+	if r := firstBranch(t, p.uno(t)); r["state"] != "deleted" || r["commit"] != nil {
 		t.Errorf("ramo: %v", r)
 	}
 	// Su un tag il ramo non c'è.
@@ -64,7 +64,7 @@ func TestRamo(t *testing.T) {
 	if c := p.a.run([]string{"branch", "--file", scrivi(t, "rami.json", `[{"ref":"main","default":true}]`), "--complete"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
-	if c := p.uno(t); c.Corpo["complete"] != true || primoRamo(t, c)["ref"] != "main" {
+	if c := p.uno(t); c.Corpo["complete"] != true || firstBranch(t, c)["ref"] != "main" {
 		t.Errorf("corpo: %s", c.Grezzo)
 	}
 }
@@ -94,7 +94,7 @@ func TestRilievi(t *testing.T) {
 }
 
 // Una versione non ancora uscita, con il numero del change provvisorio: l'ambiente non serve.
-func TestVersioneCandidata(t *testing.T) {
+func TestCandidateVersion(t *testing.T) {
 	p := nuova(t, nil, nil)
 	if c := p.a.run([]string{"release", "--state", "candidate", "--change", "TMP-318", "--provisional", "--change-title", "Tariffe di Natale", "--planned-for", "2026-12-10"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
@@ -116,7 +116,7 @@ func TestVersioneCandidata(t *testing.T) {
 }
 
 // Approvata ma non installata, e l'ambiente temporaneo di un ramo.
-func TestInstallazioneInAttesaETemporanea(t *testing.T) {
+func TestInstallationPendingAndTemporary(t *testing.T) {
 	p := nuova(t, nil, nil)
 	if c := p.a.run([]string{"deploy", "--environment", "produzione", "--status", "waiting", "--note", "Finestra di giovedì"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
@@ -124,7 +124,7 @@ func TestInstallazioneInAttesaETemporanea(t *testing.T) {
 	if c := p.uno(t).Corpo; c["status"] != "waiting" || c["note"] != "Finestra di giovedì" || c["temporary"] != nil || c["branch"] != nil {
 		t.Errorf("corpo: %v", c)
 	}
-	p = nuova(t, ramoPR, nil)
+	p = nuova(t, prBranch, nil)
 	if c := p.a.run([]string{"deploy", "--environment", "ritiro-serale", "--temporary", "--expires-at", "2026-12-20", "--health", "healthy"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}
@@ -140,8 +140,8 @@ func TestInstallazioneInAttesaETemporanea(t *testing.T) {
 }
 
 // Un controllo in corso, con la fase e la pull request.
-func TestControlloInCorso(t *testing.T) {
-	p := nuova(t, ramoPR, nil)
+func TestControlInProgress(t *testing.T) {
+	p := nuova(t, prBranch, nil)
 	if c := p.a.run([]string{"check", "--name", "test", "--stage", "Prove", "--outcome", "running"}); c != 0 {
 		t.Fatalf("uscita %d: %s", c, p.tutto())
 	}

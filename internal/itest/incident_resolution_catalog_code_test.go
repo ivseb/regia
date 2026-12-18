@@ -28,7 +28,7 @@ import (
 //   - registrare la risoluzione di un incidente lo porta alla fase di risoluzione se il
 //     processo lo consente, altrimenti elenca i passaggi tra cui scegliere;
 //   - «causa: fornitore terzo» è la scelta di un fornitore ICT.
-func TestOndata1Governo(t *testing.T) {
+func TestWave1Governance(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("on1-"+time.Now().Format("150405.000"), ".", "")

@@ -174,7 +174,7 @@ export async function progettoBonifici(s: Studio) {
   const el = await call<any>(dm, "GET", `/api/v1/elements/${id}`);
   await call(dm, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await budgetGuide(admin, key);
   await advance(dm, id, "Approvazione");

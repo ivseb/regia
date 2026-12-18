@@ -24,7 +24,7 @@ import (
 // Portale del richiedente: chiarimenti chiesti da chi segue la richiesta, risposta
 // al rimando in bozza, correzione dopo l'invio, sponsor che vede la richiesta, date dei passi
 // e che cosa serve da chi guarda.
-func TestPortaleChiarimenti(t *testing.T) {
+func TestPortalClarifications(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("chi-"+time.Now().Format("150405.000"), ".", "")

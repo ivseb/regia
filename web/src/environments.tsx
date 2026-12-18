@@ -15,14 +15,14 @@ const PRODUZIONE = /^(production|prod|produzione)$/i;
  * e dei file delle pipeline («production»); a schermo la produzione si chiama «Produzione». Gli altri
  * nomi restano come li ha scritti chi li ha creati.
  */
-export const nomeAmbiente = (environment: string): string =>
+export const environmentName = (environment: string): string =>
   PRODUZIONE.test(environment.trim())
     ? tr("panels.amb.produzione")
     : environment || tr("environments.pubblicata.breve");
 
 /** Vero se, oltre al nome, serve dire che è produzione (un ambiente di produzione con un altro nome, per esempio «live»). */
-export const serveEtichettaProduzione = (name: string, production: boolean | undefined): boolean =>
-  !!production && nomeAmbiente(name).toLowerCase() !== tr("panels.amb.produzione").toLowerCase();
+export const needsProductionLabel = (name: string, production: boolean | undefined): boolean =>
+  !!production && environmentName(name).toLowerCase() !== tr("panels.amb.produzione").toLowerCase();
 
 /** Un ambiente come lo vede Regia nei deploy, con il suo nome: Regia non impone int, pre o prod. */
 export type EnvColumn = { name: string; production: boolean };
@@ -56,7 +56,7 @@ export type MatrixCell = {
   hotfix?: string;
 };
 /** Un ambiente nato da un ramo: non conta nei numeri. forgotten: perché non serve più. */
-export type AmbienteTemporaneo = {
+export type TemporaryEnvironment = {
   id: string;
   name: string;
   service_id: string;
@@ -99,7 +99,7 @@ export type EnvMatrix = {
   has_branches: boolean;
   has_published?: boolean;
   truncated: boolean;
-  temporary?: AmbienteTemporaneo[];
+  temporary?: TemporaryEnvironment[];
   no_data?: { ref: string; title: string; origin?: Origine }[];
 };
 export type MatrixFilters = { team?: string; application?: string; mine?: boolean; q?: string; origin?: Origine };
@@ -111,7 +111,7 @@ export type Origine = "internal" | "third_party";
 export type ExposureBlock = "" | "internal" | "internet";
 
 /** Un servizio in un ambiente, con la versione che ci gira (se dismessa, l'ultima che ci girava). */
-export type Installazione = {
+export type Installation = {
   id: string;
   service_id: string;
   service: string;
@@ -139,7 +139,7 @@ export type Installazione = {
   retired_note: string;
 };
 /** I filtri dell'elenco di tutte le installazioni; exposure «none»: non indicata. */
-export type InstallazioniFiltri = {
+export type InstallationsFilters = {
   team?: string;
   origin?: Origine;
   environment?: string;
@@ -147,7 +147,7 @@ export type InstallazioniFiltri = {
   exposure?: string;
   retired?: boolean;
 };
-export type InstallazioneInput = {
+export type InstallationInput = {
   url?: string;
   exposure?: ExposureBlock;
   note?: string;
@@ -189,19 +189,19 @@ export const envApi = {
   matrix: (f: MatrixFilters = {}) => call<EnvMatrix>("GET", `/devsecops/env-matrix${qs(f)}`),
   /** Stessi filtri del cruscotto delle vulnerabilità (team, application, severity, q, mine, kev). */
   installations: (application: string) =>
-    call<{ items: Installazione[]; can_manage: boolean; grantors: string[] }>(
+    call<{ items: Installation[]; can_manage: boolean; grantors: string[] }>(
       "GET",
       `/devsecops/elements/${encodeURIComponent(application)}/installations`,
     ),
-  allInstallations: (f: InstallazioniFiltri = {}) =>
-    call<{ items: Installazione[]; envs: string[]; can_manage: boolean; truncated: boolean }>(
+  allInstallations: (f: InstallationsFilters = {}) =>
+    call<{ items: Installation[]; envs: string[]; can_manage: boolean; truncated: boolean }>(
       "GET",
       `/devsecops/installations${qs(f)}`,
     ),
-  newInstallation: (input: InstallazioneInput & { service: string; environment: string; version: string }) =>
-    call<Installazione>("POST", "/devsecops/installations", input),
-  updateInstallation: (id: string, input: InstallazioneInput) =>
-    call<Installazione>("PATCH", `/devsecops/installations/${encodeURIComponent(id)}`, input),
+  newInstallation: (input: InstallationInput & { service: string; environment: string; version: string }) =>
+    call<Installation>("POST", "/devsecops/installations", input),
+  updateInstallation: (id: string, input: InstallationInput) =>
+    call<Installation>("PATCH", `/devsecops/installations/${encodeURIComponent(id)}`, input),
   /** Cosa porta la promozione, servizio per servizio, tra un ambiente e il successivo. */
   promotion: (application: string) => call<{ items: Promotion[] }>("GET", `/devsecops/promotion${qs({ application })}`),
 };
@@ -224,7 +224,7 @@ function stored(): string {
  * L'ambiente che la persona sta guardando, ricordato tra le pagine finché la scheda resta aperta.
  * Se l'ambiente ricordato non c'è più si torna a «tutti gli ambienti».
  */
-export function useAmbiente(): { env: string; setEnv: (e: string) => void; envs: EnvColumn[] } {
+export function useEnvironment(): { env: string; setEnv: (e: string) => void; envs: EnvColumn[] } {
   const [env, setState] = useState(stored);
   const q = useQuery({ queryKey: ["devsecops", "envs"], queryFn: envApi.envs, staleTime: 60_000 });
   const envs = q.data?.items ?? [];
@@ -249,7 +249,7 @@ export function useAmbiente(): { env: string; setEnv: (e: string) => void; envs:
 }
 
 /** Il selettore «Stai guardando»: gli ambienti con una versione che ci gira, più «tutti». */
-export function AmbienteScelto({
+export function ChosenEnvironment({
   env,
   setEnv,
   envs,
@@ -288,51 +288,51 @@ const KEY_ORIGINE = "regia.devsecops.origine";
  * scelte non si pestano; la scelta uguale al predefinito non si scrive. Con `soloPagina` (la pagina
  * è stata aperta su un'applicazione precisa) si parte da «tutte» e la scelta non viene ricordata.
  */
-export function useOrigine(opz?: { chiave?: string; predefinito?: "" | Origine; soloPagina?: boolean }): {
+export function useSource(opz?: { chiave?: string; fallback?: "" | Origine; soloPagina?: boolean }): {
   origine: "" | Origine;
-  setOrigine: (o: "" | Origine) => void;
-  predefinito: "" | Origine;
+  setSource: (o: "" | Origine) => void;
+  fallback: "" | Origine;
 } {
   const chiave = opz?.chiave ?? KEY_ORIGINE;
-  const predefinito = opz?.predefinito ?? "";
+  const fallback = opz?.fallback ?? "";
   const soloPagina = !!opz?.soloPagina;
   const [origine, setState] = useState<"" | Origine>(() => {
     if (soloPagina) return "";
     try {
       const v = localStorage.getItem(chiave);
       if (v === "all") return "";
-      return v === "internal" || v === "third_party" ? v : predefinito;
+      return v === "internal" || v === "third_party" ? v : fallback;
     } catch {
-      return predefinito;
+      return fallback;
     }
   });
-  const setOrigine = (o: "" | Origine) => {
+  const setSource = (o: "" | Origine) => {
     setState(o);
     if (soloPagina) return;
     try {
-      if (o === predefinito) localStorage.removeItem(chiave);
+      if (o === fallback) localStorage.removeItem(chiave);
       else localStorage.setItem(chiave, o || "all");
     } catch {
       /* senza memoria vale per la pagina */
     }
   };
-  return { origine, setOrigine, predefinito };
+  return { origine, setSource, fallback };
 }
 
 /** Il filtro «Origine»: tutte, sviluppate da noi, di terze parti. */
-export function FiltroOrigine({
+export function SourceFilter({
   origine,
-  setOrigine,
+  setSource,
   className,
 }: {
   origine: "" | Origine;
-  setOrigine: (o: "" | Origine) => void;
+  setSource: (o: "" | Origine) => void;
   className?: string;
 }) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className ?? ""}`} data-testid="filtro-origine">
       <span className="label text-muted">{tr("environments.origine.titolo")}</span>
-      <Select className="field py-1.5" value={origine} onChange={(e) => setOrigine(e.target.value as "" | Origine)}>
+      <Select className="field py-1.5" value={origine} onChange={(e) => setSource(e.target.value as "" | Origine)}>
         <option value="">{tr("environments.origine.tutte")}</option>
         <option value="internal">{tr("environments.origine.internal")}</option>
         <option value="third_party">{tr("environments.origine.third_party")}</option>
@@ -342,7 +342,7 @@ export function FiltroOrigine({
 }
 
 /** L'etichetta «Di terze parti» accanto al nome di un'applicazione; per le altre non c'è nulla. */
-export function EtichettaTerzeParti({ origin }: { origin?: string | null }) {
+export function ThirdPartyLabel({ origin }: { origin?: string | null }) {
   if (origin !== "third_party") return null;
   return (
     <span

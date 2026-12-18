@@ -12,7 +12,7 @@ import (
 // Relazioni dagli impatti nel linguaggio di query: un
 // impatto lega una richiesta a un'applicazione senza una riga in relations; «impatta»,
 // «impattata_da» e «impatti» lo rendono una relazione, con la visibilità della persona.
-func TestQueryImpatti(t *testing.T) {
+func TestQueryImpacts(t *testing.T) {
 	e := newOndata2(t, "qimp")
 	appA := e.admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Anagrafe quimpa", "code": "QIMPA"}, http.StatusCreated)
 	appB := e.admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": "Bilancio quimpa", "code": "QIMPB"}, http.StatusCreated)

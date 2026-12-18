@@ -3,7 +3,7 @@
 //  - il release manager pianifica un rilascio con la finestra, la vede nella pagina del rilascio e nel calendario,
 //    e dal calendario apre «Pianifica un rilascio» già con il giorno scelto.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, mostraTutteDaFare } from "../fixtures";
+import { apiAs, call, login, showAllTodo } from "../fixtures";
 
 test("chi non ha il ruolo vede «Rilasci» in Delivery e il pulsante disattivato con chi lo concede", async ({
   page,
@@ -81,11 +81,11 @@ test("la finestra del rilascio si legge nella pagina e nel calendario, e dal cal
   await expect(
     page.getByRole("navigation", { name: "Rilasci" }).getByRole("link", { name: "Calendario dei change" }),
   ).toHaveAttribute("aria-current", "page");
-  const evento = page
+  const event = page
     .locator("div.grid-cols-7")
     .getByRole("button", { name: new RegExp(versione.replace(/\./g, "\\.")) });
-  await expect(evento).toBeVisible();
-  await expect(evento).toHaveAttribute("title", /21:00/);
+  await expect(event).toBeVisible();
+  await expect(event).toHaveAttribute("title", /21:00/);
   await page.screenshot({ path: "test-results/rilasci-calendario.png", fullPage: true });
 
   // «+» nel giorno 20: apre «Pianifica un rilascio» con la data già scritta.
@@ -156,7 +156,7 @@ test("le cose da decidere del DevSecOps arrivano in «Da fare» e la vista d'ins
   await admin.req.dispose();
   await login(page, "admin");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const riga = page.getByTestId("devsecops-da-decidere");
   if (dec.items.length > 0) {
     await expect(riga).toBeVisible();

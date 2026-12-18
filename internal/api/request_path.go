@@ -30,7 +30,7 @@ import (
 // persona non può leggere manca (null/vuoto) invece di far fallire tutto. I testi sono del client:
 // qui solo codici (kind) e nomi che sono dati del tenant.
 
-func (s *Server) percorsoRichiestaRoutes(mux *http.ServeMux) {
+func (s *Server) requestPathRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/path", inTenant(s.percorso))
 	// «Riprendi»: chi amministra i processi abilita, dalla richiesta, il ritorno da una fase di annullamento.
 	mux.HandleFunc("POST /api/v1/elements/{ref}/resume/enable", inTenant(s.enableResume))
@@ -175,7 +175,7 @@ type pcDelivery struct {
 	Progress *work.Progress  `json:"progress,omitempty"`
 }
 
-type percorsoOut struct {
+type pathOut struct {
 	Key          string       `json:"key"`
 	Type         string       `json:"type"` // business_request | impact
 	Title        string       `json:"title"`
@@ -206,12 +206,12 @@ type percorsoOut struct {
 }
 
 func (s *Server) percorso(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*percorsoOut, error) {
-		return s.buildPercorso(r.Context(), tx, p, actorOf(r, p), r.PathValue("ref"))
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pathOut, error) {
+		return s.buildPath(r.Context(), tx, p, actorOf(r, p), r.PathValue("ref"))
 	})
 }
 
-func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, ref string) (*percorsoOut, error) {
+func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, ref string) (*pathOut, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
@@ -223,7 +223,7 @@ func (s *Server) buildPercorso(ctx context.Context, tx pgx.Tx, p *auth.Principal
 	if err != nil {
 		return nil, err
 	}
-	out := &percorsoOut{Key: el.Key, Type: el.TypeKey, Title: el.Title, Current: el.State, RequestKey: el.Key,
+	out := &pathOut{Key: el.Key, Type: el.TypeKey, Title: el.Title, Current: el.State, RequestKey: el.Key,
 		Closed: el.StateCategory == "done" || el.StateCategory == "cancelled",
 		Phases: []pcPhase{}, Reviews: []pcReview{}, Approvals: []pcApproval{}, Impacts: []pcImpact{},
 		Next: []pcNext{}, Triggers: []pcTrigger{}, Todo: []pcTodo{}, Guides: []engine.Guide{}}
@@ -662,7 +662,7 @@ func (s *Server) openProjectOf(ctx context.Context, tx pgx.Tx, requestID string)
 }
 
 // buildTodo: cosa tocca a chi guarda, e se non tocca a lui, chi si aspetta. Prima ciò che è suo.
-func buildTodo(key, typ string, o *percorsoOut) []pcTodo {
+func buildTodo(key, typ string, o *pathOut) []pcTodo {
 	out := []pcTodo{}
 	for _, a := range o.Approvals {
 		if a.CanDecide {

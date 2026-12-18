@@ -17,12 +17,12 @@ import (
 
 // Tipi di richiesta a cui una classe si applica.
 const (
-	TipoRequisito     = "requirement"
-	TipoVulnerabilita = "vulnerability"
-	TipoPianoRimedio  = "remediation_plan"
+	RequirementKind     = "requirement"
+	VulnerabilityKind   = "vulnerability"
+	RemediationPlanKind = "remediation_plan"
 )
 
-var tipi = []string{TipoRequisito, TipoVulnerabilita, TipoPianoRimedio}
+var tipi = []string{RequirementKind, VulnerabilityKind, RemediationPlanKind}
 
 var keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 

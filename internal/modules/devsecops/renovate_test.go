@@ -58,7 +58,7 @@ func TestRenderRenovateDeterministico(t *testing.T) {
 }
 
 // La politica rifiuta l'unione da sé sulle critiche e i giorni fuori scala.
-func TestRenovatePolicyValida(t *testing.T) {
+func TestRenovatePolicyValid(t *testing.T) {
 	p := DefaultRenovatePolicy()
 	if err := p.validate(); err != nil {
 		t.Fatal(err)

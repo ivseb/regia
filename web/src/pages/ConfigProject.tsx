@@ -5,7 +5,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { configProgettoApi, type ProgettoView } from "../configProjectApi";
+import { projectConfigApi, type ProjectView } from "../configProjectApi";
 import { configEntries } from "../casa/configIndex";
 import { phrase } from "../casa/groups";
 import { useTypeFacts } from "../casaApi";
@@ -29,7 +29,7 @@ const modelName = (key: string) =>
 export function ConfigProject() {
   const t = useT();
   const me = useMe();
-  const q = useQuery({ queryKey: ["config-progetto"], queryFn: configProgettoApi.progetto });
+  const q = useQuery({ queryKey: ["config-progetto"], queryFn: projectConfigApi.progetto });
   const facts = useTypeFacts("project");
   const factNames = useMemo(() => Object.fromEntries(facts.facts.map((f) => [f.key, f.name])), [facts.facts]);
   const entries = useMemo(() => configEntries(me.data), [me.data, t]);
@@ -68,7 +68,7 @@ export function ConfigProject() {
             <Approva v={v} entries={entries} />
             <Documenti v={v} entries={entries} factNames={factNames} />
             <Valutazioni v={v} entries={entries} />
-            <Organi v={v} entries={entries} />
+            <Bodies v={v} entries={entries} />
             <Report v={v} entries={entries} />
           </>
         )}
@@ -80,7 +80,7 @@ export function ConfigProject() {
 type Entries = ReturnType<typeof configEntries>;
 
 /** Un blocco: titolo, «Modifica» (o a chi chiedere) e, se c'è, da quale modello d'avvio viene. */
-function Blocco({
+function Block({
   id,
   title,
   entries,
@@ -142,13 +142,13 @@ const Vuoto = ({ children }: { children: ReactNode }) => <p className="m-0 text-
 
 // ---------------------------------------------------------------------------------------------
 
-function Fasi({ v, entries }: { v: ProgettoView; entries: Entries }) {
+function Fasi({ v, entries }: { v: ProjectView; entries: Entries }) {
   const t = useT();
   const def = v.templates.find((x) => x.key === v.default_template) ?? v.templates[0];
   const others = v.templates.filter((x) => x !== def);
   const settings = entries.find((x) => x.id === "projectsCfg");
   return (
-    <Blocco
+    <Block
       id="fasi"
       title={t("config.progetto.fasi.title")}
       entries={entries}
@@ -187,11 +187,11 @@ function Fasi({ v, entries }: { v: ProgettoView; entries: Entries }) {
           </Link>
         )}
       </p>
-    </Blocco>
+    </Block>
   );
 }
 
-function Modello({ tpl }: { tpl: ProgettoView["templates"][number] }) {
+function Modello({ tpl }: { tpl: ProjectView["templates"][number] }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-1" data-testid={`progetto-modello-${tpl.key}`}>
@@ -227,11 +227,11 @@ function Modello({ tpl }: { tpl: ProgettoView["templates"][number] }) {
 
 // ---------------------------------------------------------------------------------------------
 
-function Approva({ v, entries }: { v: ProgettoView; entries: Entries }) {
+function Approva({ v, entries }: { v: ProjectView; entries: Entries }) {
   const t = useT();
   const gate = v.gate.find((p) => p.area === "project_gate");
   return (
-    <Blocco
+    <Block
       id="approva"
       title={t("config.progetto.approva.title")}
       entries={entries}
@@ -247,7 +247,7 @@ function Approva({ v, entries }: { v: ProgettoView; entries: Entries }) {
           ))}
         </div>
       )}
-    </Blocco>
+    </Block>
   );
 }
 
@@ -256,8 +256,8 @@ function Iter({ p }: { p: PolicyDetail }) {
   const { facts } = useTypeFacts(p.fact_type || undefined);
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
   if (p.area === "project_gate") {
-    names.fase_piano = t("projects.governance.phase");
-    names.change_autorizzato = t("projects.governance.authorized");
+    names.plan_stage = t("projects.governance.phase");
+    names.change_authorized = t("projects.governance.authorized");
   }
   const fmt: Fmt = {
     say,
@@ -322,15 +322,7 @@ function Iter({ p }: { p: PolicyDetail }) {
 
 // ---------------------------------------------------------------------------------------------
 
-function Documenti({
-  v,
-  entries,
-  factNames,
-}: {
-  v: ProgettoView;
-  entries: Entries;
-  factNames: Record<string, string>;
-}) {
+function Documenti({ v, entries, factNames }: { v: ProjectView; entries: Entries; factNames: Record<string, string> }) {
   const t = useT();
   const rows = v.documents.rows;
   const roleName = (k: string) => v.roles.find((r) => r.key === k)?.name ?? k;
@@ -342,7 +334,7 @@ function Documenti({
     return acc;
   }, []);
   return (
-    <Blocco
+    <Block
       id="documenti"
       title={t("config.progetto.documenti.title")}
       entries={entries}
@@ -360,11 +352,11 @@ function Documenti({
           </p>
           <div className="flex flex-col" data-testid="progetto-documenti-gruppi">
             {gruppi.map(([fase, righe], gi) => (
-              <GruppoFase
+              <StageGroup
                 key={fase}
                 fase={fase || t("config.progetto.documenti.senzaFase")}
                 righe={righe}
-                apertoDa={gi < 2}
+                openedBy={gi < 2}
                 roleName={roleName}
                 factNames={factNames}
               />
@@ -372,27 +364,27 @@ function Documenti({
           </div>
         </>
       )}
-    </Blocco>
+    </Block>
   );
 }
 
 /** I documenti di una fase: a 1440 px sono aperti i primi due gruppi, a 375 tutti chiusi. Sotto i 768 px le righe diventano schede. */
-function GruppoFase({
+function StageGroup({
   fase,
   righe,
-  apertoDa,
+  openedBy,
   roleName,
   factNames,
 }: {
   fase: string;
-  righe: ProgettoView["documents"]["rows"];
-  apertoDa: boolean;
+  righe: ProjectView["documents"]["rows"];
+  openedBy: boolean;
   roleName: (k: string) => string;
   factNames: Record<string, string>;
 }) {
   const t = useT();
   const [open, setOpen] = useState(
-    () => apertoDa && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches,
+    () => openedBy && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches,
   );
   const cella =
     "block py-0.5 before:block before:text-[11.5px] before:text-muted before:content-[attr(data-label)] md:table-cell md:py-1.5 md:pr-3 md:before:hidden";
@@ -464,10 +456,10 @@ function GruppoFase({
 
 // ---------------------------------------------------------------------------------------------
 
-function Valutazioni({ v, entries }: { v: ProgettoView; entries: Entries }) {
+function Valutazioni({ v, entries }: { v: ProjectView; entries: Entries }) {
   const t = useT();
   return (
-    <Blocco
+    <Block
       id="valutazioni"
       title={t("config.progetto.valutazioni.title")}
       entries={entries}
@@ -504,16 +496,16 @@ function Valutazioni({ v, entries }: { v: ProgettoView; entries: Entries }) {
           ))}
         </ul>
       )}
-    </Blocco>
+    </Block>
   );
 }
 
 // ---------------------------------------------------------------------------------------------
 
-function Organi({ v, entries }: { v: ProgettoView; entries: Entries }) {
+function Bodies({ v, entries }: { v: ProjectView; entries: Entries }) {
   const t = useT();
   return (
-    <Blocco id="organi" title={t("config.progetto.organi.title")} entries={entries} entryId="bodies">
+    <Block id="organi" title={t("config.progetto.organi.title")} entries={entries} entryId="bodies">
       {v.bodies.length === 0 ? (
         <Vuoto>{t("config.progetto.organi.nessuno")}</Vuoto>
       ) : (
@@ -546,18 +538,18 @@ function Organi({ v, entries }: { v: ProgettoView; entries: Entries }) {
           ))}
         </ul>
       )}
-    </Blocco>
+    </Block>
   );
 }
 
 // ---------------------------------------------------------------------------------------------
 
-function Report({ v, entries }: { v: ProgettoView; entries: Entries }) {
+function Report({ v, entries }: { v: ProjectView; entries: Entries }) {
   const t = useT();
   const r = v.report;
   const off = r.frequency === "off";
   return (
-    <Blocco id="report" title={t("config.progetto.report.title")} entries={entries} entryId="progress">
+    <Block id="report" title={t("config.progetto.report.title")} entries={entries} entryId="progress">
       <dl
         className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 md:grid-cols-[14rem_1fr]"
         data-testid="progetto-report-dati"
@@ -583,6 +575,6 @@ function Report({ v, entries }: { v: ProgettoView; entries: Entries }) {
           </>
         )}
       </dl>
-    </Blocco>
+    </Block>
   );
 }

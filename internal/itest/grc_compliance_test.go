@@ -39,7 +39,7 @@ import (
 // verifiche dei requisiti di progetto come evidenze, evidenze automatiche idempotenti,
 // pacchetto per l'audit, permessi (compliance officer, auditor, responsabile, editor) e
 // isolamento tra tenant.
-func TestGRCConformita(t *testing.T) {
+func TestGRCCompliance(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("grc-"+time.Now().Format("150405.000"), ".", "")

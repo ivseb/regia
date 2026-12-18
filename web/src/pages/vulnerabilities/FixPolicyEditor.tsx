@@ -15,7 +15,7 @@ import {
   type FixPolicyView,
   type Verdict,
 } from "../../vulnApi";
-import { caselleMancanti } from "../../vulnFix";
+import { missingBoxes } from "../../vulnFix";
 import { VERDICT_NAME } from "./Fixes";
 
 const CLASS_NAME: Record<FixClass, { label: string; hint: string }> = {
@@ -79,7 +79,7 @@ function Editor({ v }: { v: FixPolicyView }) {
   const classes = (v.classes.length ? v.classes : Object.keys(CLASS_NAME)) as FixClass[];
   const crits = (v.criticalities.length ? v.criticalities : ["low", "medium", "high", "critical"]) as FixCrit[];
   const dirty = JSON.stringify(p) !== JSON.stringify(v.policy);
-  const missing = caselleMancanti(p.matrix, classes, crits);
+  const missing = missingBoxes(p.matrix, classes, crits);
   const save = useMutation({
     mutationFn: () => vulnApi.saveFixPolicy(p),
     onSuccess: (r) => {

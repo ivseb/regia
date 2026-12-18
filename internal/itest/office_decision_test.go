@@ -16,8 +16,8 @@ import (
 // Decisione d'ufficio: chi amministra l'organizzazione decide un passo di approvazione anche se non è
 // tra chi lo decide e anche su una richiesta che ha fatto lui; la scheda glielo dice (by_admin) e
 // l'audit lo segna. Per gli altri la separazione dei passi resta com'era.
-func TestDecisioneDUfficio(t *testing.T) {
-	e := newDafareEnv(t)
+func TestDecisionExOfficio(t *testing.T) {
+	e := newTodoEnv(t)
 	d := needDB(t)
 	u := e.users
 	dm, admin := u["dm1"], u["admin"]

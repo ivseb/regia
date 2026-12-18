@@ -2,7 +2,7 @@ package devsecops
 
 import "testing"
 
-func TestEsitoRilascioPrevisioneEStorico(t *testing.T) {
+func TestReleaseOutcomeForecastAndHistory(t *testing.T) {
 	oggi := &GateOutcome{RawResult: "fail", Mode: "warn"}
 	for _, tt := range []struct {
 		name      string

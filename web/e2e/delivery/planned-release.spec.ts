@@ -74,11 +74,9 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
   await reg.getByTestId("conferma-registra").click();
 
   await expect(page.getByTestId("etichetta-a-mano")).toBeVisible();
-  const provenienza = page.getByTestId("provenienza-rilascio");
-  await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText(
-    /Dichiarato a mano da Irene Fabbri (il |l')/,
-  );
-  await expect(provenienza.getByTestId("dichiarato-a-mano")).toContainText("Installata dal fornitore");
+  const origin = page.getByTestId("provenienza-rilascio");
+  await expect(origin.getByTestId("dichiarato-a-mano")).toContainText(/Dichiarato a mano da Irene Fabbri (il |l')/);
+  await expect(origin.getByTestId("dichiarato-a-mano")).toContainText("Installata dal fornitore");
   await expect(page.getByTestId("prossimo-passo-testo")).toHaveAttribute("data-passo", "certify");
   await expect(page.getByTestId("note-markdown")).toContainText("Dichiarato a mano da Irene Fabbri");
   await page.screenshot({ path: "test-results/rilascio-pianificato/dichiarato.png", fullPage: true });

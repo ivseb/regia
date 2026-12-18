@@ -75,7 +75,7 @@ function Esito({ p }: { p: Promotion }) {
 }
 
 /** I numeri: «toglie 2 critiche · porta 1 alta (1 usata in attacchi nel mondo) · 12 componenti cambiano». */
-function Numeri({ p }: { p: Promotion }) {
+function Numbers({ p }: { p: Promotion }) {
   const parts: { key: string; text: string; cls?: string }[] = [];
   if (p.analyzed) {
     if (p.fixed.length > 0)
@@ -108,7 +108,7 @@ function Numeri({ p }: { p: Promotion }) {
   );
 }
 
-function ElencoCVE({ title, list }: { title: string; list: PromoCVE[] }) {
+function CVEList({ title, list }: { title: string; list: PromoCVE[] }) {
   if (list.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
@@ -146,7 +146,7 @@ function ElencoCVE({ title, list }: { title: string; list: PromoCVE[] }) {
   );
 }
 
-function ElencoComponenti({ title, list }: { title: string; list: PromoComponent[] }) {
+function ComponentList({ title, list }: { title: string; list: PromoComponent[] }) {
   if (list.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
@@ -176,15 +176,15 @@ function Dettaglio({ p }: { p: Promotion }) {
       <div className="mt-2 flex flex-col gap-3">
         {cve && (
           <>
-            <ElencoCVE title={tr("environments.promozione.cve_portate")} list={p.introduced} />
-            <ElencoCVE title={tr("environments.promozione.cve_tolte")} list={p.fixed} />
+            <CVEList title={tr("environments.promozione.cve_portate")} list={p.introduced} />
+            <CVEList title={tr("environments.promozione.cve_tolte")} list={p.fixed} />
           </>
         )}
         {comp && (
           <>
-            <ElencoComponenti title={tr("environments.promozione.cambiati")} list={p.changed} />
-            <ElencoComponenti title={tr("environments.promozione.aggiunti")} list={p.added} />
-            <ElencoComponenti title={tr("environments.promozione.tolti")} list={p.removed} />
+            <ComponentList title={tr("environments.promozione.cambiati")} list={p.changed} />
+            <ComponentList title={tr("environments.promozione.aggiunti")} list={p.added} />
+            <ComponentList title={tr("environments.promozione.tolti")} list={p.removed} />
           </>
         )}
         {tronco && <p className="m-0 text-muted">{tr("environments.promozione.troncato", { n: LIMITE })}</p>}
@@ -193,7 +193,7 @@ function Dettaglio({ p }: { p: Promotion }) {
   );
 }
 
-function Passaggio({ p }: { p: Promotion }) {
+function Transition({ p }: { p: Promotion }) {
   return (
     <li
       className="flex min-w-0 flex-col gap-1 border-b border-hair py-2.5"
@@ -217,7 +217,7 @@ function Passaggio({ p }: { p: Promotion }) {
         </span>
       </span>
       <Esito p={p} />
-      <Numeri p={p} />
+      <Numbers p={p} />
       <Dettaglio p={p} />
     </li>
   );
@@ -227,7 +227,7 @@ function Passaggio({ p }: { p: Promotion }) {
  * «Cosa porta la promozione» nella scheda di un'applicazione: un passaggio per servizio e coppia di
  * ambienti consecutivi con versioni diverse. Non mostra nulla se non ci sono passaggi.
  */
-export function CosaPortaLaPromozione({ application }: { application: string }) {
+export function WhatPromotionBrings({ application }: { application: string }) {
   const q = useQuery({
     queryKey: ["devsecops", "promotion", application],
     queryFn: () => envApi.promotion(application),
@@ -246,7 +246,7 @@ export function CosaPortaLaPromozione({ application }: { application: string }) 
       </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {q.data.items.map((p) => (
-          <Passaggio key={`${p.service_id}-${p.from.name}-${p.to.name}`} p={p} />
+          <Transition key={`${p.service_id}-${p.from.name}-${p.to.name}`} p={p} />
         ))}
       </ul>
     </section>

@@ -6,7 +6,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
 import { agendaApi, type Slot } from "../../agendaApi";
@@ -33,13 +33,13 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
   const t = useT();
   const slots = useQuery({ queryKey: ["agenda", "slots", body.id], queryFn: () => agendaApi.slots({ body: body.id }) });
   const items = slots.data?.items ?? [];
-  const libere = items.filter((s) => s.open).length;
+  const freeOnes = items.filter((s) => s.open).length;
   const [open, setOpen] = useState(defaultOpen);
-  const [sposta, setSposta] = useState<{ only?: Slot } | null>(null);
+  const [sposta, setMove] = useState<{ only?: Slot } | null>(null);
   // Le prossime date si leggono senza aprire niente: sono la prima cosa che chi presiede cerca.
-  const prossime = items.filter((s) => s.status === "planned" || s.status === "convened");
+  const upcoming = items.filter((s) => s.status === "planned" || s.status === "convened");
   // Il luogo dell'ultima serie: la prossima si propone nello stesso posto.
-  const luogo = [...prossime].reverse().find((s) => s.location)?.location ?? "";
+  const luogo = [...upcoming].reverse().find((s) => s.location)?.location ?? "";
   return (
     <section
       className="mt-1 flex flex-col gap-2 border-l-2 border-hair pl-3"
@@ -55,17 +55,17 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
         >
           {t("agenda.finestre.titolo", { body: body.name })}
         </button>
-        <span className="text-[12.5px] text-muted">{t("agenda.finestre.libere", { count: libere })}</span>
+        <span className="text-[12.5px] text-muted">{t("agenda.finestre.libere", { count: freeOnes })}</span>
       </div>
-      {!open && prossime.length > 0 && (
+      {!open && upcoming.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="finestre-prossime">
           {t("bodies.finestre.prossime", {
-            dates: prossime
+            dates: upcoming
               .slice(0, 3)
               .map((s) => slotWhen({ scheduled_at: s.scheduled_at, duration_minutes: null }))
               .join(" · "),
           })}
-          {prossime.length > 3 ? t("bodies.finestre.altre", { count: prossime.length - 3 }) : ""}
+          {upcoming.length > 3 ? t("bodies.finestre.altre", { count: upcoming.length - 3 }) : ""}
         </p>
       )}
       {open && (
@@ -75,23 +75,23 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
           {slots.data && items.length === 0 && (
             <p className="m-0 text-[12.5px] text-muted">{t("agenda.finestre.nessuna")}</p>
           )}
-          {body.can_manage && prossime.length > 0 && (
+          {body.can_manage && upcoming.length > 0 && (
             <div className="flex flex-col gap-2">
               <button
                 type="button"
                 className="touch-44 inline-flex w-fit items-center text-[13px] text-accent underline md:min-h-0"
                 aria-expanded={!!sposta && !sposta.only}
                 data-testid="cambia-serie"
-                onClick={() => setSposta(sposta && !sposta.only ? null : {})}
+                onClick={() => setMove(sposta && !sposta.only ? null : {})}
               >
                 {t("bodies.sposta.apri")}
               </button>
               {sposta && (
-                <SpostaSerie
+                <MoveSeries
                   key={sposta.only?.meeting_id ?? "serie"}
-                  slots={prossime}
+                  slots={upcoming}
                   only={sposta.only}
-                  onDone={() => setSposta(null)}
+                  onDone={() => setMove(null)}
                 />
               )}
             </div>
@@ -99,7 +99,7 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
           {items.length > 0 && (
             <ul className="m-0 flex list-none flex-col p-0">
               {items.map((s) => (
-                <Riga key={s.meeting_id} slot={s} canManage={body.can_manage} onMove={() => setSposta({ only: s })} />
+                <Riga key={s.meeting_id} slot={s} canManage={body.can_manage} onMove={() => setMove({ only: s })} />
               ))}
             </ul>
           )}
@@ -112,12 +112,12 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
 function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onMove: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const [annulla, setAnnulla] = useState(false);
+  const [annulla, setCancel] = useState(false);
   const [reason, setReason] = useState("");
-  const cancel = useInvioUnico({
+  const cancel = useSingleSubmission({
     mutationFn: () => agendaApi.cancelSlot(slot.meeting_id, reason),
     onSuccess: () => {
-      setAnnulla(false);
+      setCancel(false);
       refresh(qc);
     },
   });
@@ -141,7 +141,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
           <button
             type="button"
             className="touch-44 ml-auto inline-flex items-center text-[12px] text-muted underline hover:text-danger md:min-h-0"
-            onClick={() => setAnnulla(!annulla)}
+            onClick={() => setCancel(!annulla)}
           >
             {t("agenda.finestre.annulla")}
           </button>
@@ -190,7 +190,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
             <button className="btn btn-primary touch-44" disabled={cancel.isPending || !reason.trim()}>
               {t("agenda.finestre.confermaAnnulla")}
             </button>
-            <button type="button" className="btn touch-44" onClick={() => setAnnulla(false)}>
+            <button type="button" className="btn touch-44" onClick={() => setCancel(false)}>
               {t("agenda.indietro")}
             </button>
           </div>
@@ -205,7 +205,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
  * «Cambia giorno o ora»: una serie di finestre (stesso giorno e stessa ora) passa a un altro giorno o a un'altra ora.
  * Le finestre restano le stesse, con le prenotazioni; si vede prima cosa cambia e chi viene avvisato.
  */
-function SpostaSerie({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDone: () => void }) {
+function MoveSeries({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   // Le serie: finestre che condividono giorno della settimana e ora.
@@ -237,7 +237,7 @@ function SpostaSerie({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDo
     retry: false,
   });
   const [done, setDone] = useState<{ moves: number; notified: number } | null>(null);
-  const run = useInvioUnico({
+  const run = useSingleSubmission({
     mutationFn: () => agendaApi.moveSlots(input),
     onSuccess: (r) => {
       setDone({ moves: r.moves.length, notified: r.notified });

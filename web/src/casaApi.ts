@@ -12,7 +12,7 @@ export type CondCount = {
   items: { key: string; title: string }[];
 };
 
-export const casaApi = {
+export const homeApi = {
   /** Dati usabili nelle condizioni sugli elementi di un tipo (stessi dell'editor dei processi). */
   facts: (type: string) => call<{ facts: FactInfo[]; sample?: string }>("GET", `/conditions/facts?type=${q(type)}`),
   /** Quanti elementi del tipo (o di tutti i tipi, se vuoto) soddisfano oggi la condizione. */
@@ -23,7 +23,7 @@ export const casaApi = {
 export function useTypeFacts(type: string | undefined): { facts: FactInfo[]; sample?: string } {
   const r = useQuery({
     queryKey: ["cond-facts", type],
-    queryFn: () => casaApi.facts(type!),
+    queryFn: () => homeApi.facts(type!),
     enabled: !!type,
     staleTime: 60_000,
   });

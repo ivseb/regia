@@ -45,11 +45,11 @@ import {
 import { DraftFiles } from "./PortalAttachments";
 import { useT } from "../i18n/react";
 import { currentPhase } from "./projects/currentStage";
-import { prioritaPortale } from "./portalPriority";
-import { DaDecidereHome, DaDecidereRichiesta, useDaDecidere } from "./PortalDecisions";
+import { portalPriority } from "./portalPriority";
+import { ToDecideHome, ToDecideRequest, useToDecide } from "./PortalDecisions";
 import { PortalSendbackDecision } from "./PortalSendbackDecision";
 import { PortalProjectView } from "./PortalProjectView";
-import { DocumentiDaScrivere } from "./PortalDocuments";
+import { DocumentsToWrite } from "./PortalDocuments";
 import {
   CorrectionBox,
   DocsToDo,
@@ -156,9 +156,9 @@ export function PortalHome() {
           </section>
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}
-        <DaDecidereHome />
+        <ToDecideHome />
         {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
-        <DocumentiDaScrivere />
+        <DocumentsToWrite />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}
         {returned.length > 0 && <Returned items={returned} />}
         {p && <Catalog portal={p} />}
@@ -1278,7 +1278,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const t = useT();
   const phaseName = usePortalPhase();
   const qc = useQueryClient();
-  const decisions = useDaDecidere();
+  const decisions = useToDecide();
   const portalOnly = useMe().data?.active_tenant?.member_type === "requester";
   const req = useQuery({ queryKey: ["portal-request", refKey], queryFn: () => reportApi.portalRequest(refKey) });
   const [comment, setComment] = useState("");
@@ -1320,7 +1320,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           <h1 className="m-0 break-words text-[24px] font-bold">{element?.title ?? assigned?.title}</h1>
           {element?.state && <span className="text-muted">{phaseName(element.state)}</span>}
         </header>
-        <DaDecidereRichiesta key={refKey} refKey={refKey} project />
+        <ToDecideRequest key={refKey} refKey={refKey} project />
         <Link to="/portal" className="touch-44 inline-flex items-center self-start text-accent underline">
           {t("work.portal.backToPortal")}
         </Link>
@@ -1354,7 +1354,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       ? project
       : null;
   const phase = active && currentPhase(active.phases);
-  const focus = prioritaPortale(
+  const focus = portalPriority(
     !!decisions.data?.some((i) => i.element_key === r.key),
     !!r.returned || r.clarifications.some((c) => c.kind === "ask" && !c.answered_at),
     r.asks,
@@ -1428,7 +1428,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       </PortalHeader>
       <div className="grid max-w-5xl grid-cols-1 gap-8 px-4 pb-12 md:px-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-7">
-          <DaDecidereRichiesta refKey={r.key} />
+          <ToDecideRequest refKey={r.key} />
           <OpenQuestions r={r} />
           {focus === "documenti" && <DocsToDo asks={r.asks} />}
           <PortalSendbackDecision refKey={r.key} ended={ended} />

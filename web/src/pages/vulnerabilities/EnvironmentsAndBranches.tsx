@@ -34,19 +34,19 @@ export function ordinati(envs: EnvConfig[]): EnvConfig[] {
 }
 
 /** Quanti ambienti hanno un tipo, quanti sono da rivedere (senza tipo e non ignorati), quanti ignorati. */
-export function statoAmbienti(envs: EnvConfig[]): { riconosciuti: number; daRivedere: number; ignorati: number } {
-  let riconosciuti = 0;
-  let daRivedere = 0;
+export function environmentsStatus(envs: EnvConfig[]): { recognized: number; toReview: number; ignorati: number } {
+  let recognized = 0;
+  let toReview = 0;
   let ignorati = 0;
   for (const e of envs) {
     if (e.ignored) ignorati++;
-    else if (e.kind) riconosciuti++;
-    else daRivedere++;
+    else if (e.kind) recognized++;
+    else toReview++;
   }
-  return { riconosciuti, daRivedere, ignorati };
+  return { recognized, toReview, ignorati };
 }
 
-function nomeTipo(k: EnvKind): string {
+function typeName(k: EnvKind): string {
   return k ? tr(`environments.rami.tipo.${k}`) : tr("environments.rami.tipo.non_detto");
 }
 
@@ -58,19 +58,19 @@ function quando(iso: string | null): string {
 }
 
 /** Gli alias scritti nel campo: separati da virgole, senza vuoti né doppioni. */
-function leggiAlias(s: string): string[] {
+function readAlias(s: string): string[] {
   const out: string[] = [];
   for (const a of s.split(",").map((x) => x.trim()))
     if (a && !out.some((o) => o.toLowerCase() === a.toLowerCase())) out.push(a);
   return out;
 }
 
-type Aggiorna = (e: EnvConfig, body: EnvPatch) => void;
+type Refresh = (e: EnvConfig, body: EnvPatch) => void;
 
-type Campi = Record<"tipo" | "ignora" | "ordine" | "alias", ReactNode>;
+type Fields = Record<"tipo" | "ignora" | "ordine" | "alias", ReactNode>;
 
 /** I campi di un ambiente, usati sia dalla riga della tabella sia dalla scheda su schermo stretto. */
-function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Campi {
+function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Refresh): Fields {
   const tipo = (
     <Select
       className="field py-1"
@@ -82,10 +82,10 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Ca
         aggiorna(e, { kind, production: kind === "production" });
       }}
     >
-      <option value="">{nomeTipo("")}</option>
+      <option value="">{typeName("")}</option>
       {ENV_KINDS.map((k) => (
         <option key={k} value={k}>
-          {nomeTipo(k)}
+          {typeName(k)}
         </option>
       ))}
     </Select>
@@ -118,7 +118,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Aggiorna): Ca
     />
   );
   const salvaAlias = (v: string) => {
-    const list = leggiAlias(v);
+    const list = readAlias(v);
     if (list.join("\n") !== e.aliases.join("\n")) aggiorna(e, { aliases: list });
   };
   const alias = (
@@ -151,7 +151,7 @@ function Nome({ e }: { e: EnvConfig }) {
   );
 }
 
-function Tabella({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean; busy: boolean; aggiorna: Aggiorna }) {
+function Tabella({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean; busy: boolean; aggiorna: Refresh }) {
   const th = "border-b-2 border-rule px-2 font-semibold";
   return (
     <div className="overflow-x-auto">
@@ -210,7 +210,7 @@ function Tabella({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean;
 }
 
 /** Su schermo stretto: una scheda per ambiente, i campi uno sotto l'altro. */
-function Schede({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean; busy: boolean; aggiorna: Aggiorna }) {
+function Schede({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean; busy: boolean; aggiorna: Refresh }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {envs.map((e) => {
@@ -255,7 +255,7 @@ function Schede({ envs, ro, busy, aggiorna }: { envs: EnvConfig[]; ro: boolean; 
 }
 
 /** Gli ambienti senza tipo con un nome da sito o da anteprima: si propone di ignorarli. */
-function Proposte({ envs, busy, aggiorna }: { envs: EnvConfig[]; busy: boolean; aggiorna: Aggiorna }) {
+function Proposals({ envs, busy, aggiorna }: { envs: EnvConfig[]; busy: boolean; aggiorna: Refresh }) {
   const sospetti = envs.filter((e) => !e.kind && !e.ignored && NON_APPLICATIVO.test(e.name));
   if (sospetti.length === 0) return null;
   return (
@@ -280,11 +280,11 @@ function Proposte({ envs, busy, aggiorna }: { envs: EnvConfig[]; busy: boolean; 
 function RamiDuraturi({ ro }: { ro: boolean }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["dso-config", "branches"], queryFn: dsoApi.branches });
-  const [nuovo, setNuovo] = useState("");
+  const [nuovo, setNew] = useState("");
   const save = useMutation({
     mutationFn: dsoApi.saveBranches,
     onSuccess: (b) => {
-      setNuovo("");
+      setNew("");
       qc.setQueryData(["dso-config", "branches"], b);
       void qc.invalidateQueries({ queryKey: ["devsecops"] });
       void qc.invalidateQueries({ queryKey: ["pannelli"] });
@@ -294,10 +294,10 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
   const list = b?.durable_branches ?? [];
   const aggiungi = () => {
     const n = nuovo.trim();
-    if (!n || list.includes(n)) return setNuovo("");
+    if (!n || list.includes(n)) return setNew("");
     save.mutate({ durable_branches: [...list, n] });
   };
-  const predefiniti = list.length === RAMI_PREDEFINITI.length && list.every((x, i) => x === RAMI_PREDEFINITI[i]);
+  const defaults = list.length === RAMI_PREDEFINITI.length && list.every((x, i) => x === RAMI_PREDEFINITI[i]);
   return (
     <div className="flex flex-col gap-2" data-testid="rami-duraturi">
       <span className="label">{tr("environments.rami.rami")}</span>
@@ -344,12 +344,12 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                 aria-label={tr("environments.rami.ramo_nuovo")}
                 placeholder={tr("environments.rami.ramo_esempio")}
                 value={nuovo}
-                onChange={(e) => setNuovo(e.target.value)}
+                onChange={(e) => setNew(e.target.value)}
               />
               <button className="btn" disabled={!nuovo.trim() || save.isPending}>
                 {tr("environments.rami.aggiungi")}
               </button>
-              {!b.default && !predefiniti && (
+              {!b.default && !defaults && (
                 <button
                   type="button"
                   className="text-[12.5px] text-accent underline"
@@ -404,7 +404,7 @@ export function EnvironmentsAndBranches({ c, titolo = true }: { c: Config; titol
       void qc.invalidateQueries({ queryKey: ["dso-overview"] });
     },
   });
-  const aggiorna: Aggiorna = (e, body) => upd.mutate({ id: e.id, body });
+  const aggiorna: Refresh = (e, body) => upd.mutate({ id: e.id, body });
   const envs = ordinati(c.environments);
   const busy = upd.isPending;
   const codice = (s: string) => <code className="font-mono text-[12px]">{s}</code>;
@@ -420,7 +420,7 @@ export function EnvironmentsAndBranches({ c, titolo = true }: { c: Config; titol
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("environments.rami.intro")}</p>
         {ro && <p className="m-0 text-[12.5px] text-muted">{tr("environments.rami.sola_lettura")}</p>}
         {envs.length === 0 && <p className="m-0 text-muted">{tr("environments.rami.nessun_ambiente")}</p>}
-        {!ro && <Proposte envs={envs} busy={busy} aggiorna={aggiorna} />}
+        {!ro && <Proposals envs={envs} busy={busy} aggiorna={aggiorna} />}
         {envs.length > 0 &&
           (narrow ? (
             <Schede envs={envs} ro={ro} busy={busy} aggiorna={aggiorna} />

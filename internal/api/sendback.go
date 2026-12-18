@@ -22,7 +22,7 @@ import (
 //	POST /api/v1/projects/{ref}/close-return             chiude e restituisce il budget non impegnato
 //	GET  /api/v1/portal/requests/{ref}/return            il ritorno visto dal business
 //	POST /api/v1/portal/requests/{ref}/return/decide     la decisione del business (proceed, variation, close)
-func (s *Server) ritornoRoutes(mux *http.ServeMux) {
+func (s *Server) returnRoutes(mux *http.ServeMux) {
 	s.rit = sendback.New(s.eng, s.fin)
 	mux.HandleFunc("GET /api/v1/demand/settings", inTenant(s.demandSettings))
 	mux.HandleFunc("PUT /api/v1/demand/settings", inTenant(s.saveDemandSettings))

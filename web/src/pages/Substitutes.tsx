@@ -11,7 +11,7 @@ import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import {
   dayText,
-  sostitutiApi,
+  substitutesApi,
   type Delegation,
   type DelegationScope,
   type DelegationWarning,
@@ -29,12 +29,12 @@ const STATUS_TONE = { future: "accent", active: "ok", past: "muted" } as const;
  * Sezione «Quando sei assente». Senza memberId vale per chi la apre (/me/delegations); con memberId e
  * memberName è la stessa sezione per un'altra persona (scheda della persona, per chi amministra).
  */
-export function SostitutiSection({ memberId, memberName }: { memberId?: string; memberName?: string }) {
+export function SubstitutesSection({ memberId, memberName }: { memberId?: string; memberName?: string }) {
   const t = useT();
   const qc = useQueryClient();
   const other = !!memberId && !!memberName;
   const qk = ["delegations", memberId ?? "me"];
-  const data = useQuery({ queryKey: qk, queryFn: () => sostitutiApi.list(memberId) });
+  const data = useQuery({ queryKey: qk, queryFn: () => substitutesApi.list(memberId) });
   const [to, setTo] = useState("");
   const [from, setFrom] = useState(today());
   const [until, setUntil] = useState("");
@@ -45,14 +45,14 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
   // Appena scelto il sostituto: decide già passi delle stesse approvazioni di chi si assenta?
   const check = useQuery({
     queryKey: ["delegations", "check", memberId ?? "me", to],
-    queryFn: () => sostitutiApi.check(memberId, to),
+    queryFn: () => substitutesApi.check(memberId, to),
     enabled: !!to,
     retry: false,
   });
   const iterWarnings = to ? (check.data?.warnings ?? []) : [];
   const create = useMutation({
     mutationFn: () =>
-      sostitutiApi.create(memberId, { to_member_id: to, scope, from, to: until, note: note.trim() || undefined }),
+      substitutesApi.create(memberId, { to_member_id: to, scope, from, to: until, note: note.trim() || undefined }),
     onSuccess: (r) => {
       setDone({ d: r.delegation, warnings: r.warnings });
       setTo("");
@@ -62,7 +62,7 @@ export function SostitutiSection({ memberId, memberName }: { memberId?: string; 
     },
   });
   const revoke = useMutation({
-    mutationFn: (id: string) => sostitutiApi.revoke(memberId, id),
+    mutationFn: (id: string) => substitutesApi.revoke(memberId, id),
     onSuccess: () => {
       setDone(null);
       qc.invalidateQueries({ queryKey: ["delegations"] });

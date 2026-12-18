@@ -33,7 +33,7 @@ import (
 // contratti in scadenza, registro delle informazioni con colonne configurabili,
 // classificazione degli incidenti con le regole degli schemi, notifiche normative con le
 // scadenze giuste, postmortem e azioni correttive, permessi, isolamento tra tenant.
-func TestGRCRischi(t *testing.T) {
+func TestGRCRisks(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("grc-"+time.Now().Format("150405.000"), ".", "")

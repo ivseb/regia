@@ -4,9 +4,9 @@
 // piano è a posto. Le regole (solo la sua pagina, blocco, versioni, chi non è autore) le prova
 // internal/itest/docplan_author_test.go. Schermate a 1440 e 375 px.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, memberId, mostraTuttoPortale, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, memberId, showAllPortal, uniq } from "../fixtures";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1440, 1000, "1440"],
     [375, 900, "375"],
@@ -37,12 +37,12 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   });
   await call(req, "PUT", `/api/v1/fields/${campo}/types/project`, {});
   // Una riga in più nel piano, con le impostazioni di adesso (lo spazio solo se manca).
-  const attuale = await call<{ rows: Record<string, unknown>[]; settings: { space_key?: string; gate_mode?: string } }>(
+  const current = await call<{ rows: Record<string, unknown>[]; settings: { space_key?: string; gate_mode?: string } }>(
     req,
     "GET",
     "/api/v1/projects/document-plan",
   );
-  const settings = { ...attuale.settings };
+  const settings = { ...current.settings };
   if (!settings.space_key) {
     settings.space_key = "R" + sfx.toUpperCase();
     await call(req, "POST", "/api/v1/kb/spaces", { key: settings.space_key, name: uniq("Documenti dei progetti") });
@@ -58,7 +58,7 @@ test("la referente di business scrive i requisiti di business dal portale e li m
     template: "",
     source: "Procedura di prova",
   };
-  await call(req, "PUT", "/api/v1/projects/document-plan", { rows: [...attuale.rows, riga], settings });
+  await call(req, "PUT", "/api/v1/projects/document-plan", { rows: [...current.rows, riga], settings });
 
   const p = await call<{ key: string }>(req, "POST", "/api/v1/projects", {
     title: uniq("Disdetta online"),
@@ -96,18 +96,18 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   const me = await call<{ active_tenant: { permissions: string[] } }>(page.request, "GET", "/api/v1/me");
   expect(me.active_tenant.permissions).not.toContain("element.read");
   await page.goto("/portal");
-  await mostraTuttoPortale(page);
+  await showAllPortal(page);
   const lista = page.getByTestId("portale-documenti");
   await expect(lista).toContainText(nome);
   await expect(lista).toContainText(p.key);
-  await foto(page, "portale-casa");
+  await photo(page, "portale-casa");
   await lista.getByRole("link", { name: `Apri il documento ${nome}` }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/documents/${docKey}$`));
   const doc = page.getByTestId("portale-documento");
   await expect(doc.getByRole("heading", { level: 1 })).toHaveText(nome);
   await expect(doc.getByTestId("stato-documento")).toHaveText("Da scrivere");
   await expect(doc.getByTestId("manda-in-revisione")).toBeDisabled(); // prima si scrive
-  await foto(page, "documento-da-scrivere");
+  await photo(page, "documento-da-scrivere");
 
   await doc.getByRole("button", { name: "Scrivi il documento" }).click();
   const ed = page.getByTestId("editor-documento");
@@ -116,7 +116,7 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await page.keyboard.press("End");
   await page.keyboard.type(" La disdetta si fa online in tre passi, con la ricevuta via mail.");
   await ed.getByLabel("Nota della versione (facoltativa)").fill("Prima stesura");
-  await foto(page, "documento-editor");
+  await photo(page, "documento-editor");
   await ed.getByTestId("salva-documento").click();
   await expect(ed).toHaveCount(0);
   await expect(doc.getByTestId("testo-documento")).toContainText("tre passi");
@@ -126,7 +126,7 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await expect(doc.getByTestId("documento-inviato")).toBeVisible();
   await expect(doc.getByTestId("stato-documento")).toHaveText("In revisione");
   await expect(doc.getByRole("button", { name: "Modifica" })).toHaveCount(0);
-  await foto(page, "documento-in-revisione");
+  await photo(page, "documento-in-revisione");
   expect((await items()).status).toBe("delivered");
 
   // --- Il PM rivede, lo sponsor respinge con una nota: torna alla referente --------------------------------
@@ -148,11 +148,11 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await page.reload();
   await expect(doc.getByTestId("stato-documento")).toHaveText("Da scrivere");
   await expect(doc.getByTestId("nota-respinto")).toContainText("cliente moroso");
-  await foto(page, "documento-respinto");
+  await photo(page, "documento-respinto");
 
   await doc.getByRole("button", { name: "Modifica" }).click();
-  const secondo = ed.getByRole("textbox", { name: "Paragrafo" }).last();
-  await secondo.click();
+  const secondItem = ed.getByRole("textbox", { name: "Paragrafo" }).last();
+  await secondItem.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Cliente moroso: prima l'avviso.");
   await ed.getByTestId("salva-documento").click();
@@ -166,7 +166,7 @@ test("la referente di business scrive i requisiti di business dal portale e li m
   await expect.poll(async () => (await items()).status).toBe("accepted");
   await page.reload();
   await expect(doc.getByTestId("stato-documento")).toHaveText("Approvato");
-  await foto(page, "documento-approvato");
+  await photo(page, "documento-approvato");
 
   // Approvato, lo riapre per una nuova versione: quella approvata resta in vigore e la nuova si manda in revisione.
   await doc.getByRole("button", { name: "Modifica" }).click();

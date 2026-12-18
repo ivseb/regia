@@ -9,7 +9,7 @@ import { EntitySelect, Select } from "../select";
 import { PageHeader, useMe } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
-import { coinvolgiApi, type CoinvolgiInput, type CoinvolgiResult } from "../involveTeamApi";
+import { involveApi, type InvolveInput, type InvolveResult } from "../involveTeamApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { describeCondition } from "./processEditor/model";
 
@@ -31,7 +31,7 @@ export function CoinvolgiPage() {
   const [review, setReview] = useState(true);
   const [work, setWork] = useState(false);
   const [mandatory, setMandatory] = useState(true);
-  const [done, setDone] = useState<CoinvolgiResult | null>(null);
+  const [done, setDone] = useState<InvolveResult | null>(null);
 
   const processes = useQuery({ queryKey: ["processes"], queryFn: api.processes, staleTime: 30_000 });
   const requestProcesses = (processes.data?.items ?? []).filter(
@@ -41,7 +41,7 @@ export function CoinvolgiPage() {
   const detail = useQuery({ queryKey: ["process", chosen], queryFn: () => api.process(chosen), enabled: !!chosen });
   const phases = (detail.data?.current?.phases ?? []).filter((p) => !p.off_path);
 
-  const input = (): CoinvolgiInput => ({
+  const input = (): InvolveInput => ({
     ...(teamMode === "existing" ? { team_id: teamId } : { new_team: newTeam.trim() }),
     process: chosen,
     phase,
@@ -50,8 +50,8 @@ export function CoinvolgiPage() {
     work,
     mandatory,
   });
-  const preview = useMutation({ mutationFn: () => coinvolgiApi.preview(input()) });
-  const apply = useMutation({ mutationFn: () => coinvolgiApi.apply(input()), onSuccess: setDone });
+  const preview = useMutation({ mutationFn: () => involveApi.preview(input()) });
+  const apply = useMutation({ mutationFn: () => involveApi.apply(input()), onSuccess: setDone });
 
   const teamOk = teamMode === "existing" ? !!teamId : newTeam.trim().length > 0;
   const idx = STEPS.indexOf(step);
@@ -271,7 +271,7 @@ export function CoinvolgiPage() {
 }
 
 /** L'anteprima in parole semplici: una riga per ogni cosa che verrà scritta. */
-function Summary({ r }: { r: CoinvolgiResult }) {
+function Summary({ r }: { r: InvolveResult }) {
   const t = useT();
   const when = r.rule.when ? describeCondition(r.rule.when) : "";
   const event = r.rule.phase
@@ -320,7 +320,7 @@ function Summary({ r }: { r: CoinvolgiResult }) {
   );
 }
 
-function Done({ r }: { r: CoinvolgiResult }) {
+function Done({ r }: { r: InvolveResult }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3" role="status">

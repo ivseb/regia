@@ -33,7 +33,7 @@ import (
 // con il motivo e l'audit, la certificazione del change pianificato, l'aggancio quando la
 // pipeline dichiara la stessa versione (il change e gli elementi restano), chi ha inviato il
 // rilascio, l'annullamento, i permessi e l'isolamento fra tenant.
-func TestRilasciPianificati(t *testing.T) {
+func TestPlannedReleases(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")

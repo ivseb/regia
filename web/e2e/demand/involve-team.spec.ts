@@ -3,7 +3,7 @@
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
-async function nuovoProcesso(page: import("@playwright/test").Page) {
+async function newProcess(page: import("@playwright/test").Page) {
   const name = uniq("Processo coinvolgi");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/processes", {
@@ -19,7 +19,7 @@ async function nuovoProcesso(page: import("@playwright/test").Page) {
 
 test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata", async ({ page }) => {
   await login(page, "admin");
-  const { key, name } = await nuovoProcesso(page);
+  const { key, name } = await newProcess(page);
   const team = uniq("Cloud broker");
   const before = await call(page.request, "GET", `/api/v1/processes/${key}`);
 

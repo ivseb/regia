@@ -16,7 +16,7 @@ func grid(cfg Config, level func(cat, hor string) int) Impacts {
 	return out
 }
 
-func TestProposta(t *testing.T) {
+func TestProposal(t *testing.T) {
 	cfg := DefaultConfig("it")
 	if err := cfg.validate(); err != nil {
 		t.Fatalf("pacchetto di partenza non valido: %v", err)
@@ -56,7 +56,7 @@ func TestProposta(t *testing.T) {
 	}
 }
 
-func TestConfigurazione(t *testing.T) {
+func TestConfiguration(t *testing.T) {
 	cfg := DefaultConfig("en")
 	if cfg.Categories[0].Name != "Financial" || cfg.Horizons[0].Name != "1 hour" {
 		t.Fatalf("pacchetto in inglese: %+v", cfg.Categories[0])
@@ -81,7 +81,7 @@ func TestConfigurazione(t *testing.T) {
 	}
 }
 
-func TestModello(t *testing.T) {
+func TestModel(t *testing.T) {
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	cfg := DefaultConfig("it")
 	rto := func(n int) *int { return &n }

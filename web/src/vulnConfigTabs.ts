@@ -3,4 +3,4 @@
 
 /** Le schede, nell'ordine; la prima è quella che si apre senza scelta. */
 export const SCHEDE_VULN = ["deadlines", "exceptions", "fixes", "actions", "renovate", "history"] as const;
-export type SchedaVuln = (typeof SCHEDE_VULN)[number];
+export type VulnCard = (typeof SCHEDE_VULN)[number];

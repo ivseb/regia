@@ -17,8 +17,8 @@ import (
 // dell'organizzazione, e un nome compare una volta sola; chi può sollecitare o ritirare un'approvazione
 // in attesa ha qualcosa da fare nel percorso; un blocco che nomina la fase d'arrivo si scrive una volta.
 
-func TestRuoliPerTipoSenzaDoppioni(t *testing.T) {
-	e := newRuoliEnv(t, "ruotip", risk.Provision, reviews.Provision, requirements.Provision, grc.Provision)
+func TestRolesByTypeNoDuplicates(t *testing.T) {
+	e := newRolesEnv(t, "ruotip", risk.Provision, reviews.Provision, requirements.Provision, grc.Provision)
 	u := e.users
 	br := u["admin"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Archivio delle delibere", "sponsor_id": u["sponsor"].member}, http.StatusCreated)
 	key := br["key"].(string)
@@ -70,7 +70,7 @@ func TestRuoliPerTipoSenzaDoppioni(t *testing.T) {
 	}
 }
 
-func TestPercorsoSollecitoApprovazione(t *testing.T) {
+func TestPathApprovalReminder(t *testing.T) {
 	e := newOndataEnv(t, "sollecito")
 	key, id := e.request("Firma dei verbali", 4_000_000)
 	budgetApprovato(t, id)
@@ -119,7 +119,7 @@ func TestPercorsoSollecitoApprovazione(t *testing.T) {
 	}
 }
 
-func TestBloccoScrittoUnaVolta(t *testing.T) {
+func TestBlockWrittenOnce(t *testing.T) {
 	e := newOndataEnv(t, "blocco")
 	r := e.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Registro dei fornitori", "sponsor_id": e.sponsor.member}, http.StatusCreated)
 	id := r["id"].(string)

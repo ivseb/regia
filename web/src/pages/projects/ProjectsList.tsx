@@ -9,8 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
 import { EntitySelect } from "../../select";
 import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
-import { pianodocApi } from "../../docplanApi";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
+import { plandocApi } from "../../docplanApi";
 import {
   projectKeys,
   projectsApi,
@@ -364,7 +364,7 @@ function ProgramsTab({
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => projectsApi.createProgram({ title: title.trim(), body_text: body.trim() || undefined }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: projectKeys.programs });
@@ -535,7 +535,7 @@ const TEMPLATES: SystemTemplate[] = ["agile", "waterfall", "mixed", "contract"];
 
 /** I modelli dell'organizzazione non archiviati, dopo i quattro di sistema: nome e fasi come descrizione. */
 export function useOrgPlanTemplates() {
-  const q = useQuery({ queryKey: ["plan-templates"], queryFn: () => pianodocApi.templates(), retry: false });
+  const q = useQuery({ queryKey: ["plan-templates"], queryFn: () => plandocApi.templates(), retry: false });
   return (q.data?.items ?? []).filter((x) => !x.system && !x.archived);
 }
 
@@ -567,7 +567,7 @@ export function NewProjectPage() {
     if (settings.data && !touched) setTemplate(settings.data.default_template);
   }, [settings.data, touched]);
   const badRange = !!start && !!end && end < start;
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       projectsApi.create({
         title: title.trim(),

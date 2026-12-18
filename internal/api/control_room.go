@@ -21,35 +21,35 @@ import (
 // scenari sulla stessa pagina, con UNA chiamata (non una per riga). Il pacchetto della seduta
 // aggiunge all'ordine del giorno posizione, valutazioni e requisiti, e genera il verbale in Knowledge.
 
-// cabinaRow arricchisce una riga della graduatoria: sponsor, unità, rischio di esecuzione, sforzo per team.
-type cabinaRow struct {
+// controlRoomRow arricchisce una riga della graduatoria: sponsor, unità, rischio di esecuzione, sforzo per team.
+type controlRoomRow struct {
 	Sponsor string                `json:"sponsor"`
 	Unit    string                `json:"unit"`
 	Risk    []string              `json:"risk"` // late | unplanned | no_estimate | no_score
 	Efforts []planning.TeamEffort `json:"efforts"`
 }
 
-type cabinaOut struct {
+type controlRoomOut struct {
 	Dependencies map[string][]string `json:"dependencies"`
 	ReleaseDates map[string]string   `json:"release_dates"`
 	Actual       map[string]string   `json:"actual"`
 	Ranking      *portfolio.Ranking  `json:"ranking"`
 	// BudgetOrigin: allocation | fiscal_year | plafond (proposto, non ancora collegato) | simulation | manual | none.
 	BudgetOrigin string                            `json:"budget_origin"`
-	Plafond      *cabinaPlafond                    `json:"plafond"`
-	Rows         map[string]*cabinaRow             `json:"rows"`
+	Plafond      *controlRoomCeiling               `json:"plafond"`
+	Rows         map[string]*controlRoomRow        `json:"rows"`
 	Windows      map[string]planning.RequestWindow `json:"windows"`
 	Weeks        []string                          `json:"weeks"`
 	Teams        []planning.TeamCapacity           `json:"teams"`
 	Scenarios    []portfolio.Scenario              `json:"scenarios"`
 }
 
-func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) getCab(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budget, ok := budgetParam(w, r)
 	if !ok {
 		return
 	}
-	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*cabinaOut, error) {
+	budgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*controlRoomOut, error) {
 		ctx, actor := r.Context(), actorOf(r, p)
 		pl, err := portfolio.PlafondOf(ctx, tx)
 		if err != nil {
@@ -59,7 +59,7 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if err != nil {
 			return nil, err
 		}
-		out := &cabinaOut{Plafond: pl, Rows: map[string]*cabinaRow{}, Windows: map[string]planning.RequestWindow{}}
+		out := &controlRoomOut{Plafond: pl, Rows: map[string]*controlRoomRow{}, Windows: map[string]planning.RequestWindow{}}
 		switch {
 		case budget != nil:
 			out.BudgetOrigin = "simulation"
@@ -102,12 +102,12 @@ func (s *Server) getCabina(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			return nil, err
 		}
 		for _, e := range ex {
-			out.Rows[e.ID] = &cabinaRow{Unit: e.Unit, Sponsor: e.Sponsor, Risk: []string{}, Efforts: []planning.TeamEffort{}}
+			out.Rows[e.ID] = &controlRoomRow{Unit: e.Unit, Sponsor: e.Sponsor, Risk: []string{}, Efforts: []planning.TeamEffort{}}
 		}
 		for _, it := range rk.Items {
 			row := out.Rows[it.ID]
 			if row == nil {
-				row = &cabinaRow{Risk: []string{}}
+				row = &controlRoomRow{Risk: []string{}}
 				out.Rows[it.ID] = row
 			}
 			if ef := load.Requests[it.ID]; ef != nil {
@@ -168,38 +168,38 @@ func (s *Server) deleteScenario(w http.ResponseWriter, r *http.Request, p *auth.
 
 // Le voci della seduta portano valutazioni e requisiti letti dal modulo.
 type (
-	sedutaReview       = portfolio.MeetingReview
-	sedutaRequirements = portfolio.MeetingRequirements
-	cabinaPlafond      = portfolio.Plafond
+	sessionReview       = portfolio.MeetingReview
+	sessionRequirements = portfolio.MeetingRequirements
+	controlRoomCeiling  = portfolio.Plafond
 )
 
-type sedutaItem struct {
+type sessionItem struct {
 	governance.Item
-	Position     *int               `json:"position"`
-	Reviews      []sedutaReview     `json:"reviews"`
-	Requirements sedutaRequirements `json:"requirements"`
+	Position     *int                `json:"position"`
+	Reviews      []sessionReview     `json:"reviews"`
+	Requirements sessionRequirements `json:"requirements"`
 }
 
-type sedutaPackage struct {
-	ID          string       `json:"id"`
-	Title       string       `json:"title"`
-	Body        string       `json:"body"`
-	ScheduledAt string       `json:"scheduled_at"`
-	Status      string       `json:"status"`
-	Location    string       `json:"location"`
-	CanManage   bool         `json:"can_manage"`
-	Items       []sedutaItem `json:"items"`
-	Total       int64        `json:"total_cents"`
+type sessionPackage struct {
+	ID          string        `json:"id"`
+	Title       string        `json:"title"`
+	Body        string        `json:"body"`
+	ScheduledAt string        `json:"scheduled_at"`
+	Status      string        `json:"status"`
+	Location    string        `json:"location"`
+	CanManage   bool          `json:"can_manage"`
+	Items       []sessionItem `json:"items"`
+	Total       int64         `json:"total_cents"`
 }
 
-func (s *Server) sedutaOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*governance.Meeting, *sedutaPackage, error) {
+func (s *Server) sessionOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*governance.Meeting, *sessionPackage, error) {
 	ctx, actor := r.Context(), actorOf(r, p)
 	m, err := s.gov.Meeting(ctx, tx, actor, r.PathValue("id"))
 	if err != nil {
 		return nil, nil, err
 	}
-	pk := &sedutaPackage{ID: m.ID, Title: m.Title, Body: m.Body, ScheduledAt: m.ScheduledAt.Format("2006-01-02T15:04:05Z07:00"),
-		Status: m.Status, Location: m.Location, CanManage: m.CanManage, Items: []sedutaItem{}}
+	pk := &sessionPackage{ID: m.ID, Title: m.Title, Body: m.Body, ScheduledAt: m.ScheduledAt.Format("2006-01-02T15:04:05Z07:00"),
+		Status: m.Status, Location: m.Location, CanManage: m.CanManage, Items: []sessionItem{}}
 	ids := make([]string, len(m.Items))
 	for i, it := range m.Items {
 		ids[i] = it.ElementID
@@ -221,9 +221,9 @@ func (s *Server) sedutaOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*gover
 		return nil, nil, err
 	}
 	for _, it := range m.Items {
-		si := sedutaItem{Item: it, Reviews: rev[it.ElementID], Requirements: req[it.ElementID]}
+		si := sessionItem{Item: it, Reviews: rev[it.ElementID], Requirements: req[it.ElementID]}
 		if si.Reviews == nil {
-			si.Reviews = []sedutaReview{}
+			si.Reviews = []sessionReview{}
 		}
 		if n, ok := pos[it.ElementID]; ok {
 			si.Position = &n
@@ -236,9 +236,9 @@ func (s *Server) sedutaOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*gover
 	return m, pk, nil
 }
 
-func (s *Server) getSedutaPackage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sedutaPackage, error) {
-		_, pk, err := s.sedutaOf(r, p, tx)
+func (s *Server) getSessionPackage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sessionPackage, error) {
+		_, pk, err := s.sessionOf(r, p, tx)
 		return pk, err
 	})
 }
@@ -262,8 +262,8 @@ func eurIT(c int64) string {
 
 func cell(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "|", "/"), "\n", " ") }
 
-// verbaleBody scrive il verbale in Markdown dalla seduta: presenze, quorum, tabella delle decisioni.
-func verbaleBody(m *governance.Meeting, pk *sedutaPackage) string {
+// minutesBody scrive il verbale in Markdown dalla seduta: presenze, quorum, tabella delle decisioni.
+func minutesBody(m *governance.Meeting, pk *sessionPackage) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Verbale — %s\n\n", m.Title)
 	fmt.Fprintf(&b, "%s · seduta del %s", m.Body, m.ScheduledAt.Format("02/01/2006 15:04"))
@@ -341,11 +341,11 @@ func verbaleBody(m *governance.Meeting, pk *sedutaPackage) string {
 	return b.String()
 }
 
-type verbaleIn struct {
+type minutesIn struct {
 	Space string `json:"space"` // spazio di Knowledge (vuoto = il primo in cui si può scrivere)
 }
 
-type verbaleOut struct {
+type minutesOut struct {
 	Key     string `json:"key"`
 	Title   string `json:"title"`
 	Space   string `json:"space"`
@@ -353,16 +353,16 @@ type verbaleOut struct {
 	Linked  int    `json:"linked"`
 }
 
-// generateVerbale crea (una volta sola per seduta) la pagina del verbale in Knowledge e la collega alle
+// generateMinutes crea (una volta sola per seduta) la pagina del verbale in Knowledge e la collega alle
 // richieste decise. Riusa le API di Knowledge: creazione della pagina e relazione «documenta».
-func (s *Server) generateVerbale(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in verbaleIn
+func (s *Server) generateMinutes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in minutesIn
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*verbaleOut, error) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*minutesOut, error) {
 		ctx, actor := r.Context(), actorOf(r, p)
-		m, pk, err := s.sedutaOf(r, p, tx)
+		m, pk, err := s.sessionOf(r, p, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -393,13 +393,13 @@ func (s *Server) generateVerbale(w http.ResponseWriter, r *http.Request, p *auth
 			return nil, engine.InvalidCode("validation.portfolio.minutes_no_space", "space", "nessuno spazio di Knowledge in cui puoi scrivere")
 		}
 		title := fmt.Sprintf("Verbale — %s — %s", m.Title, m.ScheduledAt.Format("02/01/2006"))
-		out := &verbaleOut{Title: title, Space: space.Key}
+		out := &minutesOut{Title: title, Space: space.Key}
 		out.Key, err = portfolio.PageRefByTitle(ctx, tx, space.Key, title, knowledge.TypePage)
 		if err != nil && err != pgx.ErrNoRows {
 			return nil, err
 		}
 		if err == pgx.ErrNoRows {
-			pv, err := s.kb.CreatePage(ctx, tx, actor, space.Key, knowledge.CreateInput{Title: title, Body: verbaleBody(m, pk), Note: "Generato dalla cabina di portafoglio"})
+			pv, err := s.kb.CreatePage(ctx, tx, actor, space.Key, knowledge.CreateInput{Title: title, Body: minutesBody(m, pk), Note: "Generato dalla cabina di portafoglio"})
 			if err != nil {
 				return nil, err
 			}

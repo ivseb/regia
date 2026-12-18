@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
-import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { useCriticalityLabels } from "../../criticality";
 import { TIME, canWriteEA, eaApi, type Capability } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
@@ -345,7 +345,7 @@ function NewCapability({
   useCriticalityLabels();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: "", code: "", parent_id: parent, criticality: "" });
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       eaApi.createCapability({
         name: f.name,

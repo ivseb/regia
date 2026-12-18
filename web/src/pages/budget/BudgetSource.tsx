@@ -15,7 +15,7 @@ import type { Key } from "../../i18n/core";
 import { OptionSelect } from "../../select";
 import { ErrorNote } from "../../ui";
 import { ConfirmButton } from "../adminUi";
-import { VoceRiservata, statusLabel, versionLabel } from "../finance-ui";
+import { ConfidentialEntry, statusLabel, versionLabel } from "../finance-ui";
 import { mny } from "./budget-ui";
 
 /** Il nodo con i budget degli altri già inviati ma non ancora decisi (pending_cents, non ancora nel tipo condiviso). */
@@ -255,7 +255,7 @@ export function NodeBudgets({ node, cur }: { node: AllocationNode; cur: string }
           >
             <span className="min-w-0">
               {b.restricted ? (
-                <VoceRiservata />
+                <ConfidentialEntry />
               ) : (
                 <>
                   <Link

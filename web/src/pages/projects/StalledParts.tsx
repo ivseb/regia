@@ -3,15 +3,15 @@
 // quale fase, e dove si chiede l'approvazione. Compare a progetto in esecuzione: prima, a fermare le parti è l'avvio
 // del progetto.
 import { useQuery } from "@tanstack/react-query";
-import { heldKey, progettiFermeApi, type HeldParts } from "../../stalledProjectsApi";
+import { heldKey, stalledProjectsApi, type HeldParts } from "../../stalledProjectsApi";
 import { useT } from "../../i18n/react";
 import { usePiano } from "./AreasWork";
 import { currentPhase } from "./currentStage";
 
-export function usePartiFerme(refKey: string, project: boolean) {
+export function useStalledParts(refKey: string, project: boolean) {
   const { data } = useQuery({
     queryKey: heldKey(refKey),
-    queryFn: () => progettiFermeApi.held(refKey),
+    queryFn: () => stalledProjectsApi.held(refKey),
     enabled: project,
     retry: false,
     staleTime: 15_000,

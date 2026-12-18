@@ -31,7 +31,7 @@ import (
 // «Cosa è stato rilasciato»: la pagina di un rilascio mostra i commit fra il rilascio precedente
 // e questo anche senza chiavi di elementi, le CVE chiuse e introdotte e i pacchetti cambiati;
 // dove il dato manca lo dice con un motivo.
-func TestDevsecopsRilascioCosa(t *testing.T) {
+func TestDevsecopsReleaseWhat(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "rcs-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

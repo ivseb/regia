@@ -34,7 +34,7 @@ import (
 // la stessa versione) e questo, i gruppi delle note, «in produzione dal…» sulla story e in
 // salita su epic e richiesta, la chiusura con le parole chiave (spenta per default, accesa
 // per tenant, forzata per spazio) e la certificazione del rilascio per numero di change.
-func TestRilasciElementi(t *testing.T) {
+func TestReleasesElements(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")

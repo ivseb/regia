@@ -23,20 +23,20 @@ import {
 } from "../adminApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, SectionTitle, ago } from "../ui";
-import { RuoloCapacita } from "./RolesCapacity";
+import { RoleCapacity } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
-import { ResponsabiliTab } from "./OwnersConfig";
-import { ChiFaCosaTab } from "./WhoDoesWhat";
+import { OwnersTab } from "./OwnersConfig";
+import { WhoDoesWhatTab } from "./WhoDoesWhat";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
-import { SostitutiSection } from "./Substitutes";
-import { openSimula } from "../impersonate";
+import { SubstitutesSection } from "./Substitutes";
+import { openSimulate } from "../impersonate";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { SospensioneConConsegne } from "./Handover";
+import { SuspensionWithDeliveries } from "./Handover";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
 export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
@@ -171,10 +171,10 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       {tab === "members" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {(tab === "roles" || tab === "groups") && !selected && <Responsibilities groups={tab === "groups"} />}
       {tab === "roles" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
-      {tab === "duties" && <ChiFaCosaTab />}
+      {tab === "duties" && <WhoDoesWhatTab />}
       {tab === "groups" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "objects" && <StakeholderTab />}
-      {tab === "owners" && <ResponsabiliTab />}
+      {tab === "owners" && <OwnersTab />}
       {tab === "identity" && <IdentityTab />}
       {tab === "security" && <SecurityTab />}
     </>
@@ -989,7 +989,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
         </section>
       )}
 
-      {x.member_type !== "requester" && <SostitutiSection memberId={x.id} memberName={x.display_name} />}
+      {x.member_type !== "requester" && <SubstitutesSection memberId={x.id} memberName={x.display_name} />}
 
       {/* Simulare un utente (impersonate.ts): si apre la scelta già su questa persona, con chi è per Regia. */}
       {x.status === "active" && x.has_account && !self && (
@@ -999,7 +999,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
             className="btn py-1.5"
             aria-haspopup="dialog"
             data-testid="simula-da-persona"
-            onClick={() => openSimula(x.id)}
+            onClick={() => openSimulate(x.id)}
           >
             {t("impersonate.admin.enter")}
           </button>
@@ -1020,7 +1020,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
           <div className="flex flex-col gap-1.5">
             <span className="text-[12.5px] text-muted">{t("settings.admin.laSospensioneChiudeLe")}</span>
             {/* Prima della sospensione: cosa resta senza responsabile e a chi passarlo. */}
-            <SospensioneConConsegne memberId={x.id} pending={suspend.isPending} onSuspend={() => suspend.mutate()} />
+            <SuspensionWithDeliveries memberId={x.id} pending={suspend.isPending} onSuspend={() => suspend.mutate()} />
           </div>
         )}
       </section>
@@ -1995,7 +1995,7 @@ function StakeholderTab() {
               {capsOpen === r.id && (
                 <tr className="border-b border-hair">
                   <td colSpan={3} className="pb-4 pt-1">
-                    <RuoloCapacita
+                    <RoleCapacity
                       key={r.id}
                       role={r}
                       roles={list.data?.items ?? []}

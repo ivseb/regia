@@ -29,7 +29,7 @@ import (
 //
 // Seduta: chi la inizia risulta presente; un punto senza passo attivo dell'organo porta
 // l'approvazione in corso e chi la decide (la decisione della seduta non sposta la richiesta).
-func TestOndata2ASeduta(t *testing.T) {
+func TestWave2AtSession(t *testing.T) {
 	c := newComitatiEnv(t, "o2a")
 	_, key := c.toApproval("Portale fornitori", 300)
 	mt := c.seg.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": c.bodyID, "scheduled_at": time.Now().Add(72 * time.Hour).Format(time.RFC3339)}, http.StatusCreated)
@@ -64,7 +64,7 @@ func TestOndata2ASeduta(t *testing.T) {
 // Vista DPO: «Segnala una violazione» apre l'incidente già segnato come violazione (una transazione);
 // chi non può aprire incidenti non lascia nulla a metà e legge chi li apre.
 // Rischio: i controlli del ciclo del rischio portano al modulo «Valuta e tratta», non a un campo.
-func TestOndata2AViolazioneERischio(t *testing.T) {
+func TestWave2AViolationAndRisk(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("o2a-"+time.Now().Format("150405.000"), ".", "")

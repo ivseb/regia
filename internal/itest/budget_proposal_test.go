@@ -12,8 +12,8 @@ import (
 // Un solo budget: il nodo da cui attinge il budget di una richiesta si propone dall'unità richiedente
 // (il suo nodo, o quello della prima unità sopra che ne ha uno). I budget approvati o già collegati restano com'erano.
 
-// richiestaConUnita crea una richiesta e le assegna l'unità richiedente (vuota = nessuna).
-func (e *budgetEnv) richiestaConUnita(title, unit string) (key, id string) {
+// requestWithUnit crea una richiesta e le assegna l'unità richiedente (vuota = nessuna).
+func (e *budgetEnv) requestWithUnit(title, unit string) (key, id string) {
 	e.t.Helper()
 	key, id = e.request(title)
 	if unit != "" {
@@ -24,7 +24,7 @@ func (e *budgetEnv) richiestaConUnita(title, unit string) (key, id string) {
 	return key, id
 }
 
-func (e *budgetEnv) nuovoBudget(key, cat string, amount int64, extra map[string]any) map[string]any {
+func (e *budgetEnv) newBudget(key, cat string, amount int64, extra map[string]any) map[string]any {
 	e.t.Helper()
 	body := map[string]any{"element": key, "fiscal_year_id": e.fy, "lines": []map[string]any{{"cost_category_id": cat, "amount_cents": amount}}}
 	for k, v := range extra {
@@ -39,13 +39,13 @@ func (e *budgetEnv) opzioni(budgetID string) map[string]any {
 }
 
 // Unità con un nodo: il budget nuovo si collega al suo nodo, lo dichiara, impegna all'approvazione e si può cambiare.
-func TestBudgetPropostaUnitaConNodo(t *testing.T) {
+func TestBudgetProposalUnitWithNode(t *testing.T) {
 	e := newBudgetEnv(t, "bprp")
 	period, ids := e.baseTree()
 	cat := e.categories()["CONS"]
-	key, _ := e.richiestaConUnita("Portale con unità", e.dsv)
+	key, _ := e.requestWithUnit("Portale con unità", e.dsv)
 
-	b := e.nuovoBudget(key, cat, 1_000_000, nil)
+	b := e.newBudget(key, cat, 1_000_000, nil)
 	if b["allocation_id"] != ids["dev"] || b["allocation_auto"] != true {
 		t.Fatalf("il nodo dell'unità richiedente non è proposto: %v", b)
 	}
@@ -74,8 +74,8 @@ func TestBudgetPropostaUnitaConNodo(t *testing.T) {
 	}
 
 	// Una scelta a mano cambia il collegamento e non è più «automatico»; scollegare non si vede riproporre.
-	key2, _ := e.richiestaConUnita("Altro portale", e.dsv)
-	b2 := e.nuovoBudget(key2, cat, 500_000, nil)
+	key2, _ := e.requestWithUnit("Altro portale", e.dsv)
+	b2 := e.newBudget(key2, cat, 500_000, nil)
 	if b2["allocation_id"] != ids["dev"] {
 		t.Fatalf("proposta: %v", b2)
 	}
@@ -94,27 +94,27 @@ func TestBudgetPropostaUnitaConNodo(t *testing.T) {
 }
 
 // Unità senza nodo ma con un'unità sopra che ne ha uno: si propone quello dell'antenato.
-func TestBudgetPropostaAntenato(t *testing.T) {
+func TestBudgetProposalAncestor(t *testing.T) {
 	e := newBudgetEnv(t, "bpra")
 	_, ids := e.baseTree()
 	cat := e.categories()["CONS"]
 	figlia := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Qualità", "code": "IT-QA", "kind": "cost_center", "parent_id": e.dsv}, http.StatusCreated)["id"].(string)
-	key, _ := e.richiestaConUnita("Portale di unità senza nodo", figlia)
-	b := e.nuovoBudget(key, cat, 1_000_000, nil)
+	key, _ := e.requestWithUnit("Portale di unità senza nodo", figlia)
+	b := e.newBudget(key, cat, 1_000_000, nil)
 	if b["allocation_id"] != ids["dev"] || b["allocation_auto"] != true {
 		t.Fatalf("manca la proposta dall'antenato: %v", b)
 	}
 }
 
 // Nessun nodo adatto o nessuna unità: resta la scelta a mano, con il perché.
-func TestBudgetPropostaNessunNodo(t *testing.T) {
+func TestBudgetProposalNoNode(t *testing.T) {
 	e := newBudgetEnv(t, "bprn")
 	e.baseTree()
 	cat := e.categories()["CONS"]
 	legale := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Legale", "code": "LEG", "kind": "business_unit"}, http.StatusCreated)["id"].(string)
 
-	key, _ := e.richiestaConUnita("Richiesta senza nodo", legale)
-	b := e.nuovoBudget(key, cat, 1_000_000, nil)
+	key, _ := e.requestWithUnit("Richiesta senza nodo", legale)
+	b := e.newBudget(key, cat, 1_000_000, nil)
 	if b["allocation_id"] != nil || b["allocation_auto"] != false {
 		t.Fatalf("senza nodo adatto non si collega: %v", b)
 	}
@@ -122,8 +122,8 @@ func TestBudgetPropostaNessunNodo(t *testing.T) {
 		t.Fatalf("motivo atteso no_node: %v", r)
 	}
 
-	key2, _ := e.richiestaConUnita("Richiesta senza unità", "")
-	b2 := e.nuovoBudget(key2, cat, 1_000_000, nil)
+	key2, _ := e.requestWithUnit("Richiesta senza unità", "")
+	b2 := e.newBudget(key2, cat, 1_000_000, nil)
 	if b2["allocation_id"] != nil {
 		t.Fatalf("senza unità non si collega: %v", b2)
 	}
@@ -134,14 +134,14 @@ func TestBudgetPropostaNessunNodo(t *testing.T) {
 
 // I budget già approvati e quelli con un nodo scelto a mano non si spostano; se il budget non ci sta nel nodo proposto
 // l'invio è rifiutato.
-func TestBudgetPropostaNonSposta(t *testing.T) {
+func TestBudgetProposalDoesNotMove(t *testing.T) {
 	e := newBudgetEnv(t, "bprs")
 	period, ids := e.baseTree()
 	cat := e.categories()["CONS"]
 
 	// Approvato senza nodo (la richiesta non aveva ancora l'unità): poi l'unità arriva, il budget non cambia.
-	key, id := e.richiestaConUnita("Già approvata", "")
-	b := e.nuovoBudget(key, cat, 1_000_000, nil)
+	key, id := e.requestWithUnit("Già approvata", "")
+	b := e.newBudget(key, cat, 1_000_000, nil)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 	if _, err := e.d.Owner.Exec(context.Background(), `update ext_demand set requesting_unit_id = $2 where element_id = $1`, id, e.dsv); err != nil {
@@ -156,9 +156,9 @@ func TestBudgetPropostaNonSposta(t *testing.T) {
 	}
 
 	// Con un nodo scelto a mano (quello del progetto) la proposta non lo tocca.
-	key2, id2 := e.richiestaConUnita("Con il suo nodo", e.dsv)
+	key2, id2 := e.requestWithUnit("Con il suo nodo", e.dsv)
 	proj := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": id2, "amount_cents": 3_000_000}, http.StatusCreated)["id"].(string)
-	b2 := e.nuovoBudget(key2, cat, 1_000_000, map[string]any{"allocation_id": proj})
+	b2 := e.newBudget(key2, cat, 1_000_000, map[string]any{"allocation_id": proj})
 	if b2["allocation_id"] != proj || b2["allocation_auto"] != false {
 		t.Fatalf("il nodo scelto a mano resta: %v", b2)
 	}
@@ -169,8 +169,8 @@ func TestBudgetPropostaNonSposta(t *testing.T) {
 
 	// Un budget che non sta nel residuo del nodo proposto: l'invio è rifiutato e il nodo resta (prima si scollegava
 	// e il budget proseguiva fuori dai tetti).
-	key3, _ := e.richiestaConUnita("Troppo grande per il nodo", e.dsv)
-	b3 := e.nuovoBudget(key3, cat, 90_000_000, nil)
+	key3, _ := e.requestWithUnit("Troppo grande per il nodo", e.dsv)
+	b3 := e.newBudget(key3, cat, 90_000_000, nil)
 	if b3["allocation_id"] != ids["dev"] {
 		t.Fatalf("proposta alla creazione: %v", b3)
 	}

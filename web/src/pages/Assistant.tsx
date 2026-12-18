@@ -23,7 +23,7 @@ import { Select } from "../select";
 import { WikiAdd } from "./WikiAdd";
 import { PageMarkdown } from "../kbMarkdown";
 import type { RefInfo } from "../knowledgeApi";
-import { ErrorNote, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
@@ -159,7 +159,7 @@ function GraphAnswer({ r }: { r: GraphResult }) {
     enabled: !!run,
     retry: false,
   });
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       viewsApi.create({
         page: "domande",

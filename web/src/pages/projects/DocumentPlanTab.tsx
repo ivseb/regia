@@ -9,15 +9,15 @@ import { ErrorNote, SectionTitle, date } from "../../ui";
 import { EntitySelect } from "../../select";
 import { projectKeys, projectsApi } from "../../projectsApi";
 import { useT } from "../../i18n/react";
-import { pianodocApi, type PlanItem } from "../../docplanApi";
-import { PrenotaProssima } from "../agenda/ItemAgenda";
+import { plandocApi, type PlanItem } from "../../docplanApi";
+import { BookNext } from "../agenda/ItemAgenda";
 
 export function DocumentPlanTab({ refKey }: { refKey: string }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["pianodoc", "project", refKey],
-    queryFn: () => pianodocApi.forProject(refKey),
+    queryFn: () => plandocApi.forProject(refKey),
     retry: false,
   });
   const refresh = (v: unknown) => {
@@ -34,14 +34,14 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
   const phaseEnd = new Map((plan.data?.phases ?? []).map((p) => [p.id, p.end]));
   const [nudged, setNudged] = useState<Record<string, string>>({});
   const remind = useMutation({
-    mutationFn: (x: PlanItem) => pianodocApi.remind(x.id).then((r) => ({ ...r, who: x.author })),
+    mutationFn: (x: PlanItem) => plandocApi.remind(x.id).then((r) => ({ ...r, who: x.author })),
     onSuccess: (r, x) => {
       refresh(r.view);
       setNudged((m) => ({ ...m, [x.id]: r.already ? "already" : r.sent > 0 ? "sent" : "none" }));
     },
   });
-  const complete = useMutation({ mutationFn: (id: string) => pianodocApi.complete(id), onSuccess: refresh });
-  const recalc = useMutation({ mutationFn: () => pianodocApi.recalc(refKey), onSuccess: refresh });
+  const complete = useMutation({ mutationFn: (id: string) => plandocApi.complete(id), onSuccess: refresh });
+  const recalc = useMutation({ mutationFn: () => plandocApi.recalc(refKey), onSuccess: refresh });
   const v = q.data;
   if (!v || (!v.has_rows && !v.variant_notice)) return null;
   const label = (x: PlanItem) =>
@@ -119,9 +119,7 @@ export function DocumentPlanTab({ refKey }: { refKey: string }) {
               {/* Il documento lo scrive o lo approva un organo: la sua prossima finestra si prenota qui. */}
               {x.status !== "accepted" &&
                 x.status !== "cancelled" &&
-                [x.author, ...x.approvers]
-                  .filter(Boolean)
-                  .map((n) => <PrenotaProssima key={n} refKey={refKey} organo={n} />)}
+                [x.author, ...x.approvers].filter(Boolean).map((n) => <BookNext key={n} refKey={refKey} organo={n} />)}
             </span>
             <span className="text-[12.5px]">{label(x)}</span>
             {x.can_remind && (
@@ -190,7 +188,7 @@ function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void
   const [kind, setKind] = useState<"member" | "group">("member");
   const [value, setValue] = useState("");
   const save = useMutation({
-    mutationFn: () => pianodocApi.changeAuthor(x.id, kind === "member" ? { member_id: value } : { group_id: value }),
+    mutationFn: () => plandocApi.changeAuthor(x.id, kind === "member" ? { member_id: value } : { group_id: value }),
     onSuccess: (v) => {
       onDone(v);
       setOpen(false);

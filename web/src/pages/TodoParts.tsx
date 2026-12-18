@@ -4,7 +4,7 @@ import { Children, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useT } from "../i18n/react";
-import { useSpiega } from "../tidy";
+import { useExplain } from "../tidy";
 
 export const SECTION_ID = {
   decisions: "da-fare-decisioni",
@@ -108,7 +108,7 @@ export function Section({
   const t = useT();
   const [open, setOpen] = useState(!closed);
   const [all, setAll] = useState(false);
-  const spiega = useSpiega(`da-fare.${id}`, hint, title);
+  const explain = useExplain(`da-fare.${id}`, hint, title);
   useEffect(() => {
     if (!closed) return;
     const sync = () => {
@@ -148,11 +148,11 @@ export function Section({
             heading
           )}
         </h2>
-        {spiega.bottone}
+        {explain.bottone}
       </div>
       {open && (
         <>
-          {spiega.testo}
+          {explain.testo}
           <ul id={`${id}-l`} className="m-0 flex list-none flex-col p-0">
             {shown}
           </ul>

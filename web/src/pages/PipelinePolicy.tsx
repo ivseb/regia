@@ -40,7 +40,7 @@ import { useDebounced } from "../lib/useDebounced";
 
 export type PolicyTab = "matrix" | "versions" | "adoption" | "adherence";
 // Caricata a parte: PipelineAdherence importa da qui.
-const Aderenza = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.Aderenza })));
+const Adherence = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.Adherence })));
 const TABS: { key: PolicyTab; label: string }[] = [
   {
     key: "matrix",
@@ -279,7 +279,7 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
         {st.data && tab === "adoption" && <AdoptionTab state={st.data} />}
         {tab === "adherence" && (
           <Suspense fallback={null}>
-            <Aderenza />
+            <Adherence />
           </Suspense>
         )}
       </div>

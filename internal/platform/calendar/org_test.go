@@ -14,7 +14,7 @@ func mk(t *testing.T, c *Calendar) *Calendar {
 }
 
 // Il calendario predefinito dà gli stessi risultati delle funzioni del pacchetto, giorno per giorno.
-func TestDefaultUgualeAlPacchetto(t *testing.T) {
+func TestDefaultEqualsPackage(t *testing.T) {
 	for dd := d("2026-01-01"); dd.Before(d("2028-12-31")); dd = dd.AddDate(0, 0, 1) {
 		if Default.Workday(dd) != Workday(dd) || Default.Holiday(dd) != Holiday(dd) {
 			t.Fatalf("%s: il predefinito si discosta dal pacchetto", dd.Format(time.DateOnly))
@@ -29,7 +29,7 @@ func TestDefaultUgualeAlPacchetto(t *testing.T) {
 	}
 }
 
-func TestChiusuraPatronoESabato(t *testing.T) {
+func TestClosureSaintDayAndSaturday(t *testing.T) {
 	c := mk(t, &Calendar{Name: "Milano", Country: "IT", National: true, Week: []int{1, 2, 3, 4, 5, 6}, Days: []Special{
 		{Kind: KindClosure, Name: "Ponte", From: "2026-12-28", To: "2026-12-31"},
 		{Kind: KindPatron, Name: "Sant'Ambrogio", From: "2020-12-07", Yearly: true},
@@ -59,7 +59,7 @@ func TestChiusuraPatronoESabato(t *testing.T) {
 	}
 }
 
-func TestPeriodoCheScavallaLAnno(t *testing.T) {
+func TestPeriodSpanningYear(t *testing.T) {
 	c := mk(t, &Calendar{Name: "Natale", Country: "", National: false, Week: []int{1, 2, 3, 4, 5}, Days: []Special{
 		{Kind: KindClosure, Name: "Chiusura invernale", From: "2026-12-24", To: "2027-01-06", Yearly: true},
 	}})
@@ -77,7 +77,7 @@ func TestPeriodoCheScavallaLAnno(t *testing.T) {
 	}
 }
 
-func TestValidazione(t *testing.T) {
+func TestValidation(t *testing.T) {
 	bad := []*Calendar{
 		{Name: "", Week: []int{1}},
 		{Name: "x", Week: nil},

@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectKeys, projectsApi, type DeliveryMode, type PlanItem, type ProjectPlan } from "../../projectsApi";
 import { EmptyState } from "../../emptyState";
 import { Select } from "../../select";
-import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PartsSummary } from "./ProjectPart";
 import { UnlockedBudget } from "./UnlockedBudget";
@@ -83,7 +83,7 @@ function AddWorkPackage({ refKey }: { refKey: string }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<DeliveryMode>("agile");
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () =>
       projectsApi.createItem(refKey, { kind: "work_package", title: title.trim(), delivery_mode: mode }),
     onSuccess: () => {

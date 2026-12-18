@@ -5,40 +5,40 @@ import assert from "node:assert/strict";
 import {
   CHIUSI,
   STATI,
-  aggiornamentiDi,
-  applicazioniAggiornamenti,
-  contaStati,
-  daGuardare,
-  giorniAllaScadenza,
+  updatesOf,
+  applicationUpdates,
+  countStatuses,
+  toWatch,
+  daysToDeadline,
   jsonLeggibile,
-  ordinaAggiornamenti,
-  ordinaBersagli,
+  sortUpdates,
+  sortTargets,
   percentuale,
-  pesoStrada,
-  problemiPolitica,
+  routeWeight,
+  policyProblems,
   dataOraLocale,
-  stradaPeggiore,
+  worstRoute,
 } from "../src/vulnCampaign.ts";
 
 test("le strade vanno dalla più leggera alla più invasiva, come nel server", () => {
-  assert.ok(pesoStrada("lockfile") < pesoStrada("direct"));
-  assert.ok(pesoStrada("direct") < pesoStrada("parent"));
-  assert.ok(pesoStrada("major") < pesoStrada("override"));
-  assert.equal(pesoStrada(""), -1);
-  assert.equal(pesoStrada(null), -1);
-  assert.equal(pesoStrada("boh"), -1);
+  assert.ok(routeWeight("lockfile") < routeWeight("direct"));
+  assert.ok(routeWeight("direct") < routeWeight("parent"));
+  assert.ok(routeWeight("major") < routeWeight("override"));
+  assert.equal(routeWeight(""), -1);
+  assert.equal(routeWeight(null), -1);
+  assert.equal(routeWeight("boh"), -1);
 });
 
 test("strada peggiore della ricetta: solo se più invasiva, e solo se entrambe note", () => {
-  assert.equal(stradaPeggiore("direct", "override"), true);
-  assert.equal(stradaPeggiore("parent", "lockfile"), false);
-  assert.equal(stradaPeggiore("direct", "direct"), false);
-  assert.equal(stradaPeggiore("", "override"), false);
-  assert.equal(stradaPeggiore("direct", ""), false);
+  assert.equal(worstRoute("direct", "override"), true);
+  assert.equal(worstRoute("parent", "lockfile"), false);
+  assert.equal(worstRoute("direct", "direct"), false);
+  assert.equal(worstRoute("", "override"), false);
+  assert.equal(worstRoute("direct", ""), false);
 });
 
 test("conteggio degli stati: tutti presenti, anche a zero; gli sconosciuti non contano", () => {
-  const c = contaStati([{ state: "todo" }, { state: "todo" }, { state: "released" }, { state: "boh" }]);
+  const c = countStatuses([{ state: "todo" }, { state: "todo" }, { state: "released" }, { state: "boh" }]);
   assert.equal(c.todo, 2);
   assert.equal(c.released, 1);
   assert.equal(c.late, 0);
@@ -56,7 +56,7 @@ test("percentuale per difetto, limitata fra 0 e 100", () => {
 });
 
 test("bersagli: prima quelli in ritardo e da fare, poi per nome", () => {
-  const xs = ordinaBersagli([
+  const xs = sortTargets([
     { state: "released", service: "a" },
     { state: "todo", service: "z" },
     { state: "late", service: "m" },
@@ -71,12 +71,12 @@ test("bersagli: prima quelli in ritardo e da fare, poi per nome", () => {
 
 test("giorni alla scadenza: oggi è 0, ieri -1, senza data null", () => {
   const now = Date.parse("2026-12-04T10:00:00Z");
-  assert.equal(giorniAllaScadenza("2026-12-04T20:00:00Z", now), 0);
-  assert.equal(giorniAllaScadenza("2026-12-06T11:00:00Z", now), 2);
-  assert.equal(giorniAllaScadenza("2026-12-04T09:00:00Z", now), -1);
-  assert.equal(giorniAllaScadenza("2026-12-02T09:00:00Z", now), -3);
-  assert.equal(giorniAllaScadenza(null, now), null);
-  assert.equal(giorniAllaScadenza("non è una data", now), null);
+  assert.equal(daysToDeadline("2026-12-04T20:00:00Z", now), 0);
+  assert.equal(daysToDeadline("2026-12-06T11:00:00Z", now), 2);
+  assert.equal(daysToDeadline("2026-12-04T09:00:00Z", now), -1);
+  assert.equal(daysToDeadline("2026-12-02T09:00:00Z", now), -3);
+  assert.equal(daysToDeadline(null, now), null);
+  assert.equal(daysToDeadline("non è una data", now), null);
 });
 
 test("la data della campagna conserva ora e minuti sia in inverno sia in estate", () => {
@@ -86,7 +86,7 @@ test("la data della campagna conserva ora e minuti sia in inverno sia in estate"
 });
 
 test("aggiornamenti: prima quelli bloccati, poi gli override, poi i più vecchi", () => {
-  const xs = ordinaAggiornamenti([
+  const xs = sortUpdates([
     { ref: "1", risk: "ok", opened_at: "2026-11-01T00:00:00Z" },
     { ref: "2", risk: "override", opened_at: "2026-12-01T00:00:00Z" },
     { ref: "3", risk: "locked", opened_at: "2026-12-02T00:00:00Z" },
@@ -96,7 +96,7 @@ test("aggiornamenti: prima quelli bloccati, poi gli override, poi i più vecchi"
     xs.map((x) => x.ref),
     ["3", "2", "4", "1"],
   );
-  assert.equal(daGuardare(xs), 2);
+  assert.equal(toWatch(xs), 2);
 });
 
 test("aggiornamenti: le applicazioni per nome, quelle senza applicazione in fondo, e il filtro", () => {
@@ -106,21 +106,21 @@ test("aggiornamenti: le applicazioni per nome, quelle senza applicazione in fond
     { ref: "3", application_key: "APP-1", application: "Magazzino", risk: "override" },
     { ref: "4", application_key: "APP-2", application: "Ordini", risk: "locked" },
   ];
-  assert.deepEqual(applicazioniAggiornamenti(xs), [
+  assert.deepEqual(applicationUpdates(xs), [
     { key: "APP-1", name: "Magazzino", count: 1, risky: 1 },
     { key: "APP-2", name: "Ordini", count: 2, risky: 1 },
     { key: "", name: "", count: 1, risky: 1 },
   ]);
   assert.deepEqual(
-    aggiornamentiDi(xs, "").map((x) => x.ref),
+    updatesOf(xs, "").map((x) => x.ref),
     ["1", "2", "3", "4"],
   );
   assert.deepEqual(
-    aggiornamentiDi(xs, "APP-2").map((x) => x.ref),
+    updatesOf(xs, "APP-2").map((x) => x.ref),
     ["1", "4"],
   );
   assert.deepEqual(
-    aggiornamentiDi(xs, "-").map((x) => x.ref),
+    updatesOf(xs, "-").map((x) => x.ref),
     ["2"],
   );
 });
@@ -133,18 +133,18 @@ test("politica di Renovate: criticità mancanti, giorni fuori scala, unione da s
     high: { min_release_age_days: 14, automerge: "none" },
     critical: { min_release_age_days: 14, automerge: "none" },
   };
-  assert.deepEqual(problemiPolitica(ok, crits, 90), []);
-  assert.deepEqual(problemiPolitica({ ...ok, critical: undefined as never }, crits, 90), ["renovate_classes"]);
-  assert.deepEqual(problemiPolitica({ ...ok, low: { min_release_age_days: 120, automerge: "patch" } }, crits, 90), [
+  assert.deepEqual(policyProblems(ok, crits, 90), []);
+  assert.deepEqual(policyProblems({ ...ok, critical: undefined as never }, crits, 90), ["renovate_classes"]);
+  assert.deepEqual(policyProblems({ ...ok, low: { min_release_age_days: 120, automerge: "patch" } }, crits, 90), [
     "renovate_days",
   ]);
-  assert.deepEqual(problemiPolitica({ ...ok, medium: { min_release_age_days: 1.5, automerge: "patch" } }, crits, 90), [
+  assert.deepEqual(policyProblems({ ...ok, medium: { min_release_age_days: 1.5, automerge: "patch" } }, crits, 90), [
     "renovate_days",
   ]);
-  assert.deepEqual(problemiPolitica({ ...ok, critical: { min_release_age_days: 14, automerge: "patch" } }, crits, 90), [
+  assert.deepEqual(policyProblems({ ...ok, critical: { min_release_age_days: 14, automerge: "patch" } }, crits, 90), [
     "renovate_automerge_critical",
   ]);
-  assert.deepEqual(problemiPolitica(null, crits, 90), ["renovate_classes"]);
+  assert.deepEqual(policyProblems(null, crits, 90), ["renovate_classes"]);
 });
 
 test("JSON leggibile: rientra il JSON, lascia il resto com'è", () => {

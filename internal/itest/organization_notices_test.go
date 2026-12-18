@@ -14,7 +14,7 @@ import (
 // crea una regola «entra in fase X → gruppo G»; i membri del gruppo ricevono l'avviso, tranne l'autore
 // e chi non può leggere la richiesta riservata; le preferenze personali tolgono solo l'email; il
 // responsabile di un altro processo non tocca la regola; l'audit ha il prima e il dopo.
-func TestAvvisiOrganizzazione(t *testing.T) {
+func TestOrganizationAlerts(t *testing.T) {
 	e := newRespEnv(t, viewers("resp", "resp2", "m1", "m2", "m3", "m4", "estraneo", "pa:process_admin"))
 	adm := e.adm
 	ctx := context.Background()

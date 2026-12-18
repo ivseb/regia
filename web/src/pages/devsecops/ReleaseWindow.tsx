@@ -9,7 +9,7 @@ const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** «giovedì 10 dicembre, 20:00–23:00»; su due giorni «dal 10/12 20:00 al 11/12 02:00». */
-export function finestraTesto(f: Finestra): string {
+export function windowText(f: Finestra): string {
   const s = new Date(f.start);
   const e = f.end ? new Date(f.end) : null;
   const giorno = fmtDate(s, { weekday: "long", day: "numeric", month: "long" });
@@ -32,7 +32,7 @@ export function ReleaseWindow({
   if (!f) return null;
   return (
     <span className={className} data-testid="finestra-orario">
-      {finestraTesto(f)}
+      {windowText(f)}
       {f.source === "change" && change && (
         <span className="text-muted"> {tr("releases.finestra.dal_change", { change })}</span>
       )}

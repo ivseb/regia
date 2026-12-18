@@ -29,7 +29,7 @@ import (
 // e lo dichiara (meaning: approvata) vede la richiesta approvata come prima, e il progetto nascere
 // senza l'errore request_not_approved; due fasi del percorso con lo stesso significato si rifiutano
 // alla pubblicazione.
-func TestSignificatoFase(t *testing.T) {
+func TestStageMeaning(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sig-"+time.Now().Format("150405.000"), ".", "")
@@ -77,13 +77,13 @@ func TestSignificatoFase(t *testing.T) {
 		t.Fatalf("la fase %q non c'è", name)
 		return nil
 	}
-	named(def, "In portafoglio")["meaning"] = engine.MeaningApprovata
+	named(def, "In portafoglio")["meaning"] = engine.MeaningApproved
 
 	// Due fasi del percorso con lo stesso significato: rifiutato alla pubblicazione.
 	bad, _ := json.Marshal(def)
 	var dup map[string]any
 	_ = json.Unmarshal(bad, &dup)
-	named(dup, "Approvazione")["meaning"] = engine.MeaningApprovata
+	named(dup, "Approvazione")["meaning"] = engine.MeaningApproved
 	admin.do("PUT", proc+"/draft", map[string]any{"definition": dup, "notes": "doppio significato"}, http.StatusOK)
 	if r := admin.do("POST", proc+"/publish", map[string]any{"notes": "doppio significato"}, http.StatusUnprocessableEntity); r == nil {
 		t.Fatal("pubblicazione con due fasi dello stesso significato")

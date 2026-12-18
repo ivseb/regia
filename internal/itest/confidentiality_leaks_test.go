@@ -61,7 +61,7 @@ func centsOf(v any) []string {
 }
 
 // Punto 1. In Finanza la voce riservata resta, con i suoi importi, ma senza chiave, titolo e testi.
-func TestRiservatezzaFinanza(t *testing.T) {
+func TestConfidentialityFinance(t *testing.T) {
 	e := newBudgetEnv(t, "rfin")
 	period, ids := e.baseTree()
 	cats := e.categories()
@@ -149,7 +149,7 @@ func TestRiservatezzaFinanza(t *testing.T) {
 }
 
 // Punto 2. Le pagine di uno spazio riservato non si nominano né nella vista di crisi né nella scheda dell'evidenza.
-func TestRiservatezzaCrisiEdEvidenze(t *testing.T) {
+func TestConfidentialityCrisisAndEvidence(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("rcri-"+time.Now().Format("150405.000"), ".", "")
@@ -329,7 +329,7 @@ func TestRiservatezzaEventi(t *testing.T) {
 			return ""
 		}
 	}
-	fuori, dentro := listen(e.ed), listen(elenco)
+	fuori, inside := listen(e.ed), listen(elenco)
 
 	// Due modifiche alla riservata (per identificativo e per chiave), poi una diversa all'aperta.
 	for _, ref := range []string{segID, segKey} {
@@ -342,7 +342,7 @@ func TestRiservatezzaEventi(t *testing.T) {
 	}
 	var got []string
 	for range 3 {
-		got = append(got, next(dentro))
+		got = append(got, next(inside))
 	}
 	if n := strings.Count(strings.Join(got, " "), "/work/elements/"); n != 2 {
 		t.Errorf("chi vede la riservata non ne riceve gli avvisi: %q", got)

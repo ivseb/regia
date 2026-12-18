@@ -96,7 +96,7 @@ func TestNormalizeValue(t *testing.T) {
 
 // Le regole «requirement» non diventano prescrizioni: vanno nei requisiti proposti, con la
 // categoria «Requisito» di default e il metodo manuale; titolo, metodo e controllo si validano.
-func TestDerivazioniRequisiti(t *testing.T) {
+func TestRequirementDerivations(t *testing.T) {
 	d := &Definition{Name: "Prova", Sections: []Section{{Key: "a", Title: "A", Questions: []Question{
 		{Key: "mfa", Label: "MFA?", Type: QYesNo},
 	}}}, Derivations: []Derivation{

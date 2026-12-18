@@ -92,11 +92,11 @@ test("la settimana inviata è tra le approvazioni e le notifiche di chi approva,
 test("respingere chiede il motivo e la persona lo legge", async ({ playwright, baseURL }) => {
   const { admin, dev, week } = await prepara(playwright, baseURL!);
   const member = dev.me.active_tenant!.member_id;
-  const senzaMotivo = await admin.req.fetch("/api/v1/work/timesheet/decide", {
+  const withoutReason = await admin.req.fetch("/api/v1/work/timesheet/decide", {
     method: "POST",
     data: { member, week, approve: false },
   });
-  expect(senzaMotivo.status()).toBe(422);
+  expect(withoutReason.status()).toBe(422);
   const risposta = await call(admin.req, "POST", "/api/v1/work/timesheet/decide", {
     member,
     week,

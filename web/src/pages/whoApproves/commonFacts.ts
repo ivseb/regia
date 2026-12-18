@@ -3,8 +3,8 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { FactInfo } from "../../api";
-import { casaApi, type CondCount } from "../../casaApi";
-import { ritornoApi } from "../../sendbackApi";
+import { homeApi, type CondCount } from "../../casaApi";
+import { returnApi } from "../../sendbackApi";
 
 export function useCommonFacts(types: string[]): {
   facts: FactInfo[];
@@ -13,13 +13,13 @@ export function useCommonFacts(types: string[]): {
   const key = types.join(",");
   const r = useQuery({
     queryKey: ["cond-common-facts", key],
-    queryFn: () => ritornoApi.commonFacts(types),
+    queryFn: () => returnApi.commonFacts(types),
     enabled: types.length > 0,
     staleTime: 60_000,
   });
   const count = useCallback(
     async (condition: string): Promise<CondCount> => {
-      const parts = await Promise.all(types.map((t) => casaApi.count(condition, t)));
+      const parts = await Promise.all(types.map((t) => homeApi.count(condition, t)));
       const bad = parts.find((p) => !p.ok);
       if (bad) return bad;
       return {

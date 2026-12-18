@@ -3,7 +3,7 @@
 // dirette; filtro per tipo e colonne della lista richieste. Telefono a 375 px e una vista in inglese.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const palette = (page: Page) => page.getByRole("dialog", { name: "Palette dei comandi" });
 
@@ -11,7 +11,7 @@ test("il pannello «?» elenca le scorciatoie e «g» + lettera porta alla pagin
   await login(page, "dm");
   await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
-  await reteFerma(page); // le scorciatoie si registrano a pagina pronta
+  await networkStalled(page); // le scorciatoie si registrano a pagina pronta
 
   await page.keyboard.press("?");
   const help = page.getByRole("dialog", { name: "Scorciatoie da tastiera" });
@@ -48,7 +48,7 @@ test("j e k scorrono le righe della lista e Invio apre l'elemento", async ({ pag
   await login(page, "dm");
   await page.goto(`/requests?q=${encodeURIComponent(`chiave: ${key}`)}`);
   await expect(page.getByRole("row").filter({ hasText: key })).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   await page.keyboard.press("j");
   await expect(page.locator("[data-riga-attiva]")).toHaveCount(1);
   await expect(page.locator("[data-riga-attiva]")).toContainText(key);
@@ -76,7 +76,7 @@ test("«+ Crea» crea una richiesta e una story con un dialogo breve", async ({ 
   await expect(page.getByRole("heading", { name: titolo, level: 1 })).toBeVisible();
 
   // Dalla scorciatoia «c»: una story in uno spazio di lavoro.
-  await reteFerma(page);
+  await networkStalled(page);
   await page.keyboard.press("c");
   await expect(crea).toBeVisible();
   await scegli(crea.getByRole("combobox", { name: "Che cosa" }), "Story");
@@ -109,7 +109,7 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
   await login(page, "admin");
   await page.goto("/requests");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   const input = palette(page).getByRole("combobox", { name: "Cerca elementi, pagine e azioni" });
 
   // Una persona.
@@ -172,11 +172,11 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
     "GET",
     "/api/v1/tenant/modules",
   );
-  const acceso = prima.items.find((m) => m.key === "grc")!.enabled;
+  const lit = prima.items.find((m) => m.key === "grc")!.enabled;
   try {
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: true } });
     await page.goto("/requests");
-    await reteFerma(page);
+    await networkStalled(page);
     await page.keyboard.press("ControlOrMeta+k");
     await palette(page).getByRole("combobox").fill("crea: rischio");
     await expect(palette(page).getByRole("option", { name: /Crea: Rischio/ })).toBeVisible();
@@ -184,7 +184,7 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
 
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: false } });
     await page.reload();
-    await reteFerma(page);
+    await networkStalled(page);
     await page.keyboard.press("ControlOrMeta+k");
     await palette(page).getByRole("combobox").fill("rischio");
     await expect(palette(page).getByRole("option", { name: /Rischio/ })).toHaveCount(0);
@@ -197,14 +197,14 @@ test("con un modulo spento ⌘K e «+ Crea» non lo propongono", async ({ page }
     await expect(page.getByRole("option", { name: "Rischio" })).toHaveCount(0);
     await expect(page.getByRole("option", { name: "Richiesta" })).toBeVisible();
   } finally {
-    await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: acceso } });
+    await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { grc: lit } });
   }
 });
 
 test("il revisore non ha «+ Crea» né comandi di creazione", async ({ page }) => {
   await login(page, "revisore");
   await page.goto("/compliance");
-  await reteFerma(page);
+  await networkStalled(page);
   await expect(page.getByRole("button", { name: /^\+ Crea/ })).toHaveCount(0);
   await page.keyboard.press("c");
   await expect(page.getByRole("dialog", { name: "Crea" })).toHaveCount(0);
@@ -224,8 +224,8 @@ test("filtro: i campi del tipo della lista in cima; la lista richieste ha le col
   await login(page, "dm");
   await page.goto(`/requests?q=${encodeURIComponent(`chiave: ${key}`)}`);
   const tabella = page.getByRole("table");
-  for (const colonna of ["Unità", "Sponsor", "Stima", "Scadenza", "Punteggio", "Fase", "Responsabile"]) {
-    await expect(tabella.getByRole("columnheader", { name: colonna })).toBeVisible();
+  for (const column of ["Unità", "Sponsor", "Stima", "Scadenza", "Punteggio", "Fase", "Responsabile"]) {
+    await expect(tabella.getByRole("columnheader", { name: column })).toBeVisible();
   }
   const riga = tabella.getByRole("row").filter({ hasText: key });
   await expect(riga).toContainText("Marta Ferri"); // sponsor
@@ -233,8 +233,8 @@ test("filtro: i campi del tipo della lista in cima; la lista richieste ha le col
 
   await page.getByRole("button", { name: "+ Filtro" }).click();
   await expect(page.getByText("Campi di «Richiesta»")).toBeVisible();
-  const proposti = page.getByRole("list").filter({ hasText: "Scadenza normativa" });
-  await expect(proposti.first()).toBeVisible();
+  const proposed = page.getByRole("list").filter({ hasText: "Scadenza normativa" });
+  await expect(proposed.first()).toBeVisible();
   // I campi dei lavori (Sprint, Punti) non sono tra quelli proposti per le richieste.
   await expect(page.getByRole("button", { name: /^Punti/ })).toHaveCount(0);
   await page.getByPlaceholder("Cerca un campo…").fill("punti");
@@ -282,7 +282,7 @@ test.describe("in inglese", () => {
   test("pannello «?», «+ Create» e ⌘K senza parole italiane", async ({ page }) => {
     await login(page, "admin");
     await page.goto("/requests");
-    await reteFerma(page);
+    await networkStalled(page);
     await page.keyboard.press("?");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(help).toBeVisible();

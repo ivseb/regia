@@ -26,7 +26,7 @@ import (
 //	GET  /api/v1/plan-templates                      modelli di piano (di sistema e dell'organizzazione)
 //	PUT  /api/v1/plan-templates/{key}                crea o modifica un modello dell'organizzazione (tenant.admin)
 
-func (s *Server) pianodocInit() {
+func (s *Server) plandocInit() {
 	if s.eng == nil || s.kb == nil || s.proj == nil {
 		return
 	}
@@ -35,7 +35,7 @@ func (s *Server) pianodocInit() {
 	s.eng.OnFieldsChanged(s.proj.FieldsChanged)
 }
 
-func (s *Server) pianodocRoutes(mux *http.ServeMux) {
+func (s *Server) plandocRoutes(mux *http.ServeMux) {
 	b := "/api/v1/projects"
 	mux.HandleFunc("GET "+b+"/document-plan", inTenant(s.docPlanConfig))
 	mux.HandleFunc("GET "+b+"/document-plan/export", inTenant(s.docPlanConfig))

@@ -171,7 +171,7 @@ func cmdTenantApplyModel(ctx context.Context, args []string) error {
 	var lean *reviews.LeanResult
 	if res != nil {
 		lean = res.Lean
-		if dp := res.DemandProgetto; dp != nil {
+		if dp := res.DemandProject; dp != nil {
 			for _, it := range dp.Items {
 				state := "già presente"
 				if it.New {

@@ -4,13 +4,13 @@
 import { test, expect } from "@playwright/test";
 import {
   apiAs,
-  apriGruppo,
-  apriChiSei,
+  openGroup,
+  openWhoYouAre,
   call,
   expectNoHorizontalScroll,
   login,
   memberId,
-  mostraTutteDaFare,
+  showAllTodo,
   uniq,
 } from "../fixtures";
 
@@ -34,7 +34,7 @@ test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async
 
   await login(page, "pmo");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const riga = page.getByTestId("finestre-quiete");
   await expect(riga).toContainText(/finestr[ae] di seduta pubblicat[ae], nessuna prenotazione\./);
   await expect(riga.getByRole("link", { name: "Apri «Organi e sedute»" })).toHaveAttribute("href", "/governance");
@@ -43,7 +43,7 @@ test("le finestre di seduta vuote e lontane non sono voci: una riga sola", async
 
   // Sul telefono ciò che non chiede niente sta in «Da sapere», chiuso.
   await page.setViewportSize({ width: 375, height: 812 });
-  await apriGruppo(page, "Da sapere");
+  await openGroup(page, "Da sapere");
   await expect(riga).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("finestre-375.png"), fullPage: true });
@@ -72,7 +72,7 @@ test("un progetto annullato non chiede più di accettare i suoi work package", a
 
   await login(page, "lead");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const voce = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await expect(voce).toBeVisible();
 
@@ -86,10 +86,10 @@ test("un progetto annullato non chiede più di accettare i suoi work package", a
 test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono", async ({ page }) => {
   await login(page, "sponsor");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const chiuso = page.getByTestId("chi-sei");
   await expect(chiuso).toHaveAttribute("aria-expanded", "false");
-  const box = await apriChiSei(page);
+  const box = await openWhoYouAre(page);
   // Le decisioni arrivano da un'altra richiesta e altri spec ne creano o chiudono: si aspetta che riquadro e
   // sezione dicano la stessa cosa, invece di leggerli in due momenti diversi.
   const decisioni = page.getByRole("region", { name: /^Decisioni/ });
@@ -107,7 +107,7 @@ test("il riquadro dei ruoli parte chiuso e rimanda solo alle sezioni che ci sono
 test("aprire i ruoli non comprime i collegamenti alle sezioni", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/todo");
-  await apriChiSei(page);
+  await openWhoYouAre(page);
   const links = page.getByTestId("dafare-salti");
   const first = links.getByRole("link").first();
   for (const width of [1440, 375]) {
@@ -122,7 +122,7 @@ test("aprire i ruoli non comprime i collegamenti alle sezioni", async ({ page })
 test("il lavoro di oggi sta in cima, con il suo nome, e sul telefono non scorre di lato", async ({ page }) => {
   await login(page, "dev");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
   if ((await oggi.count()) > 0) {
     // È la prima sezione dopo il riepilogo: nessun'altra sezione la precede.

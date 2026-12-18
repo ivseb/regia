@@ -4,7 +4,7 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "../fixtures";
 
-async function nuovoTeam(req: Parameters<typeof call>[0], prefix: string) {
+async function newTeam(req: Parameters<typeof call>[0], prefix: string) {
   const team = uniq(prefix);
   await call(req, "POST", "/api/v1/teams", { name: team });
   const spaces = await call(req, "GET", "/api/v1/work/spaces");
@@ -18,7 +18,7 @@ test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP supera
   baseURL,
 }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const { team, space } = await nuovoTeam(req, "Team kanban");
+  const { team, space } = await newTeam(req, "Team kanban");
   const anna = await memberId(req, "Anna Moretti");
   const bugs: { key: string; id: string }[] = [];
   for (const title of ["Errore A", "Errore B"]) {
@@ -50,21 +50,21 @@ test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP supera
   await expect(editor).toBeVisible();
   await editor.getByRole("button", { name: "Elimina la colonna In revisione" }).click();
   await expect(editor.getByTestId("fasi-senza-colonna")).toContainText("In revisione");
-  const inCorso = editor.getByTestId("colonna-editor").filter({ has: page.locator('input[value="In corso"]') });
-  await inCorso.getByRole("combobox", { name: "Fasi della colonna In corso" }).click();
+  const inProgress = editor.getByTestId("colonna-editor").filter({ has: page.locator('input[value="In corso"]') });
+  await inProgress.getByRole("combobox", { name: "Fasi della colonna In corso" }).click();
   await page.getByRole("option", { name: /^In revisione/ }).click();
   await page.getByRole("option", { name: /^Da verificare/ }).click();
   await page.keyboard.press("Escape");
-  await inCorso.getByLabel("Limite WIP di In corso (0 = nessuno)").fill("1");
+  await inProgress.getByLabel("Limite WIP di In corso (0 = nessuno)").fill("1");
   await expect(editor.getByTestId("fasi-senza-colonna")).toHaveCount(0);
   await editor.getByRole("button", { name: "Pubblica" }).click();
   await expect(colonne.getByText("Board pubblicata")).toBeVisible();
   const cfg = await call(req, "GET", `/api/v1/work/spaces/${space}/board/config`);
   expect(cfg.published.model).toBe("kanban");
   expect(cfg.published.no_sprint).toBe(true);
-  const colInCorso = cfg.published.columns.find((c: { name: string }) => c.name === "In corso");
-  expect(colInCorso.phases).toEqual(expect.arrayContaining(["In corso", "In revisione", "Da verificare"]));
-  expect(colInCorso.wip).toBe(1);
+  const colInProgress = cfg.published.columns.find((c: { name: string }) => c.name === "In corso");
+  expect(colInProgress.phases).toEqual(expect.arrayContaining(["In corso", "In revisione", "Da verificare"]));
+  expect(colInProgress.wip).toBe(1);
 
   // La board: niente selettore degli sprint (flusso continuo); la carta va in «In corso», la seconda supera il limite.
   await page.goto(`/delivery/board?space=${space}`);
@@ -93,7 +93,7 @@ test("un team senza configurazione ha una colonna per fase; a 375 px niente scor
   baseURL,
 }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const { team, space } = await nuovoTeam(req, "Team base");
+  const { team, space } = await newTeam(req, "Team base");
   const board = await call(req, "GET", `/api/v1/work/spaces/${space}/board`);
   expect(board.columns.map((c: { name: string }) => c.name)).toEqual([
     "Da fare",

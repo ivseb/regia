@@ -147,8 +147,8 @@ type Settings struct {
 // defaultSettings: il report si fa nelle fasi con significato «approvata» ed «esecuzione» della richiesta.
 func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
 	return Settings{Frequency: "biweekly", ReminderDays: 2, Phases: []string{
-		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningApprovata, "Pianificazione"),
-		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningEsecuzione, "In esecuzione")},
+		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningApproved, "Pianificazione"),
+		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningExecution, "In esecuzione")},
 		Regulatory: []Indicator{{"DORA", "DORA"}, {"NIS2", "NIS2"}}}
 }
 

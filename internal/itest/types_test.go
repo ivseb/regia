@@ -27,7 +27,7 @@ import (
 // Tipi di elemento configurabili: rinomina con plurale e nomi per lingua, tipo nuovo da un
 // modello (fasi, campi, spazi), archiviazione, divieti sui tipi di sistema, permessi,
 // isolamento tra tenant e audit.
-func TestTipiConfigurabili(t *testing.T) {
+func TestConfigurableTypes(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	eng := engine.New()

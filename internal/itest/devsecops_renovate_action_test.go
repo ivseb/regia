@@ -29,7 +29,7 @@ import (
 // servizio) e approve (apre la proposta di un aggiornamento in attesa, col ramo letto dal database).
 // Qui col motore simulato: input del workflow, rifiuto di aggiornamenti aperti o chiusi, permessi,
 // idempotenza, disponibilità.
-func TestDevsecopsAzioneRenovate(t *testing.T) {
+func TestDevsecopsRenovateAction(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "rnv-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

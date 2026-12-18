@@ -17,7 +17,7 @@ export type PhaseCorrection = {
 export type ConfirmKind = "start" | "close" | "cancel" | "reject";
 
 /** Il passaggio come lo dà il motore, con la conferma e il ritorno alla fase precedente. */
-export type Passaggio = TransitionView & { confirm?: ConfirmKind; back?: boolean };
+export type Transition = TransitionView & { confirm?: ConfirmKind; back?: boolean };
 
 export type ProposalKey =
   | "riprendi_da_dove_era"
@@ -44,7 +44,7 @@ export type ProcessProposal = {
   owners: string[];
 };
 
-export const indietroApi = {
+export const backApi = {
   correction: (ref: string) => call<PhaseCorrection | null>("GET", `/elements/${q(ref)}/correct-phase`),
   correct: (ref: string, to: string, reason: string) =>
     call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),

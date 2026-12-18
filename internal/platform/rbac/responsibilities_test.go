@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestMandatiSeparati(t *testing.T) {
+func TestSeparateMandates(t *testing.T) {
 	r := Rules{Mandates: true}
 	for parent, child := range map[string]string{"portfolio.admin": "projects.plan", "process.admin": "requirements.admin"} {
 		if !slices.Contains(Expand([]string{parent}), child) || slices.Contains(r.Permissions([]string{parent}), child) || !slices.Contains(r.Permissions([]string{parent, child}), child) {

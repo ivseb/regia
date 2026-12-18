@@ -63,7 +63,7 @@ export type Portal = { supplier: string | null; applications: PortalApp[] };
 
 export type PortalAction = "take" | "start" | "resolve";
 
-export const fornitoriApi = {
+export const providersApi = {
   list: () => call<{ items: Supplier[] }>("GET", "/suppliers"),
   create: (b: { name: string; note: string }) => call<Supplier>("POST", "/suppliers", b),
   get: (id: string) => call<SupplierDetail>("GET", `/suppliers/${q(id)}`),

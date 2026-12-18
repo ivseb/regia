@@ -20,7 +20,7 @@ function useRicarica() {
 }
 
 /** «Modifica» di una campagna aperta: titolo, scadenza, responsabile. CVE e pacchetto restano (vedi il testo). */
-export function ModificaCampagna({
+export function EditCampaign({
   d,
   onClose,
   onDone,
@@ -103,7 +103,7 @@ export function ModificaCampagna({
   );
 }
 
-function ModificaRicetta({ r, onClose, onDone }: { r: Recipe; onClose: () => void; onDone: (m: string) => void }) {
+function EditRecipe({ r, onClose, onDone }: { r: Recipe; onClose: () => void; onDone: (m: string) => void }) {
   const ricarica = useRicarica();
   const [pkg, setPkg] = useState(r.package);
   const [safe, setSafe] = useState(r.safe_version);
@@ -200,7 +200,7 @@ function ModificaRicetta({ r, onClose, onDone }: { r: Recipe; onClose: () => voi
   );
 }
 
-function TogliRicetta({ r, onNo, onDone }: { r: Recipe; onNo: () => void; onDone: (m: string) => void }) {
+function RemoveRecipe({ r, onNo, onDone }: { r: Recipe; onNo: () => void; onDone: (m: string) => void }) {
   const ricarica = useRicarica();
   const m = useMutation({
     mutationFn: () => campaignApi.deleteRecipe(r.id),
@@ -238,7 +238,7 @@ function TogliRicetta({ r, onNo, onDone }: { r: Recipe; onNo: () => void; onDone
 }
 
 /** Una riga «Ricette (n)» per chi può gestirle; si apre sull'elenco. Senza ricette o senza permesso non c'è nulla. */
-export function RicetteElenco({ onDone }: { onDone: (m: string) => void }) {
+export function RecipeList({ onDone }: { onDone: (m: string) => void }) {
   const q = useQuery({ queryKey: ["vuln-campaigns", "recipes", ""], queryFn: () => campaignApi.recipes() });
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<Recipe | null>(null);
@@ -296,7 +296,7 @@ export function RicetteElenco({ onDone }: { onDone: (m: string) => void }) {
                 </span>
               </div>
               {del === r.id && (
-                <TogliRicetta
+                <RemoveRecipe
                   r={r}
                   onNo={() => setDel("")}
                   onDone={(m) => {
@@ -310,7 +310,7 @@ export function RicetteElenco({ onDone }: { onDone: (m: string) => void }) {
         </ul>
       )}
       {edit && (
-        <ModificaRicetta
+        <EditRecipe
           r={edit}
           onClose={() => setEdit(null)}
           onDone={(m) => {

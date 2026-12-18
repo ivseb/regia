@@ -4,7 +4,7 @@ import { featureOn, cveOnly, MODULE_TYPES, moduleOn, pathVisible, type ModuleKey
 import { type Me } from "./api";
 import { useTypeNames } from "./typesApi";
 import { testingApi } from "./testingApi";
-import { pannelliApi } from "./panelsApi";
+import { panelsApi } from "./panelsApi";
 
 // Tipi cercati dalla palette, nell'ordine in cui compaiono i gruppi dei risultati.
 export const ALL_TYPES = [
@@ -82,7 +82,7 @@ export function useRelatedResults(me: Me | undefined, text: string, scope = "") 
   // Un solo quadro per tutti i termini, riusato durante la digitazione.
   const releases = useQuery({
     queryKey: ["global-releases", org?.member_id],
-    queryFn: () => pannelliApi.rilasci(),
+    queryFn: () => panelsApi.rilasci(),
     enabled: enabled && (!scope || scope === "releases") && pathVisible(me, "/releases"),
     staleTime: 60_000,
     retry: false,

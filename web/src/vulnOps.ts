@@ -33,7 +33,7 @@ export const OP_KINDS: OpKind[] = [
 ];
 
 /** Il gruppo di uno stato, come i filtri della cronologia: in corso, riuscite, fallite, fermate. */
-export function gruppoStato(s: string): OpGroup {
+export function statusGroup(s: string): OpGroup {
   if (s === "checking" || s === "running") return "active";
   if (s === "succeeded") return "succeeded";
   if (s === "failed") return "failed";
@@ -41,7 +41,7 @@ export function gruppoStato(s: string): OpGroup {
 }
 
 /** Il pulsante di un'azione: nascosto, spento con il motivo (una chiave di testo) o acceso. */
-export type Pulsante =
+export type Button =
   { show: false } | { show: true; enabled: true } | { show: true; enabled: false; reason: OpAvailability };
 
 /**
@@ -51,7 +51,7 @@ export type Pulsante =
  * nascosto, a meno che il chiamante non chieda di mostrarlo spento (senzaAzioneSpento): la
  * correzione di una vulnerabilità deve dire perché non si può preparare e dove si sblocca.
  */
-export function pulsante(state: string | null | undefined, opts: { senzaAzioneSpento?: boolean } = {}): Pulsante {
+export function pulsante(state: string | null | undefined, opts: { withoutActionOff?: boolean } = {}): Button {
   switch (state) {
     case "ready":
       return { show: true, enabled: true };
@@ -61,7 +61,7 @@ export function pulsante(state: string | null | undefined, opts: { senzaAzioneSp
     case "forbidden":
       return { show: true, enabled: false, reason: state };
     case "none":
-      return opts.senzaAzioneSpento ? { show: true, enabled: false, reason: "none" } : { show: false };
+      return opts.withoutActionOff ? { show: true, enabled: false, reason: "none" } : { show: false };
     default:
       return { show: false };
   }
@@ -93,7 +93,7 @@ const PESO_AZIONE: Record<string, number> = { ready: 4, blocked: 3, unapproved: 
  * «blocked» ha il file cambiato solo su alcuni servizi: il pulsante resta acceso e il controllo
  * vero lo fa il server al momento della richiesta.
  */
-export function statoDelTipo(
+export function typeStatus(
   items: { kind: string; state: string; enabled: boolean }[] | null | undefined,
   kind: string,
 ): OpAvailability {
@@ -115,7 +115,7 @@ export function shaBreve(sha: string | null | undefined): string {
  * Gli SHA visti dalla verifica e non ancora approvati, con i servizi dove stanno, nell'ordine in
  * cui compaiono. I file con un errore di lettura non contano.
  */
-export function daApprovare(
+export function toApprove2(
   files: { sha: string; service: string; error?: string }[] | null | undefined,
   approved: { sha: string }[] | null | undefined,
 ): { sha: string; services: string[] }[] {
@@ -130,11 +130,11 @@ export function daApprovare(
   return out;
 }
 
-export type Limiti = { per_service_hour: number; per_tenant_hour: number; window_minutes: number };
+export type Limits = { per_service_hour: number; per_tenant_hour: number; window_minutes: number };
 
 /** I campi dei limiti fuori dall'intervallo consentito (come il server): vuoto se vanno bene. */
-export function limitiNonValidi(l: Limiti): (keyof Limiti)[] {
-  const out: (keyof Limiti)[] = [];
+export function invalidLimits(l: Limits): (keyof Limits)[] {
+  const out: (keyof Limits)[] = [];
   const fuori = (v: number, min: number, max: number) => !Number.isInteger(v) || v < min || v > max;
   if (fuori(l.per_service_hour, 1, 1000)) out.push("per_service_hour");
   if (fuori(l.per_tenant_hour, 1, 10000)) out.push("per_tenant_hour");

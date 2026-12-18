@@ -27,7 +27,7 @@ import (
 // Dettaglio di un rilascio: la sicurezza della versione al rilascio e oggi (un'analisi prima del
 // rilascio e una dopo), la SBOM, e dove è arrivata la versione (prima pre, poi prod; in pre poi
 // sostituita da una versione successiva). Una versione senza analisi è «mai analizzata».
-func TestDevsecopsRilascioSicurezza(t *testing.T) {
+func TestDevsecopsReleaseSecurity(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "rls-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

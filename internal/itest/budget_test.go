@@ -184,7 +184,7 @@ func (e *budgetEnv) request(title string) (key, id string) {
 // Organizzazione
 // ---------------------------------------------------------------------
 
-func TestBudgetOrganizzazione(t *testing.T) {
+func TestBudgetOrganization(t *testing.T) {
 	e := newBudgetEnv(t, "borg")
 	list := func(u *user, q string) []map[string]any {
 		var out []map[string]any
@@ -540,7 +540,7 @@ func TestBudgetMovimentiImmutabili(t *testing.T) {
 // Vincolo «somma dei figli ≤ padre» con richieste concorrenti
 // ---------------------------------------------------------------------
 
-func TestBudgetVincoloFigliConcorrenza(t *testing.T) {
+func TestBudgetChildrenConstraintConcurrency(t *testing.T) {
 	e := newBudgetEnv(t, "bconc")
 	period, ids := e.baseTree()
 	// Sotto Direzione IT restano 15.000.000 di riserva. Dieci richieste simultanee da 3.000.000 su

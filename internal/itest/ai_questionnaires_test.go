@@ -33,7 +33,7 @@ import (
 // massimo media), un valore non valido o una fonte inventata diventano «da compilare a mano»; le
 // proposte le vede solo chi le ha chieste; accettare, cambiare e scartare lasciano l'origine nella
 // storia e nel registro; una risposta a mano fa decadere la proposta.
-func TestAIQuestionari(t *testing.T) {
+func TestAIQuestionnaires(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("aiq-"+time.Now().Format("150405.000"), ".", "")

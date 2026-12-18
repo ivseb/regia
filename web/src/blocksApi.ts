@@ -75,7 +75,7 @@ export type TypeLocks = {
   proposal: TypeLockItem[];
 };
 
-export const blocchiApi = {
+export const blocksApi = {
   type: (typeKey: string) => call<TypeLocks>("GET", `/types/${q(typeKey)}/locks`),
   set: (typeKey: string, key: string, until: string) =>
     call<TypeLocks>("PUT", `/types/${q(typeKey)}/locks/${q(key)}`, { until }),
@@ -85,7 +85,7 @@ export const blocchiApi = {
     call<{ locks: Record<string, FieldLock>; proposal: TypeLockItem[] }>("GET", `/elements/${q(ref)}/locks`),
 };
 
-export const blocchiKeys = {
+export const blocksKeys = {
   type: (typeKey: string) => ["blocchi", typeKey] as const,
   element: (ref: string) => ["element", ref, "blocchi"] as const,
 };

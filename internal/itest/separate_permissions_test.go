@@ -12,7 +12,7 @@ import (
 
 // process.admin comprende requirements.admin. La configurazione DevSecOps
 // richiede una delega distinta dal catalogo, anche con un token limitato.
-func TestPermessiSeparati(t *testing.T) {
+func TestSeparatePermissions(t *testing.T) {
 	e := newAdminEnv(t)
 	pa := e.createMember("processi", "process_admin")
 	arch := e.createMember("architetto", "architect")

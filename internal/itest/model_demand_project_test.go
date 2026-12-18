@@ -85,7 +85,7 @@ func phaseNames(def map[string]any) []string {
 }
 
 // Il giro del modello «Dal demand al progetto», dalla richiesta in bozza al progetto in esecuzione.
-func TestModelloDemandProgetto(t *testing.T) {
+func TestDemandProjectModel(t *testing.T) {
 	e := newDpEnv(t, "dpr")
 	d := needDB(t)
 	ctx := context.Background()
@@ -110,13 +110,13 @@ func TestModelloDemandProgetto(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, it := range again.DemandProgetto.Items {
+	for _, it := range again.DemandProject.Items {
 		if it.New {
 			t.Errorf("la seconda applicazione ha creato di nuovo %s %s", it.Kind, it.Key)
 		}
 	}
-	if len(again.DemandProgetto.Skipped) > 0 {
-		t.Errorf("la seconda applicazione ha lasciato indietro %v", again.DemandProgetto.Skipped)
+	if len(again.DemandProject.Skipped) > 0 {
+		t.Errorf("la seconda applicazione ha lasciato indietro %v", again.DemandProject.Skipped)
 	}
 
 	// --- I processi hanno il percorso nuovo ------------------------------------------------------
@@ -526,7 +526,7 @@ func TestModelloDemandProgetto(t *testing.T) {
 
 // Il modello si applica anche dopo gli altri: il processo della richiesta alleggerito dal modello snello e il
 // piano documentale del modello regolato si adattano, senza cambiare le richieste già avviate.
-func TestModelloDemandProgettoDopoIlRegolato(t *testing.T) {
+func TestDemandProjectModelAfterRegulated(t *testing.T) {
 	e := newDpEnv(t, "dpg", regulated.ModelKey)
 	admin := e.users["admin"]
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }

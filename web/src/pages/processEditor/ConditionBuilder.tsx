@@ -6,7 +6,7 @@ import { ErrorNote } from "../../ui";
 import { OPS, conditionError, defaultOp, humanFact, refOf, refText, type CondRow, type Op } from "./model";
 import { Explain } from "./Explain";
 import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../casa/groups";
-import { casaApi, useTypeFacts, type CondCount } from "../../casaApi";
+import { homeApi, useTypeFacts, type CondCount } from "../../casaApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";
@@ -334,7 +334,7 @@ function Count({
   const active = !!count || type !== undefined;
   const r = useQuery({
     queryKey: ["cond-count", type ?? "", wanted, !!count],
-    queryFn: () => (count ? count(wanted) : casaApi.count(wanted, type ?? "")),
+    queryFn: () => (count ? count(wanted) : homeApi.count(wanted, type ?? "")),
     enabled: active && conditionError(wanted) === null,
     staleTime: 30_000,
     placeholderData: (prev) => prev,

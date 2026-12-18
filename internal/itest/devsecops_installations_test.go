@@ -29,7 +29,7 @@ import (
 // Le installazioni (migrazione 0301): nascono col deploy, portano indirizzo, esposizione, change e
 // approvazione, si dismettono con un motivo e tornano solo con un deploy successivo. Il change dichiarato
 // dal deploy arriva alla certificazione anche se nessuno aveva pubblicato la versione.
-func TestInstallazioni(t *testing.T) {
+func TestInstallations(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "ins-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

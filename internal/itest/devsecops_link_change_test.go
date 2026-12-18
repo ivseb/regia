@@ -28,7 +28,7 @@ import (
 // Collegare un change a una richiesta dalla certificazione o dal rilascio: lo fa chi lavora sulla richiesta (demand manager, PM, PMO), non solo l'amministratore, e si
 // indica il change anche per numero. Chi non ha il ruolo sulla richiesta già collegata non la
 // cambia, chi non ce l'ha su quella scelta non la collega; numero e titolo restano all'amministratore.
-func TestCollegaChangeARichiesta(t *testing.T) {
+func TestLinkChangeToRequest(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("cch-"+time.Now().Format("150405.000000"), ".", "")

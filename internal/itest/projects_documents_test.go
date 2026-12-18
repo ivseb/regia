@@ -11,8 +11,8 @@ import (
 // Scheda «Documenti» del progetto: la scheda di progetto nasce dal modello,
 // già collegata al progetto e con le parti note compilate; senza il diritto di scrivere nello spazio non
 // si crea; la pagina compare tra i documenti del progetto.
-func TestProgettoSchedaDiProgetto(t *testing.T) {
-	e := newDafareEnv(t)
+func TestProjectProjectTab(t *testing.T) {
+	e := newTodoEnv(t)
 	admin := e.users["admin"]
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 

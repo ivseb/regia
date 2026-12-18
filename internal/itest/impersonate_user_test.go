@@ -32,7 +32,7 @@ import (
 //   - l'audit dice chi c'era davvero, sull'avvio, sulla fine e su ogni azione fatta nel frattempo;
 //   - passa a un'altra persona senza tornare se stesso, e torna amministratore con tutti i suoi poteri;
 //   - chi non amministra non simula nessuno; una persona sospesa chiude la simulazione da sola.
-func TestSimulaUtente(t *testing.T) {
+func TestSimulateUser(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("simu-"+time.Now().Format("150405.000"), ".", "")

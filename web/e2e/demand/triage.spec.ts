@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, scegli, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 // axe-core (come suppliers.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -138,16 +138,16 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await riga.getByRole("button", { name: new RegExp(cve) }).click();
   await expect(page).toHaveURL(new RegExp(`cve=${cve}`));
   const det = riga.getByTestId("dettaglio-cve");
-  const rigaA = det.getByRole("row").filter({ hasText: nameA });
-  const rigaB = det.getByRole("row").filter({ hasText: nameB });
-  await expect(rigaA).toContainText("aperta");
-  await expect(rigaB).toContainText("aperta");
+  const rowA = det.getByRole("row").filter({ hasText: nameA });
+  const rowB = det.getByRole("row").filter({ hasText: nameB });
+  await expect(rowA).toContainText("aperta");
+  await expect(rowB).toContainText("aperta");
   await expect(det.getByText(/qualcuno l.ha già usata contro altri sistemi/)).toBeVisible();
 
   // --- Triage: «non ci riguarda» solo per l'applicazione A.
   const form = det.getByRole("region", { name: "Triage: ci riguarda?" });
-  const dichiara = form.getByRole("button", { name: "Dichiara", exact: true });
-  await expect(dichiara).toBeDisabled();
+  const declareAction = form.getByRole("button", { name: "Dichiara", exact: true });
+  await expect(declareAction).toBeDisabled();
   await expect(form.getByTestId("triage-manca")).toContainText("Per dichiarare manca");
   // Nessuna risposta è preselezionata: va scelta.
   await expect(form.getByRole("radio", { name: "Non ci riguarda", exact: true })).not.toBeChecked();
@@ -163,14 +163,14 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
     .fill("La ricerca JNDI non è mai chiamata: verificato sul codice e sulla configurazione.");
   await expect(form.getByLabel("Vale fino al")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(form).toContainText(`Vale per: ${nameA}`);
-  await reteFerma(page);
+  await networkStalled(page);
   expect(await axeSerious(page, '[data-testid="dettaglio-cve"]'), "accessibilità del dettaglio della CVE").toEqual([]);
-  await dichiara.click();
+  await declareAction.click();
 
   await expect(det.getByRole("status")).toContainText("una vulnerabilità è uscita dal lavoro da fare");
-  await expect(rigaA).toContainText("non ci riguarda");
-  await expect(rigaA).toContainText(/VEX-\d+/);
-  await expect(rigaB).toContainText("aperta");
+  await expect(rowA).toContainText("non ci riguarda");
+  await expect(rowA).toContainText(/VEX-\d+/);
+  await expect(rowB).toContainText("aperta");
   const dich = det.getByTestId("dichiarazione").first();
   await expect(dich).toContainText("non ci riguarda");
   await expect(dich).toContainText("il codice vulnerabile non viene mai eseguito");

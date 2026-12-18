@@ -2,11 +2,11 @@
 // client delle API /projects/{ref}/return, /close-preview, /close-return, /portal/requests/{ref}/return e /demand/settings.
 import { call, q } from "./api";
 
-export type RitornoAlternative = { text: string; cost_cents: number | null; days: number | null };
-export type RitornoStatus = "open" | "proceed" | "variation" | "closed";
-export type RitornoDecision = "proceed" | "variation" | "close";
+export type ReturnAlternatives = { text: string; cost_cents: number | null; days: number | null };
+export type ReturnStatus = "open" | "proceed" | "variation" | "closed";
+export type ReturnDecision = "proceed" | "variation" | "close";
 
-export type RitornoRecord = {
+export type ReturnRecord = {
   id: string;
   project_id: string;
   project_key: string;
@@ -18,10 +18,10 @@ export type RitornoRecord = {
   outcome: "not_feasible";
   reason: string;
   constraints: string;
-  alternatives: RitornoAlternative[];
+  alternatives: ReturnAlternatives[];
   from_phase: string;
   to_phase: string;
-  status: RitornoStatus;
+  status: ReturnStatus;
   created_by: string;
   created_at: string;
   decided_by?: string;
@@ -62,7 +62,7 @@ export type RestituzioneRecord = {
   created_at: string;
 };
 
-export type RitornoProposal = {
+export type ReturnProposal = {
   review_id: string;
   key: string;
   title: string;
@@ -70,23 +70,23 @@ export type RitornoProposal = {
   note: string;
   work_package: boolean;
 };
-export type RitornoRequestRef = { id: string; key: string; title: string; phase: string; open: boolean };
+export type ReturnRequestRef = { id: string; key: string; title: string; phase: string; open: boolean };
 
-export type RitornoProject = {
+export type ReturnProject = {
   project_id: string;
-  requests: RitornoRequestRef[];
+  requests: ReturnRequestRef[];
   configured: boolean;
   return_phase: string;
   can_return: boolean;
   can_close: boolean;
   project_open: boolean;
-  waiting: RitornoRecord | null;
-  history: RitornoRecord[];
-  proposals: RitornoProposal[];
+  waiting: ReturnRecord | null;
+  history: ReturnRecord[];
+  proposals: ReturnProposal[];
   budget_returns: RestituzioneRecord[];
 };
 
-export type RitornoCreate = {
+export type ReturnCreate = {
   request_id?: string;
   review_id?: string;
   reason: string;
@@ -94,31 +94,31 @@ export type RitornoCreate = {
   alternatives: { text: string; cost_cents?: number | null; days?: number | null }[];
 };
 
-export type RitornoDecide = {
-  decision: RitornoDecision;
+export type ReturnDecide = {
+  decision: ReturnDecision;
   alternative?: number;
   note?: string;
   extra_budget_cents?: number;
   extra_days?: number;
 };
 
-export type RitornoView = {
-  return: RitornoRecord | null;
+export type ReturnView = {
+  return: ReturnRecord | null;
   can_decide: boolean;
   by_admin: boolean;
-  past: RitornoRecord[];
+  past: ReturnRecord[];
 };
 
-export type RitornoClosePreview = {
+export type ReturnClosePreview = {
   project_open: boolean;
-  requests: RitornoRequestRef[];
+  requests: ReturnRequestRef[];
   waiting: boolean;
   by_admin: boolean;
   budget: RestituzionePreview;
 };
-export type RitornoCloseResult = {
+export type ReturnCloseResult = {
   project_phase: string;
-  requests: RitornoRequestRef[];
+  requests: ReturnRequestRef[];
   budget?: RestituzionePreview & { batch_id: string };
 };
 
@@ -131,22 +131,22 @@ export type DemandSettings = {
   freeze_after_portfolio: boolean;
 };
 
-export const ritornoKeys = {
+export const returnKeys = {
   project: (ref: string) => ["ritorno-progetto", ref] as const,
   request: (ref: string) => ["ritorno-richiesta", ref] as const,
   preview: (ref: string) => ["ritorno-anteprima", ref] as const,
   settings: ["demand-settings"] as const,
 };
 
-export const ritornoApi = {
-  project: (ref: string) => call<RitornoProject>("GET", `/projects/${q(ref)}/return`),
-  create: (ref: string, b: RitornoCreate) => call<RitornoRecord>("POST", `/projects/${q(ref)}/return`, b),
-  closePreview: (ref: string) => call<RitornoClosePreview>("GET", `/projects/${q(ref)}/close-preview`),
+export const returnApi = {
+  project: (ref: string) => call<ReturnProject>("GET", `/projects/${q(ref)}/return`),
+  create: (ref: string, b: ReturnCreate) => call<ReturnRecord>("POST", `/projects/${q(ref)}/return`, b),
+  closePreview: (ref: string) => call<ReturnClosePreview>("GET", `/projects/${q(ref)}/close-preview`),
   close: (ref: string, reason: string) =>
-    call<RitornoCloseResult>("POST", `/projects/${q(ref)}/close-return`, { reason }),
-  request: (ref: string) => call<RitornoView>("GET", `/portal/requests/${q(ref)}/return`),
-  decide: (ref: string, b: RitornoDecide) =>
-    call<{ return: RitornoRecord }>("POST", `/portal/requests/${q(ref)}/return/decide`, b),
+    call<ReturnCloseResult>("POST", `/projects/${q(ref)}/close-return`, { reason }),
+  request: (ref: string) => call<ReturnView>("GET", `/portal/requests/${q(ref)}/return`),
+  decide: (ref: string, b: ReturnDecide) =>
+    call<{ return: ReturnRecord }>("POST", `/portal/requests/${q(ref)}/return/decide`, b),
   settings: () => call<DemandSettings>("GET", "/demand/settings"),
   saveSettings: (return_phase: string) => call<DemandSettings>("PUT", "/demand/settings", { return_phase }),
   saveFreeze: (freeze_after_portfolio: boolean) =>

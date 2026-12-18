@@ -4,7 +4,7 @@ import { currentSteps } from "../setupSteps";
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { avvioApi } from "../setupApi";
+import { setupApi } from "../setupApi";
 import type { Me } from "../api";
 import { useT } from "../i18n/react";
 
@@ -44,11 +44,11 @@ function useHidden(member: string): [boolean, () => void] {
 }
 
 /** La guida da mostrare a chi amministra (null quando è finita, chiusa o nascosta). In «Da fare» sta in «Da sapere». */
-export function useAvvio(me: Me | undefined): { done: number; total: number; hide: () => void } | null {
+export function useSetup(me: Me | undefined): { done: number; total: number; hide: () => void } | null {
   const perms = me?.active_tenant?.permissions ?? [];
   const admin = perms.includes("*") || perms.includes("tenant.admin");
   const [hidden, hide] = useHidden(me?.active_tenant?.member_id ?? "");
-  const state = useQuery({ queryKey: ["avvio"], queryFn: avvioApi.state, staleTime: 60_000, enabled: admin });
+  const state = useQuery({ queryKey: ["avvio"], queryFn: setupApi.state, staleTime: 60_000, enabled: admin });
   const s = state.data && currentSteps(me, state.data);
   // Con tutti i passi fatti la striscia sparisce da sola; la guida resta in Configurazione.
   if (!admin || !s || s.closed || hidden || s.done === s.total) return null;
@@ -60,7 +60,7 @@ function TaskHint({ me }: { me: Me }) {
   const active = me.active_tenant!;
   const tasks = useQuery({
     queryKey: ["avvio", "incarichi", active.tenant_id, active.member_id],
-    queryFn: avvioApi.tasks,
+    queryFn: setupApi.tasks,
     staleTime: 30_000,
     retry: false,
   });
@@ -78,7 +78,7 @@ function TaskHint({ me }: { me: Me }) {
 
 function Strip({ me }: { me: Me }) {
   const t = useT();
-  const s = useAvvio(me);
+  const s = useSetup(me);
   if (!s) return null;
   const hide = s.hide;
   return (

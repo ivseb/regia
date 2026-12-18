@@ -2,7 +2,7 @@
 // tappe invece di un'eccezione; il registro lo mostra con il tipo e le tappe; la coda unica «Scadenze» si apre anche
 // a 375 px. Classi, rinnovi con massimo, coda e ratifica li prova internal/itest/waivers_uniform_test.go.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, reteFerma, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, networkStalled, uniq } from "../fixtures";
 
 test("chiedo un piano di rimedio a tappe e lo ritrovo nel registro delle eccezioni", async ({
   page,
@@ -84,6 +84,6 @@ test("a 375 px la coda delle scadenze si legge senza scorrimento orizzontale", a
   await login(page, "admin");
   await page.goto("/deadlines");
   await expect(page.getByRole("heading", { name: "Scadenze" }).first()).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   await expectNoHorizontalScroll(page);
 });

@@ -2,7 +2,7 @@
 // all'ingresso in preparazione, rilievi in blocco, anche a 375 px. Le regole (separazione dei compiti, verifica in
 // blocco, gate, cadenza) le prova internal/itest/test_security_test.go.
 import { test, expect } from "@playwright/test";
-import { call, expectNoHorizontalScroll, login, reteFerma } from "../fixtures";
+import { call, expectNoHorizontalScroll, login, networkStalled } from "../fixtures";
 
 test("richiedo un pentest dalla pagina, preparo la lista e registro un rilievo", async ({ page }) => {
   await login(page, "admin");
@@ -40,7 +40,7 @@ test("richiedo un pentest dalla pagina, preparo la lista e registro un rilievo",
   for (let i = 0; i < (await boxes.count()); i++) {
     await boxes.nth(i).click();
     await expect(boxes.nth(i)).toBeChecked();
-    await reteFerma(page);
+    await networkStalled(page);
   }
   await call(page.request, "POST", `/api/v1/security-tests/${created.key}/transitions`, { to: "In esecuzione" });
 
@@ -57,13 +57,13 @@ test("a 375 px: elenco e scheda del test senza scorrimento orizzontale", async (
   await login(page, "admin");
   await page.goto("/security/test");
   await expect(page.getByRole("heading", { name: "Test di sicurezza" }).first()).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   await expectNoHorizontalScroll(page);
   const list = await call(page.request, "GET", "/api/v1/security-tests");
   if (list.items.length > 0) {
     await page.goto(`/security/test/${list.items[0].key}`);
     await expect(page.getByRole("region", { name: "Il test" })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
   }
 });

@@ -26,7 +26,7 @@ import { RequirementRows, type ReqRow } from "./RequirementPicker";
 import { tr, type Key } from "../i18n/core";
 import { ApiError, collab, orgApi } from "../api";
 import { ControlScopes } from "./ControlScopes";
-import { ModificaEvidenza } from "./EvidenceEdit";
+import { EditEvidence } from "./EvidenceEdit";
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -771,7 +771,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
           {tr("manageable.evidenza.modifica")}
         </button>
       )}
-      {editing && <ModificaEvidenza e={e} refKey={refKey} onClose={() => setEditing(false)} />}
+      {editing && <EditEvidence e={e} refKey={refKey} onClose={() => setEditing(false)} />}
       {/* Già approvata e firmata: non si riscrive. Chi può revocarla sa come rimediare. */}
       {e.source === "manual" && (e.status === "valid" || e.status === "expiring") && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="evidenza-bloccata">

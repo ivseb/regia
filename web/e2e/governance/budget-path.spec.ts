@@ -3,7 +3,7 @@
 // competenza e il modulo aperto; «Crea e invia in approvazione» fa bozza e invio in un passo. Una bozza
 // lasciata a metà si riapre da lì («Completa il budget»).
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, call, login, newRequest, uniq, valoreScelto } from "../fixtures";
+import { apiAs, call, login, newRequest, uniq, chosenValue } from "../fixtures";
 
 // Esercizi in una fascia di anni tutta loro, per non sovrapporsi agli altri test.
 function freshYear() {
@@ -51,7 +51,7 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
   await expect(form.getByTestId("budget-elemento")).toContainText(s.title);
-  expect(await valoreScelto(form.getByTestId("budget-elemento"))).toBe(s.key);
+  expect(await chosenValue(form.getByTestId("budget-elemento"))).toBe(s.key);
   await form.getByLabel(/^Importo/).fill("1500");
   await form.getByRole("button", { name: "Crea e invia in approvazione" }).click();
   await expect(form).toHaveCount(0);

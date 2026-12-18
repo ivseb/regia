@@ -30,7 +30,7 @@ import (
 // Il change autorizzato in Regia basta al gate «change approvato», anche senza
 // richiesta di demand (correttivi ed emergenze). Senza autorizzazione il motivo lo dice; la richiesta
 // in una fase approvata continua a valere; la certificazione di un change senza elemento resta com'è.
-func TestGateChangeAutorizzato(t *testing.T) {
+func TestGateChangeAuthorized(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "chgaut-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

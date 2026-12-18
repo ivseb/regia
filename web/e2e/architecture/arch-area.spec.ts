@@ -29,7 +29,7 @@ const PAGINE = [
 let TENANT = "";
 let APP_KEY = "";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h] of [
     [1400, 900],
     [375, 800],
@@ -83,7 +83,7 @@ test.describe("Area Architettura", () => {
     const scorre = await page.getByTestId("area-schede").evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(scorre).toBeTruthy();
     await page.setViewportSize({ width: 1400, height: 900 });
-    await foto(page, "schede");
+    await photo(page, "schede");
   });
 
   test("Dipendenze vuota: spiega, dà l'esempio e apre il modulo; i tipi non sono più qui", async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe("Area Architettura", () => {
       "tipi di relazione si gestiscono in Impostazioni dell'architettura",
     );
     await expect(page.locator("body")).not.toContainText("composed_of");
-    await foto(page, "dipendenze-vuota");
+    await photo(page, "dipendenze-vuota");
     await vuoto.getByRole("button", { name: "Aggiungi la prima a mano" }).click();
     await expect(page.getByRole("heading", { name: "Nuova dipendenza" })).toBeVisible();
   });
@@ -111,7 +111,7 @@ test.describe("Area Architettura", () => {
     await expect(vuoto).toContainText("Nessuna capability definita");
     await expect(vuoto).toContainText("copertura");
     await expect(page.getByTestId("esempio-csv")).toContainText("codice;nome;padre");
-    await foto(page, "capability-vuota");
+    await photo(page, "capability-vuota");
     await vuoto.getByRole("button", { name: "Aggiungi la prima a mano" }).click();
     await expect(page.getByRole("button", { name: /^Crea|Aggiungi|Salva/ }).first()).toBeVisible();
     await expect(page.getByTestId("stato-vuoto")).toHaveCount(0);
@@ -194,7 +194,7 @@ test.describe("Area Architettura", () => {
     await expect(non.getByRole("link", { name: /Frontend clienti/ })).toHaveAttribute("href", /\/e\//);
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toHaveCount(0);
     await expect(page.getByTestId("stato-vuoto")).toContainText("Nessuna tecnologia nel catalogo");
-    await foto(page, "razionalizzazione");
+    await photo(page, "razionalizzazione");
     await page.getByRole("link", { name: "Aggiungi la prima tecnologia" }).click();
     await expect(page).toHaveURL(/\/architecture\/settings$/);
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
@@ -211,7 +211,7 @@ test.describe("Area Architettura", () => {
     await expect(page.getByRole("row").filter({ hasText: "chiama le API di" }).first()).toContainText("calls_api");
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
     await expect(page.getByTestId("link-impostazioni-architettura")).toBeVisible();
-    await foto(page, "impostazioni");
+    await photo(page, "impostazioni");
     // Chi non può modificare l'architettura non vede il link e, aprendo l'indirizzo, trova la spiegazione.
     const dev = await browser.newContext({ baseURL });
     const p2 = await dev.newPage();
@@ -237,12 +237,12 @@ test.describe("Area Architettura", () => {
       "/architecture/dependencies",
     );
     await expect(page.getByLabel("Etichette sempre")).toBeChecked();
-    await foto(page, "mappa-vuota");
+    await photo(page, "mappa-vuota");
     await page.goto(`/e/${APP_KEY}?tab=details`);
     const riga = page.getByTestId("senza-dipendenze");
     await expect(riga).toContainText("Nessuna dipendenza dichiarata");
     await expect(riga).toContainText("restano vuoti");
-    await foto(page, "scheda-applicazione");
+    await photo(page, "scheda-applicazione");
     await riga.getByRole("button", { name: "Aggiungi una dipendenza" }).click();
     await expect(page.getByRole("heading", { name: "Nuova dipendenza" })).toBeVisible();
   });
@@ -253,6 +253,6 @@ test.describe("Area Architettura", () => {
     await expect(page.getByLabel("Etichette sempre")).toBeChecked();
     const t = page.locator("svg[role=img] text").first();
     await expect(t).toBeVisible();
-    await foto(page, "mappa-demo");
+    await photo(page, "mappa-demo");
   });
 });

@@ -4,7 +4,7 @@
 
 const PREFISSO = "regia.modulo.";
 
-export function leggiBozza<T>(chiave: string | null | undefined): T | null {
+export function readDraft<T>(chiave: string | null | undefined): T | null {
   if (!chiave) return null;
   try {
     const raw = sessionStorage.getItem(PREFISSO + chiave);
@@ -15,7 +15,7 @@ export function leggiBozza<T>(chiave: string | null | undefined): T | null {
 }
 
 /** Scrive la bozza; null la toglie. */
-export function scriviBozza(chiave: string | null | undefined, valore: unknown) {
+export function writeDraft(chiave: string | null | undefined, valore: unknown) {
   if (!chiave) return;
   try {
     if (valore === null || valore === undefined) sessionStorage.removeItem(PREFISSO + chiave);
@@ -31,7 +31,7 @@ export function scriviBozza(chiave: string | null | undefined, valore: unknown) 
 let ultima: { dove: string; ok: boolean } | null = null;
 
 /** Chiede se uscire con modifiche non salvate (window.confirm); true = si esce. */
-export function confermaUscita(dove: string, domanda: string): boolean {
+export function confirmExit(dove: string, domanda: string): boolean {
   if (ultima && ultima.dove === dove) return ultima.ok;
   const ok = window.confirm(domanda);
   const risposta = { dove, ok };

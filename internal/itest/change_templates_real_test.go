@@ -23,7 +23,7 @@ import (
 
 // I modelli di change standard con change veri (POST /api/v1/changes), il
 // CAB ristretto per le emergenze, la politica di autorizzazione instradata e i punti automatici del CAB.
-func TestChangeModelloStandardECAB(t *testing.T) {
+func TestChangeStandardModelAndCAB(t *testing.T) {
 	e := newChangeEnv(t, "cmod", []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision, changemodel.Provision})
 	ctx := context.Background()
 	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\n"}, http.StatusOK)
@@ -39,7 +39,7 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 		return e.admin.do("POST", "/api/v1/governance/bodies", map[string]any{"name": name, "kind": kind, "chair_id": e.ao.member, "quorum": 1, "auto_agenda": true, "sample_size": 1,
 			"members": []any{map[string]any{"member_id": e.ops.member, "voting": false}}}, http.StatusCreated)["id"].(string)
 	}
-	cab, ristretto := mkBody("CAB", "cab"), mkBody("CAB ristretto", "cab_emergency")
+	cab, restricted := mkBody("CAB", "cab"), mkBody("CAB ristretto", "cab_emergency")
 
 	// Il modello: approvato dal CAB in seduta.
 	m := e.admin.do("POST", "/api/v1/change-models", map[string]any{"title": "Correttivi", "condition": "tipo_intervento: Correttivo -application.criticality: critical -open_blocking_cves: >0"}, http.StatusCreated)
@@ -103,7 +103,7 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 	e.release("production", "1.0.1", k3)
 
 	// Emergenza: la politica la instrada al CAB ristretto, che la autorizza in seduta.
-	mr := meeting(ristretto, 1)
+	mr := meeting(restricted, 1)
 	ke := newChange("Emergenza", "Correttivo", nil)
 	e.admin.do("POST", "/api/v1/elements/"+e.eid(ke)+"/transitions", map[string]any{"to": "In autorizzazione"}, http.StatusOK)
 	hold(mr)
@@ -116,7 +116,7 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 	}
 	e.inTxFn(func(tx pgx.Tx) error {
 		ca, err := devsecops.ChangeAuthorization(ctx, tx, ke)
-		if err != nil || ca.Via != devsecops.ChangeViaCABRistretto {
+		if err != nil || ca.Via != devsecops.ChangeViaRestrictedCAB {
 			t.Fatalf("via dell'emergenza: %+v %v", ca, err)
 		}
 		return nil
@@ -171,7 +171,7 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 
 // La finestra del modello vale per un change standard senza finestra propria: il gate lo lascia passare dentro
 // e lo ferma fuori (il collegamento è devsecops.ModelWindow, impostato dal modulo dei modelli).
-func TestChangeModelloFinestraNelGate(t *testing.T) {
+func TestChangeModelWindowInGate(t *testing.T) {
 	e := newChgEnv(t, "cmwin")
 	admin := e.admin
 	m := admin.do("POST", "/api/v1/change-models", map[string]any{"title": "Giovedì sera", "condition": "tipo_intervento: Correttivo"}, http.StatusCreated)

@@ -23,7 +23,7 @@ func (a *app) comandi() map[string]func([]string) int {
 // --- dati comuni -------------------------------------------------------------------------
 
 func (a *app) servizio() (map[string]any, error) {
-	nome := primo(a.g.servizio, a.amb.servizioPredefinito())
+	nome := primo(a.g.servizio, a.amb.defaultService())
 	if nome == "" {
 		return nil, a.fallito("non so quale servizio sia: imposta REGIA_SERVICE (o --service); fuori da una CI riconosciuta imposta anche REGIA_VERSION.")
 	}
@@ -43,22 +43,22 @@ func (a *app) servizio() (map[string]any, error) {
 	return s, nil
 }
 
-func (a *app) versioneScelta() (string, error) {
-	v := primo(a.g.versione, a.amb.versionePredefinita())
+func (a *app) chosenVersion() (string, error) {
+	v := primo(a.g.versione, a.amb.defaultVersion())
 	if v == "" {
 		return "", a.fallito("non so quale versione sia: imposta REGIA_VERSION (o --version-id).")
 	}
 	return v, nil
 }
 
-func (a *app) ambienteObbligatorio() (string, error) {
+func (a *app) environmentRequired() (string, error) {
 	if a.g.ambiente == "" {
 		return "", a.fallito("serve l'ambiente: imposta REGIA_ENVIRONMENT o passa --environment (per esempio prod).")
 	}
 	return a.g.ambiente, nil
 }
 
-func (a *app) adesso() string { return a.ora().UTC().Format(time.RFC3339) }
+func (a *app) now() string { return a.ora().UTC().Format(time.RFC3339) }
 
 func leggi(a *app, file string) ([]byte, error) {
 	if file == "" {
@@ -71,7 +71,7 @@ func leggi(a *app, file string) ([]byte, error) {
 	return b, nil
 }
 
-func leggiJSON(a *app, file string) (json.RawMessage, error) {
+func readJSON(a *app, file string) (json.RawMessage, error) {
 	b, err := leggi(a, file)
 	if err != nil {
 		return nil, err
@@ -82,9 +82,9 @@ func leggiJSON(a *app, file string) (json.RawMessage, error) {
 	return json.RawMessage(b), nil
 }
 
-// manda invia un corpo JSON e stampa il riassunto.
-func (a *app) manda(percorso string, corpo any, gz bool) int {
-	r, err := a.inviaJSON(percorso, corpo, gz)
+// sends invia un corpo JSON e stampa il riassunto.
+func (a *app) sends(percorso string, corpo any, gz bool) int {
+	r, err := a.sendJSON(percorso, corpo, gz)
 	if err != nil {
 		return 2
 	}
@@ -95,13 +95,13 @@ func (a *app) manda(percorso string, corpo any, gz bool) int {
 // --- info --------------------------------------------------------------------------------
 
 func (a *app) cmdInfo(args []string) int {
-	fs := a.nuovoFlagSet("info", true)
+	fs := a.newFlagSet("info", true)
 	js := fs.Bool("json", false, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	servizio := primo(a.g.servizio, a.amb.servizioPredefinito())
-	versione := primo(a.g.versione, a.amb.versionePredefinita())
+	servizio := primo(a.g.servizio, a.amb.defaultService())
+	versione := primo(a.g.versione, a.amb.defaultVersion())
 	if *js {
 		b, _ := json.MarshalIndent(map[string]any{
 			"sistema": a.amb.Sistema, "provider": a.amb.Provider, "repository": a.amb.Repository,
@@ -145,25 +145,25 @@ func (a *app) cmdInfo(args []string) int {
 // --- sbom e vuln -------------------------------------------------------------------------
 
 func (a *app) cmdSBOM(args []string) int {
-	fs := a.nuovoFlagSet("sbom", true)
+	fs := a.newFlagSet("sbom", true)
 	file := fs.String("file", "", "")
 	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	doc, err := leggiJSON(a, *file)
+	doc, err := readJSON(a, *file)
 	if err != nil {
 		return 2
 	}
-	return a.inviaSBOM(doc, *digest)
+	return a.sendSBOM(doc, *digest)
 }
 
-func (a *app) inviaSBOM(doc json.RawMessage, digest string) int {
+func (a *app) sendSBOM(doc json.RawMessage, digest string) int {
 	svc, err := a.servizio()
 	if err != nil {
 		return 2
 	}
-	v, err := a.versioneScelta()
+	v, err := a.chosenVersion()
 	if err != nil {
 		return 2
 	}
@@ -171,11 +171,11 @@ func (a *app) inviaSBOM(doc json.RawMessage, digest string) int {
 	if digest != "" {
 		corpo["digest"] = digest
 	}
-	return a.manda("/api/v1/devsecops/sboms", corpo, true)
+	return a.sends("/api/v1/devsecops/sboms", corpo, true)
 }
 
 func (a *app) cmdVuln(args []string) int {
-	fs := a.nuovoFlagSet("vuln", true)
+	fs := a.newFlagSet("vuln", true)
 	file := fs.String("file", "", "")
 	scanner := fs.String("scanner", "grype", "")
 	ramo := fs.String("branch", "", "")
@@ -183,24 +183,24 @@ func (a *app) cmdVuln(args []string) int {
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	rep, err := leggiJSON(a, *file)
+	rep, err := readJSON(a, *file)
 	if err != nil {
 		return 2
 	}
-	return a.inviaVuln(rep, *scanner, *ramo, *digest)
+	return a.sendVuln(rep, *scanner, *ramo, *digest)
 }
 
-func (a *app) inviaVuln(rep json.RawMessage, scanner, ramo, digest string) int {
+func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string) int {
 	svc, err := a.servizio()
 	if err != nil {
 		return 2
 	}
-	v, err := a.versioneScelta()
+	v, err := a.chosenVersion()
 	if err != nil {
 		return 2
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "version": v, "scanner": scanner,
-		"scanned_at": a.adesso(), "report": rep}
+		"scanned_at": a.now(), "report": rep}
 	if ramo != "" {
 		corpo["branch"] = ramo
 	}
@@ -210,13 +210,13 @@ func (a *app) inviaVuln(rep json.RawMessage, scanner, ramo, digest string) int {
 	if digest != "" {
 		corpo["digest"] = digest
 	}
-	return a.manda("/api/v1/devsecops/vuln-reports", corpo, true)
+	return a.sends("/api/v1/devsecops/vuln-reports", corpo, true)
 }
 
 // --- scan --------------------------------------------------------------------------------
 
 func (a *app) cmdScan(args []string) int {
-	fs := a.nuovoFlagSet("scan", true)
+	fs := a.newFlagSet("scan", true)
 	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	img := fs.String("image", "", "")
 	dir := fs.String("dir", "", "")
@@ -237,7 +237,7 @@ func (a *app) cmdScan(args []string) int {
 		a.errore("scan vuole uno solo tra --image, --dir, --file e --sbom.")
 		return 2
 	}
-	v, err := a.versioneScelta()
+	v, err := a.chosenVersion()
 	if err != nil {
 		return 2
 	}
@@ -299,28 +299,28 @@ func (a *app) cmdScan(args []string) int {
 		a.errore("grype è fallito: %v", err)
 		return 2
 	}
-	doc, err := leggiJSON(a, sbom)
+	doc, err := readJSON(a, sbom)
 	if err != nil {
 		return 2
 	}
 	// Un SBOM senza componenti quasi sempre non è un progetto pulito: è una cartella vuota perché
 	// il progetto non è arrivato dentro il contenitore. Inviarlo direbbe a Regia «0 vulnerabilità».
-	var conta struct {
+	var count struct {
 		Components []json.RawMessage `json:"components"`
 	}
-	_ = json.Unmarshal(doc, &conta)
-	if len(conta.Components) == 0 && !*vuoto {
+	_ = json.Unmarshal(doc, &count)
+	if len(count.Components) == 0 && !*vuoto {
 		a.errore("syft non ha trovato nessun componente in %s: non invio niente, perché Regia leggerebbe «0 vulnerabilità». Se regia-ci gira in un contenitore, controlla che la cartella del progetto ci sia arrivata (ls). Se il progetto è davvero senza dipendenze, aggiungi --allow-empty.", bersaglio)
 		return 2
 	}
-	if u := a.inviaSBOM(doc, *digest); u != 0 {
+	if u := a.sendSBOM(doc, *digest); u != 0 {
 		return u
 	}
-	rep, err := leggiJSON(a, grype)
+	rep, err := readJSON(a, grype)
 	if err != nil {
 		return 2
 	}
-	return a.inviaVuln(rep, "grype", *ramo, *digest)
+	return a.sendVuln(rep, "grype", *ramo, *digest)
 }
 
 // haTag dice se un riferimento a un'immagine ha già tag o digest (l'ultimo segmento, perché
@@ -333,7 +333,7 @@ func haTag(img string) bool {
 // --- check -------------------------------------------------------------------------------
 
 func (a *app) cmdCheck(args []string) int {
-	fs := a.nuovoFlagSet("check", false) // qui --url è il collegamento del controllo
+	fs := a.newFlagSet("check", false) // qui --url è il collegamento del controllo
 	nome := fs.String("name", "", "")
 	esito := fs.String("outcome", "", "")
 	link := fs.String("url", "", "")
@@ -396,7 +396,7 @@ func (a *app) cmdCheck(args []string) int {
 		verdetto = "failed"
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "commit": a.amb.Commit, "verdict": verdetto,
-		"checks": []any{c}, "at": a.adesso()}
+		"checks": []any{c}, "at": a.now()}
 	if *duration > 0 {
 		corpo["duration_ms"] = *duration
 		c["duration_ms"] = *duration
@@ -419,22 +419,22 @@ func (a *app) cmdCheck(args []string) int {
 	if a.amb.Esecuzione != "" {
 		corpo["url"] = a.amb.Esecuzione
 	}
-	return a.manda("/api/v1/devsecops/check-runs", corpo, false)
+	return a.sends("/api/v1/devsecops/check-runs", corpo, false)
 }
 
 // --- release e deploy --------------------------------------------------------------------
 
 func (a *app) cmdRelease(args []string) int {
-	fs := a.nuovoFlagSet("release", true)
+	fs := a.newFlagSet("release", true)
 	note := fs.String("notes-file", "", "")
 	change := fs.String("change", "", "")
 	img := fs.String("image", "", "")
 	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	stato := fs.String("state", "", "")
 	titolo := fs.String("change-title", "", "")
-	provvisorio := fs.Bool("provisional", false, "")
+	provisional := fs.Bool("provisional", false, "")
 	alias := fs.String("change-alias", "", "")
-	prevista := fs.String("planned-for", "", "")
+	expected := fs.String("planned-for", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -444,18 +444,18 @@ func (a *app) cmdRelease(args []string) int {
 		a.errore("--state deve essere candidate, approved, published o withdrawn.")
 		return 2
 	}
-	if *provvisorio && *change == "" {
+	if *provisional && *change == "" {
 		a.errore("--provisional vale per il numero del change: aggiungi --change.")
 		return 2
 	}
-	quando, err := dataFlag(a, "planned-for", *prevista)
+	quando, err := dataFlag(a, "planned-for", *expected)
 	if err != nil {
 		return 2
 	}
 	// Con --state si parla della versione, non di dove gira: l'ambiente non serve.
 	amb := a.g.ambiente
 	if *stato == "" {
-		if amb, err = a.ambienteObbligatorio(); err != nil {
+		if amb, err = a.environmentRequired(); err != nil {
 			return 2
 		}
 	}
@@ -463,11 +463,11 @@ func (a *app) cmdRelease(args []string) int {
 	if err != nil {
 		return 2
 	}
-	v, err := a.versioneScelta()
+	v, err := a.chosenVersion()
 	if err != nil {
 		return 2
 	}
-	corpo := map[string]any{"format": formato, "service": svc, "version": v, "at": a.adesso()}
+	corpo := map[string]any{"format": formato, "service": svc, "version": v, "at": a.now()}
 	set := func(k, val string) {
 		if val != "" {
 			corpo[k] = val
@@ -476,7 +476,7 @@ func (a *app) cmdRelease(args []string) int {
 	set("environment", amb)
 	set("state", *stato)
 	set("planned_for", quando)
-	if *provvisorio {
+	if *provisional {
 		corpo["change_provisional"] = true
 	}
 	if l := elenco(*alias); len(l) > 0 {
@@ -501,11 +501,11 @@ func (a *app) cmdRelease(args []string) int {
 		}
 	}
 	set("change_title", *titolo)
-	return a.manda("/api/v1/devsecops/releases", corpo, false)
+	return a.sends("/api/v1/devsecops/releases", corpo, false)
 }
 
 func (a *app) cmdDeploy(args []string) int {
-	fs := a.nuovoFlagSet("deploy", true)
+	fs := a.newFlagSet("deploy", true)
 	stato := fs.String("status", "succeeded", "")
 	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
 	rif := fs.String("ref", "", "")
@@ -513,8 +513,8 @@ func (a *app) cmdDeploy(args []string) int {
 	altri := map[string]*string{"rework_for": fs.String("rework-for", "", ""), "url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
 		"requested_by": fs.String("requested-by", "", ""), "approved_by": fs.String("approved-by", "", ""), "approved_at": fs.String("approved-at", "", ""),
 		"health": fs.String("health", "", ""), "note": fs.String("note", "", ""), "branch": fs.String("branch", "", "")}
-	temporaneo := fs.Bool("temporary", false, "")
-	scade := fs.String("expires-at", "", "")
+	temporary := fs.Bool("temporary", false, "")
+	expires := fs.String("expires-at", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -530,15 +530,15 @@ func (a *app) cmdDeploy(args []string) int {
 		a.errore("--health deve essere healthy, degraded o unknown.")
 		return 2
 	}
-	fine, err := dataFlag(a, "expires-at", *scade)
+	fine, err := dataFlag(a, "expires-at", *expires)
 	if err != nil {
 		return 2
 	}
-	if fine != "" && !*temporaneo {
+	if fine != "" && !*temporary {
 		a.errore("--expires-at vale per un ambiente temporaneo: aggiungi --temporary.")
 		return 2
 	}
-	amb, err := a.ambienteObbligatorio()
+	amb, err := a.environmentRequired()
 	if err != nil {
 		return 2
 	}
@@ -546,13 +546,13 @@ func (a *app) cmdDeploy(args []string) int {
 	if err != nil {
 		return 2
 	}
-	v, err := a.versioneScelta()
+	v, err := a.chosenVersion()
 	if err != nil {
 		return 2
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "environment": amb, "version": v,
-		"status": *stato, "source": "deploy", "at": a.adesso()}
-	if *temporaneo {
+		"status": *stato, "source": "deploy", "at": a.now()}
+	if *temporary {
 		corpo["temporary"] = true
 		if *altri["branch"] == "" {
 			*altri["branch"] = a.amb.Ramo
@@ -579,13 +579,13 @@ func (a *app) cmdDeploy(args []string) int {
 			corpo[k] = *v
 		}
 	}
-	return a.manda("/api/v1/devsecops/deployments", corpo, false)
+	return a.sends("/api/v1/devsecops/deployments", corpo, false)
 }
 
 // --- gate --------------------------------------------------------------------------------
 
 func (a *app) cmdGate(args []string) int {
-	fs := a.nuovoFlagSet("gate", true)
+	fs := a.newFlagSet("gate", true)
 	change := fs.String("change", "", "")
 	richiesta := fs.String("request", "", "")
 	strict := fs.Bool("require-block", false, "")
@@ -593,7 +593,7 @@ func (a *app) cmdGate(args []string) int {
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	amb, err := a.ambienteObbligatorio()
+	amb, err := a.environmentRequired()
 	if err != nil {
 		return 2
 	}
@@ -604,13 +604,13 @@ func (a *app) cmdGate(args []string) int {
 		}
 	}
 	set("application", a.g.applicazion)
-	set("service", primo(a.g.servizio, a.amb.servizioPredefinito()))
-	set("version", primo(a.g.versione, a.amb.versionePredefinita()))
+	set("service", primo(a.g.servizio, a.amb.defaultService()))
+	set("version", primo(a.g.versione, a.amb.defaultVersion()))
 	set("commit", a.amb.Commit)
 	set("change", *change)
 	set("request", *richiesta)
 	set("digest", *fingerprint)
-	r, err := a.inviaJSON("/api/v1/devsecops/gate", corpo, false, 409)
+	r, err := a.sendJSON("/api/v1/devsecops/gate", corpo, false, 409)
 	if err != nil {
 		return 2
 	}
@@ -665,7 +665,7 @@ func (a *app) cmdGate(args []string) int {
 // --- junit -------------------------------------------------------------------------------
 
 func (a *app) cmdJUnit(args []string) int {
-	fs := a.nuovoFlagSet("junit", true)
+	fs := a.newFlagSet("junit", true)
 	file := fs.String("file", "", "")
 	change := fs.String("change", "", "")
 	ciclo := fs.String("cycle", "", "")
@@ -680,9 +680,9 @@ func (a *app) cmdJUnit(args []string) int {
 	if err != nil {
 		return 2
 	}
-	q := parametriQuery{}
+	q := queryParams{}
 	q.add("application", a.g.applicazion)
-	q.add("version", primo(a.g.versione, a.amb.versionePredefinita()))
+	q.add("version", primo(a.g.versione, a.amb.defaultVersion()))
 	q.add("environment", a.g.ambiente)
 	q.add("change", *change)
 	q.add("cycle", *ciclo)
@@ -694,16 +694,16 @@ func (a *app) cmdJUnit(args []string) int {
 	return 0
 }
 
-// parametriQuery è un minuscolo costruttore di query che salta i valori vuoti.
-type parametriQuery []string
+// queryParams è un minuscolo costruttore di query che salta i valori vuoti.
+type queryParams []string
 
-func (q *parametriQuery) add(k, v string) {
+func (q *queryParams) add(k, v string) {
 	if v != "" {
 		*q = append(*q, k+"="+pathEscapeQuery(v))
 	}
 }
 
-func (q parametriQuery) codifica() string {
+func (q queryParams) codifica() string {
 	if len(q) == 0 {
 		return ""
 	}
@@ -717,7 +717,7 @@ func pathEscapeQuery(s string) string {
 // --- commits -----------------------------------------------------------------------------
 
 func (a *app) cmdCommits(args []string) int {
-	fs := a.nuovoFlagSet("commits", true)
+	fs := a.newFlagSet("commits", true)
 	da := fs.String("since", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
@@ -768,7 +768,7 @@ func (a *app) cmdCommits(args []string) int {
 	for i := 0; i < len(elenco); i += lotto {
 		fine := min(i+lotto, len(elenco))
 		corpo := map[string]any{"format": formato, "service": svc, "commits": elenco[i:fine]}
-		if u := a.manda("/api/v1/devsecops/commits", corpo, false); u != 0 {
+		if u := a.sends("/api/v1/devsecops/commits", corpo, false); u != 0 {
 			return u
 		}
 	}
@@ -793,7 +793,7 @@ func (a *app) urlCommit(sha string) string {
 // --- op-status ---------------------------------------------------------------------------
 
 func (a *app) cmdOpStatus(args []string) int {
-	fs := a.nuovoFlagSet("op-status", true)
+	fs := a.newFlagSet("op-status", true)
 	stato := fs.String("status", "", "")
 	dettaglio := fs.String("detail", "", "")
 	if ok, u := a.parse(fs, args); !ok {
@@ -816,7 +816,7 @@ func (a *app) cmdOpStatus(args []string) int {
 	if *dettaglio != "" {
 		corpo["detail"] = *dettaglio
 	}
-	r, err := a.inviaJSON("/api/v1/devsecops/ops/requests/"+pathEscape(a.g.operazione)+"/status", corpo, false)
+	r, err := a.sendJSON("/api/v1/devsecops/ops/requests/"+pathEscape(a.g.operazione)+"/status", corpo, false)
 	if err != nil {
 		return 2
 	}
@@ -834,9 +834,9 @@ func (a *app) cmdOpStatus(args []string) int {
 // così come sono. Regia chiude gli aggiornamenti che mancano: un array vuoto chiude tutti
 // quelli aperti, e si invia solo con --allow-empty.
 func (a *app) cmdUpdates(args []string) int {
-	fs := a.nuovoFlagSet("updates", true)
+	fs := a.newFlagSet("updates", true)
 	file := fs.String("file", "", "")
-	motore := fs.String("engine", "renovate", "")
+	engine := fs.String("engine", "renovate", "")
 	vuoto := fs.Bool("allow-empty", false, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
@@ -861,8 +861,8 @@ func (a *app) cmdUpdates(args []string) int {
 	if err != nil {
 		return 2
 	}
-	return a.manda("/api/v1/devsecops/dependency-updates", map[string]any{"format": formato, "service": svc, "engine": *motore,
-		"at": a.adesso(), "updates": voci}, false)
+	return a.sends("/api/v1/devsecops/dependency-updates", map[string]any{"format": formato, "service": svc, "engine": *engine,
+		"at": a.now(), "updates": voci}, false)
 }
 
 // cmdInventory dichiara a Regia l'elenco completo dei servizi che un repository gestisce (un
@@ -874,7 +874,7 @@ func (a *app) cmdUpdates(args []string) int {
 // Con --create-applications ogni servizio diventa un'applicazione del catalogo, di terze parti se
 // non si dice altro con --origin.
 func (a *app) cmdInventory(args []string) int {
-	fs := a.nuovoFlagSet("inventory", true)
+	fs := a.newFlagSet("inventory", true)
 	fonte := fs.String("source", "", "")
 	file := fs.String("file", "", "")
 	creaApp := fs.Bool("create-applications", false, "")
@@ -942,7 +942,7 @@ func (a *app) cmdInventory(args []string) int {
 			corpo["origin"] = *origine
 		}
 	}
-	r, err := a.inviaJSON("/api/v1/devsecops/service-inventories", corpo, false)
+	r, err := a.sendJSON("/api/v1/devsecops/service-inventories", corpo, false)
 	if err != nil {
 		return 2
 	}

@@ -27,7 +27,7 @@ import {
   type StatusReport,
 } from "../reportApi";
 import { Markdown } from "../markdown";
-import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../ui";
 import { money, pct, ratio } from "./finance-ui";
 import "../print.css";
 import { useT } from "../i18n/react";
@@ -106,7 +106,7 @@ function ReportsBody({ refKey }: { refKey: string }) {
   const list = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => reportApi.list(refKey) });
   const [open, setOpen] = useState<string | null>(null);
   const [compare, setCompare] = useState<string | null>(null);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => reportApi.create(refKey),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["status-reports", refKey] }),
   });
@@ -166,7 +166,7 @@ function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] })
   const names = managers.join(", ");
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const ask = useInvioUnico({
+  const ask = useSingleSubmission({
     mutationFn: () => reportApi.askUpdate(refKey, note.trim()),
     onSuccess: () => {
       setOpen(false);

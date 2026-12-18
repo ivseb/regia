@@ -27,7 +27,7 @@ import (
 // anagrafica delle entità con LEI e madre, permessi, collegamento entità↔contratto, export del
 // registro per entità e per entità e contratto; bozza NIS2 precompilata dai dati dell'incidente
 // con le scadenze, notifiche volontarie DORA (minaccia significativa) e NIS2 secondo il regime.
-func TestGRCEntitaENotifiche(t *testing.T) {
+func TestGRCEntitiesAndNotifications(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("ent-"+time.Now().Format("150405.000"), ".", "")

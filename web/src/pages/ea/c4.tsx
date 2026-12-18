@@ -23,7 +23,7 @@ import { exportPNG, exportSVG, fileName, useViewport } from "./canvas";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
-import { C4Aggiungi, C4Fonti } from "./C4Guide";
+import { C4Add, C4Sources } from "./C4Guide";
 
 const W = 212;
 const H = 104;
@@ -510,7 +510,7 @@ export function C4Editor({
           )}
           <ErrorNote error={fork.error} />
         </div>
-        <C4Fonti model={model} canWrite={canWrite} onOpen={openAdd} />
+        <C4Sources model={model} canWrite={canWrite} onOpen={openAdd} />
         <div className="relative h-[60vh] min-h-[360px] border-y border-hair lg:h-[calc(100vh-240px)] lg:min-h-[700px]">
           {surface}
         </div>
@@ -565,7 +565,7 @@ export function C4Editor({
             {t("ea.c4.autoLayout")}
           </button>
         )}
-        {canWrite && <C4Aggiungi model={model} open={addOpen} onOpen={openAdd} onChanged={refreshModel} />}
+        {canWrite && <C4Add model={model} open={addOpen} onOpen={openAdd} onChanged={refreshModel} />}
         {sel && (
           <section className="flex flex-col gap-2 border-t-2 border-rule pt-3">
             {sel.key && sel.element_id ? (

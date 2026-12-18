@@ -1,5 +1,5 @@
 import type { Me } from "./api";
-import type { StepKey, AvvioState } from "./setupApi";
+import type { StepKey, SetupState } from "./setupApi";
 import { pathOn } from "./modules";
 
 /** Dove porta ogni passo. */
@@ -17,7 +17,7 @@ export const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, st
   request: { to: "/requests/new" },
 };
 
-export function currentSteps(me: Me | undefined, state: AvvioState) {
+export function currentSteps(me: Me | undefined, state: SetupState) {
   const steps = state.steps.filter((st) => !st.not_needed && pathOn(me, STEP_LINK[st.key].to));
   return { ...state, steps, total: steps.length, done: steps.filter((st) => st.done).length };
 }

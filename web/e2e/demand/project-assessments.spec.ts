@@ -80,8 +80,8 @@ test.describe("valutazioni nel progetto", () => {
         estimate_effort_days: 5,
       });
     wp = await item("CRM", "CRM");
-    const sito = await item("Sito", "SITO");
-    for (const w of [wp, sito])
+    const site = await item("Sito", "SITO");
+    for (const w of [wp, site])
       await call(page.request, "POST", `/api/v1/elements/${w.id}/transitions`, { to: "Proposto" });
 
     // La regola «entra in Proposto» ha aperto le valutazioni del work package: si vedono nella sua scheda.

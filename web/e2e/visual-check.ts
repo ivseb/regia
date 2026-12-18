@@ -10,7 +10,7 @@ export const CARTELLA = resolve(import.meta.dirname, "..", "test-results", "cont
 export const DATI = join(CARTELLA, "dati");
 
 export type Tipo = "a" | "b" | "c" | "d" | "e" | "f" | "g";
-export type Difetto = {
+export type Defect = {
   id: number;
   tipo: Tipo;
   testo: string;
@@ -20,7 +20,7 @@ export type Difetto = {
   /** Vero se per risalire alla pagina serve il controllo aperto. */
   aperto?: string;
 };
-export type Riga = Difetto & { pagina: string; larghezza: number; utente: string; schermata?: string };
+export type Riga = Defect & { pagina: string; larghezza: number; utente: string; schermata?: string };
 
 /** Voci da non aprire mai: cambiano lo stato o cancellano. */
 export const DA_NON_APRIRE =
@@ -30,10 +30,10 @@ export const DA_NON_APRIRE =
  * Misura la pagina (o, dopo un'apertura, ciò che è cambiato: i difetti già visti si scartano a
  * valle). Gira nel browser. Ogni elemento segnalato riceve data-cv-d=<id> per ritrovarlo.
  */
-export function misuraNellaPagina(larghezza: number): Difetto[] {
+export function measureInPage(larghezza: number): Defect[] {
   const w = window as unknown as { __cv?: number };
   w.__cv = w.__cv ?? 0;
-  const out: Difetto[] = [];
+  const out: Defect[] = [];
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
 
@@ -59,7 +59,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
       : "";
     return `${ant}>${el.tagName.toLowerCase()}${ruolo ? `[${ruolo}]` : ""}${classi ? "." + classi : ""}`;
   };
-  const testoDi = (el: Element) =>
+  const textOf = (el: Element) =>
     ((el as HTMLElement).innerText || el.textContent || (el as HTMLElement).getAttribute?.("aria-label") || "")
       .replace(/\s+/g, " ")
       .trim()
@@ -71,7 +71,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     out.push({
       id,
       tipo,
-      testo: testoDi(el),
+      testo: textOf(el),
       sel: sel(el),
       rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
       dettaglio,
@@ -95,11 +95,11 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     const r = el.getBoundingClientRect();
 
     // a) testo in verticale o schiacciato: solo testo proprio dell'elemento
-    let proprio = "";
-    for (const n of Array.from(el.childNodes)) if (n.nodeType === 3) proprio += n.textContent ?? "";
-    proprio = proprio.replace(/\s+/g, " ").trim();
+    let own = "";
+    for (const n of Array.from(el.childNodes)) if (n.nodeType === 3) own += n.textContent ?? "";
+    own = own.replace(/\s+/g, " ").trim();
     const lh = parseFloat(cs.lineHeight) || fs * 1.35;
-    if (proprio.length >= 4 && cs.display !== "inline" && !["SCRIPT", "STYLE", "OPTION"].includes(el.tagName)) {
+    if (own.length >= 4 && cs.display !== "inline" && !["SCRIPT", "STYLE", "OPTION"].includes(el.tagName)) {
       // Altezza del solo testo (non della cella o del riquadro, che le righe vicine possono allungare).
       let alto = Infinity,
         basso = -Infinity;
@@ -112,23 +112,23 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
           basso = Math.max(basso, q.bottom);
         }
       }
-      const hTesto = basso > alto ? basso - alto : 0;
+      const hText = basso > alto ? basso - alto : 0;
       // Sotto 2 volte il carattere di larghezza: schiacciato se il testo va a capo (una parola breve su una riga, come «Tutti», sta).
-      if (r.width < 2 * fs && hTesto > 1.6 * lh) {
+      if (r.width < 2 * fs && hText > 1.6 * lh) {
         el.setAttribute("data-cv-m", "1");
         aggiungi(
           "a",
           el,
-          `larghezza ${Math.round(r.width)} px, carattere ${fs} px, testo su ${Math.round(hTesto / lh)} righe`,
+          `larghezza ${Math.round(r.width)} px, carattere ${fs} px, testo su ${Math.round(hText / lh)} righe`,
         );
         continue;
       }
-      if (proprio.length < 25 && hTesto > 4 * lh + 2) {
+      if (own.length < 25 && hText > 4 * lh + 2) {
         el.setAttribute("data-cv-m", "1");
         aggiungi(
           "a",
           el,
-          `testo alto ${Math.round(hTesto)} px (${Math.round(hTesto / lh)} righe) per ${proprio.length} caratteri`,
+          `testo alto ${Math.round(hText)} px (${Math.round(hText / lh)} righe) per ${own.length} caratteri`,
         );
         continue;
       }
@@ -172,14 +172,14 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     const scorre = p.scrollHeight > p.clientHeight + 1 && /(auto|scroll)/.test(cs.overflowY);
     const docH = Math.max(de.scrollHeight, document.body.scrollHeight);
     // Raggiungibile con lo scorrimento: della pagina o di un antenato a scorrimento (il pannello allunga lo spazio scorrevole).
-    let raggiungibile = cs.position !== "fixed" && r.bottom + window.scrollY <= docH + 1;
-    if (!raggiungibile && cs.position !== "fixed") {
+    let reachable = cs.position !== "fixed" && r.bottom + window.scrollY <= docH + 1;
+    if (!reachable && cs.position !== "fixed") {
       for (let a: Element | null = p.parentElement; a && a !== document.body; a = a.parentElement) {
         const sa = getComputedStyle(a);
         if (!/(auto|scroll)/.test(sa.overflowY)) continue;
         const ra = a.getBoundingClientRect();
         if (r.bottom - ra.top + a.scrollTop <= a.scrollHeight + 1) {
-          raggiungibile = true;
+          reachable = true;
           break;
         }
       }
@@ -188,7 +188,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
     if (r.left < -1) motivi.push(`esce a sinistra di ${Math.round(-r.left)} px`);
     if (r.right > vw + 1) motivi.push(`esce a destra di ${Math.round(r.right - vw)} px`);
     if (r.top < -1 && cs.position === "fixed") motivi.push(`esce in alto di ${Math.round(-r.top)} px`);
-    if (r.bottom > vh + 1 && !scorre && !raggiungibile) motivi.push(`esce in basso di ${Math.round(r.bottom - vh)} px`);
+    if (r.bottom > vh + 1 && !scorre && !reachable) motivi.push(`esce in basso di ${Math.round(r.bottom - vh)} px`);
     if (r.bottom > vh + 1 && cs.position === "fixed" && !scorre && r.height > vh)
       motivi.push(`più alto dello schermo (${Math.round(r.height)} > ${vh}) senza scorrimento interno`);
     if (motivi.length) aggiungi("b", p, motivi.join("; "));
@@ -213,7 +213,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
   ).filter((e) => visibile(e) && !sr(e) && !e.closest("svg"));
   // Le schede scorrevoli possono avere parte del rettangolo dietro una
   // freccia. Solo la parte effettivamente visibile può sovrapporsi.
-  const visibili = new Map<Element, DOMRect>();
+  const visibleOnes = new Map<Element, DOMRect>();
   const inVista = (el: Element): boolean => {
     let { left, right, top, bottom } = el.getBoundingClientRect();
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -231,19 +231,19 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
         if (right - left < 1 || bottom - top < 1) return false;
       }
     }
-    visibili.set(el, new DOMRect(left, top, right - left, bottom - top));
+    visibleOnes.set(el, new DOMRect(left, top, right - left, bottom - top));
     return true;
   };
   const vis = inter.filter(inVista);
   // Strato: l'antenato posizionato con z-index (elenco, finestra, intestazione fissa) in cui sta l'elemento.
-  const cacheStrato = new Map<Element, Element | null>();
-  const strato = (el: Element): Element | null => {
+  const cacheLayer = new Map<Element, Element | null>();
+  const layer = (el: Element): Element | null => {
     let p: Element | null = el;
     const visitati: Element[] = [];
     let trovato: Element | null = null;
     while (p && p !== document.body) {
-      if (cacheStrato.has(p)) {
-        trovato = cacheStrato.get(p)!;
+      if (cacheLayer.has(p)) {
+        trovato = cacheLayer.get(p)!;
         break;
       }
       visitati.push(p);
@@ -254,7 +254,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
       }
       p = p.parentElement;
     }
-    for (const v of visitati) cacheStrato.set(v, trovato);
+    for (const v of visitati) cacheLayer.set(v, trovato);
     return trovato;
   };
   const segnalati = new Set<Element>();
@@ -270,10 +270,10 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
       )
         continue;
       // Un elenco o una finestra aperti stanno sopra la pagina apposta: si confrontano solo elementi dello stesso strato.
-      if (strato(a) !== strato(b)) continue;
+      if (layer(a) !== layer(b)) continue;
       if (a.hasAttribute("data-cv-e") && b.hasAttribute("data-cv-e")) continue;
-      const ra = visibili.get(a)!,
-        rb = visibili.get(b)!;
+      const ra = visibleOnes.get(a)!,
+        rb = visibleOnes.get(b)!;
       const ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       const oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (ox > 4 && oy > 4) {
@@ -286,7 +286,7 @@ export function misuraNellaPagina(larghezza: number): Difetto[] {
         aggiungi(
           "e",
           a,
-          `si sovrappone a «${testoDi(b).slice(0, 30)}» (${sel(b)}) di ${Math.round(ox)}×${Math.round(oy)} px`,
+          `si sovrappone a «${textOf(b).slice(0, 30)}» (${sel(b)}) di ${Math.round(ox)}×${Math.round(oy)} px`,
         );
       }
     }
@@ -343,7 +343,7 @@ export function riga(r: Riga) {
   mkdirSync(DATI, { recursive: true });
   appendFileSync(join(DATI, `${process.pid}.jsonl`), JSON.stringify(r) + "\n");
 }
-export function rigaPagina(r: {
+export function pageRow(r: {
   pagina: string;
   larghezza: number;
   utente: string;

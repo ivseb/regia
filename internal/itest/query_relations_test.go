@@ -22,7 +22,7 @@ import (
 // generica e per tipo nei due versi, chiavi, «presente», negazione, sottoquery con la
 // visibilità della persona (un richiedente del portale non scopre i collegamenti verso ciò che
 // non vede), limiti ed errori con la posizione.
-func TestQueryRelazioni(t *testing.T) {
+func TestQueryRelations(t *testing.T) {
 	e := newOndata2(t, "qrel")
 	newReq := func(u *user, title string) (string, string) {
 		r := u.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "description": "Richiesta per le relazioni."}, http.StatusCreated)

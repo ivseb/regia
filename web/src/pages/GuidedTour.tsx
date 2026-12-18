@@ -9,9 +9,9 @@ import { useEffect, useId, useRef } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Element, type Me } from "../api";
-import { percorsoApi } from "../requestPathApi";
+import { pathApi } from "../requestPathApi";
 import { projectsApi } from "../projectsApi";
-import { rilasciApi } from "../releasesApi";
+import { releasesApi } from "../releasesApi";
 import { moduleOn } from "../modules";
 import { DOCS_COME_FUNZIONA } from "../help";
 import { useT } from "../i18n/react";
@@ -58,10 +58,10 @@ export async function loadExample(me: Me): Promise<VisitaExample> {
   const devsecops = moduleOn(me, "devsecops");
   const ex: VisitaExample = { request: { key: req.key, title: req.title }, vulns: devsecops };
   const [pc, proj, prod, cert] = await Promise.all([
-    percorsoApi.get(req.key).catch(() => null),
+    pathApi.get(req.key).catch(() => null),
     moduleOn(me, "projects") ? projectsApi.ofRequest(req.key).catch(() => null) : null,
-    devsecops ? rilasciApi.production(req.key).catch(() => null) : null,
-    devsecops ? rilasciApi.certification(req.key).catch(() => null) : null,
+    devsecops ? releasesApi.production(req.key).catch(() => null) : null,
+    devsecops ? releasesApi.certification(req.key).catch(() => null) : null,
   ]);
   ex.epic = pc?.delivery?.epics[0]?.key;
   ex.project = proj?.project?.key;

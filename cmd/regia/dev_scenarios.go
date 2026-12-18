@@ -18,9 +18,9 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// cmdDevScenari carica in un'organizzazione d'esempio gli scenari DevSecOps, con le date contate da oggi. Si può
+// cmdDevScenarios carica in un'organizzazione d'esempio gli scenari DevSecOps, con le date contate da oggi. Si può
 // rifare quando si vuole: svuota e ricarica. Rifiuta un'organizzazione che ha servizi suoi.
-func cmdDevScenari(ctx context.Context, args []string) error {
+func cmdDevScenarios(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("dev scenari", flag.ContinueOnError)
 	slug := fs.String("slug", "esempio", "identificativo dell'organizzazione d'esempio")
 	cfg, err := config.Load(fs, args)

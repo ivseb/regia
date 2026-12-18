@@ -28,7 +28,7 @@ import (
 //     vulnerabilità, fornitori, cronologia con le scadenze future, bozza con i campi mancanti);
 //   - il lavoro creato da una vulnerabilità, un blocco del gate, un requisito o un'aderenza
 //     mancante, con il collegamento visibile dal problema e dal lavoro.
-func TestOndata2Crisi(t *testing.T) {
+func TestWave2Crisis(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("on2-"+time.Now().Format("150405.000"), ".", "")

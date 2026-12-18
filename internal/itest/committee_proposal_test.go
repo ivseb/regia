@@ -11,7 +11,7 @@ import (
 // «Proponi al comitato». Chi segue la richiesta la propone a un organo
 // con la domanda da decidere; il segretario la trova nel «Da fare» e la aggiunge alla prossima seduta; il punto
 // porta la domanda e la descrizione breve; a seduta convocata i membri sono avvisati e il conteggio è scritto.
-func TestPropostaAlComitato(t *testing.T) {
+func TestProposalToCommittee(t *testing.T) {
 	c := newComitatiEnv(t, "prop")
 	r := c.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Archivio documentale", "description": "Sostituire l'archivio dei contratti.",
 		"sponsor_id": c.spo.member, "estimate_low_cents": 8_000_000, "estimate_high_cents": 10_000_000}, http.StatusCreated)

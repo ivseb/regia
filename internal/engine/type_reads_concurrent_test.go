@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestRegistrazioneTipiConcorrente(t *testing.T) {
+func TestConcurrentTypeRegistration(t *testing.T) {
 	const key, perm = "test_registrazione_concorrente", "test.read"
 	ProtectType(key, perm)
 	t.Cleanup(func() {

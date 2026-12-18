@@ -14,7 +14,7 @@ import (
 // Tag senza Release: un repository che mette il tag a ogni versione ma la Release solo ogni
 // tanto. Per difetto il tag non è un rilascio; accesa la scelta sul repository, alla
 // sincronizzazione successiva diventa un rilascio con la data del suo commit, una volta sola.
-func TestGitHubTagSenzaRelease(t *testing.T) {
+func TestGitHubTagWithoutRelease(t *testing.T) {
 	e := newGHEnv(t)
 	id, profileID := e.setup()
 	e.sync(id, false)

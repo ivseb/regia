@@ -4,7 +4,7 @@ import { call } from "../http";
 import { useT } from "../i18n/react";
 import { loc } from "../i18n/format";
 import type { Key } from "../i18n/core";
-import { avvioApi } from "../setupApi";
+import { setupApi } from "../setupApi";
 import { EntitySelect } from "../select";
 import type { LaunchDraft } from "../launch";
 import { dutyName } from "../whoDoesWhat";
@@ -21,7 +21,7 @@ export function LaunchChecks({ draft, go }: { draft: LaunchDraft; go: (step: num
     mutationFn: () => call<Result>("POST", "/setup/test-run", { ...values, revision: draft.revision }),
   });
   const finish = useMutation({
-    mutationFn: avvioApi.close,
+    mutationFn: setupApi.close,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["avvio"] }),
   });
   const result = test.data;

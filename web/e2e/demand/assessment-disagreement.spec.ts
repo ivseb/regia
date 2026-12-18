@@ -1,9 +1,9 @@
 // Disaccordo sull'esito di una valutazione: chi l'ha chiesta non è d'accordo, la valutazione sale al responsabile
 // del team, che la trova in «Da fare» e conferma o cambia l'esito. Screenshot a 1440 e 375 px da guardare a occhio.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, mostraTutteDaFare, newRequest, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, showAllTodo, newRequest, uniq } from "../fixtures";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1440, 1000, "1440"],
     [375, 900, "375"],
@@ -23,7 +23,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
   const { req: esamina } = await apiAs(playwright, baseURL!, "compliance");
-  const { req: capo, me: capoMe } = await apiAs(playwright, baseURL!, "lead");
+  const { req: capo, me: headMe } = await apiAs(playwright, baseURL!, "lead");
   const sfx = Math.random().toString(36).slice(2, 7);
 
   // Un team suo, con lo stesso gruppo di chi esamina i pareri di conformità e un responsabile: il livello sopra.
@@ -36,7 +36,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
     key: `pareri_${sfx}`,
     name: teamName,
     group_id: base.group_id,
-    lead_id: capoMe.active_tenant!.member_id,
+    lead_id: headMe.active_tenant!.member_id,
   });
   const tpl = `disaccordo_${sfx}`;
   await call(admin, "PUT", `/api/v1/review-config/templates/${tpl}/draft`, {
@@ -91,12 +91,12 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
   await expect(box.getByTestId("disaccordo-stato")).toContainText(teamName);
   await expect(box.getByTestId("disaccordo-apri")).toHaveCount(0);
   await expect(box.getByTestId("disaccordo-decisione")).toHaveCount(0);
-  await foto(page, "disaccordo-aperto");
+  await photo(page, "disaccordo-aperto");
 
   // Il responsabile lo trova in «Da fare» e decide.
   await login(page, "lead");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const riga = page
     .locator("div")
     .filter({ has: page.getByRole("link", { name: rk, exact: true }) })
@@ -111,7 +111,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
   await decisione.getByTestId("disaccordo-esito-ok").check();
   await decisione.getByTestId("disaccordo-motivo").fill("La sostituzione è nel piano: l'esito diventa favorevole.");
   await expect(decisione.getByTestId("disaccordo-decidi")).toHaveText("Cambia l'esito");
-  await foto(page, "disaccordo-da-decidere");
+  await photo(page, "disaccordo-da-decidere");
   await decisione.getByTestId("disaccordo-decidi").click();
   await expect(page.getByTestId("disaccordo-stato")).toContainText(
     "Esito cambiato: da «Non favorevole» a «Favorevole».",
@@ -122,7 +122,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
   await expect(page.getByTestId("esito-deciso")).not.toContainText("duplica una funzione");
   await expect(page.getByTestId("disaccordo")).toContainText("Esito di prima: «Non favorevole»");
   await expect(page.getByTestId("disaccordo")).toContainText("duplica una funzione");
-  await foto(page, "disaccordo-deciso");
+  await photo(page, "disaccordo-deciso");
 
   // Deciso: chi l'ha chiesta legge la decisione e non può riaprire il disaccordo.
   await login(page, "dm");

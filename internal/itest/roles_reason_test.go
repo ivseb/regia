@@ -11,8 +11,8 @@ import (
 // Ruoli con motivazione: chi sostituisce o toglie qualcuno da un ruolo
 // scrive perché; la motivazione resta nella storia e nel registro. Assegnare un ruolo vuoto, aggiungere un
 // titolare accanto agli altri o riassegnare chi c'è già non la chiede.
-func TestRuoliMotivazione(t *testing.T) {
-	e := newRuoliEnv(t, "ruom")
+func TestRolesJustification(t *testing.T) {
+	e := newRolesEnv(t, "ruom")
 	u := e.users
 	br := u["admin"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo CRM commerciale", "sponsor_id": u["sponsor"].member}, http.StatusCreated)
 	key, id := br["key"].(string), br["id"].(string)

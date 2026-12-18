@@ -4,7 +4,7 @@
 // modifica si annulla dal registro. Tutto in un'organizzazione creata apposta.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, apriSezione, call, createTenant, expectNoHorizontalScroll, login, uniq } from "../fixtures";
+import { apiAs, openSection, call, createTenant, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -126,7 +126,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
       description: "Testo.",
     });
     await page.goto(`/e/${el.key}`);
-    await apriSezione(page, "La mia wiki");
+    await openSection(page, "La mia wiki");
     const add = page.getByTestId("aggiungi-wiki");
     await add.getByRole("button", { name: "Aggiungi alla mia wiki" }).click();
     await add.getByLabel("Nota (facoltativa)").fill("da portare al comitato");

@@ -40,7 +40,7 @@ export type DelegationWarning = { code: string; text: string; params: Record<str
 /** Base della persona: le mie (memberId assente) o quelle di un'altra persona. */
 const base = (memberId?: string) => (memberId ? `/members/${q(memberId)}/delegations` : "/me/delegations");
 
-export const sostitutiApi = {
+export const substitutesApi = {
   list: (memberId?: string) => call<DelegationList>("GET", base(memberId)),
   create: (memberId: string | undefined, input: NewDelegation) =>
     call<{ delegation: Delegation; warnings: DelegationWarning[] }>("POST", base(memberId), input),

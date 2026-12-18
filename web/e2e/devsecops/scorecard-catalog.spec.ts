@@ -3,7 +3,7 @@
 // La scorecard si prova nel tenant «altro» (non condiviso con gli altri test sulla graduatoria).
 import { test, expect } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, scegli } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 type Def = { criteria: { key: string; weight: number; suggest?: { when: string; value: number }[] }[] };
 
@@ -144,12 +144,12 @@ test.describe("telefono", () => {
     await login(page, "admin", "altro");
     await page.goto("/ranking?view=scorecard");
     await expect(page.getByRole("region", { name: "Editor della scorecard" })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
     await login(page, "admin");
     await page.goto(`/settings/requirements?tab=catalogs&catalog=telefono_${Date.now().toString(36)}`);
     await expect(page.getByTestId("voce").first()).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
   });
 });

@@ -31,7 +31,7 @@ import (
 // apply-model») pubblica nuove versioni dei processi senza cancellare niente; la regola del work
 // package apre le valutazioni per applicazione, il cancello del work package e quello del progetto
 // aspettano che siano chiuse; la validazione rifiuta un tipo di valutazione aperto dal processo sbagliato.
-func TestValutazioniProgetto(t *testing.T) {
+func TestProjectAssessments(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("vprj-"+time.Now().Format("150405.000"), ".", "")
@@ -171,7 +171,7 @@ func TestValutazioniProgetto(t *testing.T) {
 		return admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": title, "delivery_mode": "agile",
 			"team_id": webTeam, "application_id": apps[app], "estimate_effort_days": 5}, http.StatusCreated)
 	}
-	crm, sito := wp("CRM", "CRM"), wp("Sito", "SITO")
+	crm, site := wp("CRM", "CRM"), wp("Sito", "SITO")
 	move := func(u *user, id, to string, status int) map[string]any {
 		t.Helper()
 		return u.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, status)
@@ -190,12 +190,12 @@ func TestValutazioniProgetto(t *testing.T) {
 
 	// La regola «entra in Proposto»: sul CRM (criticità alta) security e design review, sul sito solo la design review.
 	move(admin, crm["id"].(string), "Proposto", http.StatusOK)
-	move(admin, sito["id"].(string), "Proposto", http.StatusOK)
+	move(admin, site["id"].(string), "Proposto", http.StatusOK)
 	crmRev := reviewsOf(crm["key"].(string))
 	if got := typesOf(crmRev); !slices.Equal(got, []string{"design_review_wp", "security_review_wp"}) {
 		t.Fatalf("valutazioni del work package CRM: %v", got)
 	}
-	if got := typesOf(reviewsOf(sito["key"].(string))); !slices.Equal(got, []string{"design_review_wp"}) {
+	if got := typesOf(reviewsOf(site["key"].(string))); !slices.Equal(got, []string{"design_review_wp"}) {
 		t.Fatalf("valutazioni del work package Sito: %v", got)
 	}
 	// Il progetto le vede tutte, con l'applicazione; il tipo sul progetto si apre a mano.
@@ -244,7 +244,7 @@ func TestValutazioniProgetto(t *testing.T) {
 	move(admin, crm["id"].(string), "In corso", http.StatusOK)
 	// Il progetto aspetta ancora la design review del sito; il parere compliance non è obbligatorio.
 	move(admin, prj["id"].(string), "In esecuzione", http.StatusUnprocessableEntity)
-	for _, it := range list(reviewsOf(sito["key"].(string))["items"]) {
+	for _, it := range list(reviewsOf(site["key"].(string))["items"]) {
 		cancel(obj(it)["key"].(string))
 	}
 	if f := obj(reviewsOf(pk)["facts"]); f["open_mandatory_work_package_assessments"] != 0.0 || f["open_assessments"] != 1.0 {

@@ -100,7 +100,7 @@ export type Choice = { key: string; name: string };
 
 export type PolicyFilter = { process?: string; stage?: string; area?: Area };
 
-export const chiApprovaApi = {
+export const whoApprovesApi = {
   list: (f: PolicyFilter) => {
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
     return call<{ items: PolicySummary[] }>("GET", `/approval-policies${q ? `?${q}` : ""}`);

@@ -2,7 +2,7 @@
 // motivo e il rimedio, e chi non apre la finanza chiede il budget a chi lo prepara, che lo trova nel suo
 // «Da fare»; «Avvia l'esecuzione» lanciato da «Da fare» chiede la stessa conferma della scheda.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { advance, apiAs, call, login, memberId, mostraTutteDaFare, newRequest, uniq } from "../fixtures";
+import { advance, apiAs, call, login, memberId, showAllTodo, newRequest, uniq } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 type Detail = {
@@ -11,7 +11,7 @@ type Detail = {
 };
 
 /** Una richiesta nuova portata in Prioritizzazione dal demand manager, con la stima. */
-async function inPrioritizzazione(playwright: Parameters<typeof apiAs>[0], baseURL: string, title: string) {
+async function inPrioritization(playwright: Parameters<typeof apiAs>[0], baseURL: string, title: string) {
   const rq = await apiAs(playwright, baseURL, "richiedente");
   const { id, key } = await newRequest(rq.req, uniq(title));
   await rq.req.dispose();
@@ -30,11 +30,11 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
   playwright,
   baseURL,
 }) => {
-  const { key, dm } = await inPrioritizzazione(playwright, baseURL!, "Portale dei fornitori");
+  const { key, dm } = await inPrioritization(playwright, baseURL!, "Portale dei fornitori");
   await dm.dispose();
   await login(page, "dm");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByText("Ferma: Chiedi l'approvazione")).toBeVisible();
   await expect(card.getByTestId("dafare-blocco")).toContainText("serve il budget approvato");
@@ -46,7 +46,7 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
   await page.context().clearCookies();
   await login(page, "finanza");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const voce = page.getByRole("listitem", { name: key, exact: true });
   await expect(voce.getByText("Budget da preparare")).toBeVisible();
   await expect(voce.getByText(/Chiesto da/)).toBeVisible();
@@ -54,12 +54,12 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
 });
 
 test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", async ({ page, playwright, baseURL }) => {
-  const { id, key, dm } = await inPrioritizzazione(playwright, baseURL!, "Archivio ottico");
+  const { id, key, dm } = await inPrioritization(playwright, baseURL!, "Archivio ottico");
   await budgetApprovato(playwright, baseURL!, key);
   const el = await call<Detail>(dm, "GET", `/api/v1/elements/${id}`);
   await call(dm, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm, id, "Approvazione");
   // Approvano tutti i passi, ognuno da una persona diversa (separazione dei passi).
@@ -81,7 +81,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   const { project } = await call<{ project: { key: string } }>(admin, "GET", `/api/v1/demand/requests/${key}/project`);
   await login(page, "pmo");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByRole("link", { name: `Imposta il progetto ${project.key}` })).toHaveAttribute(
     "href",
@@ -99,7 +99,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   });
   await page.reload();
   // Dopo il ricarico le sezioni tornano a cinque voci: con altre prove in parallelo la carta può stare oltre.
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   // Il progetto c'è e impostato: l'esecuzione si avvia lì, «Da fare» dice «avanza con il progetto» senza un secondo «Avvia».
   await expect(card.getByRole("link", { name: `Avanza con il progetto ${project.key}` })).toHaveAttribute(
     "href",
@@ -122,7 +122,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
     .poll(async () => (await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state)
     .toBe("In esecuzione");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   await expect(card).toHaveCount(0, { timeout: 30_000 });
   for (const u of deciders) await u.dispose();
   await dm.dispose();

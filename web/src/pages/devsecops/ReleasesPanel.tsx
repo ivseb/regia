@@ -9,16 +9,16 @@ import { PlanOverview } from "../Scope";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { pannelliApi, type Componente, type Rilascio } from "../../panelsApi";
+import { panelsApi, type Componente, type Rilascio } from "../../panelsApi";
 import { releaseName } from "../../releaseNotes";
 import { ErrorNote, Loading } from "../../ui";
 import { PlanButton } from "./PlanButton";
 import { useCanCreateChange } from "../change/NewChangeDialog";
-import { GateDelRilascio, StatoGate, useGateRilascio } from "../ReleaseGate";
+import { GateDelRilascio, GateStatus, useReleaseGate } from "../ReleaseGate";
 import { gateCoverage, releaseChecks, releaseDestinations, type GateCoverage } from "../../releaseGateChecks";
 import { moduleOn, pathOn } from "../../modules";
 import { useMe } from "../../shell";
-import { Azione, Mono, NomeServizio, Pannello, Sezione, giorno } from "./parts";
+import { Azione, Mono, ServiceName, Panel, Sezione, giorno } from "./parts";
 
 const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
   scan: () => tr("panels.ril.prova.scan"),
@@ -54,13 +54,13 @@ function manca(m: Rilascio["missing"][number]): string {
 }
 
 /** Quanti componenti ci sono e quanti ne sono arrivati. */
-function pronti(g: Rilascio): { n: number; total: number } {
+function readyOnes(g: Rilascio): { n: number; total: number } {
   const total = g.components.length + g.expected.length;
   return { n: total - g.expected.filter((e) => !e.arrived).length, total };
 }
 
 /** Un componente può essere già installato in una produzione e atteso in un'altra. */
-function installazione(g: Rilascio): { fatti: string[]; mancano: string[] } {
+function installation(g: Rilascio): { fatti: string[]; mancano: string[] } {
   const fatti: string[] = [];
   const mancano: string[] = [];
   for (const c of g.components) {
@@ -81,9 +81,9 @@ function installazione(g: Rilascio): { fatti: string[]; mancano: string[] } {
 type Stato = { testo: string; breve: string; tono: "ok" | "flag" | "muted" };
 
 /** Lo stato del rilascio, uno solo: è ciò che si legge per primo. */
-function statoDi(g: Rilascio): Stato {
+function statusOf(g: Rilascio): Stato {
   const fase = (k: Rilascio["phases"][number]["key"]) => g.phases.find((f) => f.key === k);
-  const { fatti, mancano } = installazione(g);
+  const { fatti, mancano } = installation(g);
   if (g.components.some((c) => c.replaced?.length)) {
     const current =
       g.components.filter((c) => c.installed.length > 0).length + g.expected.filter((e) => e.installed).length;
@@ -102,7 +102,7 @@ function statoDi(g: Rilascio): Stato {
     };
   if ((fase("prepared")?.done ?? 0) < 1)
     return {
-      testo: tr("panels.ril.stato.preparazione", pronti(g)),
+      testo: tr("panels.ril.stato.preparazione", readyOnes(g)),
       breve: tr("panels.ril.stato.preparazione.breve"),
       tono: "muted",
     };
@@ -123,22 +123,22 @@ function attenzioni(g: Rilascio): string[] {
         count: indietro.length,
       }),
     );
-  const piu = g.components.filter((c) => c.before !== null && c.after !== null && c.after > c.before);
-  if (piu.length > 0)
+  const more = g.components.filter((c) => c.before !== null && c.after !== null && c.after > c.before);
+  if (more.length > 0)
     out.push(
       tr("panels.ril.att.gravi", {
-        names: piu.map((c) => `${c.service} (${c.before} → ${c.after})`).join(", "),
-        count: piu.length,
+        names: more.map((c) => `${c.service} (${c.before} → ${c.after})`).join(", "),
+        count: more.length,
       }),
     );
   return out;
 }
 
-function faseTesto(g: Rilascio, f: Rilascio["phases"][number]): string {
+function stageText(g: Rilascio, f: Rilascio["phases"][number]): string {
   if (f.done >= 1) return f.at ? giorno(f.at) : tr("panels.ril.fase.fatto");
-  if (f.key === "prepared" && f.done > 0) return tr("panels.ril.fase.pronti_su", pronti(g));
+  if (f.key === "prepared" && f.done > 0) return tr("panels.ril.fase.pronti_su", readyOnes(g));
   if (f.key === "installed") {
-    const { fatti, mancano } = installazione(g);
+    const { fatti, mancano } = installation(g);
     if (f.done > 0) return tr("panels.ril.fase.in_parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") });
     if (g.planned_for) return tr("panels.ril.fase.previsto", { day: giorno(g.planned_for) });
   }
@@ -151,7 +151,7 @@ const FASE: Record<Rilascio["phases"][number]["key"], () => string> = {
 };
 
 /** «8 → 1»: quante erano e quante restano; senza un'analisi si dice. */
-function PrimaDopo({ before, after, grande }: { before: number | null; after: number | null; grande?: boolean }) {
+function BeforeAfter({ before, after, grande }: { before: number | null; after: number | null; grande?: boolean }) {
   if (after === null) return <span className="text-muted">{tr("panels.mai_analizzata")}</span>;
   const tono = after > 0 ? "text-flag" : "text-ok";
   return (
@@ -162,11 +162,11 @@ function PrimaDopo({ before, after, grande }: { before: number | null; after: nu
   );
 }
 
-function CertificaVersione({ c }: { c: Componente }) {
+function CertifyVersion({ c }: { c: Componente }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const m = useMutation({
-    mutationFn: () => pannelliApi.certifica(c.release_id),
+    mutationFn: () => panelsApi.certify(c.release_id),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["pannelli"] });
       const numero = (r as { change?: { number?: string } }).change?.number;
@@ -208,7 +208,7 @@ function Certificato({ g }: { g: Rilascio }) {
   );
 }
 
-function CorpoRilascio({
+function ReleaseBody({
   g,
   canCertify,
   canPlan,
@@ -225,7 +225,7 @@ function CorpoRilascio({
   const fuori = g.assets.flatMap((a) => a.excluded);
   const daCertificare =
     changes && canCertify && !g.change && !g.certified_at ? g.components.filter((c) => c.release_id) : [];
-  const stato = statoDi(g);
+  const stato = statusOf(g);
   const att = attenzioni(g);
   return (
     <div className="@container/rilascio flex min-w-0 flex-col gap-5 pt-4 pb-7">
@@ -306,7 +306,7 @@ function CorpoRilascio({
             className={`flex flex-col border-t-4 pt-2 pr-3 ${f.done >= 1 ? "border-ok" : f.done > 0 ? "border-flag" : "border-hair"}`}
           >
             <b>{FASE[f.key]()}</b>
-            <span className="text-[13.5px] text-muted">{faseTesto(g, f)}</span>
+            <span className="text-[13.5px] text-muted">{stageText(g, f)}</span>
           </li>
         ))}
       </ol>
@@ -348,7 +348,7 @@ function CorpoRilascio({
                 return (
                   <tr key={c.service_id}>
                     <td className="intera">
-                      <NomeServizio name={c.service} app={c.application_ref} title={c.application} />
+                      <ServiceName name={c.service} app={c.application_ref} title={c.application} />
                     </td>
                     <td data-l={tr("panels.ril.col.da")}>
                       {c.from ? (
@@ -404,7 +404,7 @@ function CorpoRilascio({
                     </td>
                     <td data-l={tr("panels.ril.col.gravi")}>
                       <div>
-                        <PrimaDopo before={c.before} after={c.after} />
+                        <BeforeAfter before={c.before} after={c.after} />
                         {c.before !== null && c.after !== null && c.after > c.before && (
                           <span className="block text-[13px] font-semibold text-flag">
                             {tr("panels.ril.piu_gravi", { count: c.after - c.before })}
@@ -448,7 +448,7 @@ function CorpoRilascio({
               {g.expected.map((e) => (
                 <tr key={e.plan_id} data-testid="atteso">
                   <td className="intera">
-                    <NomeServizio name={e.name} app={e.application_ref} title={e.application} />
+                    <ServiceName name={e.name} app={e.application_ref} title={e.application} />
                   </td>
                   <td data-l={tr("panels.ril.col.da")}>{e.from && <Mono>{e.from}</Mono>}</td>
                   <td data-l={tr("panels.ril.col.a")}>
@@ -482,7 +482,7 @@ function CorpoRilascio({
         <div className="flex flex-col gap-4">
           {g.after !== null && (
             <p className="m-0">
-              <PrimaDopo before={g.before} after={g.after} grande />
+              <BeforeAfter before={g.before} after={g.after} grande />
               <span className="block text-[13.5px] text-muted">{tr("panels.ril.prima_dopo")}</span>
             </p>
           )}
@@ -521,7 +521,7 @@ function CorpoRilascio({
               </Link>
             )}
             {daCertificare.map((c) => (
-              <CertificaVersione key={c.service_id} c={c} />
+              <CertifyVersion key={c.service_id} c={c} />
             ))}
             {moduleOn(me, "demand") && g.request && (
               <Link to="/e/$key" params={{ key: g.request.key }} className="btn py-1.5 no-underline">
@@ -546,7 +546,7 @@ export function ReleasesPanel({
   filter?: string;
   selected?: string;
 }) {
-  const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => pannelliApi.rilasci(), enabled: !planning });
+  const q = useQuery({ queryKey: ["pannelli", "rilasci"], queryFn: () => panelsApi.rilasci(), enabled: !planning });
   const d = planning ? undefined : q.data;
   const [filterGroups, setFilter] = useState("");
   const needle = filterGroups.trim().toLowerCase();
@@ -563,12 +563,12 @@ export function ReleasesPanel({
   );
   const planPage = usePages(d?.plans ?? [], "", 12);
   const checks = page.items.map(releaseChecks);
-  const gates = useGateRilascio(checks.flat());
+  const gates = useReleaseGate(checks.flat());
   const coverage = checks.map((items) => gateCoverage(items, gates));
   const me = useMe().data;
   const canCreateChange = useCanCreateChange();
   return (
-    <Pannello rilasci aiuto={tr("panels.ril.intro")} title={tr("panels.rilasci")} testid="pannello-rilasci">
+    <Panel rilasci aiuto={tr("panels.ril.intro")} title={tr("panels.rilasci")} testid="pannello-rilasci">
       {d && (
         <DeliveryGuide
           plan={<PlanButton canPlan={d.can_plan} />}
@@ -656,11 +656,11 @@ export function ReleasesPanel({
                       <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
                       <span className="text-muted">
                         {g.expected.length > 0
-                          ? tr("panels.ril.pronti_su", pronti(g))
+                          ? tr("panels.ril.pronti_su", readyOnes(g))
                           : tr("panels.ril.componenti", { count: g.components.length })}
-                        , <b className={statoDi(g).tono === "ok" ? "text-ok" : "text-fg"}>{statoDi(g).breve}</b>
+                        , <b className={statusOf(g).tono === "ok" ? "text-ok" : "text-fg"}>{statusOf(g).breve}</b>
                       </span>
-                      <StatoGate coverage={coverage[i]} />
+                      <GateStatus coverage={coverage[i]} />
                       <span className="md:ml-auto">
                         {g.change ? (
                           <>
@@ -672,7 +672,7 @@ export function ReleasesPanel({
                         )}
                       </span>
                     </summary>
-                    <CorpoRilascio g={g} canCertify={d.can_certify} canPlan={d.can_plan} coverage={coverage[i]} />
+                    <ReleaseBody g={g} canCertify={d.can_certify} canPlan={d.can_plan} coverage={coverage[i]} />
                   </details>
                 ))}
                 {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
@@ -724,7 +724,7 @@ export function ReleasesPanel({
                       {d.unreleased.map((u) => (
                         <tr key={u.service_id}>
                           <td className="intera">
-                            <NomeServizio name={u.service} app={u.application_ref} />
+                            <ServiceName name={u.service} app={u.application_ref} />
                           </td>
                           <td data-l={tr("panels.ril.fermo.versione")}>
                             <div>
@@ -838,6 +838,6 @@ export function ReleasesPanel({
           )}
         </>
       )}
-    </Pannello>
+    </Panel>
   );
 }

@@ -25,7 +25,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		return err
 	}
 	f.Set("late_steps", late)
-	denied, err := deadlines.RatificaNegata(ctx, tx, el.ID)
+	denied, err := deadlines.RatificationDenied(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}

@@ -25,14 +25,14 @@ func budgetApprovato(t *testing.T, ref string) {
 		t.Fatalf("budget di prova: richiesta %s non trovata: %v", ref, err)
 	}
 	if err := d.InTenant(ctx, tenantID, db.TenantOpts{Finance: true}, func(tx pgx.Tx) error {
-		return insertBudgetApprovato(ctx, tx, elementID)
+		return insertApprovedBudget(ctx, tx, elementID)
 	}); err != nil {
 		t.Fatalf("budget di prova per %s: %v", ref, err)
 	}
 }
 
-// insertBudgetApprovato è budgetApprovato dentro una transazione del tenant già aperta.
-func insertBudgetApprovato(ctx context.Context, tx pgx.Tx, elementID string) error {
+// insertApprovedBudget è budgetApprovato dentro una transazione del tenant già aperta.
+func insertApprovedBudget(ctx context.Context, tx pgx.Tx, elementID string) error {
 	{
 		var fy, cat string
 		if err := tx.QueryRow(ctx, `select id::text from fiscal_years where status <> 'closed' order by start_date limit 1`).Scan(&fy); err != nil {

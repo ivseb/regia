@@ -29,7 +29,7 @@ import (
 // è negata; nel periodo la casella dice chi sostituisce e l'audit ha on_behalf_of. Più le regole di
 // nomina (niente deleghe a se stessi, sovrapposizioni, catene e cicli), i permessi, l'avviso al
 // sostituto e la revoca.
-func TestSostitutiPerAssenza(t *testing.T) {
+func TestSubstitutesForAbsence(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sost-"+time.Now().Format("150405.000"), ".", "")
@@ -78,7 +78,7 @@ func TestSostitutiPerAssenza(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err := insertBudgetApprovato(ctx, tx, el.ID); err != nil { // con il budget approvato
+			if err := insertApprovedBudget(ctx, tx, el.ID); err != nil { // con il budget approvato
 				return err
 			}
 			for _, to := range []string{"Inviata", "Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {

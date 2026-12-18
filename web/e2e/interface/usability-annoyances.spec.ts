@@ -3,16 +3,7 @@
 // l'invio non resta «Modifiche salvate». Telefono a 375 px: chi arriva per decidere vede il titolo e i
 // pulsanti della decisione, e «+ Crea» non li copre.
 import { test, expect } from "@playwright/test";
-import {
-  advance,
-  apiAs,
-  call,
-  expectNoHorizontalScroll,
-  login,
-  mostraTuttoPortale,
-  newRequest,
-  uniq,
-} from "../fixtures";
+import { advance, apiAs, call, expectNoHorizontalScroll, login, showAllPortal, newRequest, uniq } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» all'ultimo passo", async ({
@@ -31,13 +22,13 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
 
   await login(page, "richiedente");
   await page.goto("/portal");
-  await mostraTuttoPortale(page);
+  await showAllPortal(page);
   // In evidenza, non tra le altre richieste.
-  const tornate = page.getByTestId("portale-tornate");
-  await expect(tornate).toContainText("Tornata da te: completala");
-  await expect(tornate).toContainText(title);
+  const returned = page.getByTestId("portale-tornate");
+  await expect(returned).toContainText("Tornata da te: completala");
+  await expect(returned).toContainText(title);
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(title)).toHaveCount(0);
-  await tornate.getByRole("link", { name: `Completa «${title}»` }).click();
+  await returned.getByRole("link", { name: `Completa «${title}»` }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/requests/${key}`));
 
   // Mentre si modifica, il motivo del rinvio resta in vista.
@@ -74,7 +65,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
 
   // Inviata, esce da «Tornate da te».
   await page.goto("/portal");
-  await mostraTuttoPortale(page);
+  await showAllPortal(page);
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(title)).toBeVisible();
   await expect(page.getByTestId("portale-tornate")).toHaveCount(0);
 });
@@ -101,7 +92,7 @@ test.describe("telefono (375 px)", () => {
     const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
     await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
       version: el.element.version,
-      fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+      fields: { release_plan: "https://intranet.example.com/releases/piano" },
     });
     await budgetApprovato(playwright, baseURL!, key);
     await advance(dm.req, id, "Approvazione");

@@ -23,7 +23,7 @@ import (
 // Portale del richiedente: allegati già nel modulo (anche in bozza), come è finita una
 // richiesta respinta (fase, data, motivo, la fase in cui si è fermata, la richiesta che la riprende), commenti delle
 // automazioni con un autore leggibile.
-func TestPortaleAllegatiInBozzaEdEsito(t *testing.T) {
+func TestPortalDraftAttachmentsAndOutcome(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("portus-"+time.Now().Format("150405.000"), ".", "")

@@ -9,8 +9,8 @@ import (
 
 // Collegamenti dalla scheda (engine/item_links.go) e appartenenza di story, bug e task
 // (work/items.go): si aggiungono e si tolgono da dove si leggono, con i permessi dell'elemento.
-func TestCollegamentiDallaScheda(t *testing.T) {
-	e := newDafareEnv(t)
+func TestLinksFromTab(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	admin := u["admin"]
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web"}, http.StatusCreated)

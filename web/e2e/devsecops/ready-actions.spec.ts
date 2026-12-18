@@ -1,9 +1,9 @@
 // Azioni pronte (docs/azioni-pronte.md): poche domande, anteprima in frasi, conferma. Si arriva dalle
 // Impostazioni («Cosa vuoi fare?») e dalla pagina dell'oggetto, con l'oggetto già scelto, anche a 375 px.
 import { test, expect } from "@playwright/test";
-import { call, expectNoHorizontalScroll, login, scegli, uniq, valoreScelto } from "../fixtures";
+import { call, expectNoHorizontalScroll, login, scegli, uniq, chosenValue } from "../fixtures";
 
-async function nuovoProcesso(page: import("@playwright/test").Page) {
+async function newProcess(page: import("@playwright/test").Page) {
   const name = uniq("Processo azioni");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/processes", {
@@ -19,7 +19,7 @@ async function nuovoProcesso(page: import("@playwright/test").Page) {
 
 test("dalle Impostazioni: un passaggio per tornare indietro, con anteprima e conferma", async ({ page }) => {
   await login(page, "admin");
-  const { key, name } = await nuovoProcesso(page);
+  const { key, name } = await newProcess(page);
   const before = await call(page.request, "GET", `/api/v1/processes/${key}`);
 
   await page.goto("/settings");
@@ -57,7 +57,7 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  const { key } = await nuovoProcesso(page);
+  const { key } = await newProcess(page);
   const fname = uniq("Codice di budget");
   const fkey = fname.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   await call(page.request, "POST", "/api/v1/fields", { key: fkey, name: fname, data_type: "string" });
@@ -69,7 +69,7 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
     await page.getByTestId("azione-campo").click();
     await expect(page).toHaveURL(/\/settings\/actions\/campo\?object=/);
     // L'oggetto è già scelto; la pagina sta in colonna.
-    await expect.poll(async () => valoreScelto(page.getByLabel("Quale processo"))).toBe(key);
+    await expect.poll(async () => chosenValue(page.getByLabel("Quale processo"))).toBe(key);
     await expectNoHorizontalScroll(page);
     await expect(page.getByRole("button", { name: "Avanti" })).toBeDisabled();
 

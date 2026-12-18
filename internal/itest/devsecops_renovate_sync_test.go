@@ -20,7 +20,7 @@ import (
 // principale e chiude le proposte di Regia che non sono più aperte: unita la pull request, la
 // scheda del servizio dice «usa la configurazione di Regia» senza «Rileggi». I deployment di
 // GitHub Pages (il sito del repository) non diventano un ambiente.
-func TestGitHubRenovateRilettoDallaSincronizzazione(t *testing.T) {
+func TestGitHubRenovateReadFromSync(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	e := newGHEnv(t)

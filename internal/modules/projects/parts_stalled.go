@@ -82,7 +82,7 @@ func (s *Service) gateHold(ctx context.Context, tx pgx.Tx, projectID, category s
 		if err != nil {
 			return nil, err
 		}
-		if meaning == engine.MeaningAccettata {
+		if meaning == engine.MeaningAccepted {
 			out.Accepted += g.Count
 		} else if g.Category == "in_progress" {
 			continue

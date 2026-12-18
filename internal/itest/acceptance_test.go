@@ -78,7 +78,7 @@ func newTracEnv(t *testing.T) *tracEnv {
 // Accettazione firmata dal business: tipo e progetto del ciclo, criteri di uscita, firma dal passo senza il ruolo
 // «Lettore», decadenza della firma, fatti per i cancelli, regola «UAT firmato» del gate, matrice di tracciabilità,
 // documento controllato firmato senza leggere lo spazio.
-func TestAccettazioneFirmata(t *testing.T) {
+func TestSignedAcceptance(t *testing.T) {
 	e := newTracEnv(t)
 	const base = "/api/v1/testing"
 	admin, qa, tester, pm, ref, altro := e.admin, e.qa, e.tester, e.pm, e.ref, e.ref2
@@ -235,12 +235,12 @@ func TestAccettazioneFirmata(t *testing.T) {
 		t.Fatalf("firma alterata: %s", jsonString(g))
 	}
 	// Con una condizione («non per le emergenze») il change d'emergenza del rilascio la spegne; senza change vale.
-	conRegola := func(params map[string]any, status int) {
+	withRule := func(params map[string]any, status int) {
 		admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "override_enabled": false, "override_hours": 24, "rules": []any{
 			map[string]any{"kind": "acceptance", "enabled": true, "level": "block", "params": params}}}, status)
 	}
-	conRegola(map[string]any{"when": "oppure oppure"}, http.StatusUnprocessableEntity)
-	conRegola(map[string]any{"when": "-classe_change: Emergenza"}, http.StatusOK)
+	withRule(map[string]any{"when": "oppure oppure"}, http.StatusUnprocessableEntity)
+	withRule(map[string]any{"when": "-classe_change: Emergenza"}, http.StatusOK)
 	em := admin.do("POST", "/api/v1/changes", map[string]any{"title": "Correzione urgente degli ordini", "class": "Emergenza", "applications": []string{"ORD"}}, http.StatusCreated)
 	if g := admin.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"application": "ORD", "environment": "prod", "version": "9.9.9", "change": em["number"]}, http.StatusOK); g["result"] != "pass" || !strings.Contains(jsonString(g["reasons"]), "L'UAT non è richiesto") {
 		t.Fatalf("gate con il change d'emergenza: %s", jsonString(g))
@@ -248,7 +248,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 	if g := gate("9.9.9"); g["result"] != "fail" {
 		t.Fatalf("gate senza change, con la condizione: %s", jsonString(g))
 	}
-	conRegola(map[string]any{}, http.StatusOK)
+	withRule(map[string]any{}, http.StatusOK)
 
 	// --- La firma decade se cambia un esito: un caso nuovo nel ciclo --------------------------------
 	qa.do("POST", base+"/cycles/"+cid+"/items", map[string]any{"cases": []string{c3}}, http.StatusOK)
@@ -327,7 +327,7 @@ func TestAccettazioneFirmata(t *testing.T) {
 
 // Un documento controllato lo firma anche chi non legge lo spazio: la referente di business con il solo ruolo
 // «Richiedente» firma la sua pagina dal passo e non vede le altre pagine dello spazio.
-func TestDocumentoControllatoFirmatoSenzaLeggereLoSpazio(t *testing.T) {
+func TestControlledDocumentSignedWithoutReadingSpace(t *testing.T) {
 	e := newTracEnv(t)
 	admin, ref, apr := e.admin, e.ref, e.apr
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)

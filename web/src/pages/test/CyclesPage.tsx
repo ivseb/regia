@@ -6,7 +6,7 @@ import { api } from "../../api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { Dialog } from "../work-ui";
@@ -15,7 +15,7 @@ import { CountsBar, OutcomeTag, RoleNote, TestNav } from "./ui";
 import { KindProjectFields, kindName } from "./Acceptance";
 import { CYCLE_KINDS } from "../../testingApi";
 import type { Key } from "../../i18n/core";
-import { nomeAmbiente } from "../../environments";
+import { environmentName } from "../../environments";
 
 export type CyclesSearch = {
   status?: string;
@@ -302,7 +302,7 @@ function CycleRow({ c, badge }: { c: CycleBrief; badge: string }) {
   const where = [
     c.application?.title,
     c.version && t("testing.cycle.versionShort", { v: c.version }),
-    c.environment && nomeAmbiente(c.environment),
+    c.environment && environmentName(c.environment),
     c.change_number,
   ]
     .filter(Boolean)
@@ -356,7 +356,7 @@ function CycleRow({ c, badge }: { c: CycleBrief; badge: string }) {
 export function StartButton({ itemId, resume, small = true }: { itemId: string; resume: boolean; small?: boolean }) {
   const t = useT();
   const nav = useNavigate();
-  const m = useInvioUnico({
+  const m = useSingleSubmission({
     mutationFn: () => testingApi.startRun(itemId),
     onSuccess: (r) => void nav({ to: "/test/runs/$id", params: { id: r.id } }),
   });
@@ -416,7 +416,7 @@ export function CycleDialog({
     onClose();
     if (!cycle) void nav({ to: "/test/cycles/$id", params: { id } });
   };
-  const m = useInvioUnico({
+  const m = useSingleSubmission({
     mutationFn: () => {
       const input = { ...f, application };
       return cycle || unknown ? testingApi.updateCycle(cycle?.id ?? unknown!.id, input) : testingApi.createCycle(input);

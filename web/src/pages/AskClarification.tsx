@@ -10,7 +10,7 @@ import { ErrorNote, ago } from "../ui";
 import { useT } from "../i18n/react";
 
 /** Le domande della richiesta e se chi guarda può farne: la stessa query per il riquadro e per «Altro». */
-export function useChiarimenti(detail: ElementDetail) {
+export function useClarifications(detail: ElementDetail) {
   const el = detail.element;
   const key = el.key || el.id;
   const eligible = el.type === "business_request";
@@ -37,7 +37,7 @@ export function AskClarification({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const { key, eligible, q } = useChiarimenti(detail);
+  const { key, eligible, q } = useClarifications(detail);
   const [text, setText] = useState("");
   const send = useMutation({
     mutationFn: () => reportApi.askClarification(key, text.trim()),

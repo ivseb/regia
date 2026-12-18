@@ -4,7 +4,7 @@ import "testing"
 
 // La descrizione dell'avviso arriva dai report grezzi: grype la dà come description, trivy come
 // Description (o, se manca, come Title); senza, il campo resta vuoto.
-func TestParseScannerReportDescrizione(t *testing.T) {
+func TestParseScannerReportDescription(t *testing.T) {
 	g, _, err := ParseScannerReport("", []byte(`{"matches":[
 		{"vulnerability":{"id":"CVE-2026-1","severity":"High","description":"Overflow nel parser"},"artifact":{"name":"libx","version":"1","type":"npm"}},
 		{"vulnerability":{"id":"CVE-2026-2","severity":"Low"},"artifact":{"name":"liby","version":"1","type":"npm"}}]}`))

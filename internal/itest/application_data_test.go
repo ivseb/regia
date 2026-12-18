@@ -29,7 +29,7 @@ import (
 // accettano solo i tipi previsti (con sinonimi) e li salvano in forma fissa; i valori di prima si
 // leggono per parole chiave e la migrazione 0175 li traduce; la privacy riconosce i dati personali
 // anche da «Anagrafica clienti», «PII», «biometrici» o «giudiziari».
-func TestDatiApplicazioneGuidati(t *testing.T) {
+func TestGuidedApplicationData(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("dati-"+time.Now().Format("150405.000"), ".", "")

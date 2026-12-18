@@ -25,7 +25,7 @@ func authOK(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-var cercaTool = []ai.ToolSpec{{Name: "cerca", Description: "Cerca", Schema: map[string]any{"type": "object",
+var searchTool = []ai.ToolSpec{{Name: "cerca", Description: "Cerca", Schema: map[string]any{"type": "object",
 	"properties": map[string]any{"testo": map[string]any{"type": "string"}}, "required": []string{"testo"}}}}
 
 // Chiamata di strumenti con il ragionamento cifrato che torna nel passo successivo, sforzo
@@ -62,7 +62,7 @@ func TestResponsesTools(t *testing.T) {
 	}
 	ctx := context.Background()
 	msgs := []ai.Message{{Role: ai.RoleUser, Text: "cerca magazzino"}}
-	r1, err := p.Chat(ctx, ai.Request{Model: ModelDeep, System: "regole", Messages: msgs, Tools: cercaTool, Deep: true, MaxTokens: 4000})
+	r1, err := p.Chat(ctx, ai.Request{Model: ModelDeep, System: "regole", Messages: msgs, Tools: searchTool, Deep: true, MaxTokens: 4000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestResponsesTools(t *testing.T) {
 		t.Fatalf("strumento: %v", tool)
 	}
 	msgs = append(msgs, r1.Message, ai.Message{Role: ai.RoleUser, ToolResults: []ai.ToolResult{{CallID: "call_1", Content: "DEM-1 Magazzino"}}})
-	r2, err := p.Chat(ctx, ai.Request{Model: ModelFast, System: "regole", Messages: msgs, Tools: cercaTool})
+	r2, err := p.Chat(ctx, ai.Request{Model: ModelFast, System: "regole", Messages: msgs, Tools: searchTool})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestResponsesCountModelsErrors(t *testing.T) {
 	defer srv.Close()
 	p, _ := New(ai.ProviderConfig{APIKey: key, BaseURL: srv.URL + "/v1"})
 	ctx := context.Background()
-	n, err := p.(ai.TokenCounter).CountTokens(ctx, ai.Request{Model: ModelDeep, System: "regole", Tools: cercaTool, Messages: []ai.Message{{Role: ai.RoleUser, Text: "x"}}})
+	n, err := p.(ai.TokenCounter).CountTokens(ctx, ai.Request{Model: ModelDeep, System: "regole", Tools: searchTool, Messages: []ai.Message{{Role: ai.RoleUser, Text: "x"}}})
 	if err != nil || n != 321 {
 		t.Fatalf("conteggio: %d %v", n, err)
 	}

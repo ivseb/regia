@@ -33,7 +33,7 @@ function write(key: string | undefined, value: unknown) {
  * si ricorda nella sessione del browser finché non si pubblica o si scarta. Quando la versione
  * pubblicata cambia (dopo «Pubblica», o per un altro utente) la bozza riparte da lì.
  */
-export function useBozza<T>(saved: T, storageKey?: string) {
+export function useDraft<T>(saved: T, storageKey?: string) {
   const sig = JSON.stringify(saved);
   const [draft, setDraft] = useState<T>(() => read<T>(storageKey) ?? saved);
   const last = useRef(sig);
@@ -100,7 +100,7 @@ type BarProps = {
   testId?: string;
 };
 
-export function BozzaBar({
+export function DraftBar({
   changes,
   impact,
   onPublish,

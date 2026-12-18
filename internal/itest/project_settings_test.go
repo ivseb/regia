@@ -9,8 +9,8 @@ import (
 
 // «Progetto» in sola lettura e indice dei contenuti della Configurazione: la pagina riunisce fasi, cancello,
 // documenti, valutazioni e status report; l'indice dice dove si modifica e chi può farlo.
-func TestConfigProgetto(t *testing.T) {
-	e := newDafareEnv(t)
+func TestProjectConfig(t *testing.T) {
+	e := newTodoEnv(t)
 	admin, pm := e.users["admin"], e.users["pm"]
 	list := func(v any) []any { l, _ := v.([]any); return l }
 

@@ -14,7 +14,7 @@ const cdxDoc = `{"bomFormat":"CycloneDX","specVersion":"1.5",
   {"bom-ref":"d","name":"orfano","version":"1.0.0","purl":"pkg:npm/orfano@1.0.0"}],
  "dependencies":[{"ref":"app","dependsOn":["a","c"]},{"ref":"a","dependsOn":["b"]},{"ref":"b","dependsOn":[]}]}`
 
-func TestCycloneDXGrafoEAmbito(t *testing.T) {
+func TestCycloneDXGraphAndScope(t *testing.T) {
 	edges, has := cdxEdges([]byte(cdxDoc))
 	if !has || len(edges) != 3 {
 		t.Fatalf("archi: %v %v", has, edges)
@@ -46,7 +46,7 @@ func TestCycloneDXGrafoEAmbito(t *testing.T) {
 	}
 }
 
-func TestSPDXGrafo(t *testing.T) {
+func TestSPDXGraph(t *testing.T) {
 	doc := `{"spdxVersion":"SPDX-2.3","documentDescribes":["SPDXRef-root"],
 	 "packages":[{"SPDXID":"SPDXRef-root","name":"orders"},{"SPDXID":"SPDXRef-a","name":"a"},{"SPDXID":"SPDXRef-b","name":"b"}],
 	 "relationships":[
@@ -62,7 +62,7 @@ func TestSPDXGrafo(t *testing.T) {
 	}
 }
 
-func TestPercorsoPiuCorto(t *testing.T) {
+func TestShortestPath(t *testing.T) {
 	g := &sbomGraph{roots: []string{"a", "c"}, next: map[string][]string{"a": {"b"}, "b": {"d"}, "c": {"d"}, "d": {"e"}}}
 	// d è raggiungibile da a→b→d e da c→d: il più corto passa da c.
 	if p := g.shortestPath("d"); !slices.Equal(p, []string{"c", "d"}) {

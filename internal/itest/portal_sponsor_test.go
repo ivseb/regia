@@ -28,7 +28,7 @@ import (
 // sceglie nel modulo, oppure vale il responsabile dell'unità richiedente; senza, la richiesta dice chi lo
 // indicherà. Rimandata al richiedente con un commento, la richiesta mostra «Perché è tornata da te» e si
 // modifica con il modulo già compilato; la respinta mostra la motivazione.
-func TestPortaleRitornoSponsor(t *testing.T) {
+func TestPortalSponsorReturn(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prt-"+time.Now().Format("150405.000"), ".", "")

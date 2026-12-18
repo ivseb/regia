@@ -10,7 +10,7 @@ import (
 )
 
 // «Proponi al comitato» (modulo governance/proposals.go).
-func (s *Server) proposteRoutes(mux *http.ServeMux) {
+func (s *Server) proposalsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/governance/requests/{ref}/proposals", inTenant(s.listCommitteeProposals))
 	mux.HandleFunc("POST /api/v1/governance/requests/{ref}/proposals", inTenant(s.createCommitteeProposal))
 	mux.HandleFunc("POST /api/v1/governance/proposals/{id}/add", inTenant(s.addCommitteeProposal))

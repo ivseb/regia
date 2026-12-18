@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
@@ -144,7 +144,7 @@ function ImportBox({ app }: { app: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"full" | "delta">("full");
   const [res, setRes] = useState<ImportResult | null>(null);
-  const run = useInvioUnico({
+  const run = useSingleSubmission({
     mutationFn: () => accessApi.importCSV(app, file as File, mode),
     onSuccess: (r) => {
       setRes(r);

@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-func TestResponsabiliIterApprovazione(t *testing.T) {
+func TestOwnersApprovalFlow(t *testing.T) {
 	e := newRespEnv(t, map[string]tenant.MemberInput{
 		"req": {MemberType: "requester", Roles: []string{"requester"}}, "dm": {Roles: []string{"editor"}, Groups: []string{"Demand management"}},
 		"spo": {Roles: []string{"viewer"}}, "nuova": {Roles: []string{"viewer"}}, "iter": {Roles: []string{"viewer"}},

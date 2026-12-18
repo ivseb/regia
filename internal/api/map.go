@@ -20,7 +20,7 @@ import (
 //
 // Legge le versioni pubblicate (process_versions.definition), i tipi di valutazione e le politiche di
 // approvazione: non scrive nulla e non porta in giro altro che nomi e condizioni.
-func (s *Server) mappaRoutes(mux *http.ServeMux) {
+func (s *Server) mapRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/process-map", authed(internalOnly(s.mappaProcessi)))
 }
 
@@ -152,7 +152,7 @@ func buildMap(rows []mapProcRow, reviews map[string]mapReviewType, policies map[
 				add(phase, it)
 			}
 		}
-		// Passaggi: gate e approvazioni si agganciano alla fase di arrivo.
+		// Transitions: gate e approvazioni si agganciano alla fase di arrivo.
 		for _, tr := range w.Transitions {
 			i, ok := idx[tr.To]
 			if !ok {
@@ -214,7 +214,7 @@ func (s *Server) mappaProcessi(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*mapOut, error) {
-		out, err := loadMappa(r.Context(), tx)
+		out, err := loadMap(r.Context(), tx)
 		if err != nil {
 			return nil, err
 		}
@@ -239,7 +239,7 @@ func (s *Server) mappaProcessi(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
-func loadMappa(ctx context.Context, tx pgx.Tx) (*mapOut, error) {
+func loadMap(ctx context.Context, tx pgx.Tx) (*mapOut, error) {
 	procs, err := processmap.PublishedProcesses(ctx, tx)
 	if err != nil {
 		return nil, err

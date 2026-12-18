@@ -10,10 +10,10 @@ import { gateApi, type GateAccepted, type GateReason, type ReleaseGate, type Rel
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { ReasonList } from "./GatePanel";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 
 /** I lotti sono indipendenti. Un errore non cancella i blocchi degli altri lotti. */
-export function useGateRilascio(items: ReleaseGateItem[]) {
+export function useReleaseGate(items: ReleaseGateItem[]) {
   const batches = gateBatches(items);
   const responses = useQueries({
     queries: batches.map((batch) => ({
@@ -34,7 +34,7 @@ export function useGateRilascio(items: ReleaseGateItem[]) {
 }
 
 /** Visibile anche a rilascio chiuso. L'avanzamento delle installazioni non dice se il gate ha risposto. */
-export function StatoGate({ coverage }: { coverage: GateCoverage }) {
+export function GateStatus({ coverage }: { coverage: GateCoverage }) {
   const t = useT();
   const { checks, gates, pending, unavailable, noPolicy, unrecorded, blocked, warning } = coverage;
   if (!checks.length) return null;
@@ -87,7 +87,7 @@ function DestinazioniGate({ coverage }: { coverage: GateCoverage }) {
         <ul className="mt-1 mb-0 pl-5">
           {missing.map(({ item, status }) => (
             <li key={item.check_id}>
-              {[item.service || item.application, item.version, item.environment && nomeAmbiente(item.environment)]
+              {[item.service || item.application, item.version, item.environment && environmentName(item.environment)]
                 .filter(Boolean)
                 .join(" · ")}
               {" — "}
@@ -130,7 +130,7 @@ export function GateDelRilascio({
     ? t("releases.gate.bloccato")
     : t("releases.gate.environmentBlock");
   // una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
-  const installate = gates.filter((g) => g.recorded && !g.accepted);
+  const installedOnes = gates.filter((g) => g.recorded && !g.accepted);
   if (
     !coverage.checks.length ||
     (!summary &&
@@ -139,14 +139,14 @@ export function GateDelRilascio({
       stop.length === 0 &&
       planned.length === 0 &&
       avanti.length === 0 &&
-      installate.length === 0)
+      installedOnes.length === 0)
   )
     return null;
   const nome = (g: (typeof gates)[number]) =>
     showApp ? [g.application.title, g.service, g.version].filter(Boolean).join(" · ") : g.version;
   return (
     <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]" data-testid="gate-rilascio">
-      {summary && <StatoGate coverage={coverage} />}
+      {summary && <GateStatus coverage={coverage} />}
       <DestinazioniGate coverage={coverage} />
       {stop.length > 0 && (
         <section
@@ -159,12 +159,12 @@ export function GateDelRilascio({
             <div key={g.check_id} className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 text-[13px]">
                 <span className="font-semibold">{nome(g)}</span>
-                <span className="text-muted"> · {t("releases.gate.in", { env: nomeAmbiente(g.environment) })}</span>
+                <span className="text-muted"> · {t("releases.gate.in", { env: environmentName(g.environment) })}</span>
                 {g.mode !== "block" && (
                   <span className="text-muted"> · {t("releases.gate.modo", { mode: g.mode })}</span>
                 )}
               </p>
-              <MotiviDelGate reasons={g.reasons.filter((r) => r.status === "fail")} />
+              <GateReasons reasons={g.reasons.filter((r) => r.status === "fail")} />
               <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
                 <Link
                   to="/e/$key"
@@ -181,7 +181,7 @@ export function GateDelRilascio({
                     className="touch-44 max-md:inline-flex max-md:items-center"
                     data-testid="gate-apri-regola"
                   >
-                    {t("releases.gate.apriRegola", { env: nomeAmbiente(g.environment) })}
+                    {t("releases.gate.apriRegola", { env: environmentName(g.environment) })}
                   </Link>
                 )}
               </p>
@@ -200,15 +200,15 @@ export function GateDelRilascio({
             <div key={g.check_id} className="flex flex-col gap-1 text-[13px]">
               <p className="m-0">
                 <strong>
-                  {nome(g)} · {nomeAmbiente(g.environment)}
+                  {nome(g)} · {environmentName(g.environment)}
                 </strong>{" "}
                 {!g.accepted || g.accepted.how === "warn" ? (
                   t("releases.gate.previewWarn")
                 ) : (
-                  <Chi a={g.accepted} env={nomeAmbiente(g.environment)} />
+                  <Chi a={g.accepted} env={environmentName(g.environment)} />
                 )}
               </p>
-              {g.reasons.length > 0 && <MotiviDelGate reasons={g.reasons} />}
+              {g.reasons.length > 0 && <GateReasons reasons={g.reasons} />}
             </div>
           ))}
         </section>
@@ -224,26 +224,26 @@ export function GateDelRilascio({
             {avanti.map((g) => (
               <li key={g.check_id} data-how={g.accepted!.how}>
                 <span className="font-semibold">
-                  {nome(g)} · {nomeAmbiente(g.environment)}
+                  {nome(g)} · {environmentName(g.environment)}
                 </span>
-                : <Chi a={g.accepted!} env={nomeAmbiente(g.environment)} />
+                : <Chi a={g.accepted!} env={environmentName(g.environment)} />
               </li>
             ))}
           </ul>
         </section>
       )}
-      {installate.length > 0 && (
+      {installedOnes.length > 0 && (
         <ul
           className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
           aria-label={t("releases.gate.installata.titolo")}
           data-testid="gate-installata"
         >
-          {installate.map((g) => (
+          {installedOnes.map((g) => (
             <li key={g.check_id}>
               <span className="font-semibold">
-                {nome(g)} · {nomeAmbiente(g.environment)}
+                {nome(g)} · {environmentName(g.environment)}
               </span>
-              : <Registrata g={g} />
+              : <Recorded g={g} />
             </li>
           ))}
         </ul>
@@ -253,7 +253,7 @@ export function GateDelRilascio({
 }
 
 /** «Installata il … con CHG-8, gate superato»: la decisione registrata, non la valutazione di adesso. */
-export function Registrata({ g }: { g: Pick<ReleaseGate, "recorded"> }) {
+export function Recorded({ g }: { g: Pick<ReleaseGate, "recorded"> }) {
   const t = useT();
   const r = g.recorded!;
   const esito = r.overridden
@@ -276,7 +276,7 @@ export function Registrata({ g }: { g: Pick<ReleaseGate, "recorded"> }) {
 
 /** Sintesi, i primi tre motivi e il resto dietro «Tutti i motivi (N)»: il riquadro non cresce con le regole mancate. */
 const MOTIVI_IN_VISTA = 3;
-function MotiviDelGate({ reasons }: { reasons: GateReason[] }) {
+function GateReasons({ reasons }: { reasons: GateReason[] }) {
   const t = useT();
   const [tutti, setTutti] = useState(false);
   const resto = reasons.length - MOTIVI_IN_VISTA;

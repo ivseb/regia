@@ -80,7 +80,7 @@ func TestRiconosci(t *testing.T) {
 	}
 }
 
-func TestVersioneEServizioPredefiniti(t *testing.T) {
+func TestDefaultVersionAndService(t *testing.T) {
 	casi := []struct {
 		a                  Ambiente
 		versione, servizio string
@@ -91,10 +91,10 @@ func TestVersioneEServizioPredefiniti(t *testing.T) {
 		{Ambiente{}, "", ""},
 	}
 	for _, c := range casi {
-		if v := c.a.versionePredefinita(); v != c.versione {
+		if v := c.a.defaultVersion(); v != c.versione {
 			t.Errorf("versione di %+v = %q, atteso %q", c.a, v, c.versione)
 		}
-		if s := c.a.servizioPredefinito(); s != c.servizio {
+		if s := c.a.defaultService(); s != c.servizio {
 			t.Errorf("servizio di %+v = %q, atteso %q", c.a, s, c.servizio)
 		}
 	}

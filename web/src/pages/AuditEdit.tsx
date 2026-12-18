@@ -8,7 +8,7 @@ import { auditApi, type EngagementDetail } from "../auditApi";
 import { useRefreshAudit } from "./AuditPanels";
 import { tr } from "../i18n/core";
 
-export function ModificaIncarico({ eng, onClose }: { eng: EngagementDetail; onClose: () => void }) {
+export function EditAssignment({ eng, onClose }: { eng: EngagementDetail; onClose: () => void }) {
   const refresh = useRefreshAudit();
   const [title, setTitle] = useState(eng.title);
   const [from, setFrom] = useState(eng.period_from);

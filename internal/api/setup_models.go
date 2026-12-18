@@ -48,40 +48,40 @@ import (
 // I testi normativi dei cataloghi di partenza non sono verificati da una persona: l'anteprima e
 // l'elenco di ciò che è applicato li segnano «da verificare» finché un amministratore non conferma.
 
-type avvioBody struct {
+type setupBody struct {
 	Key, Kind, It, En string
 }
 
-type avvioModel struct {
+type setupModel struct {
 	Key       string
 	Available bool
 	ModulesOn []string
 	Catalogs  []string
-	Bodies    []avvioBody
+	Bodies    []setupBody
 	// Persona: modello «persona sola / home lab», con i suoi passi (setup_person.go).
 	Persona bool
 	// Lean: modello «Demand snello, valutazioni nel progetto» (reviews.ApplyLean): dopo le Provision
 	// sposta le valutazioni dalla richiesta al progetto e ai work package, con nuove versioni dei processi.
 	Lean bool
-	// Regolato: modello «SDLC regolato» (regulated.Apply): parte dal modello snello e porta campi, requisiti,
+	// Regulated: modello «SDLC regolato» (regulated.Apply): parte dal modello snello e porta campi, requisiti,
 	// questionari, processi, piano documentale e il resto del processo regolato con contenuti d'esempio.
-	Regolato bool
-	// DemandProgetto: modello «Dal demand al progetto» (demandproject.Apply): nuove versioni dei processi della
+	Regulated bool
+	// DemandProject: modello «Dal demand al progetto» (demandproject.Apply): nuove versioni dei processi della
 	// richiesta e del progetto, un ruolo, i campi «cosa si chiede», la politica di approvazione della verifica del
 	// budget e il documento dei requisiti di business. Include la parte del modello snello (Lean: le valutazioni stanno
 	// sul progetto e sui work package, non sulla richiesta). Si applica a qualsiasi organizzazione, una volta sola.
-	DemandProgetto bool
+	DemandProject bool
 	// BookableBodies: chiavi degli organi (di Bodies) con l'agenda prenotabile.
 	BookableBodies []string
 }
 
-// avvioCatalogo: il primo modello è banca/assicurazione; gli altri hanno la struttura ma sono «in arrivo».
-var avvioCatalogo = []avvioModel{
+// setupCatalogItem: il primo modello è banca/assicurazione; gli altri hanno la struttura ma sono «in arrivo».
+var setupCatalogItem = []setupModel{
 	{
 		Key: "banca_assicurazione", Available: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"},
 		Catalogs:  []string{"dora", "nis2"},
-		Bodies: []avvioBody{
+		Bodies: []setupBody{
 			{"rischi_ict", "other", "Comitato rischi ICT", "ICT risk committee"},
 			{"sicurezza_info", "other", "Comitato sicurezza delle informazioni", "Information security committee"},
 			{"architetture", "architecture_board", "Comitato architetture", "Architecture board"},
@@ -94,9 +94,9 @@ var avvioCatalogo = []avvioModel{
 	{Key: LeanModelKey, Available: true, Lean: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"}},
 	// SDLC regolato (docs/sviluppo/primo-avvio.md): il processo regolato acceso con contenuti d'esempio generici.
-	{Key: regulated.ModelKey, Available: true, Lean: true, Regolato: true,
+	{Key: regulated.ModelKey, Available: true, Lean: true, Regulated: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"},
-		Bodies: []avvioBody{
+		Bodies: []setupBody{
 			{"comitato_investimenti", "investment_committee", "Comitato investimenti", "Investment committee"},
 			{"design_authority", "architecture_board", "Design Authority", "Design Authority"},
 			{"cab", "cab", "Comitato modifiche (CAB)", "Change advisory board (CAB)"},
@@ -106,33 +106,33 @@ var avvioCatalogo = []avvioModel{
 		BookableBodies: []string{"design_authority"}},
 	// Dal demand al progetto (docs/guide/04-progetti.md): la richiesta entra in portafoglio dopo la verifica del
 	// budget, da lì nasce il progetto, che parte dal disegno e si avvia solo dentro il budget approvato.
-	{Key: demandproject.ModelKey, Available: true, Lean: true, DemandProgetto: true, ModulesOn: []string{"demand", "work", "knowledge"}},
+	{Key: demandproject.ModelKey, Available: true, Lean: true, DemandProject: true, ModulesOn: []string{"demand", "work", "knowledge"}},
 	{Key: "software_house"},
 	{Key: "pmi"},
 	{Key: "pa"},
 	{Key: "consulente"},
 }
 
-func avvioModelByKey(key string) (avvioModel, bool) {
-	for _, m := range avvioCatalogo {
+func setupModelByKey(key string) (setupModel, bool) {
+	for _, m := range setupCatalogItem {
 		if m.Key == key {
 			return m, true
 		}
 	}
-	return avvioModel{}, false
+	return setupModel{}, false
 }
 
 type provisionFn = func(ctx context.Context, tx pgx.Tx, adminMemberID string) error
 
-// avvioProvisioners sono le Provision dei moduli, nello stesso ordine di cmd/regia/tenant.go.
-func avvioProvisioners() []provisionFn {
-	return []provisionFn{demand.ProvisionNuova, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
+// setupProvisioners sono le Provision dei moduli, nello stesso ordine di cmd/regia/tenant.go.
+func setupProvisioners() []provisionFn {
+	return []provisionFn{demand.ProvisionNew, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
 		work.Provision, projects.Provision, requirements.Provision, risk.Provision, grc.Provision, knowledge.Provision,
 		continuity.Provision, testmgmt.Provision, change.Provision, calendar.Provision, changemodel.Provision, sectest.Provision, engine.EnsureRefPrefixes}
 }
 
 // existingBody: l'organo che il modello userebbe al posto di crearne uno, se c'è (nome e se è lo stesso nome del modello).
-func existingBody(ctx context.Context, tx pgx.Tx, b avvioBody) (name string, same bool) {
+func existingBody(ctx context.Context, tx pgx.Tx, b setupBody) (name string, same bool) {
 	if name, err := setup.FirstBodyNamed(ctx, tx, []string{b.It, b.En}); err == nil {
 		return name, true
 	}
@@ -145,7 +145,7 @@ func existingBody(ctx context.Context, tx pgx.Tx, b avvioBody) (name string, sam
 	return "", false
 }
 
-func (b avvioBody) name(lang string) string {
+func (b setupBody) name(lang string) string {
 	if lang == i18n.En {
 		return b.En
 	}
@@ -155,7 +155,7 @@ func (b avvioBody) name(lang string) string {
 // ---------------------------------------------------------------------
 // Fotografia del tenant, per dire cosa un modello crea e cosa c'è già
 
-type avvioSnap struct {
+type setupSnap struct {
 	types  map[string]string // chiave → nome
 	procs  map[string]string
 	bodies map[string]bool // nome
@@ -165,8 +165,8 @@ type avvioSnap struct {
 	modules   map[string]bool // moduli spenti
 }
 
-func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
-	sn := &avvioSnap{types: map[string]string{}, procs: map[string]string{}, bodies: map[string]bool{}, bodyKinds: map[string]string{}, fws: map[string]bool{}, modules: map[string]bool{}}
+func takeSnap(ctx context.Context, tx pgx.Tx) (*setupSnap, error) {
+	sn := &setupSnap{types: map[string]string{}, procs: map[string]string{}, bodies: map[string]bool{}, bodyKinds: map[string]string{}, fws: map[string]bool{}, modules: map[string]bool{}}
 	if err := setup.TypeNames(ctx, tx, sn.types); err != nil {
 		return nil, err
 	}
@@ -204,25 +204,25 @@ func takeSnap(ctx context.Context, tx pgx.Tx) (*avvioSnap, error) {
 
 // runModel porta nel tenant ciò che il modello prevede. Serve sia all'applicazione sia all'anteprima
 // (che lo esegue in un punto di salvataggio e lo annulla).
-func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, lang string) (*ModelResult, error) {
-	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor, s.regolatoDeps(), s.demandProgettoDeps())
+func (s *Server) runModel(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m setupModel, lang string) (*ModelResult, error) {
+	return runModelAs(ctx, tx, p.MemberID, p.MemberID, m, lang, s.grc.ImportStarter, actor, s.regulatedDeps(), s.demandProjectDeps())
 }
 
 // ModelResult dice cosa hanno fatto le parti del modello che lo dicono: il modello snello e quello regulated.
 type ModelResult struct {
-	Lean           *reviews.LeanResult
-	Regolato       *regulated.Result
-	DemandProgetto *demandproject.Result
+	Lean          *reviews.LeanResult
+	Regulated     *regulated.Result
+	DemandProject *demandproject.Result
 }
 
-// regolatoDeps sono i servizi che il modello «SDLC regolato» chiama.
-func (s *Server) regolatoDeps() regulated.Deps {
+// regulatedDeps sono i servizi che il modello «SDLC regolato» chiama.
+func (s *Server) regulatedDeps() regulated.Deps {
 	return regulated.Deps{Eng: s.eng, Reviews: s.reviews, Req: s.req, Proj: s.proj, Pdoc: s.pdoc,
 		Approvals: s.approvals, Dso: s.dso, Tm: s.tm, Sec: s.sec, Cab: s.cab, Gov: s.gov}
 }
 
-// demandProgettoDeps sono i servizi che il modello «Dal demand al progetto» chiama.
-func (s *Server) demandProgettoDeps() demandproject.Deps {
+// demandProjectDeps sono i servizi che il modello «Dal demand al progetto» chiama.
+func (s *Server) demandProjectDeps() demandproject.Deps {
 	return demandproject.Deps{Eng: s.eng, Pdoc: s.pdoc, Proj: s.proj}
 }
 
@@ -261,7 +261,7 @@ func ApplyModel(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (*rev
 
 // ApplyModelFull è ApplyModel con anche l'esito del modello «SDLC regolato» (nil per gli altri).
 func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (*ModelResult, error) {
-	m, ok := avvioModelByKey(key)
+	m, ok := setupModelByKey(key)
 	if !ok || !m.Available {
 		return nil, fmt.Errorf("modello %q inesistente o non disponibile", key)
 	}
@@ -279,27 +279,27 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (
 	if err != nil {
 		return nil, err
 	}
-	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, srv.regolatoDeps(), srv.demandProgettoDeps())
+	res, err := runModelAs(ctx, tx, adminMemberID, "", m, lang, g.ImportStarter, actor, srv.regulatedDeps(), srv.demandProjectDeps())
 	if err != nil {
 		return nil, err
 	}
 	// Lo stesso registro dell'interfaccia: «Cosa è applicato» deve dire che il modello è arrivato anche da qui.
-	var items []avvioItem
+	var items []setupItem
 	if cat, err := srv.eng.Catalog(ctx, tx, actor); err == nil {
 		for _, st := range cat.Starters {
 			if _, was := before.procs[st.Key]; !was {
-				items = append(items, avvioItem{Kind: "process", Key: st.Key, State: "new"})
+				items = append(items, setupItem{Kind: "process", Key: st.Key, State: "new"})
 			}
 		}
 	}
 	for _, k := range m.Catalogs {
 		if !before.fws[k] {
-			items = append(items, avvioItem{Kind: "catalog", Key: k, State: "new", Unverified: true})
+			items = append(items, setupItem{Kind: "catalog", Key: k, State: "new", Unverified: true})
 		}
 	}
 	for _, b := range m.Bodies {
 		if !before.bodies[b.It] && !before.bodies[b.En] {
-			items = append(items, avvioItem{Kind: "body", Key: b.Key, State: "new"})
+			items = append(items, setupItem{Kind: "body", Key: b.Key, State: "new"})
 		}
 	}
 	if err := recordModelApplication(ctx, tx, m, adminMemberID, items); err != nil {
@@ -313,8 +313,8 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string) (
 
 type importStarterFn = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, publish bool) (*grc.StarterResult, error)
 
-func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regulated.Deps, dp demandproject.Deps) (*ModelResult, error) {
-	for _, prov := range avvioProvisioners() {
+func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m setupModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regulated.Deps, dp demandproject.Deps) (*ModelResult, error) {
+	for _, prov := range setupProvisioners() {
 		if err := prov(ctx, tx, memberID); err != nil {
 			return nil, err
 		}
@@ -330,13 +330,13 @@ func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvi
 	// della traduzione dei nomi.
 	between := func() error {
 		var err error
-		if m.Regolato {
-			if out.Regolato, err = regulated.Apply(ctx, tx, reg, memberID); err != nil {
+		if m.Regulated {
+			if out.Regulated, err = regulated.Apply(ctx, tx, reg, memberID); err != nil {
 				return err
 			}
 		}
-		if m.DemandProgetto {
-			out.DemandProgetto, err = demandproject.Apply(ctx, tx, dp, memberID, lang)
+		if m.DemandProject {
+			out.DemandProject, err = demandproject.Apply(ctx, tx, dp, memberID, lang)
 		}
 		return err
 	}
@@ -346,7 +346,7 @@ func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m avvi
 	return out, nil
 }
 
-func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel, lang string, importStarter importStarterFn, actor engine.Actor, between func() error) error {
+func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m setupModel, lang string, importStarter importStarterFn, actor engine.Actor, between func() error) error {
 	for _, key := range m.Catalogs {
 		exists, err := setup.FrameworkExists(ctx, tx, key)
 		if err != nil {
@@ -405,7 +405,7 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m avvioModel,
 // ---------------------------------------------------------------------
 // Anteprima e applicazione
 
-type avvioItem struct {
+type setupItem struct {
 	Kind  string `json:"kind"` // module | type | field | process | team | board | body | catalog
 	Key   string `json:"key"`
 	Name  string `json:"name"`
@@ -419,17 +419,17 @@ type avvioItem struct {
 	Using string `json:"using,omitempty"`
 }
 
-type avvioPreview struct {
+type setupPreview struct {
 	Key       string      `json:"key"`
 	Available bool        `json:"available"`
-	Items     []avvioItem `json:"items"`
+	Items     []setupItem `json:"items"`
 	New       int         `json:"new"`
 	Present   int         `json:"present"`
 	Applied   bool        `json:"applied"`
 }
 
-func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, m avvioModel, lang string, before, after *avvioSnap) ([]avvioItem, error) {
-	var items []avvioItem
+func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, m setupModel, lang string, before, after *setupSnap) ([]setupItem, error) {
+	var items []setupItem
 	state := func(was bool) string {
 		if was {
 			return "present"
@@ -441,14 +441,14 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if !ok {
 			continue
 		}
-		items = append(items, avvioItem{Kind: "module", Key: mod, Name: def.Name, State: state(!before.modules[mod])})
+		items = append(items, setupItem{Kind: "module", Key: mod, Name: def.Name, State: state(!before.modules[mod])})
 	}
 	lib, err := s.grc.Library(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
 	for _, key := range m.Catalogs {
-		it := avvioItem{Kind: "catalog", Key: key, Name: key, State: state(before.fws[key]), Unverified: true}
+		it := setupItem{Kind: "catalog", Key: key, Name: key, State: state(before.fws[key]), Unverified: true}
 		for _, st := range lib.Starters {
 			if st.Key == key {
 				it.Name, it.Detail = st.Name, st.Items
@@ -457,7 +457,7 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		items = append(items, it)
 	}
 	for _, b := range m.Bodies {
-		it := avvioItem{Kind: "body", Key: b.Key, Name: b.name(lang), State: state(before.bodies[b.It] || before.bodies[b.En])}
+		it := setupItem{Kind: "body", Key: b.Key, Name: b.name(lang), State: state(before.bodies[b.It] || before.bodies[b.En])}
 		// Un organo dello stesso tipo c'è già: il modello lo usa invece di crearne un secondo.
 		if it.State == "new" && b.Kind != "other" {
 			if n := before.bodyKinds[b.Kind]; n != "" {
@@ -477,7 +477,7 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			name = n
 		}
 		_, was := before.procs[st.Key]
-		items = append(items, avvioItem{Kind: "process", Key: st.Key, Name: name, State: state(was)})
+		items = append(items, setupItem{Kind: "process", Key: st.Key, Name: name, State: state(was)})
 		typeKeys[st.Type] = true
 	}
 	for k := range after.types {
@@ -488,12 +488,12 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for k := range typeKeys {
 		if name, ok := after.types[k]; ok {
 			_, was := before.types[k]
-			items = append(items, avvioItem{Kind: "type", Key: k, Name: name, State: state(was)})
+			items = append(items, setupItem{Kind: "type", Key: k, Name: name, State: state(was)})
 		}
 	}
 	order := map[string]int{"module": 0, "type": 1, "field": 2, "process": 3, "body": 4, "catalog": 5, "review_type": 6, "setting": 7, "plan_template": 8,
 		"document_plan": 9, "approval_policy": 10, "gate_rule": 11, "waiver_class": 12, "change_model": 13, "agenda": 14}
-	slices.SortStableFunc(items, func(a, b avvioItem) int {
+	slices.SortStableFunc(items, func(a, b setupItem) int {
 		if a.Kind != b.Kind {
 			return order[a.Kind] - order[b.Kind]
 		}
@@ -502,7 +502,7 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return items, nil
 }
 
-func countItems(items []avvioItem) (n, present int) {
+func countItems(items []setupItem) (n, present int) {
 	for _, it := range items {
 		if it.State == "new" {
 			n++
@@ -514,7 +514,7 @@ func countItems(items []avvioItem) (n, present int) {
 }
 
 // modelItems esegue il modello nella transazione e dice cosa è nato e cosa c'era già.
-func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m avvioModel, par avvioParams, lang string) ([]avvioItem, error) {
+func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, m setupModel, par setupParams, lang string) ([]setupItem, error) {
 	if m.Persona {
 		return s.runPersona(ctx, tx, p, actor, par, lang)
 	}
@@ -537,45 +537,45 @@ func (s *Server) modelItems(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if out.Lean != nil {
 		items = append(items, leanItems(ctx, tx, out.Lean)...)
 	}
-	if out.Regolato != nil {
-		items = append(items, regolatoItems(out.Regolato)...)
+	if out.Regulated != nil {
+		items = append(items, regulatedItems(out.Regulated)...)
 	}
-	if out.DemandProgetto != nil {
-		items = append(items, demandProgettoItems(out.DemandProgetto)...)
+	if out.DemandProject != nil {
+		items = append(items, demandProjectItems(out.DemandProject)...)
 	}
 	return items, nil
 }
 
-// regolatoItems: le voci del modello «SDLC regolato». I tipi di valutazione sono già nell'elenco del
+// regulatedItems: le voci del modello «SDLC regolato». I tipi di valutazione sono già nell'elenco del
 // modello snello solo per quelli suoi: qui ci sono quelli del modello regulated.
-func regolatoItems(r *regulated.Result) []avvioItem {
-	out := make([]avvioItem, 0, len(r.Items))
+func regulatedItems(r *regulated.Result) []setupItem {
+	out := make([]setupItem, 0, len(r.Items))
 	for _, it := range r.Items {
 		st := "present"
 		if it.New {
 			st = "new"
 		}
-		out = append(out, avvioItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st, Detail: it.Detail})
+		out = append(out, setupItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st, Detail: it.Detail})
 	}
 	return out
 }
 
-// demandProgettoItems: le voci del modello «Dal demand al progetto».
-func demandProgettoItems(r *demandproject.Result) []avvioItem {
-	out := make([]avvioItem, 0, len(r.Items))
+// demandProjectItems: le voci del modello «Dal demand al progetto».
+func demandProjectItems(r *demandproject.Result) []setupItem {
+	out := make([]setupItem, 0, len(r.Items))
 	for _, it := range r.Items {
 		st := "present"
 		if it.New {
 			st = "new"
 		}
-		out = append(out, avvioItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st})
+		out = append(out, setupItem{Kind: it.Kind, Key: it.Key, Name: it.Name, State: st})
 	}
 	return out
 }
 
 // leanItems: tipi di valutazione e nuove versioni dei processi del modello snello.
-func leanItems(ctx context.Context, tx pgx.Tx, lean *reviews.LeanResult) []avvioItem {
-	var out []avvioItem
+func leanItems(ctx context.Context, tx pgx.Tx, lean *reviews.LeanResult) []setupItem {
+	var out []setupItem
 	state := func(list []string, k string) string {
 		if slices.Contains(list, k) {
 			return "new"
@@ -584,18 +584,18 @@ func leanItems(ctx context.Context, tx pgx.Tx, lean *reviews.LeanResult) []avvio
 	}
 	for _, k := range reviews.LeanTypeKeys() {
 		if name, ok := setup.ReviewTypeName(ctx, tx, k); ok {
-			out = append(out, avvioItem{Kind: "review_type", Key: k, Name: name, State: state(lean.Types, k)})
+			out = append(out, setupItem{Kind: "review_type", Key: k, Name: name, State: state(lean.Types, k)})
 		}
 	}
 	for _, k := range reviews.LeanProcesses {
 		if name, ok := setup.ProcessName(ctx, tx, k); ok {
-			out = append(out, avvioItem{Kind: "version", Key: k, Name: name, State: state(lean.Processes, k)})
+			out = append(out, setupItem{Kind: "version", Key: k, Name: name, State: state(lean.Processes, k)})
 		}
 	}
 	return out
 }
 
-func (s *Server) avvioModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) setupModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	type row struct {
 		Key       string `json:"key"`
 		Available bool   `json:"available"`
@@ -606,16 +606,16 @@ func (s *Server) avvioModels(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			return nil, err
 		}
-		out := make([]row, 0, len(avvioCatalogo))
-		for _, m := range avvioCatalogo {
+		out := make([]row, 0, len(setupCatalogItem))
+		for _, m := range setupCatalogItem {
 			out = append(out, row{Key: m.Key, Available: m.Available, Applied: slices.Contains(applied, m.Key)})
 		}
 		return map[string]any{"items": out}, nil
 	})
 }
 
-func (s *Server) avvioModelOf(w http.ResponseWriter, r *http.Request) (avvioModel, bool) {
-	m, ok := avvioModelByKey(r.PathValue("key"))
+func (s *Server) setupModelOf(w http.ResponseWriter, r *http.Request) (setupModel, bool) {
+	m, ok := setupModelByKey(r.PathValue("key"))
 	if !ok {
 		s.engineError(w, r, engine.ErrNotFound)
 		return m, false
@@ -627,18 +627,18 @@ func (s *Server) avvioModelOf(w http.ResponseWriter, r *http.Request) (avvioMode
 	return m, true
 }
 
-// avvioPreview dice cosa farebbe il modello senza lasciare nulla: lo esegue in un punto di salvataggio
+// setupPreview dice cosa farebbe il modello senza lasciare nulla: lo esegue in un punto di salvataggio
 // e lo annulla, così l'elenco è quello vero e non una descrizione scritta a parte.
-func (s *Server) avvioPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	m, ok := s.avvioModelOf(w, r)
+func (s *Server) setupPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	m, ok := s.setupModelOf(w, r)
 	if !ok {
 		return
 	}
-	par, ok := avvioParamsOf(w, r)
+	par, ok := setupParamsOf(w, r)
 	if !ok {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*avvioPreview, error) {
+	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupPreview, error) {
 		ctx := r.Context()
 		actor := actorOf(r, p)
 		lang, err := i18n.TenantLang(ctx, tx)
@@ -654,24 +654,24 @@ func (s *Server) avvioPreview(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
-		out := &avvioPreview{Key: m.Key, Available: true, Items: items}
+		out := &setupPreview{Key: m.Key, Available: true, Items: items}
 		out.New, out.Present = countItems(items)
 		out.Applied, err = setup.ModelApplied(ctx, sp, m.Key)
 		return out, err
 	})
 }
 
-func (s *Server) avvioApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	m, ok := s.avvioModelOf(w, r)
+func (s *Server) setupApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	m, ok := s.setupModelOf(w, r)
 	if !ok {
 		return
 	}
-	par, ok := avvioParamsOf(w, r)
+	par, ok := setupParamsOf(w, r)
 	if !ok {
 		return
 	}
 	defer s.mods.forget(p.TenantID)
-	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*avvioPreview, error) {
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*setupPreview, error) {
 		ctx := r.Context()
 		actor := actorOf(r, p)
 		lang, err := i18n.TenantLang(ctx, tx)
@@ -686,17 +686,17 @@ func (s *Server) avvioApply(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		n, present := countItems(items)
-		if err := avvioAudit(ctx, tx, r, p, "avvio.model.apply", map[string]any{"model": m.Key, "new": n, "present": present}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "avvio.model.apply", map[string]any{"model": m.Key, "new": n, "present": present}); err != nil {
 			return nil, err
 		}
-		return &avvioPreview{Key: m.Key, Available: true, Items: items, New: n, Present: present, Applied: true}, nil
+		return &setupPreview{Key: m.Key, Available: true, Items: items, New: n, Present: present, Applied: true}, nil
 	})
 }
 
 // recordModelApplication registra in «Cosa è applicato» che il modello è stato applicato e cosa ha portato
 // (processi, cataloghi, organi nuovi): serve a ogni canale (interfaccia, riga di comando), così la pagina
 // non dice «nessun modello» a un'organizzazione nata da un modello.
-func recordModelApplication(ctx context.Context, tx pgx.Tx, m avvioModel, memberID string, items []avvioItem) error {
+func recordModelApplication(ctx context.Context, tx pgx.Tx, m setupModel, memberID string, items []setupItem) error {
 	var by any
 	if memberID != "" {
 		by = memberID

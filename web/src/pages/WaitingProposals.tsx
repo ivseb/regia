@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { quattroOcchiApi } from "../fourEyesApi";
+import { fourEyesApi } from "../fourEyesApi";
 import { useT } from "../i18n/react";
 
 /**
@@ -12,7 +12,7 @@ export function WaitingProposals({ kinds, objKey }: { kinds: string[]; objKey?: 
   const t = useT();
   const q = useQuery({
     queryKey: ["config-proposals", "pending"],
-    queryFn: () => quattroOcchiApi.list(),
+    queryFn: () => fourEyesApi.list(),
     staleTime: 15_000,
   });
   const mine = (q.data?.items ?? []).filter(

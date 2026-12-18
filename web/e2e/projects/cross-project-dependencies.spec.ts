@@ -31,7 +31,7 @@ test("la richiesta confluita nel progetto mostra l'ultimo status report del prog
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");

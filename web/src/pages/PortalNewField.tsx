@@ -13,7 +13,7 @@ import { ErrorNote } from "../ui";
 const TYPES: DataType[] = ["string", "text", "integer", "decimal", "boolean", "date", "url"];
 
 /** «Data di go-live» → «data_di_go_live»: chiave tecnica valida (minuscole senza accenti, cifre e _). */
-export function chiaveDa(name: string): string {
+export function keyFrom(name: string): string {
   const k = name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -24,7 +24,7 @@ export function chiaveDa(name: string): string {
   return /^[a-z]/.test(k) ? k : `campo_${k}`.replace(/_$/, "");
 }
 
-export function CampoNuovo({
+export function NewField({
   entryType,
   typeName,
   onCreated,
@@ -43,7 +43,7 @@ export function CampoNuovo({
   const [required, setRequired] = useState(false);
   const create = useMutation({
     mutationFn: async () => {
-      const base = chiaveDa(name);
+      const base = keyFrom(name);
       let field = null;
       for (let i = 1; i <= 8 && !field; i++) {
         try {

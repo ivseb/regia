@@ -9,8 +9,8 @@ import { tr } from "../../i18n/core";
 import { ErrorNote, SectionTitle, ago } from "../../ui";
 import { Dialog } from "../work-ui";
 import { vulnApi, type CVEDetail, type Statement, type StatementResult } from "../../vulnApi";
-import { GIORNI_PREDEFINITI, corpoDichiarazione, mancaNelModulo, piuGiorni, type Modulo } from "../../vulnTriage";
-import { JUSTIFICATION, day, testoAmbito, testoRisposta } from "./parts";
+import { GIORNI_PREDEFINITI, declarationBody, missingInModule, moreDays, type Modulo } from "../../vulnTriage";
+import { JUSTIFICATION, day, scopeText, answerText } from "./parts";
 import { Markdown } from "../../markdown";
 import { Advisory } from "./Advisory";
 
@@ -24,7 +24,7 @@ function useRicarica() {
 }
 
 /** Il nome di ciò che manca nel modulo, per dire perché «Dichiara» è spento. */
-const MANCA: Record<ReturnType<typeof mancaNelModulo>[number], () => string> = {
+const MANCA: Record<ReturnType<typeof missingInModule>[number], () => string> = {
   status: () => tr("vulnerabilities.triageView.manca_status"),
   scope: () => tr("vulnerabilities.triageView.manca_scope"),
   justification: () => tr("vulnerabilities.triageView.manca_justification"),
@@ -68,14 +68,14 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
     scope: !d.can_declare_all && apps.length === 1 ? apps[0].id : "",
     justification: "",
     note: "",
-    until: piuGiorni(GIORNI_PREDEFINITI),
+    until: moreDays(GIORNI_PREDEFINITI),
   });
   const [m, setM] = useState<Modulo>(empty);
   const [pkg, setPkg] = useState("");
   const set = (p: Partial<Modulo>) => setM((x) => ({ ...x, ...p }));
   const packages = d.packages.filter(Boolean);
   const mut = useMutation({
-    mutationFn: () => vulnApi.createStatement(corpoDichiarazione(d.cve, pkg, m)),
+    mutationFn: () => vulnApi.createStatement(declarationBody(d.cve, pkg, m)),
     onSuccess: (r) => {
       ricarica();
       setM(empty());
@@ -90,10 +90,10 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
       </p>
     );
   }
-  const missing = mancaNelModulo(m, d.max_days);
+  const missing = missingInModule(m, d.max_days);
   const app = apps.find((a) => a.id === m.scope);
-  const preview = m.scope ? testoAmbito({ application: app?.name, application_key: app?.key, package: pkg }) : null;
-  const esempioNota =
+  const preview = m.scope ? scopeText({ application: app?.name, application_key: app?.key, package: pkg }) : null;
+  const exampleNote =
     m.status === "not_affected"
       ? tr("vulnerabilities.triage.nota_esempio_na")
       : m.status === "affected"
@@ -180,7 +180,7 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
             required
             value={m.note}
             onChange={(e) => set({ note: e.target.value })}
-            placeholder={esempioNota}
+            placeholder={exampleNote}
           />
         </label>
         <label className="flex flex-col gap-1 sm:max-w-[16rem]">
@@ -189,8 +189,8 @@ export function TriageForm({ d, onDone }: { d: CVEDetail; onDone: (msg: string) 
             className="field"
             type="date"
             required
-            min={piuGiorni(1)}
-            max={piuGiorni(d.max_days)}
+            min={moreDays(1)}
+            max={moreDays(d.max_days)}
             value={m.until}
             onChange={(e) => set({ until: e.target.value })}
           />
@@ -248,10 +248,10 @@ function StatementLine({
         )}
         {" · "}
         <span className={`font-semibold ${st.status === "not_affected" ? "text-ok" : ""}`}>
-          {testoRisposta(st.status)}
+          {answerText(st.status)}
         </span>
         <span className="block">
-          <span className="text-muted">{tr("vulnerabilities.triage.vale_per")}</span> {testoAmbito(st)}
+          <span className="text-muted">{tr("vulnerabilities.triage.vale_per")}</span> {scopeText(st)}
         </span>
         {st.justification && (
           <span className="block text-muted">{JUSTIFICATION[st.justification] ?? st.justification}</span>

@@ -20,19 +20,19 @@ import (
 
 // Tipi di riga della coda.
 const (
-	KindEvidence   = "evidence"
-	KindReview     = "review"
-	KindTreatment  = "treatment"
-	KindDeroga     = "waiver"
-	KindEccezione  = "exception"
-	KindPiano      = "remediation_plan"
-	KindTappa      = "step"
-	KindOverride   = "override_gate"
-	KindPentest    = "pentest" // la registra il modulo dei test di sicurezza
-	statusInVigore = "active"
-	statusScaduta  = "expired"
-	statusDaFare   = "todo"
-	statusRitardo  = "late"
+	KindEvidence  = "evidence"
+	KindReview    = "review"
+	KindTreatment = "treatment"
+	KindWaiver    = "waiver"
+	KindException = "exception"
+	KindPiano     = "remediation_plan"
+	KindTappa     = "step"
+	KindOverride  = "override_gate"
+	KindPentest   = "pentest" // la registra il modulo dei test di sicurezza
+	statusInForce = "active"
+	statusOverdue = "expired"
+	statusDaFare  = "todo"
+	statusDelay   = "late"
 	// Quanto indietro guarda la coda per le scadute, e per quanti giorni dopo la scadenza si può ancora rinnovare.
 	LookbackDays = 90
 	RenewGrace   = 30
@@ -181,7 +181,7 @@ func Count(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time, 
 	}
 	n := 0
 	for _, it := range q.Items {
-		if it.Status != statusScaduta {
+		if it.Status != statusOverdue {
 			n++
 		}
 	}

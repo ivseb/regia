@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { EntitySelect } from "../../select";
-import { ErrorNote, SectionTitle, date, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { useStateName } from "../../stateLabels";
 import {
@@ -232,7 +232,7 @@ function StartBia({ capability }: { capability: { id: string; key: string; title
   const t = useT();
   const qc = useQueryClient();
   const nav = useNavigate();
-  const start = useInvioUnico({
+  const start = useSingleSubmission({
     mutationFn: () => continuityApi.startBia(capability.key || capability.id),
     onSuccess: (b) => {
       void qc.invalidateQueries({ queryKey: ["continuity"] });
@@ -356,7 +356,7 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
     setPage("");
     void qc.invalidateQueries({ queryKey: ["continuity"] });
   };
-  const add = useInvioUnico({ mutationFn: () => continuityApi.addPlan(page, target), onSuccess: done });
+  const add = useSingleSubmission({ mutationFn: () => continuityApi.addPlan(page, target), onSuccess: done });
   const remove = useMutation({
     mutationFn: (p: PlanRef) => continuityApi.removePlan(p.page.id, p.target.id),
     onSuccess: done,

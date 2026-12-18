@@ -1,18 +1,18 @@
 // Pagina /monitoring: solo ciò che è fuori tolleranza (indicatori in attenzione o allarme, progetti con un semaforo rosso).
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { indicatoriApi, type MonitoredProject } from "../../indicatorsApi";
+import { indicatorsApi, type MonitoredProject } from "../../indicatorsApi";
 import { PageHeader } from "../../shell";
 import { DashboardTabs } from "../portfolio-ui";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { RagMark } from "../StatusReports";
-import { Andamento, StatoIndicatore, fmtValue, formulaInParole, obiettivoInParole } from "../indicators/shared";
+import { Trend, IndicatorStatus, fmtValue, formulaInParole, objectiveInWords } from "../indicators/shared";
 
 export function MonitoraggioPage() {
   const t = useT();
-  const q = useQuery({ queryKey: ["monitoring"], queryFn: indicatoriApi.monitoring });
+  const q = useQuery({ queryKey: ["monitoring"], queryFn: indicatorsApi.monitoring });
   const d = q.data;
   const nothing = !!d && d.indicators.length === 0 && d.projects.length === 0;
   return (
@@ -49,15 +49,15 @@ export function MonitoraggioPage() {
                     >
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <span className="min-w-0 font-bold">{i.name}</span>
-                        <StatoIndicatore status={i.current?.status ?? "nodata"} />
+                        <IndicatorStatus status={i.current?.status ?? "nodata"} />
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">
                         <span className="text-[26px] font-bold leading-none">
                           {fmtValue(i.current?.value, i.unit, t)}
                         </span>
-                        <span className="text-[12.5px] text-muted">{obiettivoInParole(i, t)}</span>
+                        <span className="text-[12.5px] text-muted">{objectiveInWords(i, t)}</span>
                       </div>
-                      <Andamento values={i.history} unit={i.unit} target={i.target} />
+                      <Trend values={i.history} unit={i.unit} target={i.target} />
                       <p className="m-0 text-[12px] text-muted">{formulaInParole(i, t)}</p>
                     </li>
                   ))}

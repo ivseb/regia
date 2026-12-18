@@ -16,16 +16,16 @@ import {
   OP_KINDS,
   dettagli,
   doveSbloccare,
-  gruppoStato,
+  statusGroup,
   pulsante,
-  statoDelTipo,
+  typeStatus,
   type OpAvailability,
   type OpGroup,
   type OpKind,
 } from "../../vulnOps";
 import { opsApi, type OpItem, type OpsFilters } from "../../vulnOpsApi";
 import { day } from "./parts";
-import { nomeAmbiente } from "../../environments";
+import { environmentName } from "../../environments";
 
 const PAGE = 25;
 
@@ -136,7 +136,7 @@ export const SPENTO: Partial<Record<OpAvailability, string>> = {
 };
 
 /** Il collegamento al posto dove si sblocca un pulsante spento (vuoto se non c'è un posto). */
-export function SbloccaCon({ reason }: { reason: OpAvailability }) {
+export function UnlockWith({ reason }: { reason: OpAvailability }) {
   switch (doveSbloccare(reason)) {
     case "prepara":
       return (
@@ -171,8 +171,8 @@ const GROUP_MARK: Record<OpGroup, string> = {
   stopped: "bg-flag",
 };
 
-type Filtro = "" | OpGroup;
-const FILTRI: { key: Filtro; label: string }[] = [
+type Filter = "" | OpGroup;
+const FILTRI: { key: Filter; label: string }[] = [
   {
     key: "",
     get label() {
@@ -214,8 +214,8 @@ function useRicarica() {
 }
 
 /** Lo stato: un quadratino colorato e la parola; sotto, il motivo se c'è. */
-export function StatoOperazione({ op }: { op: OpItem }) {
-  const g = gruppoStato(op.status);
+export function OperationStatus({ op }: { op: OpItem }) {
+  const g = statusGroup(op.status);
   return (
     <span className="inline-flex flex-col" data-stato={op.status}>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
@@ -231,7 +231,7 @@ export function StatoOperazione({ op }: { op: OpItem }) {
 const TECH_KEYS = ["action", "engine", "environment", "sha", "run_id", "expected_ref", "detail"];
 
 /** I dettagli tecnici, ripiegati: motore, SHA del file, esecuzione, ramo atteso, messaggio. */
-export function DettagliTecnici({ op }: { op: OpItem }) {
+export function TechnicalDetails({ op }: { op: OpItem }) {
   const rows = dettagli(op, TECH_KEYS);
   const label: Record<string, string> = {
     get action() {
@@ -302,7 +302,7 @@ type Target = { kind: OpKind; service?: string; finding?: string };
  * «Prepara la correzione» di una vulnerabilità: per il software di terze parti non c'è nulla da
  * preparare nel nostro codice, si corregge aggiornando il prodotto, e al posto del pulsante c'è una riga.
  */
-export function PreparaCorrezione({
+export function PrepareFix({
   origin,
   finding,
   compact,
@@ -319,7 +319,7 @@ export function PreparaCorrezione({
       </span>
     );
   }
-  return <AvviaOperazione kind="prepare_fix" finding={finding} compact={compact} />;
+  return <StartOperation kind="prepare_fix" finding={finding} compact={compact} />;
 }
 
 /**
@@ -328,7 +328,7 @@ export function PreparaCorrezione({
  * richiesta. Altrimenti (dettaglio) chiede al server lo stato per quel servizio e mostra
  * l'ultima operazione.
  */
-export function AvviaOperazione({ kind, service, finding, compact }: Target & { compact?: boolean }) {
+export function StartOperation({ kind, service, finding, compact }: Target & { compact?: boolean }) {
   const cat = useQuery({
     queryKey: ["ops-catalog"],
     queryFn: opsApi.catalog,
@@ -344,12 +344,12 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
   });
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
-  const state = compact ? (cat.data ? statoDelTipo(cat.data.items, kind) : undefined) : av.data?.state;
-  const p = pulsante(state, { senzaAzioneSpento: kind === "prepare_fix" });
+  const state = compact ? (cat.data ? typeStatus(cat.data.items, kind) : undefined) : av.data?.state;
+  const p = pulsante(state, { withoutActionOff: kind === "prepare_fix" });
   const last = av.data?.last;
   // La stessa richiesta è già in corso: non se ne avvia una seconda, si va a vedere quella.
-  const inCorso = !compact ? av.data?.running : undefined;
-  const senzaNotizie = !compact && !inCorso && last?.stale ? last : undefined;
+  const inProgress = !compact ? av.data?.running : undefined;
+  const withoutNews = !compact && !inProgress && last?.stale ? last : undefined;
   if (!p.show && !last) return null;
   return (
     <span className={`flex flex-col gap-1 ${compact ? "mt-1" : ""}`} data-testid={`operazione-${kind}`}>
@@ -358,20 +358,20 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
           <button
             type="button"
             className={`btn ${compact ? "px-2 py-0.5 text-[12px]" : ""}`}
-            disabled={!p.enabled || !!inCorso}
+            disabled={!p.enabled || !!inProgress}
             onClick={() => setOpen(true)}
             aria-describedby={!p.enabled ? `spento-${kind}-${service ?? finding ?? ""}` : undefined}
           >
             {OP_KIND_NAME[kind]}
           </button>
-          {inCorso && (
+          {inProgress && (
             <span className="text-[12px] text-muted" data-testid="gia-chiesta">
-              {tr("vulnerabilities.op.gia_chiesta", { code: inCorso.code })}
+              {tr("vulnerabilities.op.gia_chiesta", { code: inProgress.code })}
             </span>
           )}
-          {senzaNotizie && (
+          {withoutNews && (
             <span className="text-[12px] text-muted" data-testid="ripetibile">
-              {tr("vulnerabilities.op.ripetibile", { code: senzaNotizie.code })}
+              {tr("vulnerabilities.op.ripetibile", { code: withoutNews.code })}
             </span>
           )}
           {!p.enabled && (
@@ -381,7 +381,7 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
               data-testid={`spento-${kind}`}
             >
               {SPENTO[p.reason]}
-              <SbloccaCon reason={p.reason} />
+              <UnlockWith reason={p.reason} />
             </span>
           )}
         </span>
@@ -395,7 +395,7 @@ export function AvviaOperazione({ kind, service, finding, compact }: Target & { 
           >
             {last.code}
           </Link>
-          <StatoOperazione op={last} />
+          <OperationStatus op={last} />
           <span className="text-muted">{ago(last.updated_at)}</span>
         </span>
       )}
@@ -487,7 +487,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
         {p.show && !p.enabled && (
           <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] font-semibold text-flag">
             {SPENTO[p.reason]}
-            <SbloccaCon reason={p.reason} />
+            <UnlockWith reason={p.reason} />
           </p>
         )}
         <ErrorNote error={m.error} />
@@ -540,11 +540,11 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
           )}
           <span className="block text-muted">
             {op.service}
-            {op.environment ? ` · ${nomeAmbiente(op.environment)}` : ""}
+            {op.environment ? ` · ${environmentName(op.environment)}` : ""}
           </span>
         </div>
         <div className="min-w-0 text-[12.5px]">
-          <StatoOperazione op={op} />
+          <OperationStatus op={op} />
         </div>
         <div className="text-[12.5px] md:text-right">
           <span>{op.requested_by ?? "—"}</span>
@@ -565,7 +565,7 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
             )}
           </span>
           <Collegamenti op={op} />
-          <DettagliTecnici op={op} />
+          <TechnicalDetails op={op} />
         </div>
       )}
     </li>
@@ -582,7 +582,7 @@ export function Operations({
   openOp: string;
   onOpen: (op: string) => void;
 }) {
-  const [filtro, setFiltro] = useState<Filtro>("");
+  const [filtro, setFilter] = useState<Filter>("");
   const [kind, setKind] = useState("");
   const filters: OpsFilters = { ...base, status: filtro, kind };
   const history = useHistoryPage(filters, PAGE);
@@ -612,7 +612,7 @@ export function Operations({
               key={t.key || "all"}
               type="button"
               aria-pressed={filtro === t.key}
-              onClick={() => setFiltro(t.key)}
+              onClick={() => setFilter(t.key)}
               className={`cursor-pointer border px-2.5 py-1 text-[12.5px] font-semibold ${filtro === t.key ? "border-accent bg-sel text-accent" : "border-hair bg-transparent text-fg"}`}
             >
               {t.label}

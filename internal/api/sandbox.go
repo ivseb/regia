@@ -31,13 +31,13 @@ import (
 //	GET  /api/v1/sandbox/promotions    storico delle promozioni
 //
 // Creare, ricreare, confrontare e promuovere richiedono tenant.admin su entrambi i tenant.
-func (s *Server) provaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/sandbox", inTenant(s.provaState))
-	mux.HandleFunc("POST /api/v1/sandbox", can(rbac.TenantAdmin, s.provaCreate))
-	mux.HandleFunc("POST /api/v1/sandbox/recreate", can(rbac.TenantAdmin, s.provaRecreate))
-	mux.HandleFunc("GET /api/v1/sandbox/diff", can(rbac.TenantAdmin, s.provaDiff))
-	mux.HandleFunc("POST /api/v1/sandbox/promote", can(rbac.TenantAdmin, s.provaPromote))
-	mux.HandleFunc("GET /api/v1/sandbox/promotions", can(rbac.TenantAdmin, s.provaHistory))
+func (s *Server) sandboxRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/sandbox", inTenant(s.sandboxState))
+	mux.HandleFunc("POST /api/v1/sandbox", can(rbac.TenantAdmin, s.sandboxCreate))
+	mux.HandleFunc("POST /api/v1/sandbox/recreate", can(rbac.TenantAdmin, s.sandboxRecreate))
+	mux.HandleFunc("GET /api/v1/sandbox/diff", can(rbac.TenantAdmin, s.sandboxDiff))
+	mux.HandleFunc("POST /api/v1/sandbox/promote", can(rbac.TenantAdmin, s.sandboxPromote))
+	mux.HandleFunc("GET /api/v1/sandbox/promotions", can(rbac.TenantAdmin, s.sandboxHistory))
 }
 
 var (
@@ -45,9 +45,9 @@ var (
 	dbRW = db.TenantOpts{}
 )
 
-// provaEnv risolve la coppia dal tenant attivo e verifica tenant.admin su entrambi. Lascia la
+// sandboxEnv risolve la coppia dal tenant attivo e verifica tenant.admin su entrambi. Lascia la
 // transazione legata al tenant attivo.
-func (s *Server) provaEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip netip.Addr) (*sandbox.Env, error) {
+func (s *Server) sandboxEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip netip.Addr) (*sandbox.Env, error) {
 	if err := sandbox.BindTo(ctx, tx, p.TenantID); err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func (s *Server) provaEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip 
 	return env, sandbox.BindTo(ctx, tx, p.TenantID)
 }
 
-func (s *Server) provaAudit(ctx context.Context, tx pgx.Tx, env *sandbox.Env, tenantID, action string, p *auth.Principal, ip netip.Addr, payload map[string]any) error {
+func (s *Server) sandboxAudit(ctx context.Context, tx pgx.Tx, env *sandbox.Env, tenantID, action string, p *auth.Principal, ip netip.Addr, payload map[string]any) error {
 	if err := sandbox.BindTo(ctx, tx, tenantID); err != nil {
 		return err
 	}
@@ -118,26 +118,26 @@ func (s *Server) provaAudit(ctx context.Context, tx pgx.Tx, env *sandbox.Env, te
 // Stato
 // ---------------------------------------------------------------------
 
-type provaState struct {
+type sandboxState struct {
 	// Role: none | principale | prova.
-	Role        string     `json:"role"`
-	Linked      *provaPeer `json:"linked,omitempty"`
-	WithSample  bool       `json:"with_sample"`
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	RefreshedAt *time.Time `json:"refreshed_at,omitempty"`
+	Role        string       `json:"role"`
+	Linked      *sandboxPeer `json:"linked,omitempty"`
+	WithSample  bool         `json:"with_sample"`
+	CreatedAt   *time.Time   `json:"created_at,omitempty"`
+	RefreshedAt *time.Time   `json:"refreshed_at,omitempty"`
 	// CanManage: l'utente può creare e promuovere (tenant.admin qui).
 	CanManage bool `json:"can_manage"`
 }
 
-type provaPeer struct {
+type sandboxPeer struct {
 	TenantID string `json:"tenant_id"`
 	Slug     string `json:"slug"`
 	Name     string `json:"name"`
 }
 
-func (s *Server) provaState(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*provaState, error) {
-		out := &provaState{Role: "none", CanManage: p.Can(rbac.TenantAdmin)}
+func (s *Server) sandboxState(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sandboxState, error) {
+		out := &sandboxState{Role: "none", CanManage: p.Can(rbac.TenantAdmin)}
 		l, err := sandbox.ReadLink(r.Context(), tx)
 		if err != nil || l == nil {
 			return out, err
@@ -145,11 +145,11 @@ func (s *Server) provaState(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		out.Role, out.WithSample, out.CreatedAt, out.RefreshedAt = l.Role, l.WithSample, &l.CreatedAt, &l.RefreshedAt
 		for _, m := range p.Tenants {
 			if m.TenantID == l.Linked {
-				out.Linked = &provaPeer{TenantID: m.TenantID, Slug: m.Slug, Name: m.Name}
+				out.Linked = &sandboxPeer{TenantID: m.TenantID, Slug: m.Slug, Name: m.Name}
 			}
 		}
 		if out.Linked == nil {
-			out.Linked = &provaPeer{TenantID: l.Linked}
+			out.Linked = &sandboxPeer{TenantID: l.Linked}
 		}
 		return out, nil
 	})
@@ -159,7 +159,7 @@ func (s *Server) provaState(w http.ResponseWriter, r *http.Request, p *auth.Prin
 // Crea e ricrea
 // ---------------------------------------------------------------------
 
-func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) sandboxCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Sample bool `json:"sample"`
 	}
@@ -229,10 +229,10 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		}
 		env := &sandbox.Env{Member: map[string]string{p.TenantID: p.MemberID, created.TenantID: created.AdminMemberID}}
 		pl := map[string]any{"sandbox_tenant_id": created.TenantID, "sample": in.Sample, "objects": len(snap)}
-		if err := s.provaAudit(ctx, tx, env, created.TenantID, "sandbox.create", p, ip, map[string]any{"main_tenant_id": p.TenantID, "sample": in.Sample}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, created.TenantID, "sandbox.create", p, ip, map[string]any{"main_tenant_id": p.TenantID, "sample": in.Sample}); err != nil {
 			return err
 		}
-		return s.provaAudit(ctx, tx, env, p.TenantID, "sandbox.create", p, ip, pl)
+		return s.sandboxAudit(ctx, tx, env, p.TenantID, "sandbox.create", p, ip, pl)
 	})
 	if err != nil {
 		// Si toglie il tenant appena creato: senza collegamento non servirebbe a niente.
@@ -251,12 +251,12 @@ func baselineOf(snap sandbox.Snap) map[string]string {
 	return out
 }
 
-func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) sandboxRecreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	ip := clientIP(r)
 	var out map[string]any
 	err := s.db.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
-		env, err := s.provaEnv(ctx, tx, p, ip)
+		env, err := s.sandboxEnv(ctx, tx, p, ip)
 		if err != nil {
 			return err
 		}
@@ -280,10 +280,10 @@ func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.P
 			return err
 		}
 		pl := map[string]any{"sandbox_tenant_id": env.SbxID, "objects": len(snap)}
-		if err := s.provaAudit(ctx, tx, env, env.SbxID, "sandbox.recreate", p, ip, map[string]any{"main_tenant_id": env.MainID}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.recreate", p, ip, map[string]any{"main_tenant_id": env.MainID}); err != nil {
 			return err
 		}
-		if err := s.provaAudit(ctx, tx, env, env.MainID, "sandbox.recreate", p, ip, pl); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.recreate", p, ip, pl); err != nil {
 			return err
 		}
 		out = map[string]any{"objects": len(snap)}
@@ -300,7 +300,7 @@ func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.P
 // Confronto, promozione, storico
 // ---------------------------------------------------------------------
 
-type provaDiffOut struct {
+type sandboxDiffOut struct {
 	MainName string         `json:"main_name"`
 	SbxName  string         `json:"sandbox_name"`
 	Items    []sandbox.Item `json:"items"`
@@ -325,10 +325,10 @@ func (s *Server) diffNow(ctx context.Context, tx pgx.Tx, env *sandbox.Env) ([]sa
 	return sandbox.ComputeDiff(main, sbx, env.Baseline), sbx, nil
 }
 
-func (s *Server) provaDiff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*provaDiffOut, error) {
+func (s *Server) sandboxDiff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sandboxDiffOut, error) {
 		ctx := r.Context()
-		env, err := s.provaEnv(ctx, tx, p, clientIP(r))
+		env, err := s.sandboxEnv(ctx, tx, p, clientIP(r))
 		if err != nil {
 			return nil, err
 		}
@@ -348,18 +348,18 @@ func (s *Server) provaDiff(w http.ResponseWriter, r *http.Request, p *auth.Princ
 				}
 			}
 		}
-		return &provaDiffOut{MainName: env.MainName, SbxName: env.SbxName, Items: items}, nil
+		return &sandboxDiffOut{MainName: env.MainName, SbxName: env.SbxName, Items: items}, nil
 	})
 }
 
-type provaPick struct {
+type sandboxPick struct {
 	Kind string `json:"kind"`
 	Key  string `json:"key"`
 }
 
-func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
-		Items []provaPick `json:"items"`
+		Items []sandboxPick `json:"items"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -372,7 +372,7 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	ip := clientIP(r)
 	var promoted []sandbox.Item
 	err := s.db.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
-		env, err := s.provaEnv(ctx, tx, p, ip)
+		env, err := s.sandboxEnv(ctx, tx, p, ip)
 		if err != nil {
 			return err
 		}
@@ -437,10 +437,10 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err := sandbox.InsertPromotion(ctx, tx, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
 			return err
 		}
-		if err := s.provaAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, map[string]any{"sandbox_tenant_id": env.SbxID, "items": list}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, map[string]any{"sandbox_tenant_id": env.SbxID, "items": list}); err != nil {
 			return err
 		}
-		if err := s.provaAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, map[string]any{"main_tenant_id": env.MainID, "items": list}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, map[string]any{"main_tenant_id": env.MainID, "items": list}); err != nil {
 			return err
 		}
 		return sandbox.BindTo(ctx, tx, p.TenantID)
@@ -452,10 +452,10 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	writeJSON(w, http.StatusOK, map[string]any{"promoted": promoted})
 }
 
-func (s *Server) provaHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) sandboxHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
 		ctx := r.Context()
-		env, err := s.provaEnv(ctx, tx, p, clientIP(r))
+		env, err := s.sandboxEnv(ctx, tx, p, clientIP(r))
 		if err != nil {
 			return nil, err
 		}

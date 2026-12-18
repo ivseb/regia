@@ -29,7 +29,7 @@ import (
 // Primo avvio guidato: la checklist è calcolata, l'anteprima di un modello non
 // scrive niente, l'applicazione porta cataloghi «da verificare» e organi di governo, e un processo di
 // partenza modificato si riporta all'originale.
-func TestAvvioModelloERipristino(t *testing.T) {
+func TestSetupModelAndRestore(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("avvio-"+time.Now().Format("150405.000"), ".", "")
@@ -260,7 +260,7 @@ func TestAvvioModelloERipristino(t *testing.T) {
 
 // Il modello applicato dalla riga di comando lascia traccia in «Cosa è applicato» come quello applicato dall'interfaccia
 // (prima la pagina diceva «Nessun modello» a un'organizzazione nata da un modello).
-func TestAvvioModelloDaRigaDiComandoRegistrato(t *testing.T) {
+func TestSetupModelFromRecordedCommandLine(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("avvio-cli-"+time.Now().Format("150405.000"), ".", "")

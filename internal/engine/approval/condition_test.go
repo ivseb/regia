@@ -10,7 +10,7 @@ import (
 
 func steps() []Step { return []Step{{Approvers: []Approver{{Role: "sponsor"}}}} }
 
-func TestCheckIfSenzaSoglie(t *testing.T) {
+func TestCheckIfWithoutThresholds(t *testing.T) {
 	none := &PolicySummary{Thresholds: ThresholdNone}
 	chiave := func(err error) string {
 		if err == nil {
@@ -39,7 +39,7 @@ func TestCheckIfSenzaSoglie(t *testing.T) {
 	}
 }
 
-func TestCheckOrderLaCondizioneNonCopre(t *testing.T) {
+func TestCheckOrderConditionDoesNotCover(t *testing.T) {
 	sum := &PolicySummary{Thresholds: ThresholdAmount, Area: AreaProcess}
 	cinque := int64(5_000_000)
 	// Una regola con condizione e senza limiti non rende irraggiungibile la seguente, e non basta come «per tutti».
@@ -53,7 +53,7 @@ func TestCheckOrderLaCondizioneNonCopre(t *testing.T) {
 	}
 }
 
-func TestMatchesSoloSoglie(t *testing.T) {
+func TestMatchesThresholdsOnly(t *testing.T) {
 	cento := int64(10_000)
 	f := Facts{AmountCents: &cento, Driver: "normativo"}
 	if !matches(When{If: "x: y"}, f) {

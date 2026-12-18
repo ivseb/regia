@@ -15,8 +15,8 @@ import (
 // confronta la stima con il budget approvato (estimate_max: <= {approved_budget}), che un progetto
 // nato senza richiesta ne ottiene una a ritroso (register_in_portfolio) e che i documenti del piano
 // citano la richiesta d'origine ({{richiesta.titolo}}).
-func TestRegoleCollegati(t *testing.T) {
-	e := newDafareEnv(t)
+func TestLinkedRules(t *testing.T) {
+	e := newTodoEnv(t)
 	d := needDB(t)
 	ctx := context.Background()
 	admin, spo := e.users["admin"], e.users["spo"]

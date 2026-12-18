@@ -5,7 +5,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { call, login, scegli, uniq } from "../fixtures";
 
-async function nuovoProcesso(page: Page) {
+async function newProcess(page: Page) {
   const name = uniq("Processo automazioni");
   const key = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_");
   // Priorità bassa: il processo non prende le richieste degli altri test.
@@ -28,7 +28,7 @@ async function regole(page: Page, key: string): Promise<Regola[]> {
 
 test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l'anteprima", async ({ page }) => {
   await login(page, "admin");
-  const key = await nuovoProcesso(page);
+  const key = await newProcess(page);
   await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");
@@ -61,7 +61,7 @@ test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l
 
 test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase si legge", async ({ page }) => {
   await login(page, "admin");
-  const key = await nuovoProcesso(page);
+  const key = await newProcess(page);
   const ereditate = (await regole(page, key)).length;
   await page.goto(`/processes/${key}`);
 
@@ -103,7 +103,7 @@ test("su cambio del titolo avvisa chi segue; ogni lunedì, solo se…, la frase 
 
 test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la frase si legge", async ({ page }) => {
   await login(page, "admin");
-  const key = await nuovoProcesso(page);
+  const key = await newProcess(page);
   await page.goto(`/processes/${key}`);
   await page.getByRole("button", { name: "+ Nuova regola" }).click();
   const frase = page.getByTestId("regola-frase");

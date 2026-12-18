@@ -25,7 +25,7 @@ import (
 
 // Norme dell'organizzazione (migrazione 0272): senza scelta vale lo schema DORA attivo; solo chi
 // amministra i rischi cambia la scelta, che accende o spegne lo schema DORA degli incidenti.
-func TestNormeOrganizzazione(t *testing.T) {
+func TestOrganizationRules(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("norme-"+time.Now().Format("150405.000"), ".", "")

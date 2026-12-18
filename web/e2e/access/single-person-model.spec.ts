@@ -43,8 +43,8 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   await page.getByTestId("modello-apri-board").click();
   await expect(page).toHaveURL(new RegExp(`space=${chiave}`));
   await expect(page.getByRole("heading", { name: "Board", level: 1 })).toBeVisible();
-  for (const colonna of ["Da fare", "In corso", "Fatto"]) {
-    await expect(page.getByRole("group", { name: new RegExp(`^${colonna}: \\d+ element[io]$`) })).toBeVisible();
+  for (const column of ["Da fare", "In corso", "Fatto"]) {
+    await expect(page.getByRole("group", { name: new RegExp(`^${column}: \\d+ element[io]$`) })).toBeVisible();
   }
   await expect(page.getByRole("group", { name: /^In revisione/ })).toHaveCount(0);
 

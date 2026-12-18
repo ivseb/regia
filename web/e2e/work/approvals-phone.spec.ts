@@ -6,8 +6,8 @@
 import { test, expect } from "@playwright/test";
 import {
   advance,
-  apriSimula,
-  passaggioInAltro,
+  openSimulate,
+  handoffToOther,
   apiAs,
   call,
   expectNoHorizontalScroll,
@@ -34,7 +34,7 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
@@ -110,7 +110,7 @@ test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eve
   // Il passo in avanti è il pulsante principale; «Rimanda» sta in «Altro».
   await expect(page.getByRole("button", { name: "Avvia la valutazione" })).toHaveClass(/btn-primary/);
   await expect(page.getByRole("button", { name: /Rimanda indietro/ })).toHaveCount(0);
-  await expect(await passaggioInAltro(page, /^Rimanda indietro/)).toBeVisible();
+  await expect(await handoffToOther(page, /^Rimanda indietro/)).toBeVisible();
   await page.keyboard.press("Escape");
   // Attività (la richiesta si apre sulla «Sintesi»): i commenti per primi, gli eventi di sistema dietro un'etichetta con il numero.
   await page.getByRole("tab", { name: "Attività" }).click();
@@ -235,9 +235,9 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
   await page.goto(`/documents/${doc.page.key}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const h1 = await page.getByRole("heading", { level: 1 }).boundingBox();
-  const colonna = await page.getByRole("article").boundingBox();
+  const column = await page.getByRole("article").boundingBox();
   expect(h1!.width, "il titolo ha tutta la riga, non lo spazio lasciato dai pulsanti").toBeGreaterThan(
-    colonna!.width * 0.6,
+    column!.width * 0.6,
   );
   const scopo = await page.getByRole("heading", { name: "Scopo" }).boundingBox();
   expect(scopo!.y, "il primo titolo del testo sta nella prima schermata (prima era a 987 px)").toBeLessThan(600);
@@ -246,8 +246,8 @@ test("documento controllato: il testo segue il titolo, anche sul telefono", asyn
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const scopoTel = await page.getByRole("heading", { name: "Scopo" }).boundingBox();
-  expect(scopoTel!.y, "anche sul telefono entro la prima schermata e mezza").toBeLessThan(1000);
+  const telemetryPurpose = await page.getByRole("heading", { name: "Scopo" }).boundingBox();
+  expect(telemetryPurpose!.y, "anche sul telefono entro la prima schermata e mezza").toBeLessThan(1000);
   await expectNoHorizontalScroll(page);
 });
 
@@ -255,7 +255,7 @@ test("portafoglio: dice da dove viene il budget", async ({ page }) => {
   await login(page, "pmo");
   await page.goto("/control-room");
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
-  await apriSimula(page);
+  await openSimulate(page);
   const nota = page.locator("#cabina-origine");
   await expect(nota).toBeVisible();
   await expect(nota).toContainText(/budget/i);

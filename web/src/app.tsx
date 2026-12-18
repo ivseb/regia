@@ -1,9 +1,9 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./router";
 import { useLang } from "./i18n/react";
-import { installaScorrimentoSchede } from "./tabsScroll";
+import { installTabScrolling } from "./tabsScroll";
 
-installaScorrimentoSchede();
+installTabScrolling();
 
 /** Rimonta anche i componenti che formattano date e numeri nel render. */
 export function App() {

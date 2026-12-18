@@ -14,7 +14,7 @@ import { ErrorNote, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup, type Key } from "../i18n/core";
 import { fmtDate, fmtDateTime, fmtNumber, loc } from "../i18n/format";
-import { dafareApi, type Todo, type TodoItem, type TodoTransition } from "../todoApi";
+import { todoApi, type Todo, type TodoItem, type TodoTransition } from "../todoApi";
 import { testingApi } from "../testingApi";
 import { Card, CardRow, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./TodoParts";
 import { SupplierDecide } from "./projects/WaitingAcceptance";
@@ -94,7 +94,7 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
 export const TOP_SECTIONS: SectionKey[] = ["requests", "deadlines"];
 
 /** Le più urgenti prima: scadute, poi in attesa da più tempo, poi le altre (a parità resta l'ordine di arrivo). */
-export function piuUrgentiPrima(items: TodoItem[]): TodoItem[] {
+export function mostUrgentFirst(items: TodoItem[]): TodoItem[] {
   const rank = (i: TodoItem) => (i.late ? 0 : i.since ? 1 : 2);
   return [...items].sort((a, b) => {
     const r = rank(a) - rank(b);
@@ -123,10 +123,10 @@ export function MoreSections({
   return (
     <>
       {MORE_SECTIONS.filter((s) => only.includes(s.key)).map((s) => {
-        const items = piuUrgentiPrima(sectionItems(data, s.key));
+        const items = mostUrgentFirst(sectionItems(data, s.key));
         return (
           <Section key={s.key} id={s.id} title={t(s.title)} count={items.length} hint={t(s.hint)} closed={s.closed}>
-            {perElemento(items).map((g) =>
+            {byElement(items).map((g) =>
               g.length > 1 ? (
                 <GroupCard key={`${g[0].kind}-${g[0].id}`} items={g} onDone={onDone} />
               ) : (
@@ -144,7 +144,7 @@ export function MoreSections({
 // La voce
 
 /** Le notifiche dello stesso incidente stanno sotto un titolo solo: portano tutte alla stessa pagina. */
-function perElemento(items: TodoItem[]): TodoItem[][] {
+function byElement(items: TodoItem[]): TodoItem[][] {
   const out: TodoItem[][] = [];
   for (const it of items) {
     const g =
@@ -760,7 +760,7 @@ function StepAction({
       await api.transition(it.id, step!.to, text.trim() || undefined);
       // Accettato il work package agile nasce l'epic sulla board del team: la conferma porta lì.
       if (it.kind !== "wp") return null;
-      return (await dafareApi.bornEpics(it.id).catch(() => null))?.items[0] ?? null;
+      return (await todoApi.bornEpics(it.id).catch(() => null))?.items[0] ?? null;
     },
     onSuccess: (epic) => {
       setAsking(false);

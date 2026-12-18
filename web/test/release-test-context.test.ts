@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { executedPct, passiDaRileggere } from "../src/pages/test/context.ts";
-import { confrontoCertificato, percorsoCertificato } from "../src/pages/certificateCompare.ts";
+import { executedPct, stepsToRecheck } from "../src/pages/test/context.ts";
+import { certificateComparison, certificatePath } from "../src/pages/certificateCompare.ts";
 
 test("Il promemoria distingue riferimenti espliciti all’ambiente da parole generiche", () => {
   const steps = [
@@ -9,13 +9,13 @@ test("Il promemoria distingue riferimenti espliciti all’ambiente da parole gen
     { position: 2, action: "Verifica esito test", expected: "" },
     { position: 3, action: "Login", expected: "Entrato in produzione" },
   ];
-  assert.deepEqual(passiDaRileggere("production", steps), [1]);
-  assert.deepEqual(passiDaRileggere("UAT", steps), [3]);
-  assert.deepEqual(passiDaRileggere("custom", steps), []);
+  assert.deepEqual(stepsToRecheck("production", steps), [1]);
+  assert.deepEqual(stepsToRecheck("UAT", steps), [3]);
+  assert.deepEqual(stepsToRecheck("custom", steps), []);
 });
 test("Il link alla versione non torna all’anteprima", () => {
-  assert.equal(percorsoCertificato("/c", 2), "/c?version=2");
-  assert.equal(percorsoCertificato("/c"), "/c");
+  assert.equal(certificatePath("/c", 2), "/c?version=2");
+  assert.equal(certificatePath("/c"), "/c");
 });
 test("Due rilasci diversi a parità di numero e test non misurati restano distinguibili", () => {
   const sample = (id: string, counted: boolean) => ({
@@ -23,7 +23,7 @@ test("Due rilasci diversi a parità di numero e test non misurati restano distin
     approvals: [],
     test_totals: { counted, executed: 0, failed: 0 },
   });
-  const result = confrontoCertificato(sample("a", false), sample("b", true));
+  const result = certificateComparison(sample("a", false), sample("b", true));
   assert.deepEqual(result.added, [{ id: "b" }]);
   assert.deepEqual(result.removed, [{ id: "a" }]);
   assert.deepEqual(

@@ -15,13 +15,13 @@ import (
 // Applicazioni toccate dal change, da gestire dalla scheda: si aggiungono e si
 // tolgono finché il change non è chiuso. Prima la relazione «riguarda» nasceva solo alla creazione.
 
-// fasiFinali: il change non si tocca più (chiuso, respinto, annullato, rollback eseguito).
-var fasiFinali = []string{PhaseClosed, PhaseRejected, PhaseCancelled, PhaseRolledBack}
+// finalStages: il change non si tocca più (chiuso, respinto, annullato, rollback eseguito).
+var finalStages = []string{PhaseClosed, PhaseRejected, PhaseCancelled, PhaseRolledBack}
 
 // canEditLinks: chi può cambiare le applicazioni toccate. Stesso insieme di chi registra le verifiche
 // (scrive gli elementi o ha un ruolo del change), più chi pianifica i rilasci; e solo finché il change è aperto.
 func (s *Service) canEditLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
-	if slices.Contains(fasiFinali, el.State) {
+	if slices.Contains(finalStages, el.State) {
 		return false, nil
 	}
 	if devsecops.CanManageReleases(actor) {
@@ -47,7 +47,7 @@ func (s *Service) SetApplications(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if !ok {
-		if slices.Contains(fasiFinali, el.State) {
+		if slices.Contains(finalStages, el.State) {
 			return nil, engine.InvalidCode("validation.change.links_closed", "state",
 				"le applicazioni si cambiano finché il change non è chiuso: ora è «%s»", el.State)
 		}

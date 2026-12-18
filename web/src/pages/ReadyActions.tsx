@@ -13,26 +13,26 @@ import { PageHeader } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import {
-  azioniApi,
-  type AzioneInput,
-  type AzioneLink,
-  type AzioneNome,
-  type AzioneResult,
-  type AzioneSearch,
+  actionsApi,
+  type ActionInput,
+  type ActionLink,
+  type ActionName,
+  type ActionResult,
+  type ActionSearch,
 } from "../readyActionsApi";
 
 const STEPS = ["domande", "conferma"] as const;
 type Step = (typeof STEPS)[number];
 
-type FormProps = { search: AzioneSearch; onBody: (b: AzioneInput | null) => void };
+type FormProps = { search: ActionSearch; onBody: (b: ActionInput | null) => void };
 
-export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneSearch }) {
+export function ActionPage({ nome, search }: { nome: ActionName; search: ActionSearch }) {
   const t = useT();
   const [step, setStep] = useState<Step>("domande");
-  const [body, setBody] = useState<AzioneInput | null>(null);
-  const [done, setDone] = useState<AzioneResult | null>(null);
-  const preview = useMutation({ mutationFn: () => azioniApi.preview(nome, body!) });
-  const apply = useMutation({ mutationFn: () => azioniApi.apply(nome, body!), onSuccess: setDone });
+  const [body, setBody] = useState<ActionInput | null>(null);
+  const [done, setDone] = useState<ActionResult | null>(null);
+  const preview = useMutation({ mutationFn: () => actionsApi.preview(nome, body!) });
+  const apply = useMutation({ mutationFn: () => actionsApi.apply(nome, body!), onSuccess: setDone });
   const goto = (s: Step) => {
     preview.reset();
     apply.reset();
@@ -114,7 +114,7 @@ export function AzionePage({ nome, search }: { nome: AzioneNome; search: AzioneS
 }
 
 /** Le frasi dell'anteprima (o del risultato): una riga per ogni cosa che succede. */
-function Sentences({ r }: { r: AzioneResult }) {
+function Sentences({ r }: { r: ActionResult }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3">
@@ -130,7 +130,7 @@ function Sentences({ r }: { r: AzioneResult }) {
   );
 }
 
-function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
+function Done({ r, nome }: { r: ActionResult; nome: ActionName }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-3" role="status">
@@ -156,7 +156,7 @@ function Done({ r, nome }: { r: AzioneResult; nome: AzioneNome }) {
   );
 }
 
-function LinkTo({ l }: { l: AzioneLink }) {
+function LinkTo({ l }: { l: ActionLink }) {
   const t = useT();
   const cls = "inline-flex min-h-11 items-center text-accent underline md:min-h-0";
   const text = t(`settings.azioniPronte.link.${l.kind}`);
@@ -208,7 +208,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 }
 
 /** Il modulo dice al contenitore quando ha tutto (corpo) o no (null). */
-function useBody(onBody: FormProps["onBody"], body: AzioneInput, valid: boolean) {
+function useBody(onBody: FormProps["onBody"], body: ActionInput, valid: boolean) {
   const sig = JSON.stringify(body) + String(valid);
   useEffect(() => {
     onBody(valid ? body : null);
@@ -219,7 +219,7 @@ function useBody(onBody: FormProps["onBody"], body: AzioneInput, valid: boolean)
 // ---------------------------------------------------------------------
 // 1. Domanda nel questionario
 
-function DomandaForm({ search, onBody }: FormProps) {
+function DemandForm({ search, onBody }: FormProps) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config });
   const templates = (cfg.data?.templates ?? []).filter((x) => x.can_edit && x.current);
@@ -352,7 +352,7 @@ function DomandaForm({ search, onBody }: FormProps) {
 // ---------------------------------------------------------------------
 // Scelta del processo (per «campo» e «indietro»): solo quelli che la persona può configurare
 
-function useProcessi(initial?: string) {
+function useProcesses(initial?: string) {
   const list = useQuery({ queryKey: ["processes"], queryFn: api.processes, staleTime: 30_000 });
   const items = (list.data?.items ?? []).filter(
     (p) => p.can_edit !== false && !p.archived && p.versions.some((v) => v.status === "published"),
@@ -369,7 +369,7 @@ function useProcessi(initial?: string) {
   return { list, items, key, setKey, detail, meta, phases };
 }
 
-function ProcessoRow({ p }: { p: ReturnType<typeof useProcessi> }) {
+function ProcessRow({ p }: { p: ReturnType<typeof useProcesses> }) {
   const t = useT();
   return (
     <Row label={t("settings.azioniPronte.processo")}>
@@ -396,7 +396,7 @@ function ProcessoRow({ p }: { p: ReturnType<typeof useProcessi> }) {
 
 function CampoForm({ search, onBody }: FormProps) {
   const t = useT();
-  const p = useProcessi(search.object);
+  const p = useProcesses(search.object);
   const [phase, setPhase] = useState(search.stage ?? "");
   const [field, setField] = useState("");
   const fields = (p.meta.data?.fields ?? []).filter((f) => f.key);
@@ -404,7 +404,7 @@ function CampoForm({ search, onBody }: FormProps) {
   useBody(onBody, body, !!p.key && !!phase && !!field && !p.detail.data?.draft);
   return (
     <>
-      <ProcessoRow p={p} />
+      <ProcessRow p={p} />
       <Row label={t("settings.azioniPronte.campo.fase")} hint={t("settings.azioniPronte.campo.faseAiuto")}>
         <OptionSelect
           aria-label={t("settings.azioniPronte.campo.fase")}
@@ -427,9 +427,9 @@ function CampoForm({ search, onBody }: FormProps) {
 
 // 5. Passaggio per tornare indietro
 
-function IndietroForm({ search, onBody }: FormProps) {
+function BackForm({ search, onBody }: FormProps) {
   const t = useT();
-  const p = useProcessi(search.object);
+  const p = useProcesses(search.object);
   const [from, setFrom] = useState(search.stage ?? "");
   const [to, setTo] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
@@ -438,7 +438,7 @@ function IndietroForm({ search, onBody }: FormProps) {
   const phaseOpts = p.phases.map((x) => ({ value: x.name, label: x.name }));
   return (
     <>
-      <ProcessoRow p={p} />
+      <ProcessRow p={p} />
       <Row label={t("settings.azioniPronte.indietro.da")}>
         <OptionSelect
           aria-label={t("settings.azioniPronte.indietro.da")}
@@ -599,10 +599,10 @@ function NormaForm({ search, onBody }: FormProps) {
   );
 }
 
-const FORMS: Record<AzioneNome, (p: FormProps) => ReactNode> = {
-  domanda: DomandaForm,
+const FORMS: Record<ActionName, (p: FormProps) => ReactNode> = {
+  domanda: DemandForm,
   campo: CampoForm,
-  indietro: IndietroForm,
+  indietro: BackForm,
   sla: SlaForm,
   norma: NormaForm,
 };

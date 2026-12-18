@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { moneyExact, moneyShort } from "../../money";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { campagnaApi, type Baseline, type CampagnaPagina } from "../../campagnaApi";
 
 // Baseline: le fotografie del censimento con data e autore. Sono immutabili: se ne scrive una nuova, la vecchia resta.
@@ -15,7 +15,7 @@ export function CampaignBaseline({ c }: { c: CampagnaPagina }) {
   const q = useQuery({ queryKey: ["campagne", c.id, "baseline"], queryFn: () => campagnaApi.baselines(c.id) });
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const take = useInvioUnico({
+  const take = useSingleSubmission({
     mutationFn: () => campagnaApi.takeBaseline(c.id, note),
     onSuccess: async (b) => {
       setNote("");

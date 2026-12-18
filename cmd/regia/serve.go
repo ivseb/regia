@@ -195,7 +195,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	go reportSvc.RunIndicators(ctx, rt.db, time.Hour, log)
 	// Versioni dei processi programmate: alla data di entrata in vigore la precedente diventa deprecata e
 	// le richieste previste dalla regola di transizione migrano.
-	go eng.RunVersioni(ctx, rt.db, time.Minute, log)
+	go eng.RunVersions(ctx, rt.db, time.Minute, log)
 	go reqSvc.RunExpiry(ctx, rt.db, time.Hour, log)
 	go kbSvc.RunReminders(ctx, rt.db, time.Hour, log)
 	// Revisione degli accessi: scadenze, promemoria delle campagne, segnalazioni all'IdP verificate.

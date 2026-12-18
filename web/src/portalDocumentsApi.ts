@@ -56,7 +56,7 @@ export type AuthorPage = {
   } | null;
 };
 
-export const portaleDocumentiApi = {
+export const portalDocumentsApi = {
   list: () => call<{ items: AuthorDoc[] }>("GET", B),
   get: (key: string) => call<AuthorPage>("GET", `${B}/${q(key)}`),
   save: (key: string, s: { body: string; note?: string; base_version: number }) =>

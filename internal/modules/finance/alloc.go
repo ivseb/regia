@@ -212,13 +212,13 @@ var monthNames = []string{"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago"
 
 // splitFiscalYear divide l'esercizio nei periodi della granularità: l'ultimo termina con
 // l'esercizio anche se è più corto.
-func splitFiscalYear(name string, start, end time.Time, gran string) []Period {
-	step := map[string]int{"year": 0, "semester": 6, "quarter": 3, "month": 1}[gran]
+func splitFiscalYear(name string, start, end time.Time, granShort string) []Period {
+	step := map[string]int{"year": 0, "semester": 6, "quarter": 3, "month": 1}[granShort]
 	var out []Period
 	if step == 0 {
 		return []Period{{Name: name, Ordinal: 1, start: start, end: end}}
 	}
-	label := map[string]string{"semester": "S", "quarter": "Q"}[gran]
+	label := map[string]string{"semester": "S", "quarter": "Q"}[granShort]
 	from := start
 	for i := 1; !from.After(end); i++ {
 		to := from.AddDate(0, step, 0).AddDate(0, 0, -1)
@@ -226,7 +226,7 @@ func splitFiscalYear(name string, start, end time.Time, gran string) []Period {
 			to = end
 		}
 		n := fmt.Sprintf("%s%d %s", label, i, name)
-		if gran == "month" {
+		if granShort == "month" {
 			n = fmt.Sprintf("%s %d", monthNames[from.Month()-1], from.Year())
 		}
 		out = append(out, Period{Name: n, Ordinal: i, start: from, end: to})
@@ -238,22 +238,22 @@ func splitFiscalYear(name string, start, end time.Time, gran string) []Period {
 // EnsurePeriods genera i periodi di un esercizio con la granularità indicata (quella del
 // tenant se vuota). Se l'esercizio ha già periodi con la stessa suddivisione non fa nulla;
 // se la suddivisione cambia li rigenera solo quando nessuno ha stanziamenti.
-func (s *Service) EnsurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, fyID, gran string) ([]Period, error) {
+func (s *Service) EnsurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, fyID, granShort string) ([]Period, error) {
 	if err := requireWrite(a); err != nil {
 		return nil, err
 	}
-	return s.ensurePeriods(ctx, tx, a, fyID, gran)
+	return s.ensurePeriods(ctx, tx, a, fyID, granShort)
 }
 
-func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, fyID, gran string) ([]Period, error) {
-	if gran == "" {
+func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, fyID, granShort string) ([]Period, error) {
+	if granShort == "" {
 		st, err := GetBudgetSettings(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		gran = st.PeriodGranularity
+		granShort = st.PeriodGranularity
 	}
-	if !granularities[gran] {
+	if !granularities[granShort] {
 		return nil, engine.InvalidValue("granularity", "valore non ammesso (year, semester, quarter, month)")
 	}
 	var name, status string
@@ -264,7 +264,7 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 		return nil, err
 	}
-	want := splitFiscalYear(name, start, end, gran)
+	want := splitFiscalYear(name, start, end, granShort)
 	have, err := s.Periods(ctx, tx, fyID)
 	if err != nil {
 		return nil, err
@@ -314,7 +314,7 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 			return nil, err
 		}
 	}
-	if err := s.aud(ctx, tx, a, "budget.periods", "fiscal_year", fyID, map[string]any{"granularity": gran, "periods": len(want)}); err != nil {
+	if err := s.aud(ctx, tx, a, "budget.periods", "fiscal_year", fyID, map[string]any{"granularity": granShort, "periods": len(want)}); err != nil {
 		return nil, err
 	}
 	return s.Periods(ctx, tx, fyID)

@@ -8,15 +8,15 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab } from "../../api";
-import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { agendaApi, AGENDA_KEYS, type Booking, type Slot, type SlotsBody } from "../../agendaApi";
 import { Chip } from "../TodoParts";
-import { AllegatiPrenotazione, ScadenzaEsito, bytesOf, dayOf, slotWhen } from "./parts";
+import { BookingAttachments, DeadlineOutcome, bytesOf, dayOf, slotWhen } from "./parts";
 
 /** Ci sono organi prenotabili? Serve alla scheda per decidere se mostrarsi. */
-export function useOrganiPrenotabili() {
+export function useBookableBodies() {
   return useQuery({
     queryKey: ["agenda", "slots", "open"],
     queryFn: () => agendaApi.slots({ open: true }),
@@ -28,9 +28,9 @@ export function useOrganiPrenotabili() {
 const norm = (n: string) => n.trim().toLowerCase();
 
 /** Si prenota nel punto del percorso in cui il processo chiede l'organo: il blocco che lo dice porta questa azione. */
-export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: string | null }) {
+export function BookNext({ refKey, organo }: { refKey: string; organo?: string | null }) {
   const t = useT();
-  const organi = useOrganiPrenotabili();
+  const organi = useBookableBodies();
   const bookings = useQuery({
     queryKey: ["agenda", "element", refKey],
     queryFn: () => agendaApi.elementBookings(refKey),
@@ -46,7 +46,7 @@ export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: s
       {mine.length > 0 ? (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("agenda.elemento.prenotazioni")}>
           {mine.map((b) => (
-            <Voce key={b.id} b={b} />
+            <Entry key={b.id} b={b} />
           ))}
         </ul>
       ) : (
@@ -74,13 +74,13 @@ export function PrenotaProssima({ refKey, organo }: { refKey: string; organo?: s
           )}
         </>
       )}
-      {open && mine.length === 0 && <Prenota refKey={refKey} body={body} slots={slots} onDone={() => setOpen(false)} />}
+      {open && mine.length === 0 && <Book refKey={refKey} body={body} slots={slots} onDone={() => setOpen(false)} />}
     </div>
   );
 }
 
 /** Le prenotazioni dell'elemento agli organi, con l'esito promesso e consegnato: stanno dove sta il passo (Avanzamento). */
-export function PrenotazioniElemento({ refKey }: { refKey: string }) {
+export function ElementBookings({ refKey }: { refKey: string }) {
   const t = useT();
   const bookings = useQuery({
     queryKey: ["agenda", "element", refKey],
@@ -98,7 +98,7 @@ export function PrenotazioniElemento({ refKey }: { refKey: string }) {
       <SectionTitle>{t("agenda.elemento.sedute")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((b) => (
-          <Voce key={b.id} b={b} />
+          <Entry key={b.id} b={b} />
         ))}
       </ul>
     </section>
@@ -106,7 +106,7 @@ export function PrenotazioniElemento({ refKey }: { refKey: string }) {
 }
 
 /** Il numero di prenotazioni (non annullate) dell'elemento: decide se la scheda dell'avanzamento le mostra. */
-export function useNumeroPrenotazioni(refKey: string): number {
+export function useBookingCount(refKey: string): number {
   const q = useQuery({
     queryKey: ["agenda", "element", refKey],
     queryFn: () => agendaApi.elementBookings(refKey),
@@ -117,8 +117,8 @@ export function useNumeroPrenotazioni(refKey: string): number {
 }
 
 /** Fuori dal processo: «Porta a un comitato…» da «Altro». Vale per progetto, richiesta e work package ancora aperti. */
-export function usePortaAComitato(detail: { element: { type: string; state_category: string } }) {
-  const organi = useOrganiPrenotabili();
+export function useBringToCommittee(detail: { element: { type: string; state_category: string } }) {
+  const organi = useBookableBodies();
   const el = detail.element;
   const eligible = AGENDA_TYPES.includes(el.type) && el.state_category !== "done" && el.state_category !== "cancelled";
   return { eligible, canBook: eligible && (organi.data?.bodies.length ?? 0) > 0 };
@@ -126,7 +126,7 @@ export function usePortaAComitato(detail: { element: { type: string; state_categ
 
 export const AGENDA_TYPES = ["project", "business_request", "work_package"];
 
-export function PortaAComitato({
+export function BringToCommittee({
   refKey,
   open,
   setOpen,
@@ -138,7 +138,7 @@ export function PortaAComitato({
   onSeen: () => void;
 }) {
   const t = useT();
-  const organi = useOrganiPrenotabili();
+  const organi = useBookableBodies();
   const [bodyId, setBodyId] = useState("");
   const [done, setDone] = useState(false);
   const bodies = organi.data?.bodies ?? [];
@@ -180,7 +180,7 @@ export function PortaAComitato({
             </label>
           )}
           {body && (
-            <Prenota
+            <Book
               key={body.id}
               refKey={refKey}
               body={body}
@@ -197,7 +197,7 @@ export function PortaAComitato({
   );
 }
 
-export function Prenota({
+export function Book({
   refKey,
   body,
   slots,
@@ -216,7 +216,7 @@ export function Prenota({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>(null);
   const atts = useQuery({ queryKey: ["attachments", refKey], queryFn: () => collab.attachments(refKey) });
-  const book = useInvioUnico({
+  const book = useSingleSubmission({
     mutationFn: () => agendaApi.book(meeting, { element: refKey, note, attachment_ids: chosen }),
     onSuccess: () => {
       for (const k of AGENDA_KEYS) qc.invalidateQueries({ queryKey: k });
@@ -330,10 +330,10 @@ const STATO = {
   cancelled: "agenda.stato.cancelled",
 } as const;
 
-export function Voce({ b }: { b: Booking }) {
+export function Entry({ b }: { b: Booking }) {
   const t = useT();
   const qc = useQueryClient();
-  const cancel = useInvioUnico({
+  const cancel = useSingleSubmission({
     mutationFn: () => agendaApi.cancel(b.meeting_id, b.id),
     onSuccess: () => {
       for (const k of AGENDA_KEYS) qc.invalidateQueries({ queryKey: k });
@@ -357,7 +357,7 @@ export function Voce({ b }: { b: Booking }) {
               ? t("agenda.esito.consegnatoDa", { body: b.body })
               : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
           </span>
-          <ScadenzaEsito
+          <DeadlineOutcome
             date={b.promised_at}
             late={b.late}
             delivered={!!b.delivered_at}
@@ -377,7 +377,7 @@ export function Voce({ b }: { b: Booking }) {
           {t("agenda.nostraNota", { note: b.note })}
         </p>
       )}
-      <AllegatiPrenotazione files={b.attachments} />
+      <BookingAttachments files={b.attachments} />
       {b.status === "cancelled" && b.cancel_reason && <p className="m-0 text-[12.5px] text-muted">{b.cancel_reason}</p>}
       {b.can_cancel && (
         <button

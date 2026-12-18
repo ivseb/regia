@@ -60,8 +60,8 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
   // Il revisore conferma l'altra voce da «Le mie revisioni».
   await page.goto("/access-reviews");
   await expect(page.getByRole("heading", { name: "Le mie revisioni", level: 1 })).toBeVisible();
-  const secondo = page.getByRole("listitem").filter({ hasText: `Secondo ${tag}` });
-  await secondo.getByRole("button", { name: "Conferma" }).click();
+  const secondItem = page.getByRole("listitem").filter({ hasText: `Secondo ${tag}` });
+  await secondItem.getByRole("button", { name: "Conferma" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: `Secondo ${tag}` })).toHaveCount(0);
 
   // Chiusura: l'evidenza va alla conformità; l'esportazione è lo storico per l'auditor.

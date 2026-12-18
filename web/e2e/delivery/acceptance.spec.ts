@@ -8,7 +8,7 @@ import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "..
 
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/accettazione";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   mkdirSync(SHOTS, { recursive: true });
   for (const [w, h, tag] of [
     [1440, 900, "1440"],
@@ -67,14 +67,14 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await expect(box.getByTestId("criteri-uscita")).toBeVisible();
   await expect(box).toContainText("Tutti i criteri sono soddisfatti");
   await expect(page.getByTestId("accettazione-esito")).toHaveText("Non ancora chiesta");
-  await foto(page, "ciclo-criteri");
+  await photo(page, "ciclo-criteri");
   // I casi stanno sopra i criteri; a esecuzione conclusa, «Torna al ciclo» e niente vicolo cieco.
-  const casiY = (await page.getByRole("region", { name: "Casi pianificati" }).boundingBox())!.y;
-  expect(casiY).toBeLessThan((await box.boundingBox())!.y);
+  const casesY = (await page.getByRole("region", { name: "Casi pianificati" }).boundingBox())!.y;
+  expect(casesY).toBeLessThan((await box.boundingBox())!.y);
   await page.goto(`/test/runs/${run.id}`);
-  const dopoEsecuzione = page.getByTestId("dopo-esecuzione");
-  await expect(dopoEsecuzione).toContainText("Nel ciclo non restano casi da eseguire.");
-  await dopoEsecuzione.getByRole("link", { name: "Torna al ciclo" }).click();
+  const afterRun = page.getByTestId("dopo-esecuzione");
+  await expect(afterRun).toContainText("Nel ciclo non restano casi da eseguire.");
+  await afterRun.getByRole("link", { name: "Torna al ciclo" }).click();
   await expect(page).toHaveURL(new RegExp(`/test/cycles/${cy.id}`));
   await box.getByRole("button", { name: "Chiedi l'accettazione" }).click();
   await expect(page.getByTestId("accettazione-esito")).toHaveText(/Chiesta/);
@@ -95,7 +95,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await expect(firma).toContainText(nome);
   await expect(firma.getByTestId("criteri-uscita")).toBeVisible();
   await expect(firma.getByTestId("matrice")).toHaveCount(0); // il progetto non ha ancora elementi: nessuna riga
-  await foto(page, "portale-firma");
+  await photo(page, "portale-firma");
   await firma.getByLabel("Nota").fill("Provato con il mio team");
   await firma.getByRole("button", { name: "Firma" }).click();
   await page.getByTestId("firma-conferma").getByRole("button", { name: "Sì, firmo" }).click();
@@ -108,7 +108,7 @@ test("il ciclo di accettazione si chiede dal ciclo e la referente di business lo
   await login(page, "admin");
   await page.goto(`/test/cycles/${cy.id}`);
   await expect(page.getByTestId("accettazione-esito")).toHaveText("Firmata");
-  await foto(page, "ciclo-firmato");
+  await photo(page, "ciclo-firmato");
 });
 
 test("matrice di tracciabilità del progetto: scheda e CSV", async ({ page, playwright, baseURL }) => {
@@ -125,7 +125,7 @@ test("matrice di tracciabilità del progetto: scheda e CSV", async ({ page, play
   await expect(tab).toBeVisible();
   await expect(tab.getByTestId("matrice-totali")).toBeVisible();
   await expect(tab.getByRole("link", { name: "Scarica CSV" })).toBeVisible();
-  await foto(page, "matrice");
+  await photo(page, "matrice");
   const csv = await page.request.get(`/api/v1/projects/${pj.key}/traceability.csv`);
   expect(csv.status()).toBe(200);
   expect(csv.headers()["content-type"]).toContain("text/csv");

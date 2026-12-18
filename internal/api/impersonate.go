@@ -19,10 +19,10 @@ import (
 // momento ogni richiesta è della persona simulata, con i suoi permessi e la sua visibilità, finché
 // chi amministra non torna se stesso. L'audit dice sempre chi c'era davvero.
 
-func (s *Server) simulaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/admin/impersonation/people", canSimulate(s.simulaPeople))
-	mux.HandleFunc("POST /api/v1/admin/impersonation", canSimulate(s.simulaStart))
-	mux.HandleFunc("DELETE /api/v1/admin/impersonation", session(s.simulaStop))
+func (s *Server) simulateRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/admin/impersonation/people", canSimulate(s.simulatePeople))
+	mux.HandleFunc("POST /api/v1/admin/impersonation", canSimulate(s.simulateStart))
+	mux.HandleFunc("DELETE /api/v1/admin/impersonation", session(s.simulateStop))
 }
 
 // canSimulate: chi amministra l'organizzazione attiva, con la sessione del browser. Durante una
@@ -74,56 +74,56 @@ type impersonatorView struct {
 	Email       string `json:"email"`
 }
 
-type simulaRole struct {
+type simulateRole struct {
 	Name     string `json:"name"`
 	Key      string `json:"key,omitempty"`
 	ViaGroup string `json:"via_group,omitempty"`
 	Admin    bool   `json:"admin,omitempty"`
 }
 
-type simulaObjectRole struct {
+type simulateObjectRole struct {
 	Key      string `json:"key"`
 	Name     string `json:"name"`
 	Elements int    `json:"elements"`
 }
 
-type simulaUnit struct {
+type simulateUnit struct {
 	Name string `json:"name"`
 	Role string `json:"role"` // manager | finance_ref | member
 }
 
-// simulaPerson è una persona che si può simulare, con ciò che serve a sceglierla: chi è per Regia
+// simulatePerson è una persona che si può simulare, con ciò che serve a sceglierla: chi è per Regia
 // (i profili di «Da fare»), da dove le arrivano i permessi e dove lavora.
-type simulaPerson struct {
-	MemberID    string             `json:"member_id"`
-	DisplayName string             `json:"display_name"`
-	Email       string             `json:"email"`
-	MemberType  string             `json:"member_type"`
-	Admin       bool               `json:"admin"`
-	Profiles    []string           `json:"profiles"`
-	Roles       []simulaRole       `json:"roles"`
-	ObjectRoles []simulaObjectRole `json:"object_roles"`
-	Groups      []string           `json:"groups"`
-	Teams       []string           `json:"teams"`
-	Bodies      []bodyRole         `json:"bodies"`
-	Units       []simulaUnit       `json:"units"`
-	Supplier    string             `json:"supplier,omitempty"`
-	LastLoginAt *time.Time         `json:"last_login_at"`
+type simulatePerson struct {
+	MemberID    string               `json:"member_id"`
+	DisplayName string               `json:"display_name"`
+	Email       string               `json:"email"`
+	MemberType  string               `json:"member_type"`
+	Admin       bool                 `json:"admin"`
+	Profiles    []string             `json:"profiles"`
+	Roles       []simulateRole       `json:"roles"`
+	ObjectRoles []simulateObjectRole `json:"object_roles"`
+	Groups      []string             `json:"groups"`
+	Teams       []string             `json:"teams"`
+	Bodies      []bodyRole           `json:"bodies"`
+	Units       []simulateUnit       `json:"units"`
+	Supplier    string               `json:"supplier,omitempty"`
+	LastLoginAt *time.Time           `json:"last_login_at"`
 	// Current: è la persona che si sta simulando adesso.
 	Current bool `json:"current"`
 }
 
-// simulaPeople elenca le persone che si possono simulare: attive, con un accesso, tranne chi amministra.
-func (s *Server) simulaPeople(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+// simulatePeople elenca le persone che si possono simulare: attive, con un accesso, tranne chi amministra.
+func (s *Server) simulatePeople(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	_, realMember := p.Real()
-	items := []simulaPerson{}
+	items := []simulatePerson{}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		rows, err := admin.SimulablePeople(r.Context(), tx, realMember)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			it := simulaPerson{MemberID: row.MemberID, DisplayName: row.DisplayName, Email: row.Email, MemberType: row.MemberType,
+			it := simulatePerson{MemberID: row.MemberID, DisplayName: row.DisplayName, Email: row.Email, MemberType: row.MemberType,
 				Supplier: row.Supplier, LastLoginAt: row.LastLoginAt}
 			for dst, raw := range map[any][]byte{&it.Roles: row.Roles, &it.ObjectRoles: row.ObjectRoles, &it.Groups: row.Groups,
 				&it.Teams: row.Teams, &it.Bodies: row.Bodies, &it.Units: row.Units} {
@@ -155,7 +155,7 @@ func (s *Server) simulaPeople(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-func (s *Server) simulaStart(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) simulateStart(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		ReadOnly bool   `json:"read_only"`
 		MemberID string `json:"member_id"`
@@ -178,8 +178,8 @@ func (s *Server) simulaStart(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 }
 
-// simulaStop chiude la simulazione; senza una simulazione in corso non fa nulla.
-func (s *Server) simulaStop(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+// simulateStop chiude la simulazione; senza una simulazione in corso non fa nulla.
+func (s *Server) simulateStop(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.auth.StopImpersonation(r.Context(), p, clientIP(r)); err != nil {
 		s.internal(w, r, err)
 		return

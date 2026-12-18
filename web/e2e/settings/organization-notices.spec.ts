@@ -72,9 +72,9 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
     // La pagina d'insieme mostra la regola, con la sua frase.
     await page.goto("/settings/notices");
     await expect(page.getByRole("heading", { name: "Avvisi dell'organizzazione", level: 1 })).toBeVisible();
-    const insieme = page.getByTestId("avvisi-regola").filter({ hasText: nome });
-    await expect(insieme).toHaveCount(1);
-    await expect(insieme).toContainText(`avvisa il gruppo ${gruppo}`);
+    const together = page.getByTestId("avvisi-regola").filter({ hasText: nome });
+    await expect(together).toHaveCount(1);
+    await expect(together).toContainText(`avvisa il gruppo ${gruppo}`);
     await expect(page.getByTestId("ultime-modifiche").first()).toBeVisible();
     // Dall'indice delle impostazioni e dalla domanda «Cosa vuoi fare?».
     await page.goto("/settings");

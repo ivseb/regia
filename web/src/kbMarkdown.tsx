@@ -28,7 +28,7 @@ const CALLOUTS: Record<
   nota: { label: "note", cls: "border-accent", text: "text-accent" },
   note: { label: "note", cls: "border-accent", text: "text-accent" },
   info: { label: "note", cls: "border-accent", text: "text-accent" },
-  suggerimento: { label: "tip", cls: "border-ok", text: "text-ok" },
+  suggestion: { label: "tip", cls: "border-ok", text: "text-ok" },
   tip: { label: "tip", cls: "border-ok", text: "text-ok" },
   importante: { label: "important", cls: "border-fg", text: "text-fg" },
   important: { label: "important", cls: "border-fg", text: "text-fg" },

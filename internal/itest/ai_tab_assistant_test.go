@@ -18,7 +18,7 @@ import (
 // decidere (con i link a campi, commenti ed elementi, e ciò che il modello inventa scartato),
 // bozze riscritte dalla persona e inserite con i suoi permessi, duplicati e classificazione alla
 // creazione, collegamenti accettati; funzioni e livelli nelle impostazioni, registro e permessi.
-func TestAIScheda(t *testing.T) {
+func TestAITab(t *testing.T) {
 	e := newOndata2(t, "aisc")
 	cur := e.cur.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Archivio documentale dei contratti", "description": "Va inventariato."}, http.StatusCreated)
 	key, id := cur["key"].(string), cur["id"].(string)

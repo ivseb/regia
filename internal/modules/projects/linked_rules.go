@@ -152,7 +152,7 @@ func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine
 		if err != nil {
 			return err
 		}
-		if m == engine.MeaningEsecuzione || m == engine.MeaningChiusura || cat == "done" {
+		if m == engine.MeaningExecution || m == engine.MeaningClosure || cat == "done" {
 			n++
 		}
 		if cat != "done" && cat != "cancelled" {

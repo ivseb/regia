@@ -471,7 +471,7 @@ func (u *user) doRaw(method, path string, body any) rawResp {
 
 // Campi calcolati (tabella a due entrate e percentuale), forzatura con motivazione, criticità con i nomi
 // dell'azienda e campo «Tipo di intervento» del modello di partenza dei progetti.
-func TestCampiCalcolati(t *testing.T) {
+func TestComputedFields(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	eng := engine.New()

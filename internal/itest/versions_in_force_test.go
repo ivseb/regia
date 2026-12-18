@@ -23,7 +23,7 @@ import (
 
 // Versioni dei processi con data di entrata in vigore: programmazione, deprecazione, regola di
 // transizione, guide allegate e avviso sul percorso della richiesta (migrazione 0069).
-func TestVersioniInVigore(t *testing.T) {
+func TestVersionsInForce(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("vig-"+time.Now().Format("150405.000"), ".", "")
@@ -149,7 +149,7 @@ func TestVersioniInVigore(t *testing.T) {
 	conf.do("PATCH", "/api/v1/processes/demand_standard/versions/2/effective", map[string]any{"effective_from": tomorrow}, http.StatusUnprocessableEntity)
 }
 
-func TestVersioniUnit(t *testing.T) {
+func TestVersionsUnit(t *testing.T) {
 	r := engine.TransitionRule{Default: engine.ModeStay, Phases: map[string]string{"Bozza": engine.ModeAuto}}
 	if r.ModeOf("bozza") != engine.ModeAuto || r.ModeOf("Altro") != engine.ModeStay {
 		t.Fatal("ModeOf")
@@ -165,7 +165,7 @@ func TestVersioniUnit(t *testing.T) {
 	if dr = engine.DefaultTransitionRule(w, w); dr.Phases["Bozza"] != engine.ModeAuto || dr.Phases["Esecuzione"] != engine.ModeStay {
 		t.Fatalf("bozza identica: %v", dr)
 	}
-	testRegolaUsciteCambiate(t)
+	testRuleExitsChanged(t)
 	now := time.Now()
 	past, future := now.Add(-time.Hour), now.Add(time.Hour)
 	for _, c := range []struct {

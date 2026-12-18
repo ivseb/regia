@@ -22,7 +22,7 @@ export type Fmt = {
 };
 
 /** il nome della cosa su cui si decide, con l'accordo («3 documenti», «aperti»). */
-export function cosaDi(f: Pick<Fmt, "say" | "area">, count: number): { cosa: string; aperti: string } {
+export function whatOf(f: Pick<Fmt, "say" | "area">, count: number): { cosa: string; aperti: string } {
   const a = f.area ?? "other";
   return {
     cosa: f.say(`whoApproves.approva.cosa.${a}`, { count }),
@@ -200,7 +200,7 @@ export function changeText(c: PolicyChange, f: Fmt): string {
     case "open_requests":
       return f.say("whoApproves.approva.cambia.aperte", {
         count: Number(p.count ?? 0),
-        ...cosaDi(f, Number(p.count ?? 0)),
+        ...whatOf(f, Number(p.count ?? 0)),
       });
     case "due_days_changed":
       return Number(p.after ?? 0) > 0
@@ -210,7 +210,7 @@ export function changeText(c: PolicyChange, f: Fmt): string {
       return f.say("whoApproves.approva.cambia.ruoloMancante", {
         role: String(p.role ?? ""),
         count: Number(p.count ?? 0),
-        ...cosaDi(f, Number(p.count ?? 0)),
+        ...whatOf(f, Number(p.count ?? 0)),
       });
     case "step_independence_changed":
       return f.say(p.after ? "projects.governance.reviewAdded" : "projects.governance.reviewRemoved", {

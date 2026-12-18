@@ -34,13 +34,13 @@ import (
 // configurazione dei processi e delle valutazioni. Creare un team nuovo dentro la procedura richiede
 // anche il permesso di modificare l'architettura (o tenant.admin), come dalla pagina dei team; gli
 // altri scelgono un team che c'è già.
-func (s *Server) coinvolgiRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/involve/preview", canCoinvolgi(s.coinvolgiPreview))
-	mux.HandleFunc("POST /api/v1/involve", canCoinvolgi(s.coinvolgiApply))
+func (s *Server) involveRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/involve/preview", canInvolve(s.involvePreview))
+	mux.HandleFunc("POST /api/v1/involve", canInvolve(s.involveApply))
 }
 
-// canCoinvolgi lascia passare chi amministra i processi o l'organizzazione.
-func canCoinvolgi(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
+// canInvolve lascia passare chi amministra i processi o l'organizzazione.
+func canInvolve(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
 	return authed(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		if p.TenantID == "" {
 			writeProblem(w, r, http.StatusForbidden, "tenant.required", "nessun tenant attivo")
@@ -54,8 +54,8 @@ func canCoinvolgi(h func(http.ResponseWriter, *http.Request, *auth.Principal)) h
 	})
 }
 
-// coinvolgiInput: quale team, dove e quando entra in gioco, cosa fa.
-type coinvolgiInput struct {
+// involveInput: quale team, dove e quando entra in gioco, cosa fa.
+type involveInput struct {
 	TeamID  string `json:"team_id"`  // team esistente
 	NewTeam string `json:"new_team"` // oppure il nome di un team da creare
 	Process string `json:"process"`  // chiave del processo (di una richiesta)
@@ -67,7 +67,7 @@ type coinvolgiInput struct {
 	Mandatory *bool `json:"mandatory"`
 }
 
-type coinvolgiReview struct {
+type involveReview struct {
 	TypeKey       string `json:"type_key"`
 	TypeName      string `json:"type_name"`
 	TemplateKey   string `json:"template_key"`
@@ -76,7 +76,7 @@ type coinvolgiReview struct {
 	GroupNew      bool   `json:"group_new"`       // e il gruppo delle sue persone nemmeno: è vuoto
 }
 
-type coinvolgiRule struct {
+type involveRule struct {
 	Key         string `json:"key"`
 	Name        string `json:"name"`
 	Process     string `json:"process"`
@@ -86,19 +86,19 @@ type coinvolgiRule struct {
 	When        string `json:"when"`
 }
 
-type coinvolgiResult struct {
-	Team    string           `json:"team"`
-	TeamNew bool             `json:"team_new"`
-	Review  *coinvolgiReview `json:"review"`
-	Work    bool             `json:"work"`
-	Rule    coinvolgiRule    `json:"rule"`
+type involveResult struct {
+	Team    string         `json:"team"`
+	TeamNew bool           `json:"team_new"`
+	Review  *involveReview `json:"review"`
+	Work    bool           `json:"work"`
+	Rule    involveRule    `json:"rule"`
 	// Version: la nuova versione pubblicata del processo (le richieste già avviate restano sulla loro).
 	Version  int      `json:"version"`
 	Warnings []string `json:"warnings"`
 	Applied  bool     `json:"applied"`
 }
 
-var errCoinvolgiDry = errors.New("anteprima")
+var errInvolveDry = errors.New("anteprima")
 
 func init() {
 	i18n.Register(map[string]i18n.Msg{
@@ -155,20 +155,20 @@ func freeKey(base string, exists func(string) (bool, error)) (string, error) {
 	return "", engine.InvalidValue("key", "troppe chiavi simili")
 }
 
-func (s *Server) coinvolgiPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	s.coinvolgiDo(w, r, p, true)
+func (s *Server) involvePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	s.involveDo(w, r, p, true)
 }
 
-func (s *Server) coinvolgiApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	s.coinvolgiDo(w, r, p, false)
+func (s *Server) involveApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	s.involveDo(w, r, p, false)
 }
 
-func (s *Server) coinvolgiDo(w http.ResponseWriter, r *http.Request, p *auth.Principal, dry bool) {
-	var in coinvolgiInput
+func (s *Server) involveDo(w http.ResponseWriter, r *http.Request, p *auth.Principal, dry bool) {
+	var in involveInput
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	var out *coinvolgiResult
+	var out *involveResult
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		res, err := s.coinvolgi(r.Context(), tx, actorOf(r, p), in)
 		if err != nil {
@@ -177,11 +177,11 @@ func (s *Server) coinvolgiDo(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		res.Applied = !dry
 		out = res
 		if dry {
-			return errCoinvolgiDry // annulla la transazione: l'anteprima non scrive
+			return errInvolveDry // annulla la transazione: l'anteprima non scrive
 		}
 		return nil
 	})
-	if err != nil && !(dry && errors.Is(err, errCoinvolgiDry)) {
+	if err != nil && !(dry && errors.Is(err, errInvolveDry)) {
 		s.reviewsError(w, r, err)
 		return
 	}
@@ -189,7 +189,7 @@ func (s *Server) coinvolgiDo(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 // coinvolgi esegue tutta la procedura nella transazione data.
-func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, in coinvolgiInput) (*coinvolgiResult, error) {
+func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, in involveInput) (*involveResult, error) {
 	if s.reviews == nil || s.arch == nil {
 		return nil, engine.ErrForbidden
 	}
@@ -199,7 +199,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin, "element.read", "element.write")
 	lang, _ := i18n.MemberLang(ctx, tx, actor.MemberID)
-	res := &coinvolgiResult{Work: in.Work, Warnings: []string{}}
+	res := &involveResult{Work: in.Work, Warnings: []string{}}
 
 	// 1. Il processo e la fase: prima di scrivere qualunque cosa.
 	pi, err := s.eng.GetProcess(ctx, tx, adm, strings.TrimSpace(in.Process))
@@ -264,7 +264,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	// 3. Il parere: team valutatore (stesso nome), questionario minimo e tipo di valutazione.
 	var actions []engine.Action
 	if in.Review {
-		rv, err := s.coinvolgiReview(ctx, tx, adm, lang, teamName, slug, leadID, in.Mandatory)
+		rv, err := s.involveReview(ctx, tx, adm, lang, teamName, slug, leadID, in.Mandatory)
 		if err != nil {
 			return nil, err
 		}
@@ -317,10 +317,10 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return res, err
 }
 
-// coinvolgiReview prepara il parere: il team valutatore col nome del team (si riusa se c'è già,
+// involveReview prepara il parere: il team valutatore col nome del team (si riusa se c'è già,
 // altrimenti si crea con un gruppo omonimo), il modello di questionario minimo e il tipo di valutazione.
-func (s *Server) coinvolgiReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, lang, teamName, slug string, leadID *string, mandatory *bool) (*coinvolgiReview, error) {
-	rv := &coinvolgiReview{Mandatory: mandatory == nil || *mandatory}
+func (s *Server) involveReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, lang, teamName, slug string, leadID *string, mandatory *bool) (*involveReview, error) {
+	rv := &involveReview{Mandatory: mandatory == nil || *mandatory}
 	teams, err := s.reviews.Teams(ctx, tx, actor)
 	if err != nil {
 		return nil, err

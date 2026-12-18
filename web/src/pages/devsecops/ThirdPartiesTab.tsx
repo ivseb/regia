@@ -21,10 +21,10 @@ import {
 import { tr } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
 import { SevBadge } from "../vulnerabilities/parts";
-import { CercaAggiornamenti, ChiediProposta } from "../vulnerabilities/RenovateActions";
+import { SearchUpdates, AskProposal } from "../vulnerabilities/RenovateActions";
 import { UpdateImpact } from "./UpdateImpact";
 import { GatherProduct } from "./GatherProduct";
-import { nomeAmbiente, serveEtichettaProduzione } from "../../environments";
+import { environmentName, needsProductionLabel } from "../../environments";
 
 const sum = (s: TPSplit) => s.critical + s.high + s.other;
 
@@ -54,7 +54,7 @@ function Kev() {
 // 1. Sono aggiornato?
 
 /** «0.14.0 su 2 installazioni, 0.13.0 su 1 installazione»; vuoto se la versione è una sola. */
-function versioniDiverse(services: TPService[]): string {
+function differentVersions(services: TPService[]): string {
   const n = new Map<string, number>();
   for (const s of services) for (const r of s.running) n.set(r.version, (n.get(r.version) ?? 0) + 1);
   if (n.size < 2) return "";
@@ -75,7 +75,7 @@ function Versioni({ services }: { services: TPService[] }) {
       </p>
     );
   }
-  const diverse = services.length > 1 ? versioniDiverse(running) : "";
+  const diverse = services.length > 1 ? differentVersions(running) : "";
   return (
     <>
       {diverse && (
@@ -94,8 +94,8 @@ function Versioni({ services }: { services: TPService[] }) {
             {s.running.map((r) => (
               <span key={r.environment} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <span className={r.production ? "font-semibold" : "text-muted"}>
-                  {nomeAmbiente(r.environment)}
-                  {serveEtichettaProduzione(r.environment, r.production) && (
+                  {environmentName(r.environment)}
+                  {needsProductionLabel(r.environment, r.production) && (
                     <span className="ml-1 font-mono text-[10px] text-muted">
                       {tr("application.terzeparti.aggiornato.produzione")}
                     </span>
@@ -119,7 +119,7 @@ function Versioni({ services }: { services: TPService[] }) {
   );
 }
 
-function Aggiornamento({ u, withService }: { u: TPUpdate; withService: boolean }) {
+function Update({ u, withService }: { u: TPUpdate; withService: boolean }) {
   return (
     <li className="flex flex-col gap-0.5 border-b border-hair py-1.5">
       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -153,12 +153,12 @@ function Aggiornamento({ u, withService }: { u: TPUpdate; withService: boolean }
         {withService && ` · ${tr("application.terzeparti.aggiornato.servizio", { name: u.service })}`}
       </span>
       <UpdateImpact impact={u.impact} />
-      <ChiediProposta aggiornamento={u} />
+      <AskProposal aggiornamento={u} />
     </li>
   );
 }
 
-function Aggiornato({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; title: string }) {
+function Updated({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; title: string }) {
   const pager = useFilteredPages(d.updates, (u) => [u.service, u.title], 20, -1, refKey);
   return (
     <section className="flex flex-col gap-3" data-testid="terzeparti-aggiornato">
@@ -173,12 +173,12 @@ function Aggiornato({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; 
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
             {pager.items.map((u) => (
-              <Aggiornamento key={u.id} u={u} withService={d.services.length > 1} />
+              <Update key={u.id} u={u} withService={d.services.length > 1} />
             ))}
           </ul>
         )}
         {d.services.map((s) => (
-          <CercaAggiornamenti key={s.id} servizio={s.id} nome={d.services.length > 1 ? s.name : undefined} />
+          <SearchUpdates key={s.id} servizio={s.id} nome={d.services.length > 1 ? s.name : undefined} />
         ))}
       </div>
     </section>
@@ -188,15 +188,15 @@ function Aggiornato({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; 
 // ---------------------------------------------------------------------
 // 2. Cosa risolvo aggiornando?
 
-function Risolvo({ d }: { d: ThirdPartySheet }) {
+function Resolving({ d }: { d: ThirdPartySheet }) {
   const con = sum(d.fix.with_fix);
   const senza = sum(d.fix.without_fix);
-  const analizzata = d.services.some((s) => s.analyzed_at);
+  const analyzed = d.services.some((s) => s.analyzed_at);
   let body;
   if (con + senza === 0) {
     body = (
       <p className="m-0 text-muted">
-        {analizzata ? tr("application.terzeparti.risolvo.nessuna") : tr("application.terzeparti.risolvo.senza_analisi")}
+        {analyzed ? tr("application.terzeparti.risolvo.nessuna") : tr("application.terzeparti.risolvo.senza_analisi")}
       </p>
     );
   } else {
@@ -262,7 +262,7 @@ function Prima({ h, withServices }: { h: TPHighlight; withServices: boolean }) {
   );
 }
 
-function titoloGruppo(g: TPGroup): string {
+function groupTitle(g: TPGroup): string {
   if (g.key === "libraries" && g.subtype) {
     return tr("application.terzeparti.resta.gruppo_libraries_tipo", {
       tipo: g.subtype === "other" ? tr("application.terzeparti.resta.tipo_altro") : g.subtype,
@@ -284,7 +284,7 @@ function sintesi(g: TPGroup): string {
     .join(", ");
 }
 
-function Pacchetto({ p }: { p: TPPackage }) {
+function Package({ p }: { p: TPPackage }) {
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1">
       <span className="font-mono font-semibold [overflow-wrap:anywhere]">{p.name || "—"}</span>
@@ -310,12 +310,12 @@ function Pacchetto({ p }: { p: TPPackage }) {
   );
 }
 
-function Pacchetti({ g }: { g: TPGroup }) {
+function Packages({ g }: { g: TPGroup }) {
   return (
     <div className="flex flex-col gap-1">
       <ul className="m-0 flex list-none flex-col p-0">
         {g.packages.map((p) => (
-          <Pacchetto key={`${p.name}|${p.installed_version ?? ""}`} p={p} />
+          <Package key={`${p.name}|${p.installed_version ?? ""}`} p={p} />
         ))}
       </ul>
       {g.more > 0 && (
@@ -329,7 +329,7 @@ function Pacchetti({ g }: { g: TPGroup }) {
 
 /** Il prodotto stesso resta aperto; il resto è chiuso, con una riga di sintesi. */
 function Gruppo({ g }: { g: TPGroup }) {
-  const title = titoloGruppo(g);
+  const title = groupTitle(g);
   return (
     <details
       open={g.key === "product" || g.key === "bundled"}
@@ -341,7 +341,7 @@ function Gruppo({ g }: { g: TPGroup }) {
         <span className="text-muted">: {sintesi(g)}</span>
       </summary>
       <div className="mt-2">
-        <Pacchetti g={g} />
+        <Packages g={g} />
       </div>
     </details>
   );
@@ -393,8 +393,8 @@ export function ThirdPartiesTab({ refKey, title }: { refKey: string; title: stri
       data-testid="scheda-terzeparti"
       aria-label={tr("application.terzeparti.titolo")}
     >
-      <Aggiornato d={sheet.data} refKey={refKey} title={title} />
-      <Risolvo d={sheet.data} />
+      <Updated d={sheet.data} refKey={refKey} title={title} />
+      <Resolving d={sheet.data} />
       <Resta d={sheet.data} title={title} />
     </section>
   );

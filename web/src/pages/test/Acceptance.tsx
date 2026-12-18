@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { Dialog } from "../work-ui";
@@ -80,7 +80,7 @@ export function AcceptanceBlock({ d }: { d: CycleView }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [asked, setAsked] = useState(false);
-  const request = useInvioUnico({
+  const request = useSingleSubmission({
     mutationFn: () => testingApi.requestAcceptance(d.id),
     onSuccess: (r) => {
       setAsked(true);
@@ -213,7 +213,7 @@ function ExitDialog({ d, onClose }: { d: CycleView; onClose: () => void }) {
     if (v.req) out.requirements_covered = v.req === "yes";
     return out;
   };
-  const m = useInvioUnico({
+  const m = useSingleSubmission({
     mutationFn: (criteria: ExitCriteria) => testingApi.updateCycle(d.id, { exit_criteria: criteria } as CycleInput),
     onSuccess: (r) => {
       qc.setQueryData(["testing", "cycle", d.id], r);

@@ -7,10 +7,10 @@ import type { Todo } from "../todoApi";
 import { fmtDate } from "../i18n/format";
 import { Card, Chip, Section, SECTION_ID } from "./TodoParts";
 import { waitingText } from "./TodoSections";
-import { racconta, VaiAlPannello } from "./devsecops/Decide";
+import { racconta, GoToPanel } from "./devsecops/Decide";
 
 /** «I tuoi progetti fermi»: le approvazioni aperte sui progetti di cui sono PM, da quanto e chi manca. */
-export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }) {
+export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]> }) {
   const t = useT();
   return (
     <Section
@@ -92,7 +92,7 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
 }
 
 /** Le righe sole: finestre di seduta senza prenotazioni, rilasci pianificati e in ritardo. */
-export function RigheSole({ data }: { data: Todo }) {
+export function OnlyRows({ data }: { data: Todo }) {
   const t = useT();
   const quiet = data.quiet_windows ?? 0;
   const rel = data.releases;
@@ -129,9 +129,9 @@ export function RigheSole({ data }: { data: Todo }) {
                   <li key={d.id}>
                     <span className="font-semibold">{d.application ?? d.service}</span>
                     {d.version ? <span className="font-mono"> {d.version}</span> : null}:{" "}
-                    {[r.che, r.perche].filter(Boolean).join(" ")}{" "}
+                    {[r.che, r.why].filter(Boolean).join(" ")}{" "}
                     <span className="inline-block">
-                      <VaiAlPannello d={d} />
+                      <GoToPanel d={d} />
                     </span>
                   </li>
                 );

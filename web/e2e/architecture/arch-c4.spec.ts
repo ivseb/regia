@@ -9,7 +9,7 @@ import { apiAs, call, createTenant, expectNoHorizontalScroll, login, scegli } fr
 const SHOTS = "test-results/schermate/arch-c4";
 let TENANT = "";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h] of [
     [1400, 900],
     [375, 800],
@@ -61,7 +61,7 @@ test.describe("Diagrammi C4", () => {
     await expect(page.getByText("il sistema, i sistemi con cui scambia dati e chi lo usa")).toBeVisible();
     await expect(page.getByText("servizi e database dell'applicazione")).toBeVisible();
     await expect(page.getByText("le applicazioni che compongono l'asset e i legami tra loro")).toBeVisible();
-    await foto(page, "modulo");
+    await photo(page, "modulo");
 
     await scegli(page.getByRole("combobox", { name: "Applicazione o asset" }), /Applicazione sola/, { cerca: "sola" });
     // Un'applicazione non ha componenti: il livello resta visibile ma disattivato, con la ragione.
@@ -112,7 +112,7 @@ test.describe("Diagrammi C4", () => {
       fonti.getByText("Nessun database: si indicano tra le tecnologie dell'applicazione, con categoria database."),
     ).toBeVisible();
     await expect(page.getByRole("img", { name: /2 riquadri, 1 frecce/ })).toBeVisible();
-    await foto(page, "povero");
+    await photo(page, "povero");
 
     // Aggiunta di un sistema collegato dal pannello.
     const add = page.locator("#c4-aggiungi");
@@ -128,7 +128,7 @@ test.describe("Diagrammi C4", () => {
     await expect(fonti.locator("[data-fonte=deps]")).toHaveAttribute("data-count", "1");
     await expect(page.locator("g[data-id]").filter({ hasText: "Applicazione vicina" })).toHaveCount(1);
     await expect(fonti.getByText(/Il diagramma è povero/)).toHaveCount(0);
-    await foto(page, "dopo-aggiunta");
+    await photo(page, "dopo-aggiunta");
 
     // La dipendenza è nel catalogo, non solo nel disegno.
     const deps = await call<{ items: { source: string; target: string }[] }>(
@@ -180,7 +180,7 @@ test.describe("Diagrammi C4", () => {
       expect(r.y).toBeGreaterThanOrEqual(area.y - 1);
       expect(r.y + r.height).toBeLessThanOrEqual(area.y + area.height + 1);
     }
-    await foto(page, "componenti");
+    await photo(page, "componenti");
   });
 
   test("disegna a mano: nome e tipo, senza i tipi C4", async ({ page }) => {

@@ -35,7 +35,7 @@ export type TypeChoice = {
 export type Follower = { member_id: string; name: string; reason: "watcher" | "reporter" | "stakeholder" };
 export type WatchersView = { items: Follower[]; can_manage: boolean };
 
-export const gestibileApi = {
+export const manageableApi = {
   setDue: (ref: string, due: string) => call<Element>("PUT", `/work/elements/${q(ref)}/due`, { due }),
   labels: (ref: string) => call<ElementLabels>("GET", `/work/elements/${q(ref)}/labels`),
   setLabels: (ref: string, c: { add?: string[]; remove?: string[] }) =>

@@ -11,13 +11,13 @@ import { OptionSelect } from "../../select";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useMedia } from "../../views/ElementTable";
-import { VoceRiservata, versionLabel } from "../finance-ui";
+import { ConfidentialEntry, versionLabel } from "../finance-ui";
 import { BudgetSource, NodeBudgets } from "./BudgetSource";
 import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./NodePanels";
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
 import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, fromInput, mny, toInput, useCurrency } from "./budget-ui";
 import { FinanceTabs } from "../portfolio-ui";
-import { ApriApprovazione, DecidiTrasferimento } from "../BudgetChiDecide";
+import { OpenApproval, DecideTransfer } from "../BudgetChiDecide";
 
 type Tab = "history" | "distribute" | "transfer" | "add" | "details" | "budgets";
 type Edit = { id: string; cents: number | null };
@@ -349,7 +349,7 @@ function YearSummary({ year, cur, finance }: { year: YearTotals; cur: string; fi
               <li key={u.id} className="flex flex-col gap-1 border-b border-hair py-1.5 text-[13px]">
                 <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                   {u.restricted ? (
-                    <VoceRiservata />
+                    <ConfidentialEntry />
                   ) : (
                     <>
                       <Link
@@ -989,9 +989,7 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
                         {t(`budget.transfers.by.${x.approval_kind}`)}
                       </span>
                     )}
-                    {x.status === "pending" && x.approval_element && (
-                      <ApriApprovazione elementKey={x.approval_element} />
-                    )}
+                    {x.status === "pending" && x.approval_element && <OpenApproval elementKey={x.approval_element} />}
                   </td>
                   <td className="hidden px-2 py-1 text-muted md:table-cell">{x.reason}</td>
                 </tr>
@@ -999,7 +997,7 @@ function Transfers({ period, cur }: { period: BudgetPeriod; cur: string }) {
                   <tr className="border-b border-hair">
                     <td colSpan={5} className="pt-1 pb-3">
                       {x.reason && <p className="m-0 mb-1.5 text-muted md:hidden">{x.reason}</p>}
-                      <DecidiTrasferimento approval={x.approval} onDone={refresh} />
+                      <DecideTransfer approval={x.approval} onDone={refresh} />
                     </td>
                   </tr>
                 )}

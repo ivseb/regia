@@ -41,7 +41,7 @@ func c4Server(t *testing.T) *httptest.Server {
 // Permessi lungo la gerarchia dei gruppi: il ruolo del gruppo padre vale per i membri del
 // figlio, l'opzione del tenant lo spegne, la spiegazione mostra la catena; i gruppi negli
 // organi di governance danno membri effettivi, quorum e presenze calcolati alla seduta.
-func TestPermessiGerarchiaGruppiEGovernance(t *testing.T) {
+func TestPermissionsHierarchyGroupsAndGovernance(t *testing.T) {
 	srv := c4Server(t)
 	e := newEAEnv(t, srv.URL, "gh")
 	admin, view := e.admin, e.view
@@ -144,7 +144,7 @@ func TestPermessiGerarchiaGruppiEGovernance(t *testing.T) {
 }
 
 // Diagrammi C4 generati dal grafo: contesto, container e componenti; seguono i dati.
-func TestDiagrammiC4(t *testing.T) {
+func TestC4Diagrams(t *testing.T) {
 	srv := c4Server(t)
 	e := newEAEnv(t, srv.URL, "c4")
 	arch, view := e.arch, e.view
@@ -258,7 +258,7 @@ func TestDiagrammiC4(t *testing.T) {
 // Costo del calcolo dei permessi (caricamento del principal a ogni richiesta): la query
 // precedente, sui soli gruppi diretti, contro quella con la gerarchia. Albero di 400 gruppi
 // su 6 livelli, 1000 membri, 150 ruoli assegnati ai gruppi.
-func TestCostoCalcoloPermessiGerarchia(t *testing.T) {
+func TestCostCalculationPermissionsHierarchy(t *testing.T) {
 	d := needDB(t)
 	c := newTenant(t, d)
 	ctx := context.Background()

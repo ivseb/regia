@@ -26,7 +26,7 @@ import (
 // scrive da sola il campo dimensione della richiesta, una regola «review:dimensione» apre la
 // valutazione della Design Authority solo se la richiesta è grande, e scegliere un esito diverso da
 // quello proposto dal punteggio richiede la motivazione (audit con proposto e forzato).
-func TestValutazioniUscite(t *testing.T) {
+func TestAssessmentOutputs(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("usc-"+time.Now().Format("150405.000"), ".", "")
@@ -116,7 +116,7 @@ func TestValutazioniUscite(t *testing.T) {
 		t.Fatalf("campi di uscita salvati: %v", created["output_fields"])
 	}
 	// Esportazione e importazione della configurazione portano anche i campi di uscita.
-	tipoDi := func(pkg map[string]any) map[string]any {
+	typeOf := func(pkg map[string]any) map[string]any {
 		for _, x := range list(pkg["types"]) {
 			if obj(x)["key"] == "dimensione" {
 				return obj(x)
@@ -125,15 +125,15 @@ func TestValutazioniUscite(t *testing.T) {
 		return nil
 	}
 	pkg := admin.do("GET", "/api/v1/review-config/export", nil, http.StatusOK)
-	if tp := tipoDi(pkg); tp == nil || len(list(tp["output_fields"])) != 2 {
+	if tp := typeOf(pkg); tp == nil || len(list(tp["output_fields"])) != 2 {
 		t.Fatalf("esportazione senza i campi di uscita: %v", tp)
 	}
-	tipoDi(pkg)["output_fields"] = list(tipoDi(pkg)["output_fields"])[:1]
+	typeOf(pkg)["output_fields"] = list(typeOf(pkg)["output_fields"])[:1]
 	admin.do("POST", "/api/v1/review-config/import", pkg, http.StatusOK)
-	if tp := tipoDi(admin.do("GET", "/api/v1/review-config/export", nil, http.StatusOK)); len(list(tp["output_fields"])) != 1 {
+	if tp := typeOf(admin.do("GET", "/api/v1/review-config/export", nil, http.StatusOK)); len(list(tp["output_fields"])) != 1 {
 		t.Fatalf("importazione: campi di uscita non aggiornati: %v", tp["output_fields"])
 	}
-	tipoDi(pkg)["output_fields"] = list(created["output_fields"])
+	typeOf(pkg)["output_fields"] = list(created["output_fields"])
 	admin.do("POST", "/api/v1/review-config/import", pkg, http.StatusOK)
 	// Il tipo della Design Authority si apre dalla regola «review:dimensione», solo per le richieste grandi.
 	admin.do("POST", "/api/v1/review-config/types", map[string]any{"key": "design_authority", "name": "Design Authority", "team": "Architetture",

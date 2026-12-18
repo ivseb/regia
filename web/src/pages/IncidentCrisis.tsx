@@ -17,14 +17,14 @@ import {
 } from "../crisisApi";
 import { riskApi, EVENT_KINDS, type IncidentPrivacy, type Notification } from "../riskApi";
 import { useMe } from "../shell";
-import { ErrorNote, Loading, SectionTitle, StageGate, date, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, StageGate, date, useSingleSubmission } from "../ui";
 import { Countdown, dateTime, fromLocalInput } from "./riskUi";
 import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
 import { moneyExact } from "../money";
 import { fmtDateTime, fmtDuration, fmtNumber } from "../i18n/format";
 import { Markdown } from "../markdown";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 
 type T = ReturnType<typeof useT>;
 
@@ -415,7 +415,7 @@ function RecordDialog({
   const refresh = useRefresh(refKey);
   const [text, setText] = useState("");
   const [at, setAt] = useState("");
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => riskApi.addEvent(refKey, { kind, text, at: fromLocalInput(at) }),
     onSuccess: () => {
       refresh();
@@ -515,7 +515,7 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
       <Row k={t("crisis.impact.release")}>
         {r ? (
           <span>
-            <span className="font-mono">{r.version}</span> · {nomeAmbiente(r.environment)} · {fmtDateTime(r.at)}
+            <span className="font-mono">{r.version}</span> · {environmentName(r.environment)} · {fmtDateTime(r.at)}
             {r.suspect && (
               <span className="ml-2 font-semibold text-flag">
                 {t("crisis.impact.suspect", { hours: fmtNumber(hoursBefore) })}

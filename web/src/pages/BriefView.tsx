@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail, Stakeholder } from "../api";
-import { schedaApi, type RequestSummary, type SummaryAction } from "../summaryApi";
+import { tabApi, type RequestSummary, type SummaryAction } from "../summaryApi";
 import { projectsApi, projectKeys, type Overview } from "../projectsApi";
-import { dafareApi } from "../todoApi";
-import { percorsoApi, type PcTodo, type DependencyPath } from "../requestPathApi";
+import { todoApi } from "../todoApi";
+import { pathApi, type PcTodo, type DependencyPath } from "../requestPathApi";
 import { primaryFirst } from "../transitions";
 import { lookup } from "../i18n/core";
 import { useStateName } from "../stateLabels";
@@ -115,7 +115,7 @@ const NOT_AN_ACTION = ["decide", "nudge_approval", "nothing"];
  * richiesta, compilare o esaminare un parere. La decisione ha la sua riga (MyDecision) e sollecitare
  * un'approvazione non è un obbligo.
  */
-function PercorsoTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void }) {
+function PathTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void }) {
   const t = useT();
   const stateName = useStateName();
   const mine = p.todo.filter((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
@@ -254,10 +254,10 @@ export function RequestBrief({
   onFull: () => void;
 }) {
   const key = detail.element.key || detail.element.id;
-  const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => schedaApi.request(key) });
+  const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => tabApi.request(key) });
   // Lo stesso Percorso del pannello «Cosa faccio adesso» (stessa chiave: una richiesta sola): se non arriva, la vista
   // breve resta com'era, solo senza i passaggi.
-  const pc = useQuery({ queryKey: ["element", key, "percorso"], queryFn: () => percorsoApi.get(key), retry: false });
+  const pc = useQuery({ queryKey: ["element", key, "percorso"], queryFn: () => pathApi.get(key), retry: false });
   if (q.isPending || pc.isPending) return <Loading className="text-muted" />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <RequestBriefBody detail={detail} s={q.data} pc={pc.data} onTab={onTab} onFull={onFull} />;
@@ -340,7 +340,7 @@ function RequestBriefBody({
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
             <MyDecision detail={detail} onTab={onTab} />
-            {pc && <PercorsoTodos p={pc} onTab={onTab} />}
+            {pc && <PathTodos p={pc} onTab={onTab} />}
             {mine.map((a: SummaryAction, i) => (
               <Todo
                 key={`${a.kind}-${i}`}
@@ -471,7 +471,7 @@ function ProjectBriefBody({
   const n = o.numbers;
   const waiting = useQuery({
     queryKey: ["project-waiting", key],
-    queryFn: () => dafareApi.supplierWaiting(key),
+    queryFn: () => todoApi.supplierWaiting(key),
     retry: false,
   });
   const toDecide = (waiting.data?.items ?? []).filter((x) => x.can_decide).length;

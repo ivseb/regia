@@ -35,8 +35,8 @@ import (
 // Per aggiungere un'azione: una funzione `func (e *azioneEnv) nome(raw json.RawMessage) (*azioneResult, error)`
 // e una riga in `azioniPronte`; poi l'etichetta dell'audit in it/en e l'area in audit/area.go.
 
-// azioneEnv è ciò che serve a un'azione: la transazione, chi la chiede e la sua lingua.
-type azioneEnv struct {
+// actionEnv è ciò che serve a un'azione: la transazione, chi la chiede e la sua lingua.
+type actionEnv struct {
 	s     *Server
 	ctx   context.Context
 	tx    pgx.Tx
@@ -46,18 +46,18 @@ type azioneEnv struct {
 }
 
 // t traduce nella lingua di chi chiede.
-func (e *azioneEnv) t(key string, p ...i18n.P) string { return i18n.T(e.lang, key, p...) }
+func (e *actionEnv) t(key string, p ...i18n.P) string { return i18n.T(e.lang, key, p...) }
 
-// azioneLink dice dove vedere il risultato; l'interfaccia lo traduce in un indirizzo.
-type azioneLink struct {
+// actionLink dice dove vedere il risultato; l'interfaccia lo traduce in un indirizzo.
+type actionLink struct {
 	Kind string `json:"kind"` // process | template | proposal | vulns | requirement
 	Key  string `json:"key,omitempty"`
 	// Extra: un secondo dato per l'indirizzo (la normativa di un requisito).
 	Extra string `json:"extra,omitempty"`
 }
 
-// azioneResult è l'esito di un'anteprima o di una conferma.
-type azioneResult struct {
+// actionResult è l'esito di un'anteprima o di una conferma.
+type actionResult struct {
 	Action    string   `json:"action"`
 	Sentences []string `json:"sentences"`
 	Warnings  []string `json:"warnings"`
@@ -66,59 +66,59 @@ type azioneResult struct {
 	NeedsApproval bool           `json:"needs_approval"`
 	ProposalID    string         `json:"proposal_id,omitempty"`
 	Applied       bool           `json:"applied"` // la conferma è stata eseguita
-	Links         []azioneLink   `json:"links"`
+	Links         []actionLink   `json:"links"`
 	Data          map[string]any `json:"data"`
 
 	entityType, entityID string
 }
 
-func (r *azioneResult) say(s string) { r.Sentences = append(r.Sentences, s) }
+func (r *actionResult) say(s string) { r.Sentences = append(r.Sentences, s) }
 
-// azionePronta è una riga del registro: il nome nell'indirizzo, l'azione di audit (scritta per
+// readyAction è una riga del registro: il nome nell'indirizzo, l'azione di audit (scritta per
 // intero, perché il controllo delle etichette la trovi) e la funzione.
-type azionePronta struct {
+type readyAction struct {
 	name  string
 	audit string
-	run   func(e *azioneEnv, raw json.RawMessage) (*azioneResult, error)
+	run   func(e *actionEnv, raw json.RawMessage) (*actionResult, error)
 }
 
-func (s *Server) azioniPronte() []azionePronta {
-	return []azionePronta{
-		{"domanda", "azione_pronta.domanda", (*azioneEnv).domanda},
-		{"campo", "azione_pronta.campo", (*azioneEnv).campoObbligatorio},
-		{"sla", "azione_pronta.sla", (*azioneEnv).slaVulnerabilita},
-		{"norma", "azione_pronta.norma", (*azioneEnv).normaApplicazione},
-		{"indietro", "azione_pronta.indietro", (*azioneEnv).passaggioIndietro},
+func (s *Server) readyActions() []readyAction {
+	return []readyAction{
+		{"domanda", "azione_pronta.domanda", (*actionEnv).domanda},
+		{"campo", "azione_pronta.campo", (*actionEnv).requiredField},
+		{"sla", "azione_pronta.sla", (*actionEnv).slaVulnerability},
+		{"norma", "azione_pronta.norma", (*actionEnv).applicationRegulation},
+		{"indietro", "azione_pronta.indietro", (*actionEnv).handoffBack},
 	}
 }
 
-var errAzioneDry = errors.New("anteprima")
+var errActionDry = errors.New("anteprima")
 
-func (s *Server) azioniProntePage(mux *http.ServeMux) {
+func (s *Server) readyActionsPage(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/ready-actions/{name}/preview", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		s.azioneDo(w, r, p, true)
+		s.actionDo(w, r, p, true)
 	}))
 	mux.HandleFunc("POST /api/v1/ready-actions/{name}", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		s.azioneDo(w, r, p, false)
+		s.actionDo(w, r, p, false)
 	}))
 }
 
-func (s *Server) azioneDo(w http.ResponseWriter, r *http.Request, p *auth.Principal, dry bool) {
-	i := slices.IndexFunc(s.azioniPronte(), func(a azionePronta) bool { return a.name == r.PathValue("name") })
+func (s *Server) actionDo(w http.ResponseWriter, r *http.Request, p *auth.Principal, dry bool) {
+	i := slices.IndexFunc(s.readyActions(), func(a readyAction) bool { return a.name == r.PathValue("name") })
 	if i < 0 {
 		writeProblem(w, r, http.StatusNotFound, "element.not_found", "azione inesistente")
 		return
 	}
-	act := s.azioniPronte()[i]
+	act := s.readyActions()[i]
 	var raw json.RawMessage
 	if !decodeJSON(w, r, &raw) {
 		return
 	}
-	var out *azioneResult
+	var out *actionResult
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		actor := actorOf(r, p)
 		lang, _ := i18n.MemberLang(r.Context(), tx, actor.MemberID)
-		e := &azioneEnv{s: s, ctx: r.Context(), tx: tx, actor: actor, lang: lang, dry: dry}
+		e := &actionEnv{s: s, ctx: r.Context(), tx: tx, actor: actor, lang: lang, dry: dry}
 		res, err := act.run(e, raw)
 		if err != nil {
 			return err
@@ -131,13 +131,13 @@ func (s *Server) azioneDo(w http.ResponseWriter, r *http.Request, p *auth.Princi
 			res.Warnings = []string{}
 		}
 		if res.Links == nil {
-			res.Links = []azioneLink{}
+			res.Links = []actionLink{}
 		}
 		if res.Data == nil {
 			res.Data = map[string]any{}
 		}
 		if res.ProposalID != "" {
-			res.Links = append(res.Links, azioneLink{Kind: "proposal", Key: res.ProposalID})
+			res.Links = append(res.Links, actionLink{Kind: "proposal", Key: res.ProposalID})
 		}
 		// L'audit porta l'input e il risultato; nell'anteprima si annulla insieme al resto.
 		var input any
@@ -149,23 +149,23 @@ func (s *Server) azioneDo(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		}
 		if dry {
 			res.ProposalID = "" // la proposta dell'anteprima non esiste: si annulla
-			res.Links = slices.DeleteFunc(res.Links, func(l azioneLink) bool { return l.Kind == "proposal" })
+			res.Links = slices.DeleteFunc(res.Links, func(l actionLink) bool { return l.Kind == "proposal" })
 			out = res
-			return errAzioneDry
+			return errActionDry
 		}
 		out = res
 		return nil
 	})
-	if err != nil && !(dry && errors.Is(err, errAzioneDry)) {
-		s.azioneError(w, r, err)
+	if err != nil && !(dry && errors.Is(err, errActionDry)) {
+		s.actionError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-// azioneError traduce gli errori delle funzioni composte: bozze dei processi con i loro problemi,
+// actionError traduce gli errori delle funzioni composte: bozze dei processi con i loro problemi,
 // questionari non validi, errori del dominio.
-func (s *Server) azioneError(w http.ResponseWriter, r *http.Request, err error) {
+func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error) {
 	var wp *problemsErr
 	if errors.As(err, &wp) {
 		s.problemsError(w, r, wp.err, wp.problems)
@@ -177,8 +177,8 @@ func (s *Server) azioneError(w http.ResponseWriter, r *http.Request, err error) 
 // ---------------------------------------------------------------------------
 // Pezzi comuni
 
-// azioneInput legge il corpo dell'azione senza campi sconosciuti.
-func azioneInput[T any](raw json.RawMessage) (T, error) {
+// actionInput legge il corpo dell'azione senza campi sconosciuti.
+func actionInput[T any](raw json.RawMessage) (T, error) {
 	var v T
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
@@ -190,7 +190,7 @@ func azioneInput[T any](raw json.RawMessage) (T, error) {
 
 // azioneDone completa un risultato con l'esito dei quattro occhi: se la modifica è diventata una
 // proposta lo dice con la frase fissa, altrimenti niente.
-func (e *azioneEnv) approvazione(res *azioneResult, sub *engine.Submission) {
+func (e *actionEnv) approvazione(res *actionResult, sub *engine.Submission) {
 	if sub == nil || sub.ProposalID == "" {
 		return
 	}
@@ -202,8 +202,8 @@ func (e *azioneEnv) approvazione(res *azioneResult, sub *engine.Submission) {
 	}
 }
 
-// processoEdit è l'esito di una modifica di un processo: bozza salvata e pubblicazione fatta o proposta.
-type processoEdit struct {
+// processEdit è l'esito di una modifica di un processo: bozza salvata e pubblicazione fatta o proposta.
+type processEdit struct {
 	info    *engine.ProcessInfo
 	version int
 	// moves: richieste ferme per fase che passano alla versione nuova (regola predefinita del motore).
@@ -212,12 +212,12 @@ type processoEdit struct {
 	sub   *engine.Submission
 }
 
-// modificaProcesso è il percorso comune delle azioni sui processi: parte dalla versione in vigore,
+// editProcess è il percorso comune delle azioni sui processi: parte dalla versione in vigore,
 // applica la modifica, salva la bozza (SaveDraft) e pubblica (PublishWith, tramite i quattro occhi per
 // la voce `process_publish`) con la regola di transizione che il motore calcola da solo
 // (DefaultTransitionRule): le richieste ferme in una fase di cui cambiano i passaggi in uscita
 // passano alla versione nuova. Rifiuta un processo con una bozza aperta.
-func (e *azioneEnv) modificaProcesso(ref, notes string, mutate func(w *engine.Workflow) error) (*processoEdit, error) {
+func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflow) error) (*processEdit, error) {
 	pi, err := e.s.eng.GetProcess(e.ctx, e.tx, e.actor, strings.TrimSpace(ref))
 	if err != nil {
 		return nil, err
@@ -252,7 +252,7 @@ func (e *azioneEnv) modificaProcesso(ref, notes string, mutate func(w *engine.Wo
 	if engine.HasErrors(pv.Problems) {
 		return nil, &problemsErr{err: engine.InvalidCode("validation.azione.bozza_non_valida", "process", "la bozza non si può pubblicare: correggi i problemi"), problems: pv.Problems}
 	}
-	out := &processoEdit{info: pi, version: pv.Version}
+	out := &processEdit{info: pi, version: pv.Version}
 	byPhase := map[string]int{}
 	for _, g := range pv.Plan.Groups {
 		if g.Mode == engine.ModeAuto && !g.Missing && g.Count > 0 {
@@ -268,8 +268,8 @@ func (e *azioneEnv) modificaProcesso(ref, notes string, mutate func(w *engine.Wo
 	return out, err
 }
 
-// frasiProcesso aggiunge la versione nuova e lo spostamento delle richieste ferme.
-func (e *azioneEnv) frasiProcesso(res *azioneResult, pe *processoEdit) {
+// processPhrases aggiunge la versione nuova e lo spostamento delle richieste ferme.
+func (e *actionEnv) processPhrases(res *actionResult, pe *processEdit) {
 	res.say(e.t("azione.processo.versione", i18n.P{"n": pe.version, "process": pe.info.Name}))
 	for _, m := range pe.moves {
 		key := "azione.processo.sposta.other"
@@ -282,19 +282,19 @@ func (e *azioneEnv) frasiProcesso(res *azioneResult, pe *processoEdit) {
 		res.say(e.t("azione.processo.nessuno"))
 	}
 	e.approvazione(res, pe.sub)
-	res.Links = append(res.Links, azioneLink{Kind: "process", Key: pe.info.Key})
+	res.Links = append(res.Links, actionLink{Kind: "process", Key: pe.info.Key})
 	res.entityType, res.entityID = "process", pe.info.ID
 	res.Data["process"], res.Data["version"], res.Data["moved"] = pe.info.Key, pe.version, pe.total
 }
 
-func newAzioneResult() *azioneResult {
-	return &azioneResult{Sentences: []string{}, Warnings: []string{}, Links: []azioneLink{}, Data: map[string]any{}}
+func newActionResult() *actionResult {
+	return &actionResult{Sentences: []string{}, Warnings: []string{}, Links: []actionLink{}, Data: map[string]any{}}
 }
 
 // ---------------------------------------------------------------------------
 // 1. Aggiungi o togli una domanda nel questionario del mio team
 
-type domandaIn struct {
+type questionIn struct {
 	Template string   `json:"template"`       // chiave del modello di questionario
 	Mode     string   `json:"mode"`           // add | remove
 	Label    string   `json:"label"`          // testo della domanda (add)
@@ -309,8 +309,8 @@ type domandaIn struct {
 // domanda: bozza del modello e pubblicazione con le stesse funzioni dell'editor dei questionari.
 // Il permesso è quello del modello (CanConfigure review_template): chi guida il team valutatore
 // dei tipi che lo usano.
-func (e *azioneEnv) domanda(raw json.RawMessage) (*azioneResult, error) {
-	in, err := azioneInput[domandaIn](raw)
+func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
+	in, err := actionInput[questionIn](raw)
 	if err != nil {
 		return nil, err
 	}
@@ -337,15 +337,15 @@ func (e *azioneEnv) domanda(raw json.RawMessage) (*azioneResult, error) {
 	if err := json.Unmarshal(b, &def); err != nil {
 		return nil, err
 	}
-	res := newAzioneResult()
+	res := newActionResult()
 	name := tpl.Current.Name
 	switch in.Mode {
 	case "add":
-		if err := e.aggiungiDomanda(&def, in, name, res); err != nil {
+		if err := e.addQuestion(&def, in, name, res); err != nil {
 			return nil, err
 		}
 	case "remove":
-		if err := e.togliDomanda(&def, in, name, res); err != nil {
+		if err := e.removeQuestion(&def, in, name, res); err != nil {
 			return nil, err
 		}
 	default:
@@ -368,15 +368,15 @@ func (e *azioneEnv) domanda(raw json.RawMessage) (*azioneResult, error) {
 		}
 		res.say(e.t(k, i18n.P{"n": n}))
 	}
-	res.Links = append(res.Links, azioneLink{Kind: "template", Key: key})
+	res.Links = append(res.Links, actionLink{Kind: "template", Key: key})
 	res.entityType = "questionnaire_template"
 	res.Data["template"], res.Data["version"], res.Data["mode"] = key, pub.Current.Version, in.Mode
 	return res, nil
 }
 
-var domandaTipi = map[string]string{"yes_no": reviews.QYesNo, "text": reviews.QText, "single": reviews.QSingle}
+var questionKinds = map[string]string{"yes_no": reviews.QYesNo, "text": reviews.QText, "single": reviews.QSingle}
 
-func (e *azioneEnv) aggiungiDomanda(def *reviews.Definition, in domandaIn, tpl string, res *azioneResult) error {
+func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl string, res *actionResult) error {
 	label := strings.TrimSpace(in.Label)
 	if label == "" {
 		return engine.Required("label", "scrivi la domanda")
@@ -384,7 +384,7 @@ func (e *azioneEnv) aggiungiDomanda(def *reviews.Definition, in domandaIn, tpl s
 	if len([]rune(label)) > 300 {
 		return engine.TooLong("label", 300, "la domanda è troppo lunga")
 	}
-	qt, ok := domandaTipi[in.Type]
+	qt, ok := questionKinds[in.Type]
 	if !ok {
 		return engine.InvalidValue("type", "scegli il tipo di risposta: sì o no, testo o scelta")
 	}
@@ -445,7 +445,7 @@ func (e *azioneEnv) aggiungiDomanda(def *reviews.Definition, in domandaIn, tpl s
 	return nil
 }
 
-func (e *azioneEnv) togliDomanda(def *reviews.Definition, in domandaIn, tpl string, res *azioneResult) error {
+func (e *actionEnv) removeQuestion(def *reviews.Definition, in questionIn, tpl string, res *actionResult) error {
 	key := strings.TrimSpace(in.Question)
 	if key == "" {
 		return engine.Required("question", "scegli la domanda da togliere")
@@ -460,16 +460,16 @@ func (e *azioneEnv) togliDomanda(def *reviews.Definition, in domandaIn, tpl stri
 		// Una domanda citata da altre (visibilità, prescrizioni) non si toglie da qui: la citazione si romperebbe.
 		for _, s2 := range def.Sections {
 			for _, q2 := range s2.Questions {
-				if q2.Key != key && citaChiave(q2.VisibleWhen, key) {
+				if q2.Key != key && quoteKey(q2.VisibleWhen, key) {
 					return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": q2.Label}, "la domanda «%s» dipende da questa: modifica prima quella", q2.Label)
 				}
 			}
-			if citaChiave(s2.VisibleWhen, key) {
+			if quoteKey(s2.VisibleWhen, key) {
 				return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": s2.Title}, "la sezione «%s» dipende da questa domanda", s2.Title)
 			}
 		}
 		for _, d := range def.Derivations {
-			if citaChiave(d.When, key) {
+			if quoteKey(d.When, key) {
 				return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": d.Text}, "una prescrizione («%s») dipende da questa domanda", d.Text)
 			}
 		}
@@ -487,8 +487,8 @@ func (e *azioneEnv) togliDomanda(def *reviews.Definition, in domandaIn, tpl stri
 	return engine.NotFound("question", "question", "domanda inesistente")
 }
 
-// citaChiave dice se una condizione nomina la domanda (parola intera).
-func citaChiave(cond, key string) bool {
+// quoteKey dice se una condizione nomina la domanda (parola intera).
+func quoteKey(cond, key string) bool {
 	if cond == "" {
 		return false
 	}

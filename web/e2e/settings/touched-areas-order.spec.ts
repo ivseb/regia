@@ -54,13 +54,13 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await page.screenshot({ path: testInfo.outputPath("aree-senza-ordine-1400.png"), fullPage: true });
 
   // --- Da tastiera: sposta giù la prima; il salvataggio è immediato e il fuoco resta sul pulsante ----
-  const giuIam = page.getByRole("button", { name: `Sposta giù: ${IAM}` });
-  await giuIam.focus();
+  const downIam = page.getByRole("button", { name: `Sposta giù: ${IAM}` });
+  await downIam.focus();
   await Promise.all([salvato(), page.keyboard.press("Enter")]);
   await expect(righe).toContainText([API, IAM, PAY]);
   await expect(tabella.getByTestId("area-priorita")).toHaveText(["1", "2", "3"]);
   await expect(nota).toHaveCount(0);
-  await expect(giuIam).toBeFocused();
+  await expect(downIam).toBeFocused();
   await expect(page.getByTestId("aree-ordine-annuncio")).toHaveText(`${IAM}: priorità 2 di 3.`);
   // Col puntatore: sposta su l'ultima. In cima «su» è spento, in fondo «giù».
   await Promise.all([salvato(), page.getByRole("button", { name: `Sposta su: ${PAY}` }).click()]);
@@ -100,7 +100,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await budgetApprovato(playwright, baseURL!, key);
   await advance(dm.req, id, "Approvazione");

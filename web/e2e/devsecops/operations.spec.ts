@@ -7,7 +7,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -110,9 +110,9 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   const voce = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
-  const avvia = voce.getByTestId("operazione-prepare_fix");
-  await expect(avvia.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
-  await expect(avvia).toContainText("Regia qui può solo leggere: manca la credenziale per avviare.");
+  const start = voce.getByTestId("operazione-prepare_fix");
+  await expect(start.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
+  await expect(start).toContainText("Regia qui può solo leggere: manca la credenziale per avviare.");
 
   // --- Configurazione → Vulnerabilità → Azioni consentite: credenziale, verifica, approvazione.
   await page.goto("/settings/vulnerabilities?tab=actions");
@@ -127,30 +127,30 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(azione).not.toContainText("token-di-avvio-e2e");
   await expect(azione).toHaveAttribute("data-stato", "unapproved");
   await azione.getByRole("button", { name: "Verifica i file" }).click();
-  const daApprovare = azione.getByTestId("da-approvare");
-  await expect(daApprovare).toContainText(svc);
-  await reteFerma(page);
+  const toApprove2 = azione.getByTestId("da-approvare");
+  await expect(toApprove2).toContainText(svc);
+  await networkStalled(page);
   expect(await axeSerious(page, '[data-testid="azioni-consentite"]'), "accessibilità delle azioni consentite").toEqual(
     [],
   );
-  await daApprovare.getByRole("button", { name: "Approva" }).first().click();
+  await toApprove2.getByRole("button", { name: "Approva" }).first().click();
   await expect(azione).toHaveAttribute("data-stato", "ready");
 
   // --- Il pulsante si accende: la conferma spiega che non tocca la produzione, la richiesta parte.
   await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   await voce.getByRole("button", { name: new RegExp(cve) }).click();
-  await avvia.getByRole("button", { name: "Prepara la correzione" }).click();
+  await start.getByRole("button", { name: "Prepara la correzione" }).click();
   const dialogo = page.getByRole("dialog", { name: "Prepara la correzione" });
   await expect(dialogo).toContainText("non tocca la produzione");
   await expect(dialogo).toContainText(svc);
   await dialogo.getByRole("button", { name: "Avvia" }).click();
-  const esito = avvia.getByRole("status");
+  const esito = start.getByRole("status");
   await expect(esito).toContainText(/Richiesta OP-\d+ avviata\./);
   const op = /OP-\d+/.exec((await esito.textContent()) ?? "")![0];
-  await expect(avvia.getByRole("link", { name: op })).toBeVisible();
+  await expect(start.getByRole("link", { name: op })).toBeVisible();
   // Già chiesta: il pulsante non ne offre una seconda e dice quale richiesta aspettare.
-  await expect(avvia.getByTestId("gia-chiesta")).toContainText(op);
-  await expect(avvia.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
+  await expect(start.getByTestId("gia-chiesta")).toContainText(op);
+  await expect(start.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
 
   // --- Verso la produzione: respinta con il motivo, e resta nel registro.
   const finding = (
@@ -165,24 +165,24 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await req.dispose();
 
   // --- La cronologia: l'operazione in corso, i dettagli tecnici chiusi; la respinta tra le fermate.
-  await avvia.getByRole("link", { name: op }).click();
+  await start.getByRole("link", { name: op }).click();
   await expect(page).toHaveURL(new RegExp(`view=operations.*op=${op}|op=${op}.*view=operations`));
   const riga = page.getByTestId("riga-operazione").filter({ hasText: op });
   await expect(riga).toContainText("Prepara la correzione");
   await expect(riga).toContainText("In corso");
   await expect(riga).toContainText(cve);
-  const tecnici = riga.locator("details");
-  await expect(tecnici.getByText("regia/op-", { exact: false })).toBeHidden();
-  await tecnici.getByText("Dettagli tecnici").click();
-  await expect(tecnici).toContainText(`regia/op-${op.slice(3)}`);
-  await reteFerma(page);
+  const technical = riga.locator("details");
+  await expect(technical.getByText("regia/op-", { exact: false })).toBeHidden();
+  await technical.getByText("Dettagli tecnici").click();
+  await expect(technical).toContainText(`regia/op-${op.slice(3)}`);
+  await networkStalled(page);
   expect(await axeSerious(page, '[data-testid="operazioni"]'), "accessibilità della cronologia").toEqual([]);
   await page
     .getByRole("group", { name: "Stato delle operazioni" })
     .getByRole("button", { name: /^Fermate/ })
     .click();
-  const fermata = page.getByTestId("riga-operazione").filter({ hasText: svc });
-  await expect(fermata).toHaveCount(1);
-  await expect(fermata).toContainText("Respinta");
-  await expect(fermata).toContainText("passa solo dal cancello di rilascio");
+  const stalled = page.getByTestId("riga-operazione").filter({ hasText: svc });
+  await expect(stalled).toHaveCount(1);
+  await expect(stalled).toContainText("Respinta");
+  await expect(stalled).toContainText("passa solo dal cancello di rilascio");
 });

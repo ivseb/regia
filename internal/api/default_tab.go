@@ -33,9 +33,9 @@ import (
 // leggere, o il cui modulo è spento, manca dalla risposta (null) invece di far fallire tutto.
 // I testi sono del client: qui solo codici (kind), conteggi e nomi che sono dati del tenant.
 
-func (s *Server) schedaRoutes(mux *http.ServeMux) {
+func (s *Server) tabRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/elements/{ref}/summary", inTenant(s.requestSummary))
-	s.schedaBudgetRoutes(mux)
+	s.budgetTabRoutes(mux)
 	mux.HandleFunc("GET /api/v1/architecture/applications/{ref}/360", inTenant(s.application360))
 }
 

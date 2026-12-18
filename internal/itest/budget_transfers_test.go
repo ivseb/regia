@@ -13,7 +13,7 @@ import (
 
 // Un trasferimento tra due aree non riguarda nessuna richiesta: finché si decide, quelle che ci sono restano come
 // prima. Prima l'approvazione si agganciava alla più vecchia, che il suo team non poteva più modificare.
-func TestTrasferimentoTraAreeNonToccaLeRichieste(t *testing.T) {
+func TestTransferBetweenAreasLeavesRequests(t *testing.T) {
 	e := newBudgetEnv(t, "btnr")
 	period, ids := e.baseTree()
 	_, id := e.request("Una richiesta che non c'entra")
@@ -49,29 +49,29 @@ func TestTrasferimentoTraAreeNonToccaLeRichieste(t *testing.T) {
 	}
 
 	// Se invece sposta soldi di una richiesta, resta legato a quella e solo a quella.
-	key, sua := e.request("La richiesta del trasferimento")
-	nodo := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": sua, "amount_cents": 1_000_000}, http.StatusCreated)["id"].(string)
+	key, hers := e.request("La richiesta del trasferimento")
+	nodo := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": hers, "amount_cents": 1_000_000}, http.StatusCreated)["id"].(string)
 	r = chiedi(nodo, ids["inf"])
 	if r["status"] != "pending" || r["approval_element"] != key || r["approval"] != nil {
 		t.Fatalf("trasferimento di una richiesta: %v", r)
 	}
-	if len(asList(scheda(sua)["approvals"])) != 1 || len(asList(scheda(id)["approvals"])) != 0 {
+	if len(asList(scheda(hers)["approvals"])) != 1 || len(asList(scheda(id)["approvals"])) != 0 {
 		t.Fatal("il trasferimento sta nella sua richiesta")
 	}
-	if got := titolo(sua, "Non si può", http.StatusUnprocessableEntity); got["code"] != "validation.element.in_approval" {
+	if got := titolo(hers, "Non si può", http.StatusUnprocessableEntity); got["code"] != "validation.element.in_approval" {
 		t.Fatalf("la sua richiesta è in approvazione: %v", got)
 	}
 }
 
 // I trasferimenti chiesti prima della correzione: le migrazioni 0371 e 0372 li staccano dalla richiesta estranea e non
 // toccano decisioni e storia. Quello di una richiesta resta suo; quello approvato con condizioni, dove si leggono.
-func TestMigrazioneTrasferimentiAgganciati(t *testing.T) {
+func TestMigrationLinkedTransfers(t *testing.T) {
 	e := newBudgetEnv(t, "btmg")
 	ctx := context.Background()
 	period, ids := e.baseTree()
 	_, estranea := e.request("Estranea")
-	key, sua := e.request("Sua")
-	nodo := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": sua, "amount_cents": 1_000_000}, http.StatusCreated)["id"].(string)
+	key, hers := e.request("Sua")
+	nodo := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": hers, "amount_cents": 1_000_000}, http.StatusCreated)["id"].(string)
 	req := func(from, to string) string {
 		return e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": from, "to_allocation_id": to, "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)["approval_request_id"].(string)
 	}
@@ -87,16 +87,16 @@ func TestMigrazioneTrasferimentiAgganciati(t *testing.T) {
 		}
 		return out
 	}
-	attesa, condizioni, legata := req(ids["dev"], ids["inf"]), req(ids["inf"], ids["dev"]), req(nodo, ids["inf"])
+	attesa, conditions, legata := req(ids["dev"], ids["inf"]), req(ids["inf"], ids["dev"]), req(nodo, ids["inf"])
 	// Come erano prima: agganciati alla richiesta estranea, con la riga nella sua storia e l'avviso che la apre.
-	for _, id := range []string{attesa, condizioni} {
+	for _, id := range []string{attesa, conditions} {
 		exec(`update approval_requests set element_id = $2, title = '' where id = $1`, id, estranea)
 		exec(`insert into activities (tenant_id, element_id, kind, field_key, added) values ($1, $2, 'approval', 'requested', jsonb_build_object('request_id', $3::text))`, e.tenantID, estranea, id)
 		exec(`update notifications set element_id = $2, payload = payload - 'title' where kind = 'approval' and payload->>'request_id' = $1`, id, estranea)
 	}
-	exec(`update approval_requests set status = 'approved_with_conditions' where id = $1`, condizioni)
-	exec(`update approval_steps set decision = 'approved_with_conditions' where request_id = $1`, condizioni)
-	exec(`insert into approval_conditions (tenant_id, request_id, step_id, ordinal, text) select tenant_id, request_id, id, 1, 'Una condizione' from approval_steps where request_id = $1`, condizioni)
+	exec(`update approval_requests set status = 'approved_with_conditions' where id = $1`, conditions)
+	exec(`update approval_steps set decision = 'approved_with_conditions' where request_id = $1`, conditions)
+	exec(`insert into approval_conditions (tenant_id, request_id, step_id, ordinal, text) select tenant_id, request_id, id, 1, 'Una condizione' from approval_steps where request_id = $1`, conditions)
 	impronta := func() (s string) {
 		if err := e.d.Owner.QueryRow(ctx, `select md5(string_agg(x, '|' order by x)) from (
 			select st::text as x from approval_steps st where st.tenant_id = $1 union all select a::text from activities a where a.tenant_id = $1
@@ -117,8 +117,8 @@ func TestMigrazioneTrasferimentiAgganciati(t *testing.T) {
 	if impronta() != prima {
 		t.Fatal("decisioni, storia e audit non si toccano")
 	}
-	if el(attesa) != "Sviluppo → Infrastruttura" || el(condizioni) != estranea || el(legata) != sua {
-		t.Fatalf("dopo la migrazione: %s %s %s (%s)", el(attesa), el(condizioni), el(legata), key)
+	if el(attesa) != "Sviluppo → Infrastruttura" || el(conditions) != estranea || el(legata) != hers {
+		t.Fatalf("dopo la migrazione: %s %s %s (%s)", el(attesa), el(conditions), el(legata), key)
 	}
 	var avvisi int
 	if err := e.d.Owner.QueryRow(ctx, `select count(*) from notifications where payload->>'request_id' = $1 and element_id is null and payload->>'title' = 'Sviluppo → Infrastruttura'`, attesa).Scan(&avvisi); err != nil || avvisi != 1 {

@@ -6,15 +6,15 @@ import { useFilteredPages } from "../../components/Pages";
 import { tr } from "../../i18n/core";
 import { SectionTitle } from "../../ui";
 import type { PhaseStats } from "../../vulnApi";
-import { FASI, legendaFasi, segmentiFasi, type Fase, type Fasi } from "../../vulnTriage";
-import { FASE_NAME, testoDurata } from "./parts";
+import { FASI, stageLegend, stageSegments, type Fase, type Fasi } from "../../vulnTriage";
+import { FASE_NAME, durationText } from "./parts";
 
 const FASE_TONE: Record<Fase, string> = { triage: "bg-fg/25", fix: "bg-fg/50", approval: "bg-fg/75", release: "bg-fg" };
 
 /** La barra orizzontale delle fasi di una vulnerabilità, con le durate a parole e la fase in corso evidenziata. */
-export function BarraFasi({ p }: { p: Fasi }) {
-  const seg = segmentiFasi(p);
-  const leg = legendaFasi(p);
+export function StageBar({ p }: { p: Fasi }) {
+  const seg = stageSegments(p);
+  const leg = stageLegend(p);
   return (
     <section
       className="flex min-w-0 flex-col gap-1.5"
@@ -28,8 +28,8 @@ export function BarraFasi({ p }: { p: Fasi }) {
             <span
               key={s.fase}
               data-fase={s.fase}
-              className={`h-full ${s.inCorso ? "bg-accent" : FASE_TONE[s.fase]}`}
-              style={{ width: `${s.percento}%` }}
+              className={`h-full ${s.inProgress ? "bg-accent" : FASE_TONE[s.fase]}`}
+              style={{ width: `${s.percent}%` }}
             />
           ))}
         </div>
@@ -37,14 +37,14 @@ export function BarraFasi({ p }: { p: Fasi }) {
       {leg.length === 0 && <span className="text-[12.5px] text-muted">{tr("vulnerabilities.fasi.nessun_tempo")}</span>}
       <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12.5px]">
         {leg.map((l) => (
-          <li key={l.fase} className={`inline-flex items-center gap-1.5 ${l.inCorso ? "font-semibold" : ""}`}>
+          <li key={l.fase} className={`inline-flex items-center gap-1.5 ${l.inProgress ? "font-semibold" : ""}`}>
             <span
               aria-hidden="true"
-              className={`inline-block size-2.5 ${l.inCorso ? "bg-accent" : FASE_TONE[l.fase]}`}
+              className={`inline-block size-2.5 ${l.inProgress ? "bg-accent" : FASE_TONE[l.fase]}`}
             />
             {FASE_NAME[l.fase]}
-            <span className="tabular">{testoDurata(l.ore)}</span>
-            {l.inCorso && <span className="text-accent">{tr("vulnerabilities.fasi.in_corso")}</span>}
+            <span className="tabular">{durationText(l.ore)}</span>
+            {l.inProgress && <span className="text-accent">{tr("vulnerabilities.fasi.in_corso")}</span>}
           </li>
         ))}
       </ul>
@@ -71,7 +71,7 @@ function Critiche({ s }: { s: PhaseStats }) {
 }
 
 /** «Tempo per fase (ultimi 90 giorni)»: mediane in tutto e per team, e le critiche chiuse entro 48 ore. */
-export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: PhaseStats[]; days: number }) {
+export function TimePerStage({ all, teams, days }: { all: PhaseStats; teams: PhaseStats[]; days: number }) {
   const pager = useFilteredPages(teams, (t) => [t.name], 25);
   const title = tr("vulnerabilities.fasi.mediane_titolo", { days });
   return (
@@ -129,7 +129,7 @@ export function TempoPerFase({ all, teams, days }: { all: PhaseStats; teams: Pha
                     </th>
                     {FASI.map((f) => (
                       <td key={f} className="px-2 py-2 text-right tabular">
-                        {testoDurata(ORE[f](s))}
+                        {durationText(ORE[f](s))}
                       </td>
                     ))}
                     <td className="px-2 py-2 text-right font-mono tabular">{s.count}</td>

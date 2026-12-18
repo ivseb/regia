@@ -35,7 +35,7 @@ import (
 // Le persone arrivano per nome (anche come segnaposto mascherato), i campi per chiave o nome; una
 // persona ambigua, un campo o un'opzione inesistenti tornano al modello come errore con le
 // alternative. La versione si controlla alla conferma; lo stesso strumento vale nel server MCP.
-func TestAIAggiorna(t *testing.T) {
+func TestAIRefresh(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("aiagg-"+time.Now().Format("150405.000"), ".", "")

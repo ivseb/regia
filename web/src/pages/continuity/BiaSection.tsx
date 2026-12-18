@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useBozzaModulo } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useModuleDraft } from "../../ui";
 import { useT } from "../../i18n/react";
 import {
   continuityApi,
@@ -79,8 +79,8 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
   const qc = useQueryClient();
   // La griglia scritta resta cambiando scheda o pagina (bozza nella sessione); uscendo dalla pagina con
   // modifiche si chiede conferma (useBozzaModulo).
-  const bozza = useBozzaModulo<Draft>(fromView(view), view.can.edit ? `bia.${refKey}` : null, {
-    modificato: (x) => Object.keys(changes(view, x)).length > 0,
+  const bozza = useModuleDraft<Draft>(fromView(view), view.can.edit ? `bia.${refKey}` : null, {
+    modified: (x) => Object.keys(changes(view, x)).length > 0,
   });
   const d = bozza.draft;
   const setD = bozza.setDraft;

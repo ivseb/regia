@@ -28,18 +28,18 @@ func (s *Server) configAuditRoutes(mux *http.ServeMux) {
 // Permesso che dà la configurazione dell'area, per le aree fuori da config_owners. Vuoto: solo
 // tenant.admin.
 var areaPermissions = map[string]string{
-	audit.AreaRischi:         "risk.admin",
+	audit.AreaRisks:          "risk.admin",
 	audit.AreaGRC:            "grc.admin",
-	audit.AreaFinanza:        "finance.write",
-	audit.AreaArchitetture:   "architecture.write",
-	audit.AreaProgetti:       "portfolio.admin",
+	audit.AreaFinance:        "finance.write",
+	audit.AreaArchitectures:  "architecture.write",
+	audit.AreaProjects:       "portfolio.admin",
 	audit.AreaTest:           "testing.admin",
 	audit.AreaConoscenza:     "",
-	audit.AreaPersone:        "",
-	audit.AreaSicurezza:      "",
+	audit.AreaPeople:         "",
+	audit.AreaSecurity:       "",
 	audit.AreaIA:             "",
 	audit.AreaOrganizzazione: "",
-	audit.AreaContenuti:      "",
+	audit.AreaContents:       "",
 }
 
 type configAuditItem struct {
@@ -73,7 +73,7 @@ func configAuditAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, area
 	}
 	// I calendari aziendali li configura chi ha l'area «Organizzazione» di config_owners
 	// (finance.write o un incarico): stessa decisione della pagina Calendari.
-	if area == audit.AreaCalendari {
+	if area == audit.AreaCalendars {
 		return engine.CanConfigure(ctx, tx, actor, engine.AreaOrganization, "", "")
 	}
 	perm := areaPermissions[area]
@@ -92,7 +92,7 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		}
 		limit = n
 	}
-	if !audit.AreaValida(area) {
+	if !audit.AreaValid(area) {
 		writeProblem(w, r, http.StatusBadRequest, "request.invalid_param", "area non riconosciuta")
 		return
 	}
@@ -112,22 +112,22 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	// azioni: restringe l'area a certe azioni (elenco separato da virgole), che devono stare nell'area.
 	prefissi := audit.PrefissiArea(area)
 	if v := strings.TrimSpace(q.Get("actions")); v != "" {
-		var scelti []string
+		var chosenOnes []string
 		for _, a := range strings.Split(v, ",") {
 			a = strings.TrimSpace(a)
-			dentro := false
+			inside := false
 			for _, pf := range prefissi {
 				if a == pf || strings.HasPrefix(a, pf+".") {
-					dentro = true
+					inside = true
 				}
 			}
-			if !dentro || len(a) > 80 {
+			if !inside || len(a) > 80 {
 				writeProblem(w, r, http.StatusBadRequest, "request.invalid_param", "azioni non ammesse per l'area")
 				return
 			}
-			scelti = append(scelti, a)
+			chosenOnes = append(chosenOnes, a)
 		}
-		prefissi = scelti
+		prefissi = chosenOnes
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()

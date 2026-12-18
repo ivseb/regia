@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ElementDetail, type TransitionView } from "../api";
 import { projectKeys, projectsApi } from "../projectsApi";
 import { workApi } from "../workApi";
-import { ErrorNote, useInvioUnico } from "../ui";
+import { ErrorNote, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 
 const closed = (c?: string) => c === "done" || c === "cancelled";
@@ -46,7 +46,7 @@ async function closeThrough(ref: string, cannot: string): Promise<void> {
 function useClose(ref: string) {
   const t = useT();
   const qc = useQueryClient();
-  return useInvioUnico({
+  return useSingleSubmission({
     mutationFn: () => closeThrough(ref, t("work.done.done.cannot")),
     onSettled: () =>
       Promise.all([

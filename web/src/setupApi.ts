@@ -17,7 +17,7 @@ export type StepKey =
   | "request";
 
 /** starter: c'è già qualcosa, ma viene da un modello o dall'avvio e nessuno l'ha riguardato («di partenza, da rivedere»). */
-export type AvvioStep = {
+export type SetupStep = {
   key: StepKey;
   done: boolean;
   not_needed?: boolean;
@@ -26,8 +26,8 @@ export type AvvioStep = {
   reason?: "uncovered_roles";
 };
 /** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
-export type AvvioState = {
-  steps: AvvioStep[];
+export type SetupState = {
+  steps: SetupStep[];
   done: number;
   total: number;
   closed: boolean;
@@ -78,7 +78,7 @@ export type ItemKind =
   | "waiver_class"
   | "change_model"
   | "agenda";
-export type AvvioItem = {
+export type SetupItem = {
   kind: ItemKind;
   key: string;
   name: string;
@@ -88,10 +88,10 @@ export type AvvioItem = {
   off?: boolean;
   using?: string;
 };
-export type AvvioPreview = {
+export type SetupPreview = {
   key: ModelKey;
   available: boolean;
-  items: AvvioItem[];
+  items: SetupItem[];
   new: number;
   present: number;
   applied: boolean;
@@ -179,19 +179,19 @@ export type LaunchTask = {
   key: string;
   state: "open" | "review" | "done";
 };
-export const avvioApi = {
+export const setupApi = {
   tasks: () => call<{ items: LaunchTask[] }>("GET", "/setup/assignments"),
   percorso: () => call<DependencyPath>("GET", "/setup/path"),
-  state: () => call<AvvioState>("GET", "/setup"),
-  review: (step: StepKey) => call<AvvioState>("POST", `/setup/steps/${step}/reviewed`),
-  unreview: (step: StepKey) => call<AvvioState>("DELETE", `/setup/steps/${step}/reviewed`),
-  close: () => call<AvvioState>("POST", "/setup/close"),
-  reopen: () => call<AvvioState>("DELETE", "/setup/close"),
+  state: () => call<SetupState>("GET", "/setup"),
+  review: (step: StepKey) => call<SetupState>("POST", `/setup/steps/${step}/reviewed`),
+  unreview: (step: StepKey) => call<SetupState>("DELETE", `/setup/steps/${step}/reviewed`),
+  close: () => call<SetupState>("POST", "/setup/close"),
+  reopen: () => call<SetupState>("DELETE", "/setup/close"),
   models: () => call<{ items: ModelRow[] }>("GET", "/setup/models"),
   preview: (key: string, params?: ModelParams) =>
-    call<AvvioPreview>("GET", `/setup/models/${encodeURIComponent(key)}${paramsQuery(params)}`),
+    call<SetupPreview>("GET", `/setup/models/${encodeURIComponent(key)}${paramsQuery(params)}`),
   apply: (key: string, params?: ModelParams) =>
-    call<AvvioPreview>("POST", `/setup/models/${encodeURIComponent(key)}`, params),
+    call<SetupPreview>("POST", `/setup/models/${encodeURIComponent(key)}`, params),
   applied: () => call<Applied>("GET", "/setup/applied"),
   restorePreview: (key: string) => call<RestorePreview>("GET", `/setup/applied/processes/${encodeURIComponent(key)}`),
   restore: (key: string, fromVersion: number) =>

@@ -29,9 +29,9 @@ func (s *Service) classFor(ctx context.Context, tx pgx.Tx, appID, kind, worst st
 func (s *Service) caseOf(ctx context.Context, tx pgx.Tx, appID, kind, worst string, renewal int) deadlines.Case {
 	var crit *string
 	_ = tx.QueryRow(ctx, "select criticality from ext_application where element_id = $1", appID).Scan(&crit)
-	c := deadlines.Case{Tipo: deadlines.TipoVulnerabilita, Gravita: worst, Rinnovo: renewal}
+	c := deadlines.Case{Tipo: deadlines.VulnerabilityKind, Gravita: worst, Rinnovo: renewal}
 	if kind == KindPlan {
-		c.Tipo = deadlines.TipoPianoRimedio
+		c.Tipo = deadlines.RemediationPlanKind
 	}
 	if crit != nil {
 		c.Criticita = *crit

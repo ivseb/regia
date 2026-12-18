@@ -3,16 +3,9 @@
 // la pagina Persone si apre già solo a chi amministra. Gruppi e persone si scelgono con il selettore unico.
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AREA_KINDS,
-  CONFIG_AREAS,
-  responsabiliApi,
-  type ConfigArea,
-  type ConfigKind,
-  type ConfigOwner,
-} from "../ownersApi";
+import { AREA_KINDS, CONFIG_AREAS, ownersApi, type ConfigArea, type ConfigKind, type ConfigOwner } from "../ownersApi";
 import { EntitySelect, OptionSelect } from "../select";
-import { ErrorNote, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { ConfirmButton, MutError } from "./adminUi";
 import { ownerText } from "./OwnersUi";
@@ -20,10 +13,10 @@ import { ownerText } from "./OwnersUi";
 type Scope = "whole" | "object";
 type Who = "group" | "member";
 
-export function ResponsabiliTab() {
+export function OwnersTab() {
   const t = useT();
   const [area, setArea] = useState<ConfigArea>("processes");
-  const all = useQuery({ queryKey: ["config-owners", "all"], queryFn: () => responsabiliApi.owners() });
+  const all = useQuery({ queryKey: ["config-owners", "all"], queryFn: () => ownersApi.owners() });
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const o of all.data?.items ?? []) if (!o.implicit) c[o.area] = (c[o.area] ?? 0) + 1;
@@ -65,7 +58,7 @@ function AreaPanel({ area, owners }: { area: ConfigArea; owners: ConfigOwner[] }
     void qc.invalidateQueries({ queryKey: ["config-owners"] });
     void qc.invalidateQueries({ queryKey: ["me"] });
   };
-  const remove = useMutation({ mutationFn: (id: string) => responsabiliApi.remove(id), onSuccess: refresh });
+  const remove = useMutation({ mutationFn: (id: string) => ownersApi.remove(id), onSuccess: refresh });
   const whole = owners.filter((o) => o.kind === "");
   const byObject = new Map<string, ConfigOwner[]>();
   for (const o of owners.filter((x) => x.kind !== "")) {
@@ -204,7 +197,7 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
   const [target, setTarget] = useState("");
   const objects = useQuery({
     queryKey: ["config-owners", "objects", area],
-    queryFn: () => responsabiliApi.objects(area),
+    queryFn: () => ownersApi.objects(area),
     enabled: kinds.length > 0,
   });
   const options = useMemo(
@@ -212,9 +205,9 @@ function AddForm({ area, onAdded }: { area: ConfigArea; onAdded: () => void }) {
       (objects.data?.items ?? []).filter((o) => o.kind === kind).map((o) => ({ value: o.key, label: o.name || o.key })),
     [objects.data, kind],
   );
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () =>
-      responsabiliApi.add({
+      ownersApi.add({
         area,
         kind: scope === "whole" ? "" : kind,
         key: scope === "whole" ? "" : obj,

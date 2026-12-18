@@ -28,7 +28,7 @@ import (
 // La pagina di una richiesta nel portale si apre in ogni fase del processo, anche conclusa, respinta o ritirata, e
 // anche quando dietro c'è un progetto con un documento che chi ha chiesto approva ma non scrive (dava un errore interno:
 // «è l'autore» restava vuoto quando il documento non ha un gruppo autore).
-func TestPortaleRichiestaInOgniFase(t *testing.T) {
+func TestPortalRequestInEveryStage(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("pst-"+time.Now().Format("150405.000"), ".", "")

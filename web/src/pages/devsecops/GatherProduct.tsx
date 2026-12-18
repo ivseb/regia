@@ -19,30 +19,30 @@ export function GatherProduct({ refKey, title }: { refKey: string; title: string
       </button>
     );
   }
-  return <Riunisci refKey={refKey} title={title} onClose={() => setOpen(false)} />;
+  return <Merge refKey={refKey} title={title} onClose={() => setOpen(false)} />;
 }
 
-function Riunisci({ refKey, title, onClose }: { refKey: string; title: string; onClose: () => void }) {
+function Merge({ refKey, title, onClose }: { refKey: string; title: string; onClose: () => void }) {
   const qc = useQueryClient();
-  const [scelte, setScelte] = useState<string[]>([]);
+  const [choices, setChoices] = useState<string[]>([]);
   const apps = useQuery({ queryKey: ["applications", "da-riunire"], queryFn: () => api.applications() });
   const options = (apps.data?.items ?? [])
     .filter((a) => a.origin === "third_party" && !a.joined_into && a.key !== refKey && a.id !== refKey)
     .map((a) => ({ value: a.id, label: a.name, detail: a.code || a.key }));
   const prev = useQuery({
-    queryKey: ["dso-join", refKey, scelte],
-    queryFn: () => dsoApi.join(refKey, scelte, true),
-    enabled: scelte.length > 0,
+    queryKey: ["dso-join", refKey, choices],
+    queryFn: () => dsoApi.join(refKey, choices, true),
+    enabled: choices.length > 0,
     gcTime: 0,
   });
   const join = useMutation({
-    mutationFn: () => dsoApi.join(refKey, scelte, false),
+    mutationFn: () => dsoApi.join(refKey, choices, false),
     onSuccess: async () => {
       await qc.invalidateQueries();
       onClose();
     },
   });
-  const p = scelte.length > 0 ? prev.data : undefined;
+  const p = choices.length > 0 ? prev.data : undefined;
   return (
     <form
       className="flex min-w-0 flex-col gap-3 border border-hair p-3"
@@ -61,8 +61,8 @@ function Riunisci({ refKey, title, onClose }: { refKey: string; title: string; o
           <OptionSelect
             multiple
             options={options}
-            value={scelte}
-            onChange={setScelte}
+            value={choices}
+            onChange={setChoices}
             placeholder={tr("application.prodotto.cerca")}
             aria-label={tr("application.prodotto.scegli")}
           />
@@ -103,13 +103,13 @@ function Riunisci({ refKey, title, onClose }: { refKey: string; title: string; o
           {tr("application.prodotto.annulla")}
         </button>
       </div>
-      <ErrorNote error={apps.error ?? (scelte.length > 0 ? prev.error : null) ?? join.error} />
+      <ErrorNote error={apps.error ?? (choices.length > 0 ? prev.error : null) ?? join.error} />
     </form>
   );
 }
 
 /** Nella pagina di un'applicazione riunita in un'altra: dice dov'è finita. */
-export function RiunitaIn({ app }: { app: Application }) {
+export function MergedInto({ app }: { app: Application }) {
   if (!app.joined_into) return null;
   return (
     <p className="m-0 max-w-2xl border-l-2 border-flag pl-3" data-testid="riunita-in">

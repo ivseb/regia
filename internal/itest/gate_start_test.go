@@ -30,7 +30,7 @@ import (
 // poi «Apri il piano» mentre è in approvazione); il passaggio forzato è rifiutato; approvato il
 // cancello, si avvia. Le voci della fase con il cancello non sono ferme. La pagina del progetto dice a chi coordina
 // quante parti aspettano il cancello e di quale fase (GET /projects/{ref}/held-parts).
-func TestCancelloAvvioBloccato(t *testing.T) {
+func TestSetupGateBlocked(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("canc-"+time.Now().Format("150405.000"), ".", "")

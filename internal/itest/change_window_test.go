@@ -110,7 +110,7 @@ func newChgEnv(t *testing.T, prefix string) *chgEnv {
 // La finestra del change nel gate, le condizioni del CAB, i blocchi condivisi e il
 // calendario. Il legame col change è changes.element_id; qui punta a una richiesta di demand su cui sono
 // definiti i campi classe_change, finestra_inizio, finestra_fine e modello_standard.
-func TestChangeFinestraEGate(t *testing.T) {
+func TestChangeWindowAndGate(t *testing.T) {
 	e := newChgEnv(t, "chgwin")
 	d, ctx, ten, admin, ci := e.d, e.ctx, e.ten, e.admin, e.ci
 	setClock, setChange := e.setClock, e.setChange
@@ -253,7 +253,7 @@ func TestChangeFinestraEGate(t *testing.T) {
 }
 
 // Le condizioni poste dal CAB restano da soddisfare: finché una è aperta il gate non passa, anche se il change è autorizzato.
-func TestChangeCondizioniCABNelGate(t *testing.T) {
+func TestChangeCABConditionsInGate(t *testing.T) {
 	e := newChgEnv(t, "chgcab")
 	admin := e.admin
 	list, obj := cList, cObj

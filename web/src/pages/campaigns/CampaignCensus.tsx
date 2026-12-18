@@ -5,8 +5,8 @@ import { useT } from "../../i18n/react";
 import { moneyExact, moneyShort } from "../../money";
 import { useStateName } from "../../stateLabels";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
-import { campagnaApi, type CampagnaPagina, type VoceCensimento } from "../../campagnaApi";
-import { statoScadenza } from "./campaign-ui";
+import { campagnaApi, type CampagnaPagina, type InventoryEntry } from "../../campagnaApi";
+import { deadlineStatus } from "./campaign-ui";
 
 // Censimento: le richieste della campagna nell'ordine della graduatoria (obbligatorie prima), l'importo di ciascuna,
 // il cumulato contro il plafond dell'esercizio e la linea tracciata tra l'ultima richiesta dentro e la prima oltre.
@@ -22,10 +22,10 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
   if (q.error) return <ErrorNote error={q.error} />;
   const cen = q.data;
   if (!cen) return null;
-  const inGraduatoria = cen.items.filter((i) => i.ranked);
+  const inRanking = cen.items.filter((i) => i.ranked);
   const fuori = cen.items.filter((i) => !i.ranked);
   // La linea sta dopo l'ultima richiesta dentro, solo se c'è un plafond e qualcosa resta oltre.
-  const lineaDopo = cen.envelope_cents != null && cen.over_count > 0 ? cen.inside_count : -1;
+  const lineAfter = cen.envelope_cents != null && cen.over_count > 0 ? cen.inside_count : -1;
   return (
     <>
       <section aria-label={t("campaign.cens.riepilogo")} className="flex flex-col gap-3">
@@ -79,7 +79,7 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
                       ? [s.group_label, s.subgroup_label].filter(Boolean).join(" / ")
                       : t("campaign.scad.tutti")}
                   </span>{" "}
-                  · {s.phase_label} · {statoScadenza(t, s)}
+                  · {s.phase_label} · {deadlineStatus(t, s)}
                 </li>
               ))}
             </ul>
@@ -90,7 +90,7 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
         <SectionTitle aside={<span className="text-[12.5px] text-muted">{t("campaign.cens.ordine")}</span>}>
           {t("campaign.cens.elenco")}
         </SectionTitle>
-        {inGraduatoria.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campaign.cens.vuoto")}</p>}
+        {inRanking.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campaign.cens.vuoto")}</p>}
         <div className={`label hidden px-3 text-muted ${COLONNE}`} aria-hidden="true">
           <span>#</span>
           <span>{t("campaign.cens.richiesta")}</span>
@@ -100,10 +100,10 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
           <span>{t("campaign.cens.esito")}</span>
         </div>
         <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid="censimento">
-          {inGraduatoria.map((it, i) => (
+          {inRanking.map((it, i) => (
             <Fragment key={it.id}>
               <Riga it={it} />
-              {i + 1 === lineaDopo && (
+              {i + 1 === lineAfter && (
                 <li
                   role="separator"
                   aria-label={t("campaign.cens.linea", { plafond: moneyExact(cen.envelope_cents) })}
@@ -173,7 +173,7 @@ function Cifra({
   );
 }
 
-function Riga({ it }: { it: VoceCensimento }) {
+function Riga({ it }: { it: InventoryEntry }) {
   const t = useT();
   const stateName = useStateName();
   const gruppo = [it.group_label, it.subgroup_label].filter(Boolean).join(" / ");

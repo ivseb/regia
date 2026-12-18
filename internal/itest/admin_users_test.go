@@ -1124,7 +1124,7 @@ func TestAdminTenantIsolation(t *testing.T) {
 
 // Creazioni e inviti concorrenti di membri: nessuna deve fallire (deadlock tra i lock di riga e la
 // catena di audit), e ogni persona ha il suo evento.
-func TestMembriConcorrenti(t *testing.T) {
+func TestConcurrentMembers(t *testing.T) {
 	e := newAdminEnv(t)
 	const n = 110
 	var wg sync.WaitGroup
@@ -1166,7 +1166,7 @@ func TestMembriConcorrenti(t *testing.T) {
 }
 
 // Più richieste simultanee per la stessa persona: una sola vince, le altre ricevono 409 (non 500).
-func TestMembroStessaEmailConcorrente(t *testing.T) {
+func TestMemberSameEmailConcurrent(t *testing.T) {
 	e := newAdminEnv(t)
 	const n = 12
 	var wg sync.WaitGroup

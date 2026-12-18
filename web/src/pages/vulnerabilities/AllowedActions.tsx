@@ -11,11 +11,11 @@ import { tr } from "../../i18n/core";
 import { ErrorNote, SectionTitle, ago } from "../../ui";
 import {
   OP_KINDS,
-  daApprovare,
-  limitiNonValidi,
+  toApprove2,
+  invalidLimits,
   shaBreve,
   type ActionState,
-  type Limiti,
+  type Limits,
   type OpKind,
 } from "../../vulnOps";
 import { opsApi, type ActionInput, type ActionView, type Catalog } from "../../vulnOpsApi";
@@ -76,7 +76,7 @@ const FILE_ESEMPIO: Record<string, string> = {
 const KEY = ["ops-catalog"];
 
 /** La spiegazione della credenziale di avvio: su Gitea un token con scrittura sul repository. */
-const credenzialeHint = (engine: string | undefined) =>
+const credentialHint = (engine: string | undefined) =>
   engine === "gitea" ? tr("gitea.operazioni.credenziale_hint") : tr("vulnerabilities.op.azione.credenziale_hint");
 
 export function AllowedActions() {
@@ -114,14 +114,14 @@ function Contenuto({ c }: { c: Catalog }) {
       </ul>
       {c.can_manage &&
         (adding ? (
-          <NuovaAzione c={c} onClose={() => setAdding(false)} />
+          <NewAction c={c} onClose={() => setAdding(false)} />
         ) : (
           <button type="button" className="btn self-start" onClick={() => setAdding(true)}>
             {tr("vulnerabilities.op.azioni.aggiungi")}
           </button>
         ))}
       {!c.can_manage && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.op.azioni.sola_lettura")}</p>}
-      <LimitiForm c={c} />
+      <LimitsForm c={c} />
     </>
   );
 }
@@ -158,11 +158,11 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
     },
   });
   const revoke = useMutation({ mutationFn: (sha: string) => opsApi.revoke(a.id, sha), onSuccess: salva });
-  const nuovi = daApprovare(a.files, a.approved);
+  const nuovi = toApprove2(a.files, a.approved);
   const errori = a.files.filter((f) => f.error);
-  const senzaFile = a.files.filter((f) => f.missing);
+  const withoutFile = a.files.filter((f) => f.missing);
   const approvals = useFilteredPages(nuovi, (n) => [n.sha, ...n.services], 20);
-  const missing = useFilteredPages(senzaFile, (f) => [f.service], 20);
+  const missing = useFilteredPages(withoutFile, (f) => [f.service], 20);
   const errors = useFilteredPages(errori, (f) => [f.service, f.error], 20);
   return (
     <li
@@ -260,7 +260,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
         </div>
       )}
 
-      {senzaFile.length > 0 && (
+      {withoutFile.length > 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-hair pl-3" data-testid="senza-file">
           <span className="label text-muted">{tr("vulnerabilities.op.azione.senza_file")}</span>
           {missing.controls}
@@ -301,7 +301,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
               />
-              <span className="text-[12px] text-muted">{credenzialeHint(a.engine)}</span>
+              <span className="text-[12px] text-muted">{credentialHint(a.engine)}</span>
               {a.trigger_via === "app" && !a.trigger_set && (
                 <span className="text-[12px] text-muted">{tr("gitea.operazioni.credenziale_app_hint")}</span>
               )}
@@ -370,7 +370,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
   );
 }
 
-function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
+function NewAction({ c, onClose }: { c: Catalog; onClose: () => void }) {
   const qc = useQueryClient();
   const engines = c.engines.length ? c.engines : ["github"];
   const [x, setX] = useState<ActionInput & { kind: OpKind }>({
@@ -492,7 +492,7 @@ function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
             value={x.trigger_token}
             onChange={(e) => set({ trigger_token: e.target.value })}
           />
-          <span className="text-[12px] text-muted">{credenzialeHint(x.engine)}</span>
+          <span className="text-[12px] text-muted">{credentialHint(x.engine)}</span>
         </label>
       </div>
       <ErrorNote error={m.error} />
@@ -508,22 +508,22 @@ function NuovaAzione({ c, onClose }: { c: Catalog; onClose: () => void }) {
   );
 }
 
-function LimitiForm({ c }: { c: Catalog }) {
+function LimitsForm({ c }: { c: Catalog }) {
   const qc = useQueryClient();
   const ro = !c.can_manage;
-  const start: Limiti = {
+  const start: Limits = {
     per_service_hour: c.settings.per_service_hour,
     per_tenant_hour: c.settings.per_tenant_hour,
     window_minutes: c.settings.window_minutes,
   };
-  const [l, setL] = useState<Limiti>(start);
+  const [l, setL] = useState<Limits>(start);
   const dirty = JSON.stringify(l) !== JSON.stringify(start);
-  const bad = limitiNonValidi(l);
+  const bad = invalidLimits(l);
   const m = useMutation({
     mutationFn: () => opsApi.saveSettings(l),
     onSuccess: (s) => qc.setQueryData<Catalog>(KEY, (old) => (old ? { ...old, settings: s } : old)),
   });
-  const field = (k: keyof Limiti, label: string, hint: string, max: number) => (
+  const field = (k: keyof Limits, label: string, hint: string, max: number) => (
     <label className="flex flex-col gap-1">
       <span className="label">{label}</span>
       <input

@@ -4,7 +4,7 @@
 // finto, in un'organizzazione creata apposta (l'AI accesa non cambia le pagine degli altri test).
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, mostraTutteDaFare, uniq } from "../fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, showAllTodo, uniq } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -74,7 +74,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     });
     const release = await holdAsk(page);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistant");
     const box = panel.getByLabel("La tua domanda");
@@ -120,7 +120,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
       }),
     );
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistant");
     const box = panel.getByLabel("La tua domanda");
@@ -139,7 +139,7 @@ test.describe("AI: invio della domanda nel pannello", () => {
     await enableFake(page.request);
     const release = await holdAsk(page);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistant");

@@ -19,7 +19,7 @@ import (
 // senza AI, con i motivi (elementi cambiati nella versione, file in comune con il lavoro passato,
 // fallimenti recenti, bug aperti, applicazioni dipendenti dal grafo); la persona sceglie quali
 // aggiungere; con l'AI accesa il modello ordina e spiega, e gli esiti contano nella resa.
-func TestGestioneTestRegressione(t *testing.T) {
+func TestTestManagementRegression(t *testing.T) {
 	e := newTMEnv(t, "tmrg")
 	d := needDB(t)
 	ctx := context.Background()
@@ -46,7 +46,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 	story := func(title string) string {
 		return admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": title}, http.StatusCreated)["key"].(string)
 	}
-	sCarta, sSconto, sStorico := story("Pagamento con carta"), story("Sconto sul totale"), story("Storico degli ordini")
+	sCarta, sDiscount, sHistory := story("Pagamento con carta"), story("Sconto sul totale"), story("Storico degli ordini")
 	bug := admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "bug", "title": "Totale arrotondato male"}, http.StatusCreated)["key"].(string)
 
 	// --- DevSecOps: 2.0.0 in produzione 20 giorni fa; la carta è di prima, lo sconto di dopo e
@@ -62,7 +62,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 	}
 	bearerDo(t, e.url, tok, "POST", "/api/v1/devsecops/commits", map[string]any{"format": "regia.devsecops/v1", "service": svc, "commits": []any{
 		map[string]any{"sha": strings.Repeat("a", 40), "message": sCarta + " pagamento con carta", "at": ago(30), "files": []any{file("src/pay/carta.go", 80)}},
-		map[string]any{"sha": strings.Repeat("b", 40), "message": sSconto + " sconto sul totale", "at": ago(5),
+		map[string]any{"sha": strings.Repeat("b", 40), "message": sDiscount + " sconto sul totale", "at": ago(5),
 			"files": []any{file("src/ordini/totale.go", 20), file("src/pay/carta.go", 3)}},
 	}}, http.StatusAccepted)
 
@@ -74,23 +74,23 @@ func TestGestioneTestRegressione(t *testing.T) {
 		}
 		return qa.do("POST", base+"/cases", in, http.StatusCreated)["key"].(string)
 	}
-	cSconto := mk("Totale con lo sconto", map[string]any{"verifies": []string{sSconto}})                     // cambiato
+	cDiscount := mk("Totale con lo sconto", map[string]any{"verifies": []string{sDiscount}})                 // cambiato
 	cCarta := mk("Pagamento con carta valida", map[string]any{"verifies": []string{sCarta}})                 // stessi file
-	cStorico := mk("Storico paginato", map[string]any{"verifies": []string{sStorico}, "application": "ORD"}) // fallito
-	cPortale := mk("Ordine dal portale", map[string]any{"application": "POR"})                               // dipendente
+	cHistory := mk("Storico paginato", map[string]any{"verifies": []string{sHistory}, "application": "ORD"}) // fallito
+	cPortal := mk("Ordine dal portale", map[string]any{"application": "POR"})                                // dipendente
 	cSolo := mk("Elenco ordini vuoto", map[string]any{"application": "ORD"})                                 // solo l'applicazione: no
 	cBug := mk("Arrotondamento del totale", map[string]any{"verifies": []string{bug}, "application": "ORD"}) // bug aperto
-	cGia := mk("Sconto già pianificato", map[string]any{"verifies": []string{sSconto}})                      // già nel ciclo
+	cAlready := mk("Sconto già pianificato", map[string]any{"verifies": []string{sDiscount}})                // già nel ciclo
 
 	// Il caso dello storico è fallito in un altro ciclo, 2 giorni fa.
 	other := qa.do("POST", base+"/cycles", map[string]any{"name": "Collaudo 2.0", "application": "ORD", "version": "2.0.0"}, http.StatusCreated)["id"].(string)
-	qa.do("POST", base+"/cycles/"+other+"/items", map[string]any{"cases": []string{cStorico}}, http.StatusOK)
+	qa.do("POST", base+"/cycles/"+other+"/items", map[string]any{"cases": []string{cHistory}}, http.StatusOK)
 	it := cList(qa.do("GET", base+"/cycles/"+other, nil, http.StatusOK)["items"])
 	run := e.tester.do("POST", base+"/items/"+cObj(it[0])["id"].(string)+"/runs", nil, http.StatusOK)
 	e.tester.do("POST", base+"/runs/"+run["id"].(string)+"/finish", map[string]any{"status": "failed"}, http.StatusOK)
 
 	cy := qa.do("POST", base+"/cycles", map[string]any{"name": "Regressione 2.1", "application": "ORD", "version": "2.1.0", "environment": "collaudo"}, http.StatusCreated)["id"].(string)
-	qa.do("POST", base+"/cycles/"+cy+"/items", map[string]any{"cases": []string{cGia}}, http.StatusOK)
+	qa.do("POST", base+"/cycles/"+cy+"/items", map[string]any{"cases": []string{cAlready}}, http.StatusOK)
 	reg := base + "/cycles/" + cy + "/regression"
 
 	// Permessi e ciclo senza applicazione.
@@ -117,7 +117,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 			t.Fatalf("senza AI: %v", m)
 		}
 	}
-	want := map[string]string{cSconto: "changed", cCarta: "files", cStorico: "failed,application", cBug: "bugs,application", cPortale: "dependent"}
+	want := map[string]string{cDiscount: "changed", cCarta: "files", cHistory: "failed,application", cBug: "bugs,application", cPortal: "dependent"}
 	if len(props) != len(want) || r["ai"] != false || r["ai_ready"] != false || num(r["changed"]) != 1 || num(r["files"]) != 2 || num(r["dependents"]) != 1 {
 		t.Fatalf("proposta senza AI: %v / %v", keys, r)
 	}
@@ -126,7 +126,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 			t.Fatalf("motivi di %s: %q, attesi %q (tutti: %v)", k, kinds[k], w, kinds)
 		}
 	}
-	if keys[0] != cSconto || keys[len(keys)-1] != cPortale {
+	if keys[0] != cDiscount || keys[len(keys)-1] != cPortal {
 		t.Fatalf("ordine per punteggio: %v", keys)
 	}
 	_ = cSolo
@@ -160,9 +160,9 @@ func TestGestioneTestRegressione(t *testing.T) {
 		t.Fatalf("proposta di %s assente", key)
 		return ""
 	}
-	e.viewer.do("POST", reg+"/decide", map[string]any{"discard": []string{pid(cPortale)}}, http.StatusForbidden)
+	e.viewer.do("POST", reg+"/decide", map[string]any{"discard": []string{pid(cPortal)}}, http.StatusForbidden)
 	qa.do("POST", reg+"/decide", map[string]any{}, http.StatusUnprocessableEntity)
-	dec := qa.do("POST", reg+"/decide", map[string]any{"accept": []string{pid(cSconto), pid(cCarta)}, "discard": []string{pid(cPortale)}}, http.StatusOK)
+	dec := qa.do("POST", reg+"/decide", map[string]any{"accept": []string{pid(cDiscount), pid(cCarta)}, "discard": []string{pid(cPortal)}}, http.StatusOK)
 	if len(cList(dec["added"])) != 2 || dec["discarded"] != float64(1) || len(cList(dec["failed"])) != 0 || len(cList(dec["proposals"])) != 2 {
 		t.Fatalf("decisione: %v", dec)
 	}
@@ -183,7 +183,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 		t.Fatalf("proposta con l'AI: %v", r)
 	}
 	top := cObj(props[0])
-	if top["case_key"] != cStorico || top["ai"] != true || !strings.HasPrefix(top["ai_reason"].(string), "Da rieseguire: fallito") {
+	if top["case_key"] != cHistory || top["ai"] != true || !strings.HasPrefix(top["ai_reason"].(string), "Da rieseguire: fallito") {
 		t.Fatalf("primo con l'AI: %v", top)
 	}
 	if strings.Contains(fmtJSON(r), "NONCE-999") {
@@ -194,7 +194,7 @@ func TestGestioneTestRegressione(t *testing.T) {
 	}
 	reqs := fakeai.Requests(fakeai.ModelFast)
 	last := reqs[len(reqs)-1]
-	if strings.Contains(last.System, "Storico paginato") || !strings.Contains(last.Messages[0].Text, `<dati origine="candidati">`) || !strings.Contains(last.Messages[0].Text, cStorico) {
+	if strings.Contains(last.System, "Storico paginato") || !strings.Contains(last.Messages[0].Text, `<dati origine="candidati">`) || !strings.Contains(last.Messages[0].Text, cHistory) {
 		t.Fatalf("messaggio al modello: %.300s | %.600s", last.System, last.Messages[0].Text)
 	}
 	if n := count(`select count(*) from ai_calls where feature = 'regression' and outcome = 'ok' and tier = 'fast'`); n != 1 {

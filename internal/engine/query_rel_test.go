@@ -9,7 +9,7 @@ import (
 // Forme della condizione «col è tra gli elementi della sottoquery» (inSQL): elenco di id,
 // sottoquery annidata come join solo al primo livello di una risoluzione in id, altrimenti
 // exists riga per riga; le colonne di «e» passano da un alias perché la sottoquery ridefinisce «e».
-func TestInSQLSottoqueryAnnidata(t *testing.T) {
+func TestInSQLNestedSubquery(t *testing.T) {
 	sub := subSQL(func(*sqlb) string { return "e.type_id = 'x'" })
 	contains := func(t *testing.T, s, part string) {
 		t.Helper()

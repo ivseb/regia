@@ -12,8 +12,8 @@ import (
 
 // Un progetto chiuso o annullato non chiede più niente: i documenti ancora da scrivere escono dal portale di chi li
 // deve scrivere, quelli già scritti restano leggibili. Se il progetto si riapre, tornano.
-func TestProgettoAnnullatoNonChiedeDocumenti(t *testing.T) {
-	e := newDafareEnv(t)
+func TestCancelledProjectAsksNoDocuments(t *testing.T) {
+	e := newTodoEnv(t)
 	admin, pm, spo := e.users["admin"], e.users["pm"], e.users["spo"]
 	if _, err := tenant.AddMember(context.Background(), needDB(t), tenant.MemberInput{TenantSlug: e.slug, Email: "biz@" + e.slug + ".test",
 		Name: "Bea Business", Password: testPassword, MemberType: "requester", Roles: []string{"requester"}}); err != nil {

@@ -383,7 +383,7 @@ export function VersionLifecycle({
 }
 
 /** Date di una versione già pubblicata: la fine (sempre) e l'entrata in vigore (finché è programmata). */
-export function VigoreDates({
+export function InForceDates({
   lifecycle,
   from,
   to,

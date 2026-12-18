@@ -6,10 +6,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { projectKeys, projectsApi } from "../../projectsApi";
-import { ruoliApi } from "../../rolesApi";
+import { rolesApi } from "../../rolesApi";
 import { EntitySelect } from "../../select";
 import { useMe } from "../../shell";
-import { ErrorNote, useInvioUnico } from "../../ui";
+import { ErrorNote, useSingleSubmission } from "../../ui";
 import { Trans } from "../../i18n/Trans";
 import { useT } from "../../i18n/react";
 
@@ -19,9 +19,9 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.ofRequest(refKey), queryFn: () => projectsApi.ofRequest(refKey) });
   const [asking, setAsking] = useState(false);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: (roles: { manager_id?: string; business_owner_id?: string }) =>
-      ruoliApi.projectFromRequest(refKey, roles),
+      rolesApi.projectFromRequest(refKey, roles),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: projectKeys.ofRequest(refKey) });
       qc.invalidateQueries({ queryKey: projectKeys.list });

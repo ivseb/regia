@@ -12,7 +12,7 @@ import { Chip } from "../TodoParts";
 import type { Key } from "../../i18n/core";
 
 /** dove si applica la regola, come lo dice «Chi approva» (documenti controllati, cancelli di fase, deroghe…). */
-function doveSiApplica(t: ReturnType<typeof useT>, p: { area: string; stage: string }): string {
+function whereApplies(t: ReturnType<typeof useT>, p: { area: string; stage: string }): string {
   if (p.area === "process") return t("whoApproves.approva.area.processNone", { phase: p.stage });
   if (p.area === "kb_document") return t("whoApproves.approva.area.kb_document", { phase: p.stage });
   if (p.area === "other") return p.stage.replace(/^@/, "");
@@ -41,7 +41,7 @@ export function Assenza({ away, role }: { away?: BodyAway; role: "chair" | "secr
 }
 
 /** I membri assenti adesso, in una riga: chi, fino a quando. */
-export function MembriAssenti({ body }: { body: GovBody }) {
+export function AbsentMembers({ body }: { body: GovBody }) {
   const t = useT();
   const assenti = body.effective.filter((m) => m.away);
   if (assenti.length === 0) return null;
@@ -76,7 +76,7 @@ export function DoveInterviene({ body }: { body: GovBody }) {
             <li key={p.policy_id} className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{p.name}</span>
               <span className="text-muted">
-                {[p.area === "process" ? p.type : "", doveSiApplica(t, p)].filter(Boolean).join(" · ")}
+                {[p.area === "process" ? p.type : "", whereApplies(t, p)].filter(Boolean).join(" · ")}
               </span>
               {p.by_kind && <Chip>{t("bodies.dove.perTipo")}</Chip>}
               {p.ambiguous && <Chip tone="flag">{t("bodies.dove.ambiguo")}</Chip>}
@@ -97,7 +97,7 @@ export function DoveInterviene({ body }: { body: GovBody }) {
 }
 
 /** Due organi dello stesso tipo: si propone di riunirli (con anteprima di cosa si sposta). */
-export function OrganiDoppi({ bodies }: { bodies: GovBody[] }) {
+export function DuplicateBodies({ bodies }: { bodies: GovBody[] }) {
   // L'esito resta qui, non nel riquadro: a riunione fatta i due organi non sono più doppi e il riquadro sparisce.
   const [done, setDone] = useState<string | null>(null);
   const gruppi = new Map<string, GovBody[]>();
@@ -105,8 +105,8 @@ export function OrganiDoppi({ bodies }: { bodies: GovBody[] }) {
     if (b.archived || b.kind === "other") continue;
     gruppi.set(b.kind, [...(gruppi.get(b.kind) ?? []), b]);
   }
-  const doppi = [...gruppi.values()].filter((g) => g.length > 1);
-  if (doppi.length === 0 && !done) return null;
+  const doubles = [...gruppi.values()].filter((g) => g.length > 1);
+  if (doubles.length === 0 && !done) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="organi-doppi">
       {done && (
@@ -114,14 +114,14 @@ export function OrganiDoppi({ bodies }: { bodies: GovBody[] }) {
           {done}
         </p>
       )}
-      {doppi.map((g) => (
-        <Riunisci key={g[0].kind} group={g} onDone={setDone} />
+      {doubles.map((g) => (
+        <Merge key={g[0].kind} group={g} onDone={setDone} />
       ))}
     </div>
   );
 }
 
-function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: string) => void }) {
+function Merge({ group, onDone }: { group: GovBody[]; onDone: (message: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -237,7 +237,7 @@ function Riunisci({ group, onDone }: { group: GovBody[]; onDone: (message: strin
 }
 
 /** «Archivia» e «Ripristina» un organo, con la conferma in pagina che dice cosa cambia. */
-export function ArchiviaOrgano({ body }: { body: GovBody }) {
+export function ArchiveBody({ body }: { body: GovBody }) {
   const t = useT();
   const qc = useQueryClient();
   const [ask, setAsk] = useState(false);

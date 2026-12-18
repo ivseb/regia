@@ -26,7 +26,7 @@ import (
 //   - la correzione delle ore chiesta arriva come correzione, non come settimana da approvare.
 
 // addPerson aggiunge una persona all'organizzazione di «Da fare» e la fa entrare.
-func (e *dafareEnv) addPerson(name string, in tenant.MemberInput) *user {
+func (e *todoEnv) addPerson(name string, in tenant.MemberInput) *user {
 	e.t.Helper()
 	in.TenantSlug, in.Email, in.Name, in.Password = e.slug, name+"@"+e.slug+".test", strings.ToUpper(name[:1])+name[1:], testPassword
 	if _, err := tenant.AddMember(context.Background(), needDB(e.t), in); err != nil {
@@ -37,7 +37,7 @@ func (e *dafareEnv) addPerson(name string, in tenant.MemberInput) *user {
 	return u
 }
 
-func (e *dafareEnv) tx(fn func(tx pgx.Tx) error) {
+func (e *todoEnv) tx(fn func(tx pgx.Tx) error) {
 	e.t.Helper()
 	if err := needDB(e.t).InTenant(context.Background(), e.ten.TenantID, db.TenantOpts{Finance: true}, fn); err != nil {
 		e.t.Fatal(err)
@@ -45,7 +45,7 @@ func (e *dafareEnv) tx(fn func(tx pgx.Tx) error) {
 }
 
 // toPrioritization porta una richiesta nuova (con sponsor e stima) fino a Prioritizzazione, presa da dm1.
-func (e *dafareEnv) toPrioritization(title string) string {
+func (e *todoEnv) toPrioritization(title string) string {
 	e.t.Helper()
 	u := e.users
 	id := u["req"].do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": u["spo"].member,
@@ -73,8 +73,8 @@ func gateIn(step map[string]any, key string) map[string]any {
 }
 
 // Punto 1: la richiesta ferma per il budget ha una via d'uscita.
-func TestRichiestaFermaPerIlBudget(t *testing.T) {
-	e := newDafareEnv(t)
+func TestRequestStalledOnBudget(t *testing.T) {
+	e := newTodoEnv(t)
 	fin := e.addPerson("fin", tenant.MemberInput{Roles: []string{"finance"}})
 	u := e.users
 	id := e.toPrioritization("Portale fornitori")
@@ -133,8 +133,8 @@ func TestRichiestaFermaPerIlBudget(t *testing.T) {
 }
 
 // Punto 3: il passaggio importante lanciato da «Da fare» ha la conferma e gli avvisi della scheda.
-func TestAvvioDaFareConConferma(t *testing.T) {
-	e := newDafareEnv(t)
+func TestSetupTodoWithConfirmation(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	id := e.toPrioritization("Archivio ottico")
 	budgetApprovato(t, id)
@@ -157,8 +157,8 @@ func TestAvvioDaFareConConferma(t *testing.T) {
 
 // Chi ha deciso un passo (anche da sostituto) o ha chiesto l'approvazione non decide un altro
 // passo della stessa richiesta, nemmeno tramite il suo sostituto. Il sostituto nello stesso iter è segnalato.
-func TestSeparazioneDeiPassi(t *testing.T) {
-	e := newDafareEnv(t)
+func TestStepSeparation(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	anna, lead, spo := u["anna"], u["lead"], u["spo"]
 	ctx := context.Background()
@@ -258,8 +258,8 @@ func TestSeparazioneDeiPassi(t *testing.T) {
 }
 
 // Punto 6: la vista breve mostra l'importo approvato e, a parte, la proposta dell'esercizio dopo.
-func TestBudgetApprovatoEInPreparazione(t *testing.T) {
-	e := newDafareEnv(t)
+func TestBudgetApprovedAndInPreparation(t *testing.T) {
+	e := newTodoEnv(t)
 	id := e.toPrioritization("Gestione flotte")
 	budgetApprovato(t, id) // 10.000 € approvati
 	ctx := context.Background()
@@ -287,7 +287,7 @@ func TestBudgetApprovatoEInPreparazione(t *testing.T) {
 }
 
 // Punto 7: la correzione delle ore chiesta arriva al referente come correzione, non da approvare.
-func TestCorrezioneOreInDaFare(t *testing.T) {
+func TestHoursFixInTodo(t *testing.T) {
 	e := newOndata3bEnv(t, map[string]tenant.MemberInput{
 		"lead": {Roles: []string{"viewer"}},
 		"dev":  {Roles: []string{"editor"}},
@@ -332,8 +332,8 @@ func TestCorrezioneOreInDaFare(t *testing.T) {
 
 // Punto 9: il progetto nato da zero, senza richieste né budget, si avvia senza l'avviso «budget non
 // approvato»; le organizzazioni con il processo di prima lo ricevono come proposta, non imposto.
-func TestAvvioProgettoSenzaBudget(t *testing.T) {
-	e := newDafareEnv(t)
+func TestSetupProjectWithoutBudget(t *testing.T) {
+	e := newTodoEnv(t)
 	admin := e.users["admin"]
 	newProject := func(title string) string {
 		return admin.do("POST", "/api/v1/projects", map[string]any{"title": title, "template": "mixed"}, http.StatusCreated)["key"].(string)
@@ -382,7 +382,7 @@ func TestAvvioProgettoSenzaBudget(t *testing.T) {
 // personale): non c'è nessun altro a cui lasciare la decisione, quindi chi chiede l'approvazione la decide.
 // Con più persone attive la stessa persona resta esclusa.
 func TestSeparazioneUnaSolaPersona(t *testing.T) {
-	e := newDafareEnv(t)
+	e := newTodoEnv(t)
 	u := e.users
 	dm := u["dm1"]
 	ctx := context.Background()

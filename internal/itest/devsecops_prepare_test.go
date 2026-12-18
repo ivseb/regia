@@ -28,7 +28,7 @@ import (
 // i passi (repository collegato, SBOM e scansione al rilascio, scansione periodica, azioni
 // consentite approvate, Renovate allineato); chi legge la vede ma non ha i collegamenti verso la
 // configurazione; il filtro per team restringe l'elenco.
-func TestDevsecopsPrepara(t *testing.T) {
+func TestDevsecopsPrepare(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "prep-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

@@ -11,7 +11,7 @@ import (
 
 // L'organo di governo decide se si può decidere «in linea»: predefinito sì, modificabile, e il dato
 // arriva nei passi di approvazione e nell'inbox (serve alla futura pagina «Da fare»).
-func TestOrganoDecisioneInLinea(t *testing.T) {
+func TestBodyInlineDecision(t *testing.T) {
 	e := newSGEnv(t, "inl")
 	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
 	dmU := e.member("demandmanager", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})

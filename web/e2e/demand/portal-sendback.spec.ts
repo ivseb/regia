@@ -2,7 +2,7 @@
 // te» e si modifica con il modulo già compilato, poi si reinvia; la voce del catalogo fa scegliere lo sponsor
 // al richiedente, che lo cerca per nome nel modulo.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, compilaUnita, login, newRequest, uniq } from "../fixtures";
+import { apiAs, call, fillInUnits, login, newRequest, uniq } from "../fixtures";
 
 test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo invio", async ({
   page,
@@ -110,7 +110,7 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   const next = page.getByRole("button", { name: "Avanti" });
   const controlla = page.getByRole("heading", { name: "Controlla e invia", level: 2 });
   for (let i = 0; i < 6 && !(await controlla.isVisible()); i++) {
-    await compilaUnita(page);
+    await fillInUnits(page);
     await next.click();
   }
   await expect(page.getByRole("definition").filter({ hasText: "Marta Ferri" })).toBeVisible();

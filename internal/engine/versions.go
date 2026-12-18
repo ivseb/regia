@@ -580,8 +580,8 @@ func (s *Service) ActivateDue(ctx context.Context, tx pgx.Tx) (int, error) {
 	return len(list), nil
 }
 
-// RunVersioni porta in vigore le versioni programmate a intervalli, finché ctx non è chiuso.
-func (s *Service) RunVersioni(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
+// RunVersions porta in vigore le versioni programmate a intervalli, finché ctx non è chiuso.
+func (s *Service) RunVersions(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
 	if interval <= 0 {
 		interval = time.Minute
 	}
@@ -632,16 +632,16 @@ func (s *Service) ActivateAllDue(ctx context.Context, d *db.DB) (int, error) {
 	return total, errors.Join(errs...)
 }
 
-// VigorePatch cambia le date di una versione già pubblicata.
-type VigorePatch struct {
+// InForcePatch cambia le date di una versione già pubblicata.
+type InForcePatch struct {
 	From    *time.Time // solo per una versione programmata
 	To      *time.Time
 	ClearTo bool
 }
 
-// SetVigore cambia la data di entrata in vigore di una versione programmata e la data di fine di una
+// InForceSet cambia la data di entrata in vigore di una versione programmata e la data di fine di una
 // versione pubblicata (il contenuto resta immutabile).
-func (s *Service) SetVigore(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int, p VigorePatch) (*ProcessInfo, error) {
+func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int, p InForcePatch) (*ProcessInfo, error) {
 	if err := requireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}

@@ -82,7 +82,7 @@ export function Unita({ name }: { name: string }) {
 }
 
 /** Icona orologio per la scadenza normativa. */
-export function IconaOrologio() {
+export function ClockIcon() {
   return (
     <svg
       aria-hidden="true"

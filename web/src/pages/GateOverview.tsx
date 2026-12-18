@@ -9,12 +9,12 @@ import { vulnApi, type Policy as VulnPolicy, type Sev } from "../vulnApi";
 import type { GateConfig, GatePolicy } from "../gateApi";
 import { SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { envLabel, modeName, registraNomiDati, ruleLine, ruleName } from "./gateConfigModel";
+import { envLabel, modeName, recordDataNames, ruleLine, ruleName } from "./gateConfigModel";
 
 const SEVS: Sev[] = ["critical", "high", "medium", "low"];
 
 export function GateOverview({ cfg, env }: { cfg: GateConfig; env: string | null }) {
-  registraNomiDati(cfg.facts);
+  recordDataNames(cfg.facts);
   const t = useT();
   const pipeline = useQuery({ queryKey: ["pol-policy"], queryFn: polApi.policy, retry: false });
   const vuln = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config, retry: false });
@@ -28,36 +28,36 @@ export function GateOverview({ cfg, env }: { cfg: GateConfig; env: string | null
       <SectionTitle>{t("settings.gatevista.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.gatevista.intro")}</p>
       <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
-        <Blocco
+        <Block
           titolo={t("settings.gatevista.regole", { env: env ? envLabel(env) : "" })}
           link={<a href="#gate-regole">{t("settings.gatevista.modificaQui")}</a>}
         >
-          <RegoleDelGate policy={policy} env={env} />
-        </Blocco>
-        <Blocco
+          <GateRules policy={policy} env={env} />
+        </Block>
+        <Block
           titolo={t("settings.gatevista.pipeline")}
           link={<Link to="/settings/devsecops/policy">{t("settings.gatevista.modificaPipeline")}</Link>}
         >
-          {pipeline.data ? <PipelinePerClasse state={pipeline.data} /> : <Vuoto query={pipeline} />}
-        </Blocco>
-        <Blocco
+          {pipeline.data ? <PipelineByClass state={pipeline.data} /> : <Vuoto query={pipeline} />}
+        </Block>
+        <Block
           titolo={t("settings.gatevista.vulnerabilita")}
           link={<Link to="/settings/vulnerabilities">{t("settings.gatevista.modificaVuln")}</Link>}
         >
-          {vuln.data ? <SoglieVuln policy={vuln.data.policy} gate={policy} /> : <Vuoto query={vuln} />}
-        </Blocco>
-        <Blocco
+          {vuln.data ? <VulnThresholds policy={vuln.data.policy} gate={policy} /> : <Vuoto query={vuln} />}
+        </Block>
+        <Block
           titolo={t("settings.gatevista.approva")}
           link={<a href="#gate-approvatori">{t("settings.gatevista.modificaQui")}</a>}
         >
           <WhoApproves cfg={cfg} policy={policy} />
-        </Blocco>
+        </Block>
       </div>
     </section>
   );
 }
 
-function Blocco({ titolo, link, children }: { titolo: string; link: React.ReactNode; children: React.ReactNode }) {
+function Block({ titolo, link, children }: { titolo: string; link: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -79,7 +79,7 @@ function Vuoto({ query }: { query: { isPending: boolean } }) {
   );
 }
 
-function RegoleDelGate({ policy, env }: { policy?: GatePolicy; env: string | null }) {
+function GateRules({ policy, env }: { policy?: GatePolicy; env: string | null }) {
   const t = useT();
   if (!env) return <p className="m-0 text-[12.5px] text-muted">{t("settings.gatevista.nessunAmbiente")}</p>;
   if (!policy)
@@ -109,7 +109,7 @@ function RegoleDelGate({ policy, env }: { policy?: GatePolicy; env: string | nul
 const ORDINE: Mode[] = ["block", "warn"];
 
 /** Per ogni classe di applicazione, quali controlli della pipeline bloccano e quali avvisano. */
-function PipelinePerClasse({ state }: { state: PolicyState }) {
+function PipelineByClass({ state }: { state: PolicyState }) {
   const t = useT();
   const def = state.definition;
   const classi: PolicyClass[] = [...def.classes, def.fallback];
@@ -148,7 +148,7 @@ function PipelinePerClasse({ state }: { state: PolicyState }) {
 }
 
 /** La soglia del gate sulle vulnerabilità e le scadenze con cui le CVE vanno chiuse. */
-function SoglieVuln({ policy, gate }: { policy: VulnPolicy; gate?: GatePolicy }) {
+function VulnThresholds({ policy, gate }: { policy: VulnPolicy; gate?: GatePolicy }) {
   const t = useT();
   const regola = gate?.rules.find((r) => r.kind === "vulnerabilities");
   const giorni = (s: Sev): string => {

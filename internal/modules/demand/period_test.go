@@ -7,7 +7,7 @@ import (
 	"regia/internal/engine"
 )
 
-func TestTrimestri(t *testing.T) {
+func TestQuarters(t *testing.T) {
 	q, err := parseQuarter("2027-Q3")
 	if err != nil || q.start().Format(time.DateOnly) != "2027-07-01" || q.end().Format(time.DateOnly) != "2027-09-30" {
 		t.Fatalf("terzo trimestre 2027: %v %v → %v", err, q.start(), q.end())
@@ -25,7 +25,7 @@ func TestTrimestri(t *testing.T) {
 	}
 }
 
-func TestPeriodoDellaRichiesta(t *testing.T) {
+func TestRequestPeriod(t *testing.T) {
 	s := func(v string) *string { return &v }
 	// I due trimestri si danno insieme, in ordine; vuoti entrambi tolgono il periodo.
 	for name, d := range map[string]Data{

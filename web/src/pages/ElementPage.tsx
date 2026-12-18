@@ -27,13 +27,23 @@ import {
   useSaveField,
 } from "../fields";
 import { hasDataElsewhere } from "./FieldsElsewhere";
-import { WhatIsAsked, senzaCosaSiChiede } from "./WhatIsAsked";
+import { WhatIsAsked, withoutAsk } from "./WhatIsAsked";
 import { Markdown } from "../markdown";
 import { EntitySelect, Select } from "../select";
 import type { Key } from "../i18n/core";
 import { ConfidentialLabel } from "../confidentiality";
 import { ConfidentialSide } from "./Confidentiality";
-import { ElementTitle, ErrorNote, SectionTitle, StageGate, date, euro, Loading, mainPath, useInvioUnico } from "../ui";
+import {
+  ElementTitle,
+  ErrorNote,
+  SectionTitle,
+  StageGate,
+  date,
+  euro,
+  Loading,
+  mainPath,
+  useSingleSubmission,
+} from "../ui";
 import { CatalogId } from "../catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "./Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "./Collaboration";
@@ -46,17 +56,17 @@ import {
   fieldNamesOf,
   useRefreshElement,
 } from "./ElementSections";
-import { gruppoDi, raggruppa } from "./tabGroups";
-import { Transitions, backLine, vaInAltro } from "./Transitions";
-import type { Passaggio } from "../goBackApi";
-import { CorreggiFaseFatto, CorreggiFasePanel } from "./FixRequestStage";
-import { useCorreggiDaBlocco } from "./Blocks";
+import { groupOf, group_by } from "./tabGroups";
+import { Transitions, backLine, goesToOther } from "./Transitions";
+import type { Transition } from "../goBackApi";
+import { FixStageDone, FixStagePanel } from "./FixRequestStage";
+import { useFixFromBlock } from "./Blocks";
 import { REMEDY_EVENT, announceRemedy, remedyTarget, takeRemedy, type Remedy, type RemedyEvent } from "./Remedy";
 import { ProcessProposals } from "./ProcessProposals";
 import { AskWithdrawal } from "./AskWithdrawal";
-import { ProposeCommittee, useProposteComitato } from "./ProposeCommittee";
-import { AskClarification, useChiarimenti } from "./AskClarification";
-import { indietroApi } from "../goBackApi";
+import { ProposeCommittee, useCommitteeProposals } from "./ProposeCommittee";
+import { AskClarification, useClarifications } from "./AskClarification";
+import { backApi } from "../goBackApi";
 import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
@@ -67,14 +77,14 @@ import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
 import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "./ManageableWork";
-import { roleKeys, ruoliApi } from "../rolesApi";
+import { roleKeys, rolesApi } from "../rolesApi";
 import { Benefits } from "./Benefits";
-import { CriteriInVista, RegistraOre } from "./DeveloperWork";
+import { CriteriaInView, RecordHours } from "./DeveloperWork";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile.
 import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda: richiesta «decisione prima» e applicazione 360.
 import { Application360, RequestSummaryTab } from "./Summary";
-import { PercorsoPanel } from "./RequestPath";
+import { PathPanel } from "./RequestPath";
 // Knowledge (piano, passo 19): documenti collegati; le pagine si aprono nella vista dei documenti.
 import { LinkedDocuments } from "./KnowledgeSections";
 import { Navigate } from "@tanstack/react-router";
@@ -85,7 +95,7 @@ import { useTypeNames, useWorkTypes } from "../typesApi";
 import { StageChip } from "../stageChip";
 import { ProjectStage } from "./projects/ProjectStage";
 import { AreasWork } from "./projects/AreasWork";
-import { StalledParts, usePartiFerme } from "./projects/StalledParts";
+import { StalledParts, useStalledParts } from "./projects/StalledParts";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
 // Vista breve della richiesta e del progetto per chi non pianifica.
@@ -107,11 +117,11 @@ const StatusReportsTab = lazy(() => import("./StatusReports").then((m) => ({ def
 // Requisiti, verifica e deroghe: si caricano alla prima apertura.
 const RequirementsSection = lazy(() => import("./Requirements"));
 const ProjectRequirements = lazy(() => import("./projects/ProjectRequirements"));
-const TestSicurezzaBody = lazy(() => import("./security/SecurityTest").then((m) => ({ default: m.TestSicurezzaBody })));
+const TestSecurityBody = lazy(() => import("./security/SecurityTest").then((m) => ({ default: m.TestSecurityBody })));
 const RequirementDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("./Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
-const RiunitaIn = lazy(() => import("./devsecops/GatherProduct").then((m) => ({ default: m.RiunitaIn })));
+const MergedInto = lazy(() => import("./devsecops/GatherProduct").then((m) => ({ default: m.MergedInto })));
 const ThirdPartiesTab = lazy(() => import("./devsecops/ThirdPartiesTab").then((m) => ({ default: m.ThirdPartiesTab })));
 const ApplicationContext = lazy(() => import("./ApplicationContext").then((m) => ({ default: m.ApplicationContext })));
 const EaSection = lazy(() => import("./ea/EaSection").then((m) => ({ default: m.EaSection })));
@@ -151,10 +161,10 @@ const RequirementLinks = lazy(() => import("./ComplianceSections").then((m) => (
 
 import {
   AGENDA_TYPES,
-  PortaAComitato,
-  PrenotazioniElemento,
-  useNumeroPrenotazioni,
-  usePortaAComitato,
+  BringToCommittee,
+  ElementBookings,
+  useBookingCount,
+  useBringToCommittee,
 } from "./agenda/ItemAgenda";
 
 // Gestione dei test (docs/sviluppo/test-management.md): passi del caso e copertura di story, epic, bug e requisiti.
@@ -317,7 +327,7 @@ function tabsFor(
 }
 
 /**
- * Scheda con cui si apre il dettaglio quando il link non ne indica una: la decisione in attesa per chi
+ * Tab con cui si apre il dettaglio quando il link non ne indica una: la decisione in attesa per chi
  * deve decidere; poi «Dettagli» per gli incidenti e «Conformità» per i controlli; poi la scheda utile per il ruolo
  * che ha sull'elemento; altrimenti la sintesi (richiesta e applicazione) o l'attività (con i commenti).
  * Un link a #commenti (notifiche, menzioni) apre l'attività, dove stanno i commenti.
@@ -381,7 +391,7 @@ export function ElementPage({
   const me = useMe();
   // Il vecchio indirizzo ?tab=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
   const tab: TabKey | undefined = tabParam === "agenda" ? "approvals" : tabParam;
-  const nBookings = useNumeroPrenotazioni(refKey);
+  const nBookings = useBookingCount(refKey);
   // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
   const isRequest = d?.element.type === "business_request";
   const reviewsOn = useQuery({
@@ -479,7 +489,7 @@ export function ElementPage({
             className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
           >
             <Sidebar
-              detail={req && active === "summary" ? senzaCosaSiChiede(d) : d}
+              detail={req && active === "summary" ? withoutAsk(d) : d}
               narrow={narrow}
               onTab={onTab}
               testingOn={moduleOn(me.data, "testing")}
@@ -488,13 +498,13 @@ export function ElementPage({
           <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
             {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
               Percorso è in una riga, così si vede subito il contenuto scelto. */}
-            {(req || project) && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+            {(req || project) && <ElementTabs type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
             {/* la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
             {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
             {req && active === "summary" && !decideHere && <WhatIsAsked detail={d} />}
             {(req || d.element.type === "impact") && (
-              <PercorsoPanel
+              <PathPanel
                 refKey={d.element.key || d.element.id}
                 onTab={onTab}
                 compact={active === "approvals" || (req && active !== "summary")}
@@ -509,10 +519,10 @@ export function ElementPage({
               sta subito sotto stato e prossimo passo: è ciò che il demand manager vuole leggere per primo. Nelle
               altre schede con la sintesi (applicazione) resta sotto. */}
             {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
-            {moduleOn(me.data, "work") && <RegistraOre detail={d} />}
+            {moduleOn(me.data, "work") && <RecordHours detail={d} />}
             {active !== "summary" && !req && !project && <Description detail={d} />}
             {req && active === "summary" && <Benefits key={d.element.id} detail={d} />}
-            <CriteriInVista detail={d} />
+            <CriteriaInView detail={d} />
             {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
               stesso componente, così una risposta già chiesta non si perde passando da una scheda all'altra. */}
             <CardAssistantGate
@@ -526,7 +536,7 @@ export function ElementPage({
                 <AiStoryProposals epic={d.element.key} />
               </Suspense>
             )}
-            {!req && !project && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+            {!req && !project && <ElementTabs type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
             <div
               role="tabpanel"
               id={`scheda-${active}`}
@@ -620,7 +630,7 @@ function Header({
   // «Correggi la fase»: per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
   const correction = useQuery({
     queryKey: ["element", key, "correzione"],
-    queryFn: () => indietroApi.correction(key),
+    queryFn: () => backApi.correction(key),
     enabled: !!detail.process,
     retry: false,
   });
@@ -637,11 +647,11 @@ function Header({
   // Elimina, sposta in un altro team, cambia tipo (lavoro dei team): la conferma si apre sotto la testata.
   const [workAction, setWorkAction] = useState<WorkAction | null>(null);
   const workActions = useWorkActions(detail);
-  const porta = usePortaAComitato(detail);
+  const porta = useBringToCommittee(detail);
   // I passaggi in uscita (sospendere, annullare, respingere) stanno in «Altro»: in vista resta il passo avanti. Negli altri
   // tipi solo se qualcosa resta in vista: un incidente chiuso con il solo «Riapri» lo tiene come pulsante.
-  const moves = detail.transitions as Passaggio[];
-  const held = usePartiFerme(key, el.type === "project");
+  const moves = detail.transitions as Transition[];
+  const held = useStalledParts(key, el.type === "project");
   // Se il lavoro aspetta una fase, la normale transizione del progetto si trova in Altro.
   // Restano visibili i blocchi e i passaggi eccezionali che richiedono una spiegazione.
   const gateFirst = !!held && held.status !== "pending" && !brief;
@@ -650,17 +660,17 @@ function Header({
   const parked = !!detail.phases?.find(
     (p) => p.name === el.state && p.off_path && p.category !== "done" && p.category !== "cancelled",
   );
-  const anyInView = moves.some((x) => !vaInAltro(x));
-  const inAltro = ((el.type === "project" || el.type === "business_request") && !parked) || anyInView;
+  const anyInView = moves.some((x) => !goesToOther(x));
+  const inOther = ((el.type === "project" || el.type === "business_request") && !parked) || anyInView;
   const exits = parked && !anyInView;
-  const quietMoves = (inAltro ? moves.filter((x) => vaInAltro(x, gateFirst)) : []).map((x) => ({
+  const quietMoves = (inOther ? moves.filter((x) => goesToOther(x, gateFirst)) : []).map((x) => ({
     to: x.to,
     label: x.label,
     line: backLine(x, detail, nm, t),
     blocked: x.blocked.length > 0 && !x.can_override ? x.blocked.join("; ") : null,
   }));
-  const chiarimenti = useChiarimenti(detail);
-  const proposte = useProposteComitato(detail);
+  const chiarimenti = useClarifications(detail);
+  const proposte = useCommitteeProposals(detail);
   const [corrected, setCorrected] = useState<string | null>(null);
   // La fase proposta quando la correzione si apre da un campo bloccato (Blocks.tsx).
   const [correctTo, setCorrectTo] = useState<string | undefined>(undefined);
@@ -680,7 +690,7 @@ function Header({
     : c && c.targets.length > 0
       ? t("summary.closedFinalCorrect")
       : t("summary.closedFinal");
-  useCorreggiDaBlocco(!!c && c.targets.length > 0, (to) => openCorrection(to));
+  useFixFromBlock(!!c && c.targets.length > 0, (to) => openCorrection(to));
   useEffect(() => {
     // Arrivati da un campo bloccato di un'altra pagina: il rimedio annunciato prima che la scheda ci fosse.
     if (c && c.targets.length > 0) {
@@ -689,7 +699,7 @@ function Header({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!c]);
-  const haFasi = (detail.phases ?? []).length > 0;
+  const hasStages = (detail.phases ?? []).length > 0;
   const obbligo = detail.demand?.is_mandatory ? (
     <span className="pillola pillola-flag self-start font-semibold">
       {detail.demand.regulatory_deadline
@@ -766,7 +776,7 @@ function Header({
         </p>
       )}
       {detail.element.confidential && <ConfidentialLabel />}
-      {!haFasi && obbligo}
+      {!hasStages && obbligo}
       {/* Nella vista breve la decisione è in «Cosa tocca a te». */}
       {waiting && el.type !== "change" && !brief && (
         <div
@@ -805,7 +815,7 @@ function Header({
           </button>
         </div>
       )}
-      {haFasi && (
+      {hasStages && (
         <div className="flex max-w-4xl flex-col gap-1.5">
           {/* Richiesta e impatto hanno le fasi nel Percorso, sotto: qui solo la fase attuale. La barra resta
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
@@ -852,7 +862,7 @@ function Header({
         onDone={refresh}
         quietForward={el.type === "project"}
         gateFirst={gateFirst}
-        quietInMenu={inAltro}
+        quietInMenu={inOther}
         exits={exits}
         menuPick={pick}
       />
@@ -864,7 +874,7 @@ function Header({
       <AskClarification detail={detail} open={asking} setOpen={setAsking} />
       <ProposeCommittee detail={detail} open={proposing} setOpen={setProposing} />
       {porta.eligible && (
-        <PortaAComitato refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvals")} />
+        <BringToCommittee refKey={key} open={booking} setOpen={setBooking} onSeen={() => onTab("approvals")} />
       )}
       {correcting && c && (
         <section
@@ -876,7 +886,7 @@ function Header({
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
             {t("path.correggi.title")}
           </h3>
-          <CorreggiFasePanel
+          <FixStagePanel
             key={correctTo ?? ""}
             refKey={key}
             c={c}
@@ -891,7 +901,7 @@ function Header({
           />
         </section>
       )}
-      {corrected && !correcting && <CorreggiFaseFatto refKey={key} to={nm(corrected)} />}
+      {corrected && !correcting && <FixStageDone refKey={key} to={nm(corrected)} />}
     </header>
   );
 }
@@ -1224,7 +1234,7 @@ function useTabPosition(active: TabKey) {
   return ref;
 }
 
-function SchedeElemento({
+function ElementTabs({
   type,
   tabs,
   active,
@@ -1238,7 +1248,7 @@ function SchedeElemento({
   const t = useT();
   return (
     <div className="ux-tabs">
-      <BarraSchede type={type} tabs={tabs} active={active} onTab={onTab} />
+      <TabBar type={type} tabs={tabs} active={active} onTab={onTab} />
       {tabs.length > 3 && (
         <Select
           className="ux-picker btn"
@@ -1259,7 +1269,7 @@ function SchedeElemento({
   );
 }
 
-function BarraSchede({
+function TabBar({
   type,
   tabs,
   active,
@@ -1272,9 +1282,9 @@ function BarraSchede({
 }) {
   const t = useT();
   const bar = useTabPosition(active);
-  const groups = raggruppa(type, tabs);
+  const groups = group_by(type, tabs);
   if (!groups) return <Tabs tabs={tabs} active={active} onTab={onTab} />;
-  const open = gruppoDi(groups, active) ?? groups[0];
+  const open = groupOf(groups, active) ?? groups[0];
   const label = (k: string) => t(`projects.gruppi.${k}` as "projects.gruppi.piano");
   return (
     <nav
@@ -1377,9 +1387,9 @@ function Tabs({
 }
 
 /** «Nessuna approvazione», salvo che ci siano prenotazioni agli organi: allora le dicono loro. */
-function NessunaApprovazione({ refKey }: { refKey: string }) {
+function NoApproval({ refKey }: { refKey: string }) {
   const t = useT();
-  const n = useNumeroPrenotazioni(refKey);
+  const n = useBookingCount(refKey);
   return n > 0 ? null : <p className="m-0 text-muted">{t("work.elementpage.noApprovals")}</p>;
 }
 
@@ -1397,7 +1407,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
         <>
           {detail.application?.joined_into && (
             <Suspense fallback={null}>
-              <RiunitaIn app={detail.application} />
+              <MergedInto app={detail.application} />
             </Suspense>
           )}
           {detail.application?.origin === "third_party" &&
@@ -1485,7 +1495,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           )}
           {el.type === "security_test" && (
             <Suspense fallback={<Loading className="text-muted" />}>
-              <TestSicurezzaBody refKey={key} embedded />
+              <TestSecurityBody refKey={key} embedded />
             </Suspense>
           )}
           {el.type === "test_case" && (
@@ -1587,12 +1597,8 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
     case "approvals":
       return (
         <>
-          {detail.approvals.length > 0 ? (
-            <Approvals detail={detail} onDone={refresh} />
-          ) : (
-            <NessunaApprovazione refKey={key} />
-          )}
-          {AGENDA_TYPES.includes(el.type) && <PrenotazioniElemento refKey={key} />}
+          {detail.approvals.length > 0 ? <Approvals detail={detail} onDone={refresh} /> : <NoApproval refKey={key} />}
+          {AGENDA_TYPES.includes(el.type) && <ElementBookings refKey={key} />}
         </>
       );
     case "attachments":
@@ -1895,7 +1901,7 @@ function Sidebar({
   const workTypes = useWorkTypes();
   useFieldRemedy();
   // Stessa chiave di PeopleRoles: la richiesta è una sola; serve solo il conteggio nel titolo.
-  const rolesQ = useQuery({ queryKey: roleKeys.of(key), queryFn: () => ruoliApi.roles(key) });
+  const rolesQ = useQuery({ queryKey: roleKeys.of(key), queryFn: () => rolesApi.roles(key) });
   const holders = new Set(
     (rolesQ.data?.roles ?? []).flatMap((s) => s.holders.map((h) => h.member_id ?? h.group_id ?? h.name)),
   ).size;
@@ -2198,7 +2204,7 @@ function AddLink({ refKey, types, onDone }: { refKey: string; types: AddLinkType
   const [kind, setKind] = useState(idOf(types[0]));
   const [target, setTarget] = useState("");
   const chosen = types.find((x) => idOf(x) === kind) ?? types[0];
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => fieldsApi.addLink(refKey, { type: chosen.key, direction: chosen.direction, target }),
     onSuccess: (data) => {
       refresh(data);
@@ -2259,7 +2265,7 @@ function LinkRow({ l, refKey }: { l: LinkedElement; refKey?: string }) {
   const t = useT();
   const closed = l.state_category === "done" || l.state_category === "cancelled";
   const refresh = useRefreshLinks(refKey ?? "");
-  const remove = useInvioUnico({
+  const remove = useSingleSubmission({
     mutationFn: () => fieldsApi.removeLink(refKey ?? "", l.relation_id ?? ""),
     onSuccess: (data) => refresh(data),
   });

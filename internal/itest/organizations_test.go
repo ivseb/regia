@@ -23,7 +23,7 @@ import (
 
 // Organizzazioni dall'interfaccia: solo il superamministratore elenca e crea; chi crea diventa
 // amministratore con il proprio account; le due organizzazioni restano isolate dalla RLS.
-func TestOrganizzazioniDaInterfaccia(t *testing.T) {
+func TestOrganizationsFromUI(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	base := strings.ReplaceAll("org-"+time.Now().Format("150405.000"), ".", "")
@@ -118,9 +118,9 @@ func TestOrganizzazioniDaInterfaccia(t *testing.T) {
 	sup.do("GET", "/api/v1/admin/members", nil, http.StatusOK)
 }
 
-// loginSenzaOrg fa il login di un account senza pretendere un'organizzazione attiva (serve per
+// loginWithoutOrg fa il login di un account senza pretendere un'organizzazione attiva (serve per
 // chi ha solo organizzazioni sospese).
-func loginSenzaOrg(t *testing.T, base, email string) (*user, map[string]any) {
+func loginWithoutOrg(t *testing.T, base, email string) (*user, map[string]any) {
 	t.Helper()
 	jar, _ := cookiejar.New(nil)
 	u := &user{t: t, base: base, c: &http.Client{Jar: jar}}
@@ -129,7 +129,7 @@ func loginSenzaOrg(t *testing.T, base, email string) (*user, map[string]any) {
 
 // Modifica e sospensione di un'organizzazione: nome, audit del tenant, accesso negato a chi è
 // dentro e a chi prova a entrare, riattivazione.
-func TestOrganizzazioniModificaESospensione(t *testing.T) {
+func TestOrganizationsEditAndSuspension(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	base := strings.ReplaceAll("sosp-"+time.Now().Format("150405.000"), ".", "")
@@ -200,7 +200,7 @@ func TestOrganizzazioniModificaESospensione(t *testing.T) {
 	}
 
 	// Sessioni già aperte prima della sospensione.
-	solo, _ := loginSenzaOrg(t, srv.URL, mail("solo"))
+	solo, _ := loginWithoutOrg(t, srv.URL, mail("solo"))
 	doppio := login(t, srv.URL, mail("doppio"), testPassword)
 	doppio.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": id}, http.StatusOK)
 	solo.do("GET", "/api/v1/members", nil, http.StatusOK)
@@ -244,7 +244,7 @@ func TestOrganizzazioniModificaESospensione(t *testing.T) {
 		t.Fatalf("cambio verso la sospesa: %v", c)
 	}
 	// Un nuovo login di chi ha solo la sospesa riesce, senza organizzazione attiva.
-	_, me = loginSenzaOrg(t, srv.URL, mail("solo"))
+	_, me = loginWithoutOrg(t, srv.URL, mail("solo"))
 	if me["active_tenant"] != nil || me["tenants"].([]any)[0].(map[string]any)["status"] != "suspended" {
 		t.Fatalf("login con la sola organizzazione sospesa: %v", me)
 	}
@@ -260,7 +260,7 @@ func TestOrganizzazioniModificaESospensione(t *testing.T) {
 	if o := stato(base + "-b"); o["status"] != "active" {
 		t.Fatalf("stato dopo la riattivazione: %v", o)
 	}
-	solo2, me := loginSenzaOrg(t, srv.URL, mail("solo"))
+	solo2, me := loginWithoutOrg(t, srv.URL, mail("solo"))
 	if me["active_tenant"] == nil {
 		t.Fatalf("dopo la riattivazione non entra: %v", me)
 	}
@@ -302,7 +302,7 @@ func TestOrganizzazioniModificaESospensione(t *testing.T) {
 // fa parte, e ci entra d'ufficio come amministratore («l'amministratore può tutto»): diventa membro
 // con il ruolo di amministratore e l'organizzazione lo trova nel suo audit. Chi non è
 // superamministratore resta fuori.
-func TestSuperamministratoreEntraDUfficio(t *testing.T) {
+func TestSuperadminEntersExOfficio(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	base := strings.ReplaceAll("uff-"+time.Now().Format("150405.000"), ".", "")

@@ -28,7 +28,7 @@ import (
 // Fasi del piano e cancelli: si aggiunge, rinomina, sposta ed elimina una
 // fase; il cancello si accende, si chiede e dice chi decide; spegnendolo o eliminando la fase, l'approvazione
 // aperta si annulla e sparisce da «Da approvare» dello sponsor.
-func TestFasiCancelli(t *testing.T) {
+func TestStagesGates(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("fasi-"+time.Now().Format("150405.000"), ".", "")

@@ -27,7 +27,7 @@ func (e *ondataEnv) aggiungi(name string, roles ...string) *user {
 // Chi ha solo il ruolo «Richiedente» ed è sponsor di una richiesta vede nella sua
 // posta il passo di approvazione del budget, ne legge le righe e decide, senza il permesso della finanza.
 // Il portale si appoggia a queste tre chiamate (pages/Portal.tsx, «Tocca a te decidere»).
-func TestPortaleSponsorRichiedenteDecide(t *testing.T) {
+func TestPortalSponsorRequesterDecides(t *testing.T) {
 	e := newOndataEnv(t, "portaledec")
 	rich := e.aggiungi("rich", "requester")
 
@@ -110,7 +110,7 @@ func TestPortaleSponsorRichiedenteDecide(t *testing.T) {
 }
 
 // Il revisore legge la finanza, ma non scrive.
-func TestRevisoreLeggeLaFinanza(t *testing.T) {
+func TestReviewerReadsFinance(t *testing.T) {
 	e := newOndataEnv(t, "revfin")
 	rev := e.aggiungi("revisore", "auditor")
 	me := rev.do("GET", "/api/v1/me", nil, http.StatusOK)["active_tenant"].(map[string]any)

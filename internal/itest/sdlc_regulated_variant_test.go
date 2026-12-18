@@ -26,7 +26,7 @@ import (
 
 // Un progetto nato con la variante standard che diventa correttivo: le valutazioni ancora aperte che il correttivo
 // non chiede si chiudono come «non più necessarie» (con motivazione, attività e audit); le concluse restano.
-func TestSdlcRegolatoCorrettivoDopoLaNascita(t *testing.T) {
+func TestSdlcRegulatedFixAfterCreation(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sdlcv-"+time.Now().Format("150405.000"), ".", "")
@@ -85,10 +85,10 @@ func TestSdlcRegolatoCorrettivoDopoLaNascita(t *testing.T) {
 
 	el := admin.do("GET", "/api/v1/elements/"+prj["id"].(string), nil, http.StatusOK)
 	// Con ask (il clic sulla scheda) la modifica non si salva: si dice il processo nuovo e che cosa si chiuderebbe.
-	chiesta := admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusConflict)
-	eff := obj(chiesta["effects"])
-	if chiesta["code"] != "element.confirm_change" || eff["process_to"] == nil || eff["process_from"] == eff["process_to"] {
-		t.Fatalf("effetti da confermare: %v", chiesta)
+	asked := admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusConflict)
+	eff := obj(asked["effects"])
+	if asked["code"] != "element.confirm_change" || eff["process_to"] == nil || eff["process_from"] == eff["process_to"] {
+		t.Fatalf("effetti da confermare: %v", asked)
 	}
 	if l, _ := eff["reviews"].([]any); len(l) == 0 {
 		t.Errorf("la conferma non elenca le valutazioni che si chiudono: %v", eff)

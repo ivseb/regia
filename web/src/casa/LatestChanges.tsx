@@ -11,7 +11,7 @@ import { adminApi, type ConfigAuditItem } from "../adminApi";
 import { actionLabel } from "../auditLabels";
 import { dateTime } from "../pages/adminUi";
 import { useT } from "../i18n/react";
-import { RipristinaValori } from "./restore";
+import { RestoreValues } from "./restore";
 
 export function LatestChanges({
   area,
@@ -118,7 +118,7 @@ function Riga({ it }: { it: ConfigAuditItem }) {
           {JSON.stringify(it.payload, null, 2)}
         </pre>
       )}
-      {it.restorable && <RipristinaValori seq={it.seq} />}
+      {it.restorable && <RestoreValues seq={it.seq} />}
     </li>
   );
 }

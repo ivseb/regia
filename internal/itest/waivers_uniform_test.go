@@ -34,7 +34,7 @@ import (
 // organo per classe con «Chi approva» (condizione sulla classe), piano di rimedio con tappe, tappa in ritardo con
 // un solo avviso, coda unica con i filtri, e la ratifica in seduta della decisione presa fuori seduta.
 // (Le deroghe ai requisiti stanno in TestRequirements.)
-func TestDerogheUniformiEccezioni(t *testing.T) {
+func TestWaiversUniformExceptions(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "der-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

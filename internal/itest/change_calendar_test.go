@@ -11,7 +11,7 @@ import (
 
 // Il calendario dei change: blocchi (condivisi e di regola), sedute del CAB e dei CAB ristretti, change veri
 // (creati con POST /api/v1/changes, legati all'applicazione dalla relazione «riguarda») e i tre conflitti.
-func TestChangeCalendario(t *testing.T) {
+func TestChangeCalendar(t *testing.T) {
 	e := newChgEnv(t, "chgcal")
 	admin := e.admin
 	list, obj := cList, cObj

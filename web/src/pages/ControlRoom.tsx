@@ -16,7 +16,7 @@ import {
   orgApi,
   portfolioApi,
   type Cabina,
-  type CabinaRow,
+  type ControlRoomRow,
   type PortfolioScenario,
   type RankItem,
   type RequestWindow,
@@ -50,7 +50,7 @@ import {
   type TeamStat,
 } from "./control-room-calc";
 import { PortfolioTabs } from "./portfolio-ui";
-import { Altro, Gruppo, Numero, useRicordato, useSpiega } from "../tidy";
+import { Altro, Gruppo, Numero, useRicordato, useExplain } from "../tidy";
 
 // Cabina di portafoglio: graduatoria, budget, capacità dei team, roadmap, scenari
 // e pacchetto della seduta sulla stessa pagina, con un solo carico di dati (GET /portfolio/control-room).
@@ -68,7 +68,7 @@ const rangeTitle = (low: number | null, high: number | null) =>
 
 const K = 100_000; // centesimi in un k€
 /** La scheda della richiesta dove si rimedia a ogni avviso della cabina. */
-const RISK_TAB: Record<CabinaRow["risk"][number], "plan" | "details"> = {
+const RISK_TAB: Record<ControlRoomRow["risk"][number], "plan" | "details"> = {
   late: "plan",
   unplanned: "plan",
   no_estimate: "details",
@@ -182,7 +182,7 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
   const [reason, setReason] = useState("");
   const [zoom, setZoom] = useState<Zoom>("mesi");
   // La roadmap è una vista di approfondimento: parte chiusa, con titolo e numero di richieste.
-  const [roadmapAperta, setRoadmapAperta] = useState(false);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
 
   const budget = override ?? cab.ranking.budget_cents;
   const cut = Math.min(manualCut ?? autoCut(items, budget), items.length);
@@ -282,11 +282,11 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
             <button
               type="button"
               className="touch-44 flex items-baseline gap-2 text-left font-bold"
-              aria-expanded={roadmapAperta}
+              aria-expanded={roadmapOpen}
               aria-controls="cabina-roadmap-grafico"
-              onClick={() => setRoadmapAperta((v) => !v)}
+              onClick={() => setRoadmapOpen((v) => !v)}
             >
-              <span aria-hidden="true" className={`inline-block w-2 text-muted ${roadmapAperta ? "rotate-90" : ""}`}>
+              <span aria-hidden="true" className={`inline-block w-2 text-muted ${roadmapOpen ? "rotate-90" : ""}`}>
                 ›
               </span>
               <span>{t("work.cabina.roadmap")}</span>
@@ -295,10 +295,10 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
               </span>
             </button>
           </h2>
-          {roadmapAperta && <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />}
+          {roadmapOpen && <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />}
         </div>
-        <div id="cabina-roadmap-grafico" hidden={!roadmapAperta}>
-          {roadmapAperta && <RoadmapChart items={windows} zoom={zoom} cutAfter={cutAfter} />}
+        <div id="cabina-roadmap-grafico" hidden={!roadmapOpen}>
+          {roadmapOpen && <RoadmapChart items={windows} zoom={zoom} cutAfter={cutAfter} />}
         </div>
       </section>
       <Scenarios cab={cab} items={items} ev={ev} budget={budget} />
@@ -313,7 +313,7 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
   const units = useQuery({ queryKey: ["org", "units", false], queryFn: () => orgApi.units({}), retry: false });
   const periods = useQuery({ queryKey: ["budget", "periods"], queryFn: () => budgetApi.periods(), retry: false });
   const list = periods.data?.items ?? [];
-  const spiega = useSpiega(
+  const explain = useExplain(
     "portafoglio.area",
     unit ? t("budget.rank.area.helpScoped") : t("budget.rank.area.help"),
     t("budget.rank.area.unit"),
@@ -343,8 +343,8 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
           />
         </Field>
       )}
-      <span className="pb-1">{spiega.bottone}</span>
-      {spiega.testo && <div className="basis-full">{spiega.testo}</div>}
+      <span className="pb-1">{explain.bottone}</span>
+      {explain.testo && <div className="basis-full">{explain.testo}</div>}
     </section>
   );
 }
@@ -425,7 +425,7 @@ function BudgetPanel(props: {
             : origin === "simulation"
               ? t("work.cabina.src.simulation")
               : t("work.cabina.src.none");
-  const [simula, setSimula] = useRicordato("portafoglio.simula", false);
+  const [simula, setSimulate] = useRicordato("portafoglio.simula", false);
   return (
     <section
       aria-label={t("work.cabina.budget")}
@@ -487,7 +487,7 @@ function BudgetPanel(props: {
           className="btn touch-44 sm:ml-auto"
           aria-expanded={simula}
           aria-controls="cabina-simula"
-          onClick={() => setSimula(!simula)}
+          onClick={() => setSimulate(!simula)}
           data-testid="cabina-simula-apri"
         >
           {t("controlRoom.simulate.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
@@ -673,8 +673,8 @@ function RankList(props: {
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   // Sopra la linea di taglio si vedono tutte le richieste; sotto solo le prime SOTTO_LINEA, il resto dietro «Mostra tutte».
-  const [tutte, setTutte] = useState(false);
-  const visibili = tutte ? items.length : Math.min(items.length, cut + SOTTO_LINEA);
+  const [tutte, setAll] = useState(false);
+  const visibleOnes = tutte ? items.length : Math.min(items.length, cut + SOTTO_LINEA);
   const overById = new Map(ev.overloaded.map((s) => [s.id, s]));
   // Obblighi normativi in testa: non si scavalcano né si passa sopra di loro.
   const mandatory = props.mandatoryFirst ? items.filter((i) => i.is_mandatory).length : 0;
@@ -847,7 +847,7 @@ function RankList(props: {
             </tr>
           </thead>
           <tbody>
-            {items.slice(0, visibili).map((it, i) => {
+            {items.slice(0, visibleOnes).map((it, i) => {
               const out = i >= cut;
               const row = cab.rows[it.id];
               const win = cab.windows[it.id];
@@ -1086,7 +1086,7 @@ function RankList(props: {
           className="touch-44 self-start font-semibold text-accent underline"
           aria-expanded={tutte}
           data-testid="graduatoria-tutte"
-          onClick={() => setTutte((v) => !v)}
+          onClick={() => setAll((v) => !v)}
         >
           {tutte ? t("work.cabina.rank.less") : t("work.cabina.rank.all", { count: items.length })}
         </button>
@@ -1113,17 +1113,17 @@ function CapacityPanel(props: {
   if (cab.teams.length === 0) return null;
   const sorted = ev.teams.slice().sort((a, b) => b.peak - a.peak);
   const focus = sorted.find((s) => s.id === props.team) ?? null;
-  const oltre = sorted.filter((s) => s.overloaded);
+  const beyond = sorted.filter((s) => s.overloaded);
   return (
     <section aria-label={t("work.cabina.capacity")} className="flex flex-col">
       <Gruppo
         id="portafoglio-capacita"
         title={t("work.cabina.capacity")}
-        apriOra={focus?.id}
-        riepilogo={
-          oltre.length > 0 ? (
+        openNow={focus?.id}
+        recap={
+          beyond.length > 0 ? (
             <span className="font-semibold text-danger">
-              {oltre.map((s) => `${s.name} ${pct(s.peak)}`).join(" · ")}
+              {beyond.map((s) => `${s.name} ${pct(s.peak)}`).join(" · ")}
             </span>
           ) : (
             t("work.cabina.withinCapacity")

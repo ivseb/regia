@@ -1,15 +1,15 @@
 // Il collegamento alle azioni pronte dalla pagina dell'oggetto: l'oggetto (e la fase) già scelti.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../i18n/react";
-import type { AzioneNome } from "../readyActionsApi";
+import type { ActionName } from "../readyActionsApi";
 
-export function AzioneLink({
+export function ActionLink({
   nome,
   oggetto,
   fase,
   className,
 }: {
-  nome: AzioneNome;
+  nome: ActionName;
   oggetto?: string;
   fase?: string;
   className?: string;
@@ -29,13 +29,13 @@ export function AzioneLink({
 }
 
 /** Una riga di azioni pronte sotto il titolo di un oggetto. */
-export function AzioniOggetto({ nomi, oggetto }: { nomi: AzioneNome[]; oggetto: string }) {
+export function ObjectActions({ nomi, oggetto }: { nomi: ActionName[]; oggetto: string }) {
   const t = useT();
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]" data-testid="azioni-oggetto">
       <span className="text-muted">{t("settings.azioniPronte.pronte")}</span>
       {nomi.map((n) => (
-        <AzioneLink key={n} nome={n} oggetto={oggetto} />
+        <ActionLink key={n} nome={n} oggetto={oggetto} />
       ))}
     </p>
   );

@@ -28,7 +28,7 @@ import (
 // scheda la scadenza del Garante e se il DPO è stato avvisato, senza accedere alla Vista DPO; il DPO
 // riceve l'avviso una volta sola, alla creazione o al collegamento di un'applicazione con dati
 // personali; dopo la notifica registrata la fascia lo dice; un incidente senza dati personali non ha fascia.
-func TestViolazioneVistaDallIncidente(t *testing.T) {
+func TestViolationSeenFromIncident(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("viol-"+time.Now().Format("150405.000"), ".", "")

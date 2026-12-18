@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { reportApi, type Clarification, type DocAsk, type PortalRequest } from "../reportApi";
 import { ErrorNote, SectionTitle, ago } from "../ui";
-import { daScrivere } from "./portalPriority";
+import { toWrite } from "./portalPriority";
 import { useT } from "../i18n/react";
 
 /** Aggiorna la pagina della richiesta e la home del portale dopo una domanda, una risposta o un passaggio. */
@@ -187,7 +187,7 @@ export function ReturnReply({ r, sendTo, onDone }: { r: PortalRequest; sendTo: s
 export function DocsToDo({ asks }: { asks: DocAsk[] }) {
   const t = useT();
   if (asks.length === 0) return null;
-  const ready = asks.some(daScrivere);
+  const ready = asks.some(toWrite);
   const title = t(ready ? "portal.azione.documenti" : "portal.chiarimento.docs.title");
   const status = (d: DocAsk) => {
     if (d.status === "accepted") return t("portal.chiarimento.docs.status.approved");
@@ -203,7 +203,7 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
         {[...asks]
-          .sort((a, b) => Number(daScrivere(b)) - Number(daScrivere(a)))
+          .sort((a, b) => Number(toWrite(b)) - Number(toWrite(a)))
           .map((d, i) => (
             <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair py-2.5">
               <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
@@ -218,7 +218,7 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
                       : t("portal.chiarimento.docs.role.approver")}
                 </span>
                 <span
-                  className={`text-[13px] font-semibold ${d.status === "accepted" ? "text-ok" : daScrivere(d) ? "text-flag" : ""}`}
+                  className={`text-[13px] font-semibold ${d.status === "accepted" ? "text-ok" : toWrite(d) ? "text-flag" : ""}`}
                 >
                   {status(d)}
                 </span>
@@ -227,10 +227,10 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
                 <Link
                   to="/portal/documents/$key"
                   params={{ key: d.page_key }}
-                  className={daScrivere(d) ? "btn btn-primary touch-44 no-underline" : "btn touch-44 no-underline"}
+                  className={toWrite(d) ? "btn btn-primary touch-44 no-underline" : "btn touch-44 no-underline"}
                   aria-label={t("portal.chiarimento.docs.openNamed", { name: d.name })}
                 >
-                  {t(daScrivere(d) ? "portal.azione.scrivi" : "portal.chiarimento.docs.open")}
+                  {t(toWrite(d) ? "portal.azione.scrivi" : "portal.chiarimento.docs.open")}
                 </Link>
               )}
             </li>

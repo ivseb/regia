@@ -2,7 +2,7 @@
 // un'evidenza nuova. Si vedono solo a chi può cambiarle (stesso permesso del server: GET/PUT /grc/settings).
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { grcApi } from "../../grcApi";
 import { useT } from "../../i18n/react";
 
@@ -18,7 +18,7 @@ export function ComplianceSettings() {
     setNotice(String(s.expiry_notice_days));
     setValidity(String(s.default_validity_days));
   }, [s]);
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     // I tipi di processo restano quelli di prima: qui non si cambiano.
     mutationFn: () =>
       grcApi.settings({

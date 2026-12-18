@@ -1,9 +1,9 @@
 // Ambiente di prova e promuovi: vedi internal/api/sandbox.go.
 import { call, type Definition } from "./api";
 
-export type ProvaRole = "none" | "main" | "sandbox";
-export type ProvaState = {
-  role: ProvaRole;
+export type TestRole = "none" | "main" | "sandbox";
+export type TestState = {
+  role: TestRole;
   linked?: { tenant_id: string; slug: string; name: string };
   with_sample: boolean;
   created_at?: string;
@@ -11,9 +11,9 @@ export type ProvaState = {
   can_manage: boolean;
 };
 
-export type ProvaKind = "field" | "type" | "process" | "gate" | "body" | "catalog";
+export type TestKind = "field" | "type" | "process" | "gate" | "body" | "catalog";
 /** sub_name: il nome leggibile della voce (blocchi per fase dei dati: «Stima massima»). */
-export type ProvaChange = {
+export type TestChange = {
   attr: string;
   sub?: string;
   sub_name?: string;
@@ -21,33 +21,33 @@ export type ProvaChange = {
   before: unknown;
   after: unknown;
 };
-export type ProvaItem = {
-  kind: ProvaKind;
+export type TestItem = {
+  kind: TestKind;
   key: string;
   name: string;
   change: "added" | "modified" | "removed";
   conflict: boolean;
-  changes: ProvaChange[];
+  changes: TestChange[];
   before_def?: Definition;
   after_def?: Definition;
 };
-export type ProvaDiff = { main_name: string; sandbox_name: string; items: ProvaItem[] };
-export type ProvaHistoryRow = {
+export type TestDiff = { main_name: string; sandbox_name: string; items: TestItem[] };
+export type TestHistoryRow = {
   id: string;
   promoted_at: string;
   promoted_by: string;
-  items: { kind: ProvaKind; key: string; name: string; change: string }[];
+  items: { kind: TestKind; key: string; name: string; change: string }[];
   summary: Record<string, number>;
 };
 
-export const PROVA_KINDS: ProvaKind[] = ["field", "type", "process", "gate", "body", "catalog"];
+export const PROVA_KINDS: TestKind[] = ["field", "type", "process", "gate", "body", "catalog"];
 
-export const provaApi = {
-  state: () => call<ProvaState>("GET", "/sandbox"),
+export const sandboxApi = {
+  state: () => call<TestState>("GET", "/sandbox"),
   create: (sample: boolean) => call<{ tenant_id: string; slug: string }>("POST", "/sandbox", { sample }),
   recreate: () => call<{ objects: number }>("POST", "/sandbox/recreate"),
-  diff: () => call<ProvaDiff>("GET", "/sandbox/diff"),
-  promote: (items: { kind: ProvaKind; key: string }[]) =>
-    call<{ promoted: ProvaItem[] }>("POST", "/sandbox/promote", { items }),
-  history: () => call<{ items: ProvaHistoryRow[] }>("GET", "/sandbox/promotions"),
+  diff: () => call<TestDiff>("GET", "/sandbox/diff"),
+  promote: (items: { kind: TestKind; key: string }[]) =>
+    call<{ promoted: TestItem[] }>("POST", "/sandbox/promote", { items }),
+  history: () => call<{ items: TestHistoryRow[] }>("GET", "/sandbox/promotions"),
 };

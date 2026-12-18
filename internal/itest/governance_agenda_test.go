@@ -99,7 +99,7 @@ func (a *agendaEnv) itemKeys(mid string) []string {
 	return keys
 }
 
-func TestAgendaPubblicazioneEPrenotazione(t *testing.T) {
+func TestAgendaPublicationAndBooking(t *testing.T) {
 	a := newAgendaEnv(t, "agpren")
 	if b := a.body(); b["bookable"] != true || b["slot_minutes"] != float64(20) || b["outcome_days"] != float64(7) {
 		t.Fatalf("organo prenotabile: %v", b)
@@ -216,7 +216,7 @@ func (a *agendaEnv) windowAt(n int) string {
 
 // L'elemento già iscritto all'ordine del giorno (dal segretario o da Regia) non ha un secondo punto; togliere
 // un punto prenotato o annullare la finestra annulla la prenotazione e lo dice a chi l'aveva fatta.
-func TestAgendaPuntoGiaIscrittoEAnnullamenti(t *testing.T) {
+func TestAgendaItemAlreadyListedAndCancellations(t *testing.T) {
 	a := newAgendaEnv(t, "agiscr")
 	ws := a.publish()
 	_, keyA := a.request("Piattaforma casse")
@@ -264,7 +264,7 @@ func TestAgendaPuntoGiaIscrittoEAnnullamenti(t *testing.T) {
 // Dopo l'incontro l'organo promette entro quando darà l'esito: la data è un fatto dell'elemento, una voce di
 // «Da fare» del presidente e del segretario; il sollecito parte il giorno prima e il giorno dopo, una volta;
 // un esito consegnato in ritardo resta segnato come tale.
-func TestAgendaDataPromessaEConsegna(t *testing.T) {
+func TestAgendaPromisedDateAndDelivery(t *testing.T) {
 	a := newAgendaEnv(t, "agprom")
 	ctx := context.Background()
 	ws := a.publish()

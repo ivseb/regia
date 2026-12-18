@@ -49,7 +49,7 @@ export type Decisione = {
   since: string | null;
   urgent: boolean;
   action: "" | "assign" | OpKind;
-  panel: Pannello;
+  panel: Panel;
   finding?: string;
   update?: string;
   branch?: string;
@@ -57,7 +57,7 @@ export type Decisione = {
   environment_id?: string;
   release?: string;
 };
-export type Pannello = "sviluppo" | "rilasci" | "ambienti" | "vulnerabilita";
+export type Panel = "sviluppo" | "rilasci" | "ambienti" | "vulnerabilita";
 export type Decisioni = { items: Decisione[]; products: number; total: number; soon_days: number };
 
 export type Pipeline = {
@@ -69,7 +69,7 @@ export type Pipeline = {
   url: string | null;
   stages: { name: string; outcome: string }[] | null;
 };
-export type Confronto = {
+export type Comparison = {
   analyzed: boolean;
   /** I numeri sono di questa versione, non del ramo. */
   version: string;
@@ -81,7 +81,7 @@ export type Confronto = {
   high: number;
   scanned_at: string | null;
 };
-export type Attenzione = {
+export type Attention = {
   code: "new_vulns" | "failed" | "blocked" | "ready" | "hotfix" | "unmerged" | "review" | "never_ran" | "never_scanned";
   n: number;
   days: number;
@@ -108,7 +108,7 @@ export type Ramo = {
   opened_at: string | null;
   last_at: string;
   pipeline: Pipeline;
-  vulns: Confronto;
+  vulns: Comparison;
   updates: number;
   /** Dove gira una versione di questo ramo; exact: proprio l'ultimo commit. */
   runs: { environment: string; production: boolean; version: string; exact: boolean; temporary: boolean }[];
@@ -116,9 +116,9 @@ export type Ramo = {
   released: string;
   released_at: string | null;
   unreleased: number;
-  attention: Attenzione | null;
+  attention: Attention | null;
 };
-export type ServizioInSviluppo = {
+export type ServiceInDevelopment = {
   id: string;
   name: string;
   provider: string;
@@ -129,7 +129,7 @@ export type ServizioInSviluppo = {
   branches: Ramo[];
 };
 export type Sviluppo = {
-  services: ServizioInSviluppo[];
+  services: ServiceInDevelopment[];
   closed: number;
   stale: number;
   days: number;
@@ -137,7 +137,7 @@ export type Sviluppo = {
   silent: { ref: string; title: string; origin?: Origine }[];
 };
 
-export type AggiornamentiServizio = {
+export type ServiceUpdates = {
   service_id: string;
   service: string;
   application_ref: string | null;
@@ -166,7 +166,7 @@ export type Immagine = {
   days: number;
   closes: number;
 };
-export type Aggiornamenti = { items: AggiornamentiServizio[]; images: Immagine[] };
+export type Aggiornamenti = { items: ServiceUpdates[]; images: Immagine[] };
 
 export type Componente = {
   replaced?: { environment: string; version: string; since: string; release_id?: string }[];
@@ -189,7 +189,7 @@ export type Componente = {
   /** La versione è più vecchia di quella che gira in produzione: è un ritorno indietro. */
   downgrade?: boolean;
 };
-export type Atteso = {
+export type Expected = {
   plan_id: string;
   name: string;
   application_ref: string | null;
@@ -218,7 +218,7 @@ export type Rilascio = {
     excluded: { name: string; application_ref: string | null }[];
   }[];
   /** Ciò che è previsto e che la pipeline non ha ancora mandato. */
-  expected: Atteso[];
+  expected: Expected[];
   phases: { key: "prepared" | "approved" | "installed"; done: number; at: string | null }[];
   missing: {
     code:
@@ -237,7 +237,7 @@ export type Rilascio = {
   before: number | null;
   after: number | null;
 };
-export type Certificazione = {
+export type Certification = {
   change: string;
   title: string;
   own_version: boolean;
@@ -247,7 +247,7 @@ export type Certificazione = {
   path: string;
   components: { service: string; version: string; planned: boolean }[];
 };
-export type PannelloRilasci = {
+export type ReleasesPanel = {
   groups: Rilascio[];
   plans: {
     id: string;
@@ -266,13 +266,13 @@ export type PannelloRilasci = {
     commits: number;
     since: string;
   }[];
-  certifications: Certificazione[];
+  certifications: Certification[];
   can_certify: boolean;
   can_plan: boolean;
   truncated: boolean;
 };
 
-export type StatoIntervento = "todo" | "ready" | "nofix" | "decided";
+export type InterventionStatus = "todo" | "ready" | "nofix" | "decided";
 export type Intervento = {
   priority_distinct?: number;
   assignees?: string[];
@@ -280,7 +280,7 @@ export type Intervento = {
   change?: string;
   critical_since?: string;
   id: string;
-  state: StatoIntervento;
+  state: InterventionStatus;
   /** Si mostra di partenza: la regola sta nel server, la stessa di «Da fare». */
   important: boolean;
   kind: "library" | "image" | "vendor" | "version" | "secret" | "code" | "config" | "license" | "manual" | "decision";
@@ -333,10 +333,10 @@ export type Intervento = {
   first_seen: string | null;
   in_progress: boolean;
 };
-export type Interventi = {
+export type Interventions = {
   operations?: import("./vulnOperations").CVEOperations;
   items: Intervento[];
-  counts: Partial<Record<StatoIntervento, number>>;
+  counts: Partial<Record<InterventionStatus, number>>;
   truncated: boolean;
   manual: number;
   unowned?: { open: number; critical: number };
@@ -367,9 +367,9 @@ export type DependencyPath = {
   branches: Ramo[];
 };
 
-export type Segnale = { state: "ok" | "missing" | "none"; at: string | null };
+export type Signal = { state: "ok" | "missing" | "none"; at: string | null };
 export const SEGNALI = ["branches", "pipelines", "scans", "findings", "releases", "installations"] as const;
-export type SegnaliServizio = {
+export type ServiceSignals = {
   intake_owner_id?: string | null;
   intake_owner?: string | null;
   first_seen_at?: string | null;
@@ -381,23 +381,23 @@ export type SegnaliServizio = {
   application_ref: string | null;
   application: string | null;
   origin: Origine;
-} & Record<(typeof SEGNALI)[number], Segnale>;
+} & Record<(typeof SEGNALI)[number], Signal>;
 
 const get = <T>(path: string, f: MatrixFilters & { severity?: string } = {}) =>
   call<T>("GET", `/devsecops/${path}${qs(f)}`);
 
-export const pannelliApi = {
+export const panelsApi = {
   cruscotto: (days: Periodo, f: MatrixFilters = {}) =>
     call<Cruscotto>("GET", `/devsecops/dashboard${qs({ ...f, days: String(days) })}`),
   decisioni: (f?: MatrixFilters) => get<Decisioni>("decisions", f),
   sviluppo: (f?: MatrixFilters) => get<Sviluppo>("development", f),
   aggiornamenti: (f?: MatrixFilters) => get<Aggiornamenti>("development/updates", f),
-  rilasci: (f?: MatrixFilters) => get<PannelloRilasci>("release-board", f),
-  interventi: (f?: MatrixFilters & { severity?: string }) => get<Interventi>("interventions", f),
+  rilasci: (f?: MatrixFilters) => get<ReleasesPanel>("release-board", f),
+  interventi: (f?: MatrixFilters & { severity?: string }) => get<Interventions>("interventions", f),
   percorsi: (application: string) => get<{ items: DependencyPath[] }>("journeys", { application }),
-  segnali: (f?: MatrixFilters) => get<{ items: SegnaliServizio[] }>("signals", f),
-  certifica: (release: string) =>
+  segnali: (f?: MatrixFilters) => get<{ items: ServiceSignals[] }>("signals", f),
+  certify: (release: string) =>
     call<{ number: string }>("POST", `/devsecops/releases/${encodeURIComponent(release)}/certify`),
   /** Le azioni che chi guarda può avviare adesso, servizio per servizio. */
-  pronte: () => call<{ services: Record<string, OpKind[]> }>("GET", "/devsecops/ops/ready"),
+  readyF: () => call<{ services: Record<string, OpKind[]> }>("GET", "/devsecops/ops/ready"),
 };

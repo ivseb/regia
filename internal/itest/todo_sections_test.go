@@ -36,7 +36,7 @@ import (
 // deliverable da accettare con la notifica al PMO quando manca il PM e l'elenco nella Panoramica;
 // work package proposti al team; prese visione obbligatorie e documenti da rivedere.
 
-type dafareEnv struct {
+type todoEnv struct {
 	t     *testing.T
 	slug  string
 	ten   tenant.Created
@@ -44,7 +44,7 @@ type dafareEnv struct {
 	users map[string]*user
 }
 
-func newDafareEnv(t *testing.T) *dafareEnv {
+func newTodoEnv(t *testing.T) *todoEnv {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("dfs-"+time.Now().Format("150405.000"), ".", "")
@@ -84,7 +84,7 @@ func newDafareEnv(t *testing.T) *dafareEnv {
 	})
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	e := &dafareEnv{t: t, slug: slug, ten: ten, srv: srv, users: map[string]*user{}}
+	e := &todoEnv{t: t, slug: slug, ten: ten, srv: srv, users: map[string]*user{}}
 	e.users["admin"] = login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	for name := range people {
 		e.users[name] = login(t, srv.URL, name+"@"+slug+".test", testPassword)
@@ -93,7 +93,7 @@ func newDafareEnv(t *testing.T) *dafareEnv {
 }
 
 // section restituisce le voci di una sezione di «Da fare» per la persona.
-func (e *dafareEnv) section(who, name string) []map[string]any {
+func (e *todoEnv) section(who, name string) []map[string]any {
 	e.t.Helper()
 	out := []map[string]any{}
 	for _, it := range e.users[who].do("GET", "/api/v1/todo", nil, http.StatusOK)[name].([]any) {
@@ -103,7 +103,7 @@ func (e *dafareEnv) section(who, name string) []map[string]any {
 }
 
 // find cerca la voce dell'elemento (per id o chiave) nella sezione.
-func (e *dafareEnv) find(who, name, ref string) map[string]any {
+func (e *todoEnv) find(who, name, ref string) map[string]any {
 	e.t.Helper()
 	for _, it := range e.section(who, name) {
 		if it["id"] == ref || it["key"] == ref {
@@ -115,7 +115,7 @@ func (e *dafareEnv) find(who, name, ref string) map[string]any {
 
 // setUpProject: il progetto nato dalla richiesta approvata non ha PM né piano, e «Da fare» propone di
 // impostarlo invece di «Avvia l'esecuzione». Qui gli si danno il PM e una milestone.
-func (e *dafareEnv) setUpProject(pm, requestID string) {
+func (e *todoEnv) setUpProject(pm, requestID string) {
 	e.t.Helper()
 	it := e.find(pm, "requests", requestID)
 	if it == nil || it["kind"] != "project_setup" || it["step"] != nil || it["context_key"] == nil {
@@ -130,18 +130,18 @@ func (e *dafareEnv) setUpProject(pm, requestID string) {
 	admin.do("POST", "/api/v1/projects/"+prj+"/items", map[string]any{"kind": "milestone", "title": "Collaudo", "date": "2031-06-30"}, http.StatusCreated)
 }
 
-func (e *dafareEnv) count(who, name string) int {
+func (e *todoEnv) count(who, name string) int {
 	e.t.Helper()
 	return int(e.users[who].do("GET", "/api/v1/todo/count", nil, http.StatusOK)[name].(float64))
 }
 
-func (e *dafareEnv) move(who, id, to, comment string) {
+func (e *todoEnv) move(who, id, to, comment string) {
 	e.t.Helper()
 	e.users[who].do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to, "comment": comment}, http.StatusOK)
 }
 
-func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
-	e := newDafareEnv(t)
+func TestTodoRequestsToAdvance(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	newReq := func(title string) string {
 		r := u["req"].do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": u["spo"].member,
@@ -255,8 +255,8 @@ func TestDaFareRichiesteDaFarAvanzare(t *testing.T) {
 	}
 }
 
-func TestDaFareProgettiSALeProposte(t *testing.T) {
-	e := newDafareEnv(t)
+func TestTodoProjectsSALAndProposals(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	admin := u["admin"]
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "IDP: secondo fattore", "template": "contract", "no_phases": true}, http.StatusCreated)
@@ -353,8 +353,8 @@ func TestDaFareProgettiSALeProposte(t *testing.T) {
 	}
 }
 
-func TestDaFareDocumenti(t *testing.T) {
-	e := newDafareEnv(t)
+func TestTodoDocuments(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	u["admin"].do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 	pg := u["admin"].do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "Procedura di backup", "body": "# Backup\n\nOgni notte."}, http.StatusCreated)
@@ -387,14 +387,14 @@ func TestDaFareDocumenti(t *testing.T) {
 	// Chi deve firmare adesso lo trova tra le decisioni e non anche tra i controlli; chi viene dopo lo
 	// trova tra i controlli.
 	for _, w := range []string{"altro", "pm"} {
-		inDecisioni := false
+		inDecisions := false
 		for _, x := range e.users[w].do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
 			if x.(map[string]any)["element_key"] == key {
-				inDecisioni = true
+				inDecisions = true
 			}
 		}
 		it := e.find(w, "checks", key)
-		if inDecisioni {
+		if inDecisions {
 			if it != nil {
 				t.Fatalf("%s: documento da firmare sia nelle decisioni sia nei controlli", w)
 			}
@@ -413,7 +413,7 @@ func TestDaFareDocumenti(t *testing.T) {
 
 // Conformità e scadenze: evidenze da validare (mai a chi le ha caricate), richieste dell'auditor,
 // notifiche alle autorità da inviare e violazioni GDPR da notificare, ognuna solo a chi tocca.
-func TestDaFareConformitaEScadenze(t *testing.T) {
+func TestTodoComplianceAndDeadlines(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("dfc-"+time.Now().Format("150405.000"), ".", "")
@@ -446,7 +446,7 @@ func TestDaFareConformitaEScadenze(t *testing.T) {
 		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
 	}).Handler())
 	defer srv.Close()
-	e := &dafareEnv{t: t, slug: slug, srv: srv, users: map[string]*user{}}
+	e := &todoEnv{t: t, slug: slug, srv: srv, users: map[string]*user{}}
 	for _, n := range []string{"admin", "co", "co2", "own", "aud", "im", "dpo", "viewer"} {
 		e.users[n] = login(t, srv.URL, n+"@"+slug+".test", testPassword)
 	}
@@ -547,7 +547,7 @@ func TestDaFareConformitaEScadenze(t *testing.T) {
 
 // Test, sicurezza e continuità: le esecuzioni assegnate al tester, le vulnerabilità assegnate e quelle
 // scadute senza assegnatario del team che guido, le BIA in revisione a chi le approva.
-func TestDaFareTestSicurezzaBIA(t *testing.T) {
+func TestTodoSecurityTestBIA(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("dft-"+time.Now().Format("150405.000"), ".", "")
@@ -566,7 +566,7 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 	defer srv.Close()
 	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]any{"testing": true, "continuity": true}}, http.StatusOK)
-	e := &dafareEnv{t: t, slug: slug, srv: srv, users: map[string]*user{"admin": admin}}
+	e := &todoEnv{t: t, slug: slug, srv: srv, users: map[string]*user{"admin": admin}}
 	for name, roles := range map[string][]string{"qa": {"test_manager"}, "tester": {"tester"}, "tester2": {"tester"}, "bcm": {"continuity_manager"}, "dm": {"editor"},
 		"lead": {"viewer"}, "dev": {"viewer"}, "viewer": {"viewer"}} {
 		var groups []string
@@ -702,8 +702,8 @@ func TestDaFareTestSicurezzaBIA(t *testing.T) {
 }
 
 // I work package di un progetto annullato non sono più da accettare, e nemmeno i SAL in attesa.
-func TestDaFareProgettoAnnullatoNonChiedeNiente(t *testing.T) {
-	e := newDafareEnv(t)
+func TestTodoCancelledProjectAsksNothing(t *testing.T) {
+	e := newTodoEnv(t)
 	u := e.users
 	admin := u["admin"]
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Progetto da annullare", "template": "contract", "no_phases": true}, http.StatusCreated)

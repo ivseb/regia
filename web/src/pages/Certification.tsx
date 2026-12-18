@@ -4,8 +4,8 @@
 // congela un'istantanea numerata con impronta SHA-256 (?version=N la mostra).
 // Stampa: il documento sta anche in #print-root (print.css nasconde il resto della pagina),
 // così vale sia il pulsante sia ⌘P; in stampa niente pulsanti né selettore, due colonne compatte.
-import { confrontoCertificato, percorsoCertificato } from "./certificateCompare";
-import { nomeAmbiente } from "../environments";
+import { certificateComparison, certificatePath } from "./certificateCompare";
+import { environmentName } from "../environments";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -14,7 +14,7 @@ import "../print.css";
 import { ApiError } from "../api";
 import {
   grantorNames,
-  rilasciApi,
+  releasesApi,
   type CertDefects,
   type CertSection,
   type Certification,
@@ -28,7 +28,7 @@ import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { Select } from "../select";
 import { ChangeRequestLink } from "./ChangeRequestLink";
 import { crumbs } from "../crumbs";
-import { ChangeFascicolo } from "./ChangeCertification";
+import { ChangeDossier } from "./ChangeCertification";
 import { ManualNote } from "./PlannedRelease";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
@@ -51,11 +51,11 @@ export function CertificationPage({ number, version, onVersion }: Props) {
   const qc = useQueryClient();
   const cert = useQuery({
     queryKey: ["certification", number, version ?? 0],
-    queryFn: () => rilasciApi.certification(number, version),
+    queryFn: () => releasesApi.certification(number, version),
     retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
   });
   const generate = useMutation({
-    mutationFn: () => rilasciApi.generateCertification(number),
+    mutationFn: () => releasesApi.generateCertification(number),
     onSuccess: (res) => {
       if (res.version) qc.setQueryData(["certification", number, res.version.version], res);
       qc.invalidateQueries({ queryKey: ["certification", number] });
@@ -108,7 +108,7 @@ export function CertificationPage({ number, version, onVersion }: Props) {
                 />
               </p>
             )}
-            <AmbitoProve c={c} />
+            <TestScope c={c} />
             <Verdetto c={c} />
             <CertBody c={c} />
             <PrintCopy c={c} title={title} />
@@ -131,7 +131,7 @@ function statusText(t: ReturnType<typeof useT>, c: Certification): string {
 }
 
 /** Il verdetto in testa: rilievi, dati mancanti o nessun rilievo. Le istantanee vecchie non l'hanno. */
-function AmbitoProve({ c }: { c: Certification }) {
+function TestScope({ c }: { c: Certification }) {
   const t = useT();
   const previous = c.tests.filter(
     (r) =>
@@ -161,7 +161,7 @@ function AmbitoProve({ c }: { c: Certification }) {
       <div className="flex flex-wrap items-baseline gap-2 text-[14px]">
         {c.releases.map((r) => (
           <span className="rounded bg-sel/50 px-2 py-1" key={r.id}>
-            {r.service} · {r.version} · {nomeAmbiente(r.environment)}
+            {r.service} · {r.version} · {environmentName(r.environment)}
           </span>
         ))}
       </div>
@@ -291,7 +291,7 @@ function Actions({
   ];
   const copy = () => {
     void navigator.clipboard
-      ?.writeText(window.location.origin + percorsoCertificato(c.path, c.version?.version))
+      ?.writeText(window.location.origin + certificatePath(c.path, c.version?.version))
       .then(() => {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 2500);
@@ -553,7 +553,7 @@ function ChangeSection({ c }: { c: Certification }) {
         )}
       </Row>
       {ch.servicenow && <ServiceNowRows sn={ch.servicenow} />}
-      {c.change_file && <ChangeFascicolo f={c.change_file} />}
+      {c.change_file && <ChangeDossier f={c.change_file} />}
     </dl>
   );
 }
@@ -601,7 +601,7 @@ function ReleasesSection({ c }: { c: Certification }) {
               </Link>
             </td>
             <td className={`py-1 pr-2 break-words ${r.production ? "font-semibold" : "text-muted"}`}>
-              {nomeAmbiente(r.environment)}
+              {environmentName(r.environment)}
             </td>
             <td className="py-1 tabular">{fmtDate(r.at)}</td>
           </tr>
@@ -621,7 +621,7 @@ function ReleasesSection({ c }: { c: Certification }) {
               </Link>
             </td>
             <td className={`py-1 pr-2 break-words ${p.production ? "font-semibold" : "text-muted"}`}>
-              {nomeAmbiente(p.environment)}
+              {environmentName(p.environment)}
             </td>
             <td className="py-1 tabular">
               {p.planned_for
@@ -930,7 +930,7 @@ function SecuritySection({ c }: { c: Certification }) {
         <li key={i} className="flex min-w-0 flex-col border-b border-hair py-1">
           <span className="min-w-0 break-words">
             {s.service} <span className="font-mono">{s.version}</span>{" "}
-            <span className="text-muted">· {nomeAmbiente(s.environment)}</span>
+            <span className="text-muted">· {environmentName(s.environment)}</span>
           </span>
           {s.cves ? (
             <span
@@ -972,7 +972,7 @@ function GateSection({ c }: { c: Certification }) {
               <span className="min-w-0 break-words">
                 {g.service || "—"} <span className="font-mono">{g.version}</span>{" "}
                 <span className="text-muted">
-                  · {nomeAmbiente(g.environment)} · {fmtDate(g.at)}
+                  · {environmentName(g.environment)} · {fmtDate(g.at)}
                 </span>
               </span>
               <span className="text-right">
@@ -1009,7 +1009,7 @@ function GateSection({ c }: { c: Certification }) {
               <li key={i} className="flex min-w-0 flex-col border-b border-hair py-1">
                 <span className="min-w-0 break-words">
                   {a.service} <span className="font-mono">{a.version}</span>{" "}
-                  <span className="text-muted">· {nomeAmbiente(a.environment)}</span>
+                  <span className="text-muted">· {environmentName(a.environment)}</span>
                 </span>
                 <span className={`text-[0.9em] ${a.approved_by ? "" : "text-flag"}`}>
                   {parts.length ? parts.join(", ") : t("releases.certificazione.approvazioni.nessuna")}
@@ -1054,7 +1054,7 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
       <CertBody c={c} print />
       <footer className="border-t border-hair pt-[1mm] font-mono text-[7pt] break-all text-muted">
         {t("releases.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} ·{" "}
-        {window.location.origin + percorsoCertificato(c.path, c.version?.version)}
+        {window.location.origin + certificatePath(c.path, c.version?.version)}
       </footer>
     </article>,
     root,
@@ -1068,10 +1068,10 @@ function Changes({ current, number }: { current: Certification; number: string }
   const version = Math.max(...current.generated.map((v) => v.version));
   const last = useQuery({
     queryKey: ["certification", number, version],
-    queryFn: () => rilasciApi.certification(number, version),
+    queryFn: () => releasesApi.certification(number, version),
     enabled: open,
   });
-  const result = open && last.data ? confrontoCertificato(last.data, current) : null;
+  const result = open && last.data ? certificateComparison(last.data, current) : null;
   return (
     <details className="max-w-3xl text-[13px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-accent">{t("releases.certificazione.compare", { n: version })}</summary>
@@ -1088,7 +1088,7 @@ function Changes({ current, number }: { current: Certification; number: string }
           {(["added", "removed"] as const).map((kind) =>
             result[kind].map((r) => (
               <li key={r.id} className="break-words">
-                {t(`releases.certificazione.${kind}`)} · {r.service} · {r.version} · {nomeAmbiente(r.environment)}
+                {t(`releases.certificazione.${kind}`)} · {r.service} · {r.version} · {environmentName(r.environment)}
               </li>
             )),
           )}

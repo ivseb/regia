@@ -6,7 +6,7 @@ import type { PolicyDetail } from "./whoApprovesApi";
 import type { PlanRow, PlanTemplate } from "./docplanApi";
 import type { ReportSettings } from "./reportApi";
 
-export type ProgettoReview = {
+export type ProjectReview = {
   key: string;
   name: string;
   scope: "project" | "work_package";
@@ -15,7 +15,7 @@ export type ProgettoReview = {
   template: string;
   can_edit: boolean;
 };
-export type ProgettoBody = {
+export type ProjectBody = {
   id: string;
   name: string;
   kind_name: string;
@@ -25,7 +25,7 @@ export type ProgettoBody = {
   from_model: string;
 };
 
-export type ProgettoView = {
+export type ProjectView = {
   default_template: string;
   auto_from_request: boolean;
   tolerance_days: number;
@@ -34,17 +34,17 @@ export type ProgettoView = {
   roles: { key: string; name: string }[];
   gate: PolicyDetail[];
   documents: { rows: PlanRow[]; gate_mode: "block" | "warn" | ""; from_model: string };
-  reviews: ProgettoReview[];
+  reviews: ProjectReview[];
   reviews_from_model: string;
-  bodies: ProgettoBody[];
+  bodies: ProjectBody[];
   report: ReportSettings;
   models: string[];
 };
 
-export type ContenutoKind = "policy" | "phase" | "field" | "body" | "review" | "document" | "gate";
+export type ContentKind = "policy" | "phase" | "field" | "body" | "review" | "document" | "gate";
 
 export type Contenuto = {
-  kind: ContenutoKind;
+  kind: ContentKind;
   id: string;
   name: string;
   context: string;
@@ -54,7 +54,7 @@ export type Contenuto = {
   owners: string[];
 };
 
-export const configProgettoApi = {
-  progetto: () => call<ProgettoView>("GET", "/settings/project"),
-  contenuti: () => call<{ items: Contenuto[] }>("GET", "/settings/contents"),
+export const projectConfigApi = {
+  progetto: () => call<ProjectView>("GET", "/settings/project"),
+  contents: () => call<{ items: Contenuto[] }>("GET", "/settings/contents"),
 };

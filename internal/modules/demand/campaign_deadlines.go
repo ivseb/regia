@@ -50,7 +50,7 @@ type DeadlineInput struct {
 func incomplete(phaseKey string, r campRequest, states []engine.State) bool {
 	switch phaseKey {
 	case PhaseCollect:
-		return engine.MeaningOf(states, r.State) == engine.MeaningBozza
+		return engine.MeaningOf(states, r.State) == engine.MeaningDraft
 	case PhaseEstimate:
 		return r.EstimateHigh == nil
 	}

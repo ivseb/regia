@@ -2,7 +2,7 @@
 // Configurazione → Progetti. I dati si preparano via API come amministratore del tenant demo.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 type Item = { id: string; key: string; title: string };
 
@@ -136,12 +136,12 @@ test("a 375 px la scheda di un'attività e quella del work package non scorrono 
   for (const url of [`/e/${s.a1.key}?tab=details`, `/e/${s.wp.key}?tab=plan`]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { name: "Dipendenze" })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
   }
   for (const scheda of ["panoramica", "conti", "dettagli"]) {
     await page.goto(`/e/${s.wp.key}?tab=${scheda}`);
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
   }
   await page.goto("/settings/projects");

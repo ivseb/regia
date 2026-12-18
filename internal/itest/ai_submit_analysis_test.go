@@ -34,7 +34,7 @@ import (
 // entra nel campo) e decide gli impatti come gli altri. Una categoria fuori elenco si scarta, un
 // campo già valorizzato non si propone, un errore del fornitore resta nell'esito e non ferma la
 // creazione; ogni chiamata e ogni decisione è nel registro.
-func TestAIAnalisiInvio(t *testing.T) {
+func TestAISubmissionAnalysis(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("aiv-"+time.Now().Format("150405.000"), ".", "")

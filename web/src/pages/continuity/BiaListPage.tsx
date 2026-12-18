@@ -4,7 +4,7 @@ import { useFilteredPages } from "../../components/Pages";
 import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { useStateName } from "../../stateLabels";
 import { EaPage } from "../ea/tabs";
@@ -91,7 +91,7 @@ function BiaRow({ item, can, highlight }: { item: BiaListItem; can: Can; highlig
   useEffect(() => {
     if (highlight) ref.current?.scrollIntoView({ block: "center" });
   }, [highlight]);
-  const start = useInvioUnico({
+  const start = useSingleSubmission({
     mutationFn: () => continuityApi.startBia(item.capability.key || item.capability.id),
     onSuccess: (b) => {
       void qc.invalidateQueries({ queryKey: ["continuity"] });

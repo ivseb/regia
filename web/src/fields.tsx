@@ -15,7 +15,7 @@ import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel }
 import { useMe } from "./shell";
 import { EntitySelect, Select, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
-import { BloccoErrore, LockNote } from "./pages/Blocks";
+import { BlockError, LockNote } from "./pages/Blocks";
 import { FieldsElsewhere, hasDataElsewhere } from "./pages/FieldsElsewhere";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
@@ -636,7 +636,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   };
   if (editing && effects)
     return (
-      <ConfermaEffetti
+      <ConfirmEffects
         name={f.name}
         effects={effects}
         busy={save.isPending}
@@ -715,13 +715,13 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
           {tr("fields.cancel")}
         </button>
       </span>
-      <BloccoErrore error={save.error} elementKey={refKey} />
+      <BlockError error={save.error} elementKey={refKey} />
     </form>
   );
 }
 
 /** La scelta cambia il processo o chiude qualcosa: si dice che cosa succede e si conferma. Esc e «Annulla» lasciano tutto com'è. */
-function ConfermaEffetti({
+function ConfirmEffects({
   name,
   effects,
   busy,
@@ -917,7 +917,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
           </span>
         </form>
       )}
-      <BloccoErrore error={save.error} elementKey={detail.element.key || detail.element.id} />
+      <BlockError error={save.error} elementKey={detail.element.key || detail.element.id} />
     </span>
   );
 }

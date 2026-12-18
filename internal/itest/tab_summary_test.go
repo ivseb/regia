@@ -24,7 +24,7 @@ import (
 
 // Sintesi di scheda: la richiesta «decisione prima» e la vista 360
 // dell'applicazione sono letture aggregate con i permessi e la RLS di chi chiede.
-func TestSchedaSintesi(t *testing.T) {
+func TestSummaryTab(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

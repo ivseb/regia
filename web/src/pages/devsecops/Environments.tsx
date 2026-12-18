@@ -9,10 +9,10 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-  EtichettaTerzeParti,
-  FiltroOrigine,
+  ThirdPartyLabel,
+  SourceFilter,
   envApi,
-  useOrigine,
+  useSource,
   type EnvColumn,
   type MatrixApp,
   type MatrixCell,
@@ -23,10 +23,10 @@ import { ErrorNote, Loading } from "../../ui";
 import { Dialog } from "../work-ui";
 import { useNarrow } from "../timeline";
 import { InstallationsList } from "./InstallationsList";
-import { Azione, Gravi, Mono, NomeServizio, Pannello, Scelta, Sezione, giorno, quando } from "./parts";
+import { Azione, Severe, Mono, ServiceName, Panel, Scelta, Sezione, giorno, quando } from "./parts";
 
 type Tipo = "production" | "others" | "all";
-export type AmbientiSearch = { kind?: Tipo; app?: string; view?: "installations" };
+export type EnvironmentsSearch = { kind?: Tipo; app?: string; view?: "installations" };
 
 const FONTE: Record<string, () => string> = {
   gitops: () => tr("panels.qa.gitops"),
@@ -43,7 +43,7 @@ export function Cella({ c }: { c: MatrixCell }) {
   const releases = featureOn(useMe().data, "releases");
   return (
     <span className="flex min-w-0 flex-col">
-      <Gravi analyzed={c.analyzed} critical={c.critical} high={c.high} />
+      <Severe analyzed={c.analyzed} critical={c.critical} high={c.high} />
       {c.kev > 0 && (
         <span className="text-[13px] font-semibold text-danger" title={tr("vulnerabilities.kev.title")}>
           {tr("environments.matrice.kev", { count: c.kev })}
@@ -117,10 +117,10 @@ function somma(cells: (MatrixCell | undefined)[]): Somma | null {
   };
 }
 
-function SommaGravi({ s }: { s: Somma }) {
+function SevereSum({ s }: { s: Somma }) {
   return (
     <>
-      {(s.critical + s.high > 0 || !s.mai) && <Gravi analyzed critical={s.critical} high={s.high} />}
+      {(s.critical + s.high > 0 || !s.mai) && <Severe analyzed critical={s.critical} high={s.high} />}
       {s.mai && <span className="block text-[13px] font-semibold text-flag">{tr("panels.amb.alcune_mai")}</span>}
     </>
   );
@@ -132,7 +132,7 @@ const quieta = (c: MatrixCell | undefined) =>
 
 function Riga({
   nome,
-  sotto,
+  below,
   celle,
   envs,
   rientro,
@@ -140,7 +140,7 @@ function Riga({
   testid,
 }: {
   nome: ReactNode;
-  sotto?: ReactNode;
+  below?: ReactNode;
   celle: (e: string) => ReactNode;
   envs: EnvColumn[];
   rientro?: boolean;
@@ -157,7 +157,7 @@ function Riga({
         className={`sticky left-0 z-[1] min-w-[180px] bg-bg py-3 pr-4 text-left font-normal ${rientro ? "pl-5" : ""}`}
       >
         {nome}
-        {sotto && <span className="block text-[13px] text-muted">{sotto}</span>}
+        {below && <span className="block text-[13px] text-muted">{below}</span>}
       </th>
       {envs.map((e) => (
         <td key={e.name} className="min-w-[150px] py-3 pr-4" data-testid={`cella-${testid}-${e.name}`}>
@@ -171,16 +171,16 @@ function Riga({
 const cella = (s: MatrixService) => (e: string) => (s.cells[e] ? <Cella c={s.cells[e]} /> : null);
 
 /** Il prodotto: con un componente solo è una riga, con più si apre. */
-function Prodotto({
+function Product({
   a,
   envs,
   aperto,
-  onApri,
+  onOpen,
 }: {
   a: MatrixApp;
   envs: EnvColumn[];
   aperto: boolean;
-  onApri: () => void;
+  onOpen: () => void;
 }) {
   const titolo = a.id ? a.title || a.ref || "" : tr("environments.matrice.senza_applicazione");
   if (a.services.length === 1) {
@@ -190,8 +190,8 @@ function Prodotto({
         testid={s.name}
         envs={envs}
         celle={cella(s)}
-        nome={<NomeServizio name={s.name} app={a.ref} title={titolo} origin={a.origin} />}
-        sotto={[a.id && titolo !== s.name ? titolo : "", a.team ?? ""].filter(Boolean).join(", ")}
+        nome={<ServiceName name={s.name} app={a.ref} title={titolo} origin={a.origin} />}
+        below={[a.id && titolo !== s.name ? titolo : "", a.team ?? ""].filter(Boolean).join(", ")}
       />
     );
   }
@@ -206,21 +206,21 @@ function Prodotto({
             <button
               type="button"
               aria-expanded={aperto}
-              onClick={onApri}
+              onClick={onOpen}
               className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-accent underline"
             >
               {titolo}
             </button>{" "}
-            <EtichettaTerzeParti origin={a.origin} />
+            <ThirdPartyLabel origin={a.origin} />
           </>
         }
-        sotto={[tr("panels.ril.componenti", { count: a.services.length }), a.team ?? ""].filter(Boolean).join(", ")}
+        below={[tr("panels.ril.componenti", { count: a.services.length }), a.team ?? ""].filter(Boolean).join(", ")}
         celle={(e) => {
           const k = somma(a.services.map((s) => s.cells[e]));
           return (
             k && (
               <>
-                <SommaGravi s={k} />
+                <SevereSum s={k} />
                 <span className="block text-[13px] text-muted">{tr("panels.amb.in_componenti", { count: k.n })}</span>
               </>
             )
@@ -235,7 +235,7 @@ function Prodotto({
             envs={envs}
             rientro
             celle={cella(s)}
-            nome={<NomeServizio name={s.name} app={a.ref} title={titolo} />}
+            nome={<ServiceName name={s.name} app={a.ref} title={titolo} />}
           />
         ))}
     </>
@@ -252,7 +252,7 @@ function Schede({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
           return righe.length === 0 ? null : (
             <li key={s.id} className="flex flex-col gap-2 border-b border-hair py-3.5" data-testid={`riga-${s.name}`}>
               <span>
-                <NomeServizio name={s.name} app={a.ref} title={a.title} origin={a.origin} />
+                <ServiceName name={s.name} app={a.ref} title={a.title} origin={a.origin} />
                 {a.id && a.title !== s.name && <span className="block text-[13px] text-muted">{a.title}</span>}
               </span>
               <dl className="m-0 flex flex-col gap-2">
@@ -279,7 +279,7 @@ function Schede({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
 
 function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
   const narrow = useNarrow();
-  const [aperti, setAperti] = useState<string[]>([]);
+  const [aperti, setOpenOnes] = useState<string[]>([]);
   const page = useFilteredPages(apps, (a) => [a.title, a.ref, ...a.services.map((s) => s.name)]);
   if (narrow)
     return (
@@ -310,7 +310,7 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
                   className="border-b-2 border-rule pr-4 pb-2 text-left text-[13.5px] font-normal"
                 >
                   <span className="block text-[15.5px] font-bold">{e.name}</span>
-                  {k ? <SommaGravi s={k} /> : <span className="text-muted">{tr("panels.amb.vuoto_env")}</span>}
+                  {k ? <SevereSum s={k} /> : <span className="text-muted">{tr("panels.amb.vuoto_env")}</span>}
                 </th>
               );
             })}
@@ -320,12 +320,12 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
           {page.items.map((a) => {
             const k = a.id || "senza";
             return (
-              <Prodotto
+              <Product
                 key={k}
                 a={a}
                 envs={envs}
                 aperto={solo || aperti.includes(k)}
-                onApri={() => setAperti((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]))}
+                onOpen={() => setOpenOnes((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]))}
               />
             );
           })}
@@ -335,9 +335,15 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
   );
 }
 
-export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onSearch: (s: AmbientiSearch) => void }) {
-  const { origine, setOrigine } = useOrigine({ soloPagina: !!search.app });
-  const [mostra, setMostra] = useState(false);
+export function AmbientiPage({
+  search,
+  onSearch,
+}: {
+  search: EnvironmentsSearch;
+  onSearch: (s: EnvironmentsSearch) => void;
+}) {
+  const { origine, setSource } = useSource({ soloPagina: !!search.app });
+  const [show, setShow] = useState(false);
   const [come, setCome] = useState(false);
   const f = { application: search.app, origin: origine || undefined };
   const q = useQuery({
@@ -349,7 +355,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
   const d = q.data;
   if (search.view === "installations") {
     return (
-      <Pannello title={tr("panels.ambienti")} testid="pannello-ambienti">
+      <Panel title={tr("panels.ambienti")} testid="pannello-ambienti">
         <p className="m-0">
           <Link to="/devsecops/environments">{tr("panels.amb.torna")}</Link>
         </p>
@@ -358,30 +364,30 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
             <InstallationsList />
           </div>
         </Sezione>
-      </Pannello>
+      </Panel>
     );
   }
   const conProd = !!d?.envs.some((e) => e.production);
-  const conAltri = !!d?.envs.some((e) => !e.production);
+  const withOthers = !!d?.envs.some((e) => !e.production);
   // Aperta su un'applicazione precisa si vede tutto il suo percorso; altrimenti si parte dalla produzione.
-  const tipo: Tipo = conProd && conAltri ? (search.kind ?? (search.app ? "all" : "production")) : "all";
+  const tipo: Tipo = conProd && withOthers ? (search.kind ?? (search.app ? "all" : "production")) : "all";
   const envs = (d?.envs ?? []).filter((e) => tipo === "all" || e.production === (tipo === "production"));
   const inVista = (d?.apps ?? [])
     .map((a) => ({ ...a, services: a.services.filter((s) => envs.some((e) => s.cells[e.name])) }))
     .filter((a) => a.services.length > 0);
   const quiete = inVista.filter((a) => a.services.every((s) => envs.every((e) => quieta(s.cells[e.name]))));
   // Se nessuno ha problemi non si nasconde niente: una pagina vuota non direbbe che cosa gira.
-  const nascondi = !mostra && !search.app && quiete.length > 0 && quiete.length < inVista.length;
-  const apps = nascondi ? inVista.filter((a) => !quiete.includes(a)) : inVista;
+  const hide = !show && !search.app && quiete.length > 0 && quiete.length < inVista.length;
+  const apps = hide ? inVista.filter((a) => !quiete.includes(a)) : inVista;
   const senza = (d?.apps ?? []).flatMap((a) =>
     a.services.filter((s) => Object.keys(s.cells).length === 0).map((s) => ({ a, s })),
   );
   const temp = tipo === "production" ? [] : (d?.temporary ?? []);
   return (
-    <Pannello aiuto={tr("panels.amb.intro")} title={tr("panels.ambienti")} testid="pannello-ambienti">
+    <Panel aiuto={tr("panels.amb.intro")} title={tr("panels.ambienti")} testid="pannello-ambienti">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-          {conProd && conAltri && (
+          {conProd && withOthers && (
             <Scelta
               label={tr("panels.amb.quali")}
               value={tipo}
@@ -394,7 +400,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
               ]}
             />
           )}
-          <FiltroOrigine origine={origine} setOrigine={setOrigine} />
+          <SourceFilter origine={origine} setSource={setSource} />
           {search.app && (
             <button type="button" className="btn py-1.5" onClick={() => onSearch({ ...search, app: undefined })}>
               {tr("panels.tutte_le_applicazioni")}
@@ -417,15 +423,15 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
           </p>
         )}
         {apps.length > 0 && <Matrice apps={apps} envs={envs} />}
-        {(nascondi || (mostra && quiete.length > 0)) && (
+        {(hide || (show && quiete.length > 0)) && (
           <p className="m-0">
             <button
               type="button"
               className="cursor-pointer border-0 bg-transparent p-0 text-left text-accent underline"
-              onClick={() => setMostra((v) => !v)}
+              onClick={() => setShow((v) => !v)}
               data-testid="mostra-quiete"
             >
-              {mostra ? tr("panels.amb.nascondi") : tr("panels.amb.mostra", { count: quiete.length })}
+              {show ? tr("panels.amb.nascondi") : tr("panels.amb.mostra", { count: quiete.length })}
             </button>
           </p>
         )}
@@ -480,7 +486,7 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
                     )}
                   </td>
                   <td data-l={tr("panels.col.applicazione")}>
-                    <NomeServizio name={t.service} app={t.application_ref} />
+                    <ServiceName name={t.service} app={t.application_ref} />
                   </td>
                   <td data-l={tr("panels.amb.ramo")}>
                     {t.branch ? <Mono>{t.branch}</Mono> : <span className="text-muted">{tr("panels.non_si_sa")}</span>}
@@ -543,6 +549,6 @@ export function AmbientiPage({ search, onSearch }: { search: AmbientiSearch; onS
           <p className="m-0 text-[14px]">{tr("panels.amb.come.fine")}</p>
         </Dialog>
       )}
-    </Pannello>
+    </Panel>
   );
 }

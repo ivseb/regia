@@ -2,9 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
-import { ErrorNote, SectionTitle, date, useInvioUnico } from "../../ui";
-import { campagnaApi, type CampagnaPagina, type FaseInput, type Scadenza } from "../../campagnaApi";
-import { intervallo, statoScadenza } from "./campaign-ui";
+import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { campagnaApi, type CampagnaPagina, type StageInput, type Scadenza } from "../../campagnaApi";
+import { intervallo, deadlineStatus } from "./campaign-ui";
 
 // Fasi e scadenze: la linea del tempo delle fasi (si rinominano e si spostano) e le scadenze per gruppo.
 
@@ -21,15 +21,15 @@ export function CampaignStages({ c }: { c: CampagnaPagina }) {
 function Fasi({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const [edit, setEdit] = useState<FaseInput[] | null>(null);
-  const save = useInvioUnico({
-    mutationFn: (phases: FaseInput[]) => campagnaApi.update(c.id, { phases }),
+  const [edit, setEdit] = useState<StageInput[] | null>(null);
+  const save = useSingleSubmission({
+    mutationFn: (phases: StageInput[]) => campagnaApi.update(c.id, { phases }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["campagne"] });
       setEdit(null);
     },
   });
-  const set = (i: number, patch: Partial<FaseInput>) =>
+  const set = (i: number, patch: Partial<StageInput>) =>
     setEdit((e) => e && e.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   return (
     <section className="flex flex-col gap-3" aria-label={t("campaign.fasi.titolo")}>
@@ -141,17 +141,17 @@ function Scadenze({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
       {ordine.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="elenco-scadenze">
           {ordine.map((s) => (
-            <RigaScadenza key={s.id} s={s} onRemove={editable ? () => remove.mutate(s.id) : undefined} />
+            <DeadlineRow key={s.id} s={s} onRemove={editable ? () => remove.mutate(s.id) : undefined} />
           ))}
         </ul>
       )}
       <ErrorNote error={remove.error} />
-      {editable && <NuovaScadenza c={c} />}
+      {editable && <NewDeadline c={c} />}
     </section>
   );
 }
 
-function RigaScadenza({ s, onRemove }: { s: Scadenza; onRemove?: () => void }) {
+function DeadlineRow({ s, onRemove }: { s: Scadenza; onRemove?: () => void }) {
   const t = useT();
   const late = s.status === "late";
   return (
@@ -165,7 +165,7 @@ function RigaScadenza({ s, onRemove }: { s: Scadenza; onRemove?: () => void }) {
           {s.group_value ? [s.group_label, s.subgroup_label].filter(Boolean).join(" / ") : t("campaign.scad.tutti")}
         </span>
         <span className={`text-[12.5px] ${late ? "font-semibold text-danger" : "text-muted"}`}>
-          {statoScadenza(t, s)}
+          {deadlineStatus(t, s)}
         </span>
         {s.note && <span className="text-[12.5px] break-words text-muted">{s.note}</span>}
       </div>
@@ -183,7 +183,7 @@ function RigaScadenza({ s, onRemove }: { s: Scadenza; onRemove?: () => void }) {
   );
 }
 
-function NuovaScadenza({ c }: { c: CampagnaPagina }) {
+function NewDeadline({ c }: { c: CampagnaPagina }) {
   const t = useT();
   const qc = useQueryClient();
   const groups = useQuery({ queryKey: ["campagne", c.id, "gruppi"], queryFn: () => campagnaApi.groups(c.id) });
@@ -192,7 +192,7 @@ function NuovaScadenza({ c }: { c: CampagnaPagina }) {
   const [sub, setSub] = useState("");
   const [due, setDue] = useState("");
   const [note, setNote] = useState("");
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () =>
       campagnaApi.setDeadline(c.id, {
         phase_key: phase,

@@ -1,7 +1,7 @@
 // Stima di massima nel tempo della richiesta: da quale a quale trimestre ci si aspetta il lavoro. Si scrive tra
 // i dati della richiesta, si rilegge lì, in «Cosa si chiede» e nella sintesi (internal/modules/demand/period.go).
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, newRequest, scegli, uniq, valoreScelto } from "../fixtures";
+import { advance, apiAs, call, login, newRequest, scegli, uniq, chosenValue } from "../fixtures";
 
 test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei dati e nella sintesi, e si toglie", async ({
   page,
@@ -30,7 +30,7 @@ test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei da
   await expect(tempo).toContainText("Stima di massima nel tempo");
   // Scelto l'inizio, la fine non resta vuota né prima: parte dallo stesso trimestre.
   await scegli(tempo.getByLabel("Dal trimestre"), { value: `${anno}-Q2` });
-  expect(await valoreScelto(tempo.getByLabel(/^Al trimestre/))).toBe(`${anno}-Q2`);
+  expect(await chosenValue(tempo.getByLabel(/^Al trimestre/))).toBe(`${anno}-Q2`);
   await scegli(tempo.getByLabel(/^Al trimestre/), { value: `${anno}-Q4` });
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(sezione.getByTestId("dati-salvati")).toContainText("Salvato");
@@ -45,7 +45,7 @@ test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei da
   await page.goto(`/e/${key}?tab=details`);
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
   await scegli(tempo.getByLabel("Dal trimestre"), { index: 0 });
-  expect(await valoreScelto(tempo.getByLabel(/^Al trimestre/))).toBe("");
+  expect(await chosenValue(tempo.getByLabel(/^Al trimestre/))).toBe("");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(sezione.getByTestId("dati-salvati")).toContainText("Salvato");
   expect(await periodo()).toEqual([null, null]);

@@ -1,7 +1,7 @@
 import type { Counts } from "../../testingApi";
 
 /** Suggerimento di lettura. Non cambia né il testo originale del caso né il suo esito. */
-export function passiDaRileggere(environment: string, steps: { position: number; action: string; expected: string }[]) {
+export function stepsToRecheck(environment: string, steps: { position: number; action: string; expected: string }[]) {
   const name = environment.trim().toLowerCase();
   const other = /^(production|prod|produzione)$/.test(name)
     ? /\b(?:in collaudo|in staging|in preproduzione|ambiente di test|test environment|staging environment|in uat)\b/i

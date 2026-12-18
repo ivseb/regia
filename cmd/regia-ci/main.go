@@ -84,7 +84,7 @@ func (a *app) run(args []string) int {
 	}
 	a.amb = riconosci(a.env, a.git)
 
-	fs := a.nuovoFlagSet("regia-ci", true)
+	fs := a.newFlagSet("regia-ci", true)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			a.aiuto()
@@ -114,9 +114,9 @@ func (a *app) run(args []string) int {
 	return fn(resto)
 }
 
-// nuovoFlagSet registra i flag comuni. conURL: --url è l'indirizzo di Regia; nel comando check
+// newFlagSet registra i flag comuni. conURL: --url è l'indirizzo di Regia; nel comando check
 // --url è il collegamento del controllo, e per Regia resta --regia-url.
-func (a *app) nuovoFlagSet(nome string, conURL bool) *flag.FlagSet {
+func (a *app) newFlagSet(nome string, conURL bool) *flag.FlagSet {
 	fs := flag.NewFlagSet(nome, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	if conURL {

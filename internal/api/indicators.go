@@ -22,11 +22,11 @@ import (
 // da altri moduli (vulnerabilità, progetti), le rotte e il compositore dell'ordine del giorno degli organi di
 // monitoraggio. Per aggiungere una misura da un altro modulo basta una chiamata a s.report.RegisterMeasure in
 // indicatoriMisure.
-func (s *Server) indicatoriInit(mux *http.ServeMux) {
+func (s *Server) indicatorsInit(mux *http.ServeMux) {
 	if s.eng == nil || s.report == nil {
 		return
 	}
-	s.indicatoriMisure()
+	s.indicatorMeasures()
 	mux.HandleFunc("GET /api/v1/indicators", inTenant(s.listIndicators))
 	mux.HandleFunc("POST /api/v1/indicators", inTenant(s.createIndicator))
 	mux.HandleFunc("GET /api/v1/indicators/catalog", inTenant(s.indicatorCatalog))
@@ -47,8 +47,8 @@ func (s *Server) indicatoriInit(mux *http.ServeMux) {
 // systemActor è chi conta per gli indicatori: l'organizzazione intera, non ciò che vede una persona.
 var systemActor = engine.Actor{Permissions: []string{"*"}}
 
-// indicatoriMisure registra le misure che dipendono da altri moduli.
-func (s *Server) indicatoriMisure() {
+// indicatorMeasures registra le misure che dipendono da altri moduli.
+func (s *Server) indicatorMeasures() {
 	s.report.RegisterMeasure(report.Measure{
 		Name: "vulnerabilita_aperte", Stock: true,
 		Params: []report.MeasureParam{{Key: "gravita", Kind: report.ParamEnumList, Options: []string{"critical", "high", "medium", "low"}}},

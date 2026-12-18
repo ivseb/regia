@@ -29,7 +29,7 @@ import (
 
 // Il cruscotto: le vulnerabilità di ciò che gira, oggi, al rilascio e nel tempo, ambiente per ambiente; una versione
 // mai analizzata non è a zero; l'ultimo punto dell'andamento è il numero di oggi; e i rami dicono dove girano.
-func TestDevsecopsCruscotto(t *testing.T) {
+func TestDevsecopsDashboard(t *testing.T) {
 	d := needDB(t)
 	slug := "cruscotto-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: "Cruscotto", AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,

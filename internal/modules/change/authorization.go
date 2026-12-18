@@ -75,7 +75,7 @@ func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEven
 			if ok, _, err := ModelCheck(ctx, tx, ev.Element); err != nil {
 				return "", "", err
 			} else if !ok {
-				return devsecops.ChangeViaResponsabile, "", nil
+				return devsecops.ChangeViaOwner, "", nil
 			}
 		}
 		return devsecops.ChangeViaStandard, model, nil
@@ -91,7 +91,7 @@ func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEven
 		  and st.decision in ('approved', 'approved_with_conditions')
 		order by rq.requested_at desc, st.decided_at desc nulls last limit 1`, ev.Element.ID, PolicyStage).Scan(&requestID, &meeting, &bodyKind)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return devsecops.ChangeViaResponsabile, "", nil
+		return devsecops.ChangeViaOwner, "", nil
 	}
 	if err != nil {
 		return "", "", err
@@ -102,11 +102,11 @@ func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEven
 	}
 	switch sqlval.Deref(bodyKind) {
 	case "cab_emergency", "cab_emergenza":
-		return devsecops.ChangeViaCABRistretto, ref, nil
+		return devsecops.ChangeViaRestrictedCAB, ref, nil
 	case "cab":
 		return devsecops.ChangeViaCAB, ref, nil
 	}
-	return devsecops.ChangeViaResponsabile, ref, nil
+	return devsecops.ChangeViaOwner, ref, nil
 }
 
 // setOutcome scrive l'esito del change (per nome dell'opzione) con la versione appena letta.

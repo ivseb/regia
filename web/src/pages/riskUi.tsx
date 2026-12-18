@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import type { Band, Cell, Matrix, Ref, Score, Tone } from "../riskApi";
 import { tr } from "../i18n/core";
 import { CriticalFunctionLabel } from "../CriticalFunctionLabel";
-import { useNorme } from "../regulations";
+import { useRegulations } from "../regulations";
 import { fmtDateTime } from "../i18n/format";
 import { moneyExact } from "../money";
 
@@ -327,7 +327,7 @@ export function RefList({
   onRemove?: (r: Ref) => void;
   busy?: boolean;
 }) {
-  const norme = useNorme();
+  const norme = useRegulations();
   if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{empty}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">

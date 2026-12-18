@@ -23,7 +23,7 @@ import {
   missingRoles,
   openRoleEditor,
   roleKeys,
-  ruoliApi,
+  rolesApi,
   type ElementRoles,
   type RoleHolder,
   type RoleSlot,
@@ -45,7 +45,7 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const el = detail.element;
   const refKey = el.key || el.id;
-  const q = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => ruoliApi.roles(refKey) });
+  const q = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => rolesApi.roles(refKey) });
   const [editing, setEditing] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -218,7 +218,7 @@ function RoleRow(p: {
   const [removing, setRemoving] = useState<RoleHolder | null>(null);
   const [why, setWhy] = useState("");
   const remove = useMutation({
-    mutationFn: (h: RoleHolder) => ruoliApi.remove(p.refKey, s.key, h, why.trim()),
+    mutationFn: (h: RoleHolder) => rolesApi.remove(p.refKey, s.key, h, why.trim()),
     onSuccess: (data, h) => {
       setRemoving(null);
       setWhy("");
@@ -337,7 +337,7 @@ function RoleEditor(p: {
   const needsWhy = losers.length > 0;
   const save = useMutation({
     mutationFn: () =>
-      ruoliApi.set(p.refKey, s.key, {
+      rolesApi.set(p.refKey, s.key, {
         ...(kind === "member" ? { member_id: value } : { group_id: value }),
         ...(needsWhy ? { reason: why.trim() } : {}),
       }),
@@ -505,7 +505,7 @@ function OwnerTeamRow({ detail }: { detail: ElementDetail }) {
   const refresh = useRefreshElement(refKey);
   const [open, setOpen] = useState(false);
   const save = useMutation({
-    mutationFn: (team: string) => ruoliApi.appTeam(app.id, team),
+    mutationFn: (team: string) => rolesApi.appTeam(app.id, team),
     onSuccess: () => {
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["teams"] });
@@ -560,7 +560,7 @@ function OwnerTeamRow({ detail }: { detail: ElementDetail }) {
 /** «Assegna» accanto a un avviso di ruolo mancante: apre l'editor della scheda (solo a chi può). */
 export function AssignRoleButton({ refKey, role, name }: { refKey: string; role: string; name: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => ruoliApi.roles(refKey) });
+  const q = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => rolesApi.roles(refKey) });
   if (!q.data?.roles.some((s) => s.key === role && s.can_edit)) return null;
   return (
     <button

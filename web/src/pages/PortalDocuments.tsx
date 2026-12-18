@@ -9,8 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import type { Lock } from "../knowledgeApi";
 import { PageMarkdown } from "../kbMarkdown";
-import { portaleDocumentiApi, type AuthorDoc, type AuthorPage, type ReviewStep } from "../portalDocumentsApi";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
+import { portalDocumentsApi, type AuthorDoc, type AuthorPage, type ReviewStep } from "../portalDocumentsApi";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { fmtTime } from "../i18n/format";
 import { BlockEditor } from "./KnowledgeBlocks";
@@ -38,10 +38,10 @@ function useStatusLine() {
 const DOCS_IN_VIEW = 3;
 
 /** «Documenti da scrivere» nella casa del portale: compare solo a chi è autore di qualche documento del piano. */
-export function DocumentiDaScrivere() {
+export function DocumentsToWrite() {
   const t = useT();
   const status = useStatusLine();
-  const q = useQuery({ queryKey: LIST_KEY, queryFn: portaleDocumentiApi.list, staleTime: 15_000 });
+  const q = useQuery({ queryKey: LIST_KEY, queryFn: portalDocumentsApi.list, staleTime: 15_000 });
   const [all, setAll] = useState(false);
   // Prima quelli ancora da scrivere o in corso, poi i completati (a parità resta l'ordine del piano).
   const items = [...(q.data?.items ?? [])].sort(
@@ -116,7 +116,7 @@ export function PortalDocumento({ docKey }: { docKey: string }) {
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["portale", "documento", docKey],
-    queryFn: () => portaleDocumentiApi.get(docKey),
+    queryFn: () => portalDocumentsApi.get(docKey),
     retry: false,
   });
   const [editing, setEditing] = useState(false);
@@ -204,12 +204,12 @@ function Reader({
 }) {
   const t = useT();
   const [comment, setComment] = useState("");
-  const send = useInvioUnico({
-    mutationFn: () => portaleDocumentiApi.review(d.doc.key, comment.trim()),
+  const send = useSingleSubmission({
+    mutationFn: () => portalDocumentsApi.review(d.doc.key, comment.trim()),
     onSuccess: (pg) => onChanged(pg, "review"),
   });
-  const complete = useInvioUnico({
-    mutationFn: () => portaleDocumentiApi.complete(d.doc.key),
+  const complete = useSingleSubmission({
+    mutationFn: () => portalDocumentsApi.complete(d.doc.key),
     onSuccess: (pg) => onChanged(pg, "complete"),
   });
   const doc = d.doc;
@@ -237,7 +237,7 @@ function Reader({
       {!sent && <Situation d={d} inReview={inReview} rejected={rejected} />}
       {/* Chi l'ha mandato in revisione può sollecitare chi non risponde o ritirare la richiesta. */}
       {inReview && lr && lr.status === "pending" && (lr.can_remind || lr.can_withdraw || lr.due_at) && (
-        <FirmaDelDocumento lr={lr} />
+        <DocumentSignature lr={lr} />
       )}
       {otherLock && <LockNote lock={otherLock} />}
       <section className="flex flex-col gap-2" aria-label={t("portal.documenti.testo")}>
@@ -324,7 +324,7 @@ function Reader({
 }
 
 /** Sollecito e ritiro della revisione, dal portale: gli stessi comandi dei cancelli (WithdrawApproval.tsx). */
-function FirmaDelDocumento({ lr }: { lr: NonNullable<AuthorPage["last_review"]> }) {
+function DocumentSignature({ lr }: { lr: NonNullable<AuthorPage["last_review"]> }) {
   const qc = useQueryClient();
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["portale"] });
@@ -439,7 +439,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
   const takeLock = useCallback(
     async (force = false) => {
       try {
-        setLock(await portaleDocumentiApi.lock(key, force));
+        setLock(await portalDocumentsApi.lock(key, force));
       } catch {
         /* senza blocco si scrive lo stesso: il salvataggio controlla */
       }
@@ -449,12 +449,12 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
   useEffect(() => {
     void takeLock();
     const iv = window.setInterval(() => setLock((l) => (l?.taken ? (void takeLock(), l) : l)), 60_000);
-    const onUnload = () => portaleDocumentiApi.unlockKeepalive(key);
+    const onUnload = () => portalDocumentsApi.unlockKeepalive(key);
     window.addEventListener("pagehide", onUnload);
     return () => {
       window.clearInterval(iv);
       window.removeEventListener("pagehide", onUnload);
-      portaleDocumentiApi.unlockKeepalive(key);
+      portalDocumentsApi.unlockKeepalive(key);
     };
   }, [key, takeLock]);
   useEffect(() => {
@@ -462,8 +462,8 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
     const tm = window.setTimeout(() => writeDraft(key, { body, base }), 400);
     return () => window.clearTimeout(tm);
   }, [body, d.body, key, base]);
-  const save = useInvioUnico({
-    mutationFn: () => portaleDocumentiApi.save(key, { body, note: note.trim(), base_version: base }),
+  const save = useSingleSubmission({
+    mutationFn: () => portalDocumentsApi.save(key, { body, note: note.trim(), base_version: base }),
     onSuccess: (pg) => {
       writeDraft(key, null);
       onDone(pg);

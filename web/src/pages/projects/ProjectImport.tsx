@@ -8,7 +8,7 @@ import { call } from "../../api";
 import type { Draft, Packet } from "../../brief";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { pianodocApi } from "../../docplanApi";
+import { plandocApi } from "../../docplanApi";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote } from "../../ui";
 import { useT } from "../../i18n/react";
@@ -108,7 +108,7 @@ function ImportForm({
     queryKey: ["brief-phases", data.tenant, target || null],
     queryFn: async () => {
       if (target) return (await projectsApi.overview(target)).phases.map((p) => p.name);
-      const [settings, templates] = await Promise.all([projectsApi.settings(), pianodocApi.templates()]);
+      const [settings, templates] = await Promise.all([projectsApi.settings(), plandocApi.templates()]);
       const model = templates.items.find((m) => !m.archived && m.key === settings.default_template);
       return model?.phases.map((p) => p.name) ?? [];
     },

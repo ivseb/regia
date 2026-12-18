@@ -400,12 +400,12 @@ type phaseStyle struct {
 }
 
 var requestPath = []phaseStyle{
-	{phaseDraft, "Draft", "La richiesta si prepara: chi la apre può ancora modificarla.", "#6B7280", "todo", engine.MeaningBozza},
-	{phaseCandidate, "Candidate", "La richiesta è stata inviata e aspetta chi la prenda in carico.", "#6B7280", "todo", engine.MeaningInviata},
-	{phaseTuning, "Being refined", "Chi la segue la mette a punto con il richiedente: stima di massima, budget richiesto, sponsor.", "#0B6E8E", "in_progress", engine.MeaningValutazione},
-	{phaseBudget, "Budget review", "Lo sponsor e gli organi previsti dalle soglie verificano il budget e decidono se la richiesta entra in portafoglio.", "#9A5200", "in_progress", engine.MeaningApprovazione},
-	{phasePortfolio, "In portfolio", "Approvata e in portafoglio: da qui nasce il progetto.", "#0B7A5E", "in_progress", engine.MeaningApprovata},
-	{phaseRunning, "In progress", "Il progetto è partito: la richiesta lo segue.", "#3A7A1C", "in_progress", engine.MeaningEsecuzione},
+	{phaseDraft, "Draft", "La richiesta si prepara: chi la apre può ancora modificarla.", "#6B7280", "todo", engine.MeaningDraft},
+	{phaseCandidate, "Candidate", "La richiesta è stata inviata e aspetta chi la prenda in carico.", "#6B7280", "todo", engine.MeaningSent},
+	{phaseTuning, "Being refined", "Chi la segue la mette a punto con il richiedente: stima di massima, budget richiesto, sponsor.", "#0B6E8E", "in_progress", engine.MeaningAssessment},
+	{phaseBudget, "Budget review", "Lo sponsor e gli organi previsti dalle soglie verificano il budget e decidono se la richiesta entra in portafoglio.", "#9A5200", "in_progress", engine.MeaningApproval},
+	{phasePortfolio, "In portfolio", "Approvata e in portafoglio: da qui nasce il progetto.", "#0B7A5E", "in_progress", engine.MeaningApproved},
+	{phaseRunning, "In progress", "Il progetto è partito: la richiesta lo segue.", "#3A7A1C", "in_progress", engine.MeaningExecution},
 }
 
 // RequestDefinition porta il processo della richiesta sul percorso «Bozza → Candidata → In messa a punto →
@@ -428,13 +428,13 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 			oldClosed = p.Name
 		}
 	}
-	if byMeaning[engine.MeaningApprovata] != "" && strings.EqualFold(byMeaning[engine.MeaningApprovata], phasePortfolio) &&
-		strings.EqualFold(byMeaning[engine.MeaningApprovazione], phaseBudget) {
+	if byMeaning[engine.MeaningApproved] != "" && strings.EqualFold(byMeaning[engine.MeaningApproved], phasePortfolio) &&
+		strings.EqualFold(byMeaning[engine.MeaningApproval], phaseBudget) {
 		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
 		follow, period, closes, back := followProjectGate(w), periodGate(w), closeWithProjectGate(w), cancelledProjectStep(w)
 		return follow || period || closes || back, nil
 	}
-	for _, m := range []string{engine.MeaningBozza, engine.MeaningInviata, engine.MeaningValutazione, engine.MeaningApprovazione, engine.MeaningApprovata, engine.MeaningEsecuzione} {
+	for _, m := range []string{engine.MeaningDraft, engine.MeaningSent, engine.MeaningAssessment, engine.MeaningApproval, engine.MeaningApproved, engine.MeaningExecution} {
 		if byMeaning[m] == "" {
 			return false, fmt.Errorf("il processo non ha una fase con significato «%s»", m)
 		}
@@ -444,15 +444,15 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	}
 	// Vecchio nome → nuovo nome. Triage, Valutazione e Prioritizzazione diventano una fase sola.
 	rename := map[string]string{
-		byMeaning[engine.MeaningBozza]:        phaseDraft,
-		byMeaning[engine.MeaningInviata]:      phaseCandidate,
-		byMeaning[engine.MeaningValutazione]:  phaseTuning,
-		byMeaning[engine.MeaningApprovazione]: phaseBudget,
-		byMeaning[engine.MeaningApprovata]:    phasePortfolio,
-		byMeaning[engine.MeaningEsecuzione]:   phaseRunning,
-		oldClosed:                             "Chiusa",
+		byMeaning[engine.MeaningDraft]:      phaseDraft,
+		byMeaning[engine.MeaningSent]:       phaseCandidate,
+		byMeaning[engine.MeaningAssessment]: phaseTuning,
+		byMeaning[engine.MeaningApproval]:   phaseBudget,
+		byMeaning[engine.MeaningApproved]:   phasePortfolio,
+		byMeaning[engine.MeaningExecution]:  phaseRunning,
+		oldClosed:                           "Chiusa",
 	}
-	for _, m := range []string{engine.MeaningPresaInCarico, engine.MeaningPriorita} {
+	for _, m := range []string{engine.MeaningTakenInCharge, engine.MeaningPriority} {
 		if n := byMeaning[m]; n != "" {
 			rename[n] = phaseTuning
 		}
@@ -475,7 +475,7 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 		p := engine.Phase{Name: st.name, Category: st.category, Color: st.color, Description: st.desc, Meaning: st.meaning,
 			Labels: map[string]string{"en": st.en}}
 		if st.name == phaseDraft {
-			p.Description = old[byMeaning[engine.MeaningBozza]].Description
+			p.Description = old[byMeaning[engine.MeaningDraft]].Description
 			if p.Description == "" {
 				p.Description = st.desc
 			}
@@ -588,7 +588,7 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	w.Rules = withRule(rules,
 		engine.Rule{Key: "dp_crea_progetto", Name: "Dall'ingresso in portafoglio nasce il progetto", On: "enter:" + phasePortfolio,
 			Actions: []engine.Action{{Kind: projects.ActionCreateProject}}},
-		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:significato:" + engine.MeaningEsecuzione,
+		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:significato:" + engine.MeaningExecution,
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseRunning}}}},
 		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:categoria:done",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
@@ -890,9 +890,9 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 			continue
 		}
 		switch engine.ResolveMeaning(p.Meaning, p.Name) {
-		case engine.MeaningPianificazione:
+		case engine.MeaningPlanning:
 			planning = p.Name
-		case engine.MeaningEsecuzione:
+		case engine.MeaningExecution:
 			running = p.Name
 		}
 	}

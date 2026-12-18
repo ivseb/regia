@@ -11,7 +11,7 @@ import { PageHeader } from "../../shell";
 import { ErrorNote, Loading } from "../../ui";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { pianodocApi, type PlanDoc } from "../../docplanApi";
+import { plandocApi, type PlanDoc } from "../../docplanApi";
 import { DownloadDialog } from "../KnowledgeTransfer";
 import type { FileKind } from "../../documentFile";
 import "../../print.css";
@@ -155,7 +155,7 @@ function DocBlock({ d, first }: { d: PlanDoc; first?: boolean }) {
 export function FascicoloPage() {
   const t = useT();
   const { key } = useParams({ strict: false }) as { key: string };
-  const q = useQuery({ queryKey: ["pianodoc", "dossier", key], queryFn: () => pianodocApi.dossier(key) });
+  const q = useQuery({ queryKey: ["pianodoc", "dossier", key], queryFn: () => plandocApi.dossier(key) });
   const [printing, setPrinting] = useState<FileKind | "print" | null>(null);
   const d = q.data;
   const title = d ? t("docplan.dossier.fileName", { key: d.project.key }) : "";
@@ -261,7 +261,7 @@ export function FascicoloPage() {
 export function DocumentoStampaPage() {
   const t = useT();
   const { key } = useParams({ strict: false }) as { key: string };
-  const q = useQuery({ queryKey: ["pianodoc", "print", key], queryFn: () => pianodocApi.print(key) });
+  const q = useQuery({ queryKey: ["pianodoc", "print", key], queryFn: () => plandocApi.print(key) });
   const [printing, setPrinting] = useState<FileKind | "print" | null>(null);
   const d = q.data;
   return (

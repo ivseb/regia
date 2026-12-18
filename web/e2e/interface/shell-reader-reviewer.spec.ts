@@ -4,14 +4,14 @@
 // referente conta nel team; il fondo della pagina libero a 375 px; il CSV del registro con chiave e titolo.
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { apiAs, call, createTenant, login, memberId, newRequest, uniq, apriSezione } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { apiAs, call, createTenant, login, memberId, newRequest, uniq, openSection } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-j";
 const MOBILE = { width: 375, height: 812 };
 const DESKTOP = { width: 1400, height: 900 };
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   mkdirSync(SHOTS, { recursive: true });
   for (const [tag, size] of [
     ["1400", DESKTOP],
@@ -57,14 +57,14 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta �
     .click()
     .catch(() => undefined);
   expect(await page.locator("body").innerText()).not.toContain("DORA");
-  await foto(page, "architettura-senza-dora");
+  await photo(page, "architettura-senza-dora");
 
   await page.goto(`/e/${inc.key}`);
   // L'applicazione collegata sta in «Collegamenti», che nella colonna laterale parte chiusa.
-  await apriSezione(page, "Collegamenti");
+  await openSection(page, "Collegamenti");
   await expect(page.getByText("Modulo pagamenti").first()).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("DORA");
-  await foto(page, "incidente-senza-dora");
+  await photo(page, "incidente-senza-dora");
 
   // La scheda di un'applicazione critica e la politica delle vulnerabilità.
   await page.goto(`/e/${apps.items[0].key}`);
@@ -80,12 +80,12 @@ test("il revisore non vede i moduli di scrittura: nuova richiesta e trasferiment
   await page.goto("/requests/new");
   await expect(page.getByText("Non puoi creare richieste con il tuo ruolo")).toBeVisible();
   await expect(page.getByRole("button", { name: "Crea in bozza" })).toHaveCount(0);
-  await foto(page, "nuova-richiesta-revisore");
+  await photo(page, "nuova-richiesta-revisore");
   await page.goto("/budget");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Storia" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Chiedi un trasferimento da/ })).toHaveCount(0);
-  await foto(page, "budget-revisore");
+  await photo(page, "budget-revisore");
   // Chi può scrivere lo vede ancora.
   await login(page, "admin");
   await page.goto("/budget");
@@ -95,11 +95,11 @@ test("il revisore non vede i moduli di scrittura: nuova richiesta e trasferiment
 test("il Lettore apre il portale: una pagina che spiega, non un errore", async ({ page }) => {
   await login(page, "sponsor");
   await page.goto("/portal");
-  const spiega = page.getByTestId("portale-solo-lettura");
-  await expect(spiega).toContainText("Il tuo ruolo non può aprire richieste");
-  await expect(spiega).toContainText("amministratore dell'organizzazione");
+  const explain = page.getByTestId("portale-solo-lettura");
+  await expect(explain).toContainText("Il tuo ruolo non può aprire richieste");
+  await expect(explain).toContainText("amministratore dell'organizzazione");
   await expect(page.getByText("operazione non consentita")).toHaveCount(0);
-  await foto(page, "portale-lettore");
+  await photo(page, "portale-lettore");
 });
 
 test("il Lettore decide dal portale e la nota dei pulsanti disattivati si legge", async ({
@@ -148,7 +148,7 @@ test("il Lettore decide dal portale e la nota dei pulsanti disattivati si legge"
     "Per rinviare, respingere o mettere condizioni scrivi la nota",
   );
   await expect(box.getByRole("button", { name: "Rinvia" })).toHaveAttribute("aria-describedby", /portale-nota-/);
-  await foto(page, "portale-decisione-nota");
+  await photo(page, "portale-decisione-nota");
   await box.getByRole("textbox", { name: /Nota o condizioni/ }).fill("Servono i numeri");
   await expect(box.getByTestId("portale-nota-motivo")).toHaveCount(0);
   await expect(box.getByRole("button", { name: "Rinvia" })).toBeEnabled();
@@ -175,7 +175,7 @@ test("a 375 px «+ Crea» resta in testata e lascia libero il fondo della pagina
   for (const path of ["/budget", "/time/team"]) {
     await page.goto(path);
     await expect(page.getByRole("button", { name: /Crea/ }).first()).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expect(page.getByText("Caricamento")).toHaveCount(0);
     const crea = page.locator("header").getByRole("button", { name: "+ Crea", exact: true });
     await expect(crea).toBeInViewport();

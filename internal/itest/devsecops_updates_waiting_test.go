@@ -27,7 +27,7 @@ import (
 // Gli aggiornamenti in attesa di approvazione (Renovate con dependencyDashboardApproval) arrivano con
 // state pending_approval: stesso elemento quando poi diventano pull request, stato sconosciuto rifiutato,
 // e una voce che manca dall'invio si chiude.
-func TestDevsecopsAggiornamentiInAttesa(t *testing.T) {
+func TestDevsecopsPendingUpdates(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "att-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -84,9 +84,9 @@ func TestDevsecopsAggiornamentiInAttesa(t *testing.T) {
 
 	// La voce in attesa diventa una pull request: stesso elemento, stato cambiato.
 	invia(http.StatusAccepted, voce("renovate/a", "open"), voce("renovate/b", "open"))
-	stati2, ids2 := leggi()
-	if len(stati2) != 2 || stati2["renovate/a"] != "open" || ids2["renovate/a"] != ids["renovate/a"] {
-		t.Fatalf("stati dopo il secondo invio: %v (id %v, prima %v)", stati2, ids2, ids)
+	statuses2, ids2 := leggi()
+	if len(statuses2) != 2 || statuses2["renovate/a"] != "open" || ids2["renovate/a"] != ids["renovate/a"] {
+		t.Fatalf("stati dopo il secondo invio: %v (id %v, prima %v)", statuses2, ids2, ids)
 	}
 
 	// Uno stato sconosciuto si rifiuta, e non cambia niente.
@@ -94,13 +94,13 @@ func TestDevsecopsAggiornamentiInAttesa(t *testing.T) {
 	if r["code"] != "validation.devsecops.update_state" {
 		t.Fatalf("stato sconosciuto: %v", r)
 	}
-	if stati3, _ := leggi(); len(stati3) != 2 {
-		t.Fatalf("un invio rifiutato ha cambiato lo stato: %v", stati3)
+	if statuses3, _ := leggi(); len(statuses3) != 2 {
+		t.Fatalf("un invio rifiutato ha cambiato lo stato: %v", statuses3)
 	}
 
 	// Una voce che manca dall'invio si chiude, anche se era in attesa.
 	invia(http.StatusAccepted, voce("renovate/a", "pending_approval"))
-	if stati4, _ := leggi(); len(stati4) != 1 || stati4["renovate/a"] != "pending_approval" {
-		t.Fatalf("stati dopo la chiusura di b: %v", stati4)
+	if statuses4, _ := leggi(); len(statuses4) != 1 || statuses4["renovate/a"] != "pending_approval" {
+		t.Fatalf("stati dopo la chiusura di b: %v", statuses4)
 	}
 }

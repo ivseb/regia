@@ -36,10 +36,10 @@ func (s *Service) Norme(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*No
 	return &Norme{Dora: v, CanEdit: actor.Has(PermAdmin)}, nil
 }
 
-// SetNorme salva la scelta (risk.admin). Con DORA attivato si riattiva lo schema DORA degli
+// RegulationSet salva la scelta (risk.admin). Con DORA attivato si riattiva lo schema DORA degli
 // incidenti, se c'è; disattivato, lo schema si spegne: niente più incidenti «gravi» con le
 // notifiche DORA. Le notifiche già generate restano com'erano.
-func (s *Service) SetNorme(ctx context.Context, tx pgx.Tx, actor engine.Actor, dora bool) (*Norme, error) {
+func (s *Service) RegulationSet(ctx context.Context, tx pgx.Tx, actor engine.Actor, dora bool) (*Norme, error) {
 	if !actor.Has(PermAdmin) {
 		return nil, engine.ErrForbidden
 	}

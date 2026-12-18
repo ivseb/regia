@@ -31,7 +31,7 @@ import (
 // decisione dall'inbox e dal timesheet ha lo stesso effetto, le notifiche arrivano a chi approva
 // e alla persona, la delega a tempo vale, il richiamo annulla, una modifica delle regole non
 // sposta le settimane già inviate.
-func TestTimesheetApprovazioni(t *testing.T) {
+func TestTimesheetApprovals(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("tsa-"+time.Now().Format("150405.000"), ".", "")

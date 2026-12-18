@@ -21,17 +21,17 @@ import (
 // trasferimenti di budget. Per ognuno: lo trova da decidere, il server gli chiede perché, poi lo lascia fare e lo
 // scrive nell'audit; chi non amministra, nello stesso caso, resta escluso.
 
-// dUfficio esegue l'azione due volte: senza motivazione il server la chiede, con la motivazione riesce.
-func dUfficio(u *user, method, path string, body any, want int) {
+// exOfficio esegue l'azione due volte: senza motivazione il server la chiede, con la motivazione riesce.
+func exOfficio(u *user, method, path string, body any, want int) {
 	u.t.Helper()
 	if r := u.doRaw(method, path, body); r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "validation.by_admin_reason") {
 		u.t.Fatalf("%s %s: senza motivazione il server la chiede: %d %s", method, path, r.status, r.body)
 	}
-	u.conMotivo(method, path, body, "lo decido io", want)
+	u.withReason(method, path, body, "lo decido io", want)
 }
 
-// scrittiDUfficio conta le azioni d'ufficio di quel tipo nell'audit dell'organizzazione.
-func scrittiDUfficio(t *testing.T, tenantID, action string) (n int) {
+// writtenByDefault conta le azioni d'ufficio di quel tipo nell'audit dell'organizzazione.
+func writtenByDefault(t *testing.T, tenantID, action string) (n int) {
 	t.Helper()
 	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where tenant_id = $1 and action = 'admin.by_admin'
 		and payload->>'action' = $2`, tenantID, action).Scan(&n); err != nil {
@@ -40,7 +40,7 @@ func scrittiDUfficio(t *testing.T, tenantID, action string) (n int) {
 	return n
 }
 
-func TestAmministratoreDecideLeSueOre(t *testing.T) {
+func TestAdminDecidesOwnHours(t *testing.T) {
 	e := newTracEnv(t)
 	lista := func(v any) []any { l, _ := v.([]any); return l }
 	teamID := lista(e.admin.do("GET", "/api/v1/work/teams", nil, http.StatusOK)["items"])[0].(map[string]any)["id"].(string)
@@ -76,8 +76,8 @@ func TestAmministratoreDecideLeSueOre(t *testing.T) {
 	if e.admin.do("GET", "/api/v1/work/timesheet?week="+w, nil, http.StatusOK)["can_decide"] != true || e.apr.do("GET", "/api/v1/work/timesheet?week="+w, nil, http.StatusOK)["can_decide"] == true {
 		t.Fatal("i pulsanti sulla propria settimana: all'amministratore sì, agli altri no")
 	}
-	dUfficio(e.admin, "POST", "/api/v1/work/timesheet/decide", map[string]any{"member": e.admin.member, "week": w, "approve": true}, http.StatusOK)
-	if stato(w) != "approved" || scrittiDUfficio(t, e.tenantID, "timesheet.decide_own") == 0 {
+	exOfficio(e.admin, "POST", "/api/v1/work/timesheet/decide", map[string]any{"member": e.admin.member, "week": w, "approve": true}, http.StatusOK)
+	if stato(w) != "approved" || writtenByDefault(t, e.tenantID, "timesheet.decide_own") == 0 {
 		t.Fatalf("settimana approvata: %v", stato(w))
 	}
 	// L'altra la aspetta il responsabile: dal passo del motore vale lo stesso.
@@ -86,7 +86,7 @@ func TestAmministratoreDecideLeSueOre(t *testing.T) {
 		where rq.status = 'pending' and rq.timesheet_member_id = $1 and rq.timesheet_week = $2`, e.admin.member, w2).Scan(&step); err != nil {
 		t.Fatal(err)
 	}
-	dUfficio(e.admin, "POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	exOfficio(e.admin, "POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	if stato(w2) != "approved" {
 		t.Fatalf("settimana approvata dalle approvazioni: %v", stato(w2))
 	}
@@ -96,16 +96,16 @@ func TestAmministratoreDecideLeSueOre(t *testing.T) {
 	if p := pending(e.admin, e.admin.member, w); len(p) != 1 || p[0]["correction"] == nil {
 		t.Fatalf("la propria correzione da decidere: %v", p)
 	}
-	e.admin.conMotivo("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": e.admin.member, "week": w, "reason": "manca il giovedì"}, "lo decido io", http.StatusNoContent)
+	e.admin.withReason("POST", "/api/v1/work/timesheet/reopen", map[string]any{"member": e.admin.member, "week": w, "reason": "manca il giovedì"}, "lo decido io", http.StatusNoContent)
 	if stato(w) == "approved" {
 		t.Fatal("la settimana riaperta torna da compilare")
 	}
 
 	// Chi non amministra, anche se è il responsabile, non decide la propria.
-	e.apr.conMotivo("POST", "/api/v1/work/timesheet/decide", map[string]any{"member": e.apr.member, "week": w, "approve": true}, "x", http.StatusUnprocessableEntity)
+	e.apr.withReason("POST", "/api/v1/work/timesheet/decide", map[string]any{"member": e.apr.member, "week": w, "approve": true}, "x", http.StatusUnprocessableEntity)
 }
 
-func TestAmministratoreRivedeISuoiAccessi(t *testing.T) {
+func TestAdminReviewsOwnAccesses(t *testing.T) {
 	e := newAccEnv(t)
 	gest := e.createMember("gest", "access_manager")
 	extra := e.createMember("extra", "tenant_admin") // un altro amministratore: così i propri ruoli si possono togliere
@@ -134,8 +134,8 @@ func TestAmministratoreRivedeISuoiAccessi(t *testing.T) {
 			t.Errorf("l'amministratore decide anche i propri accessi: %v", it)
 		}
 	}
-	dUfficio(e.admin, "POST", base+"/decide", map[string]any{"ids": []any{mine[0]["id"]}, "decision": "keep"}, http.StatusOK)
-	if scrittiDUfficio(t, e.ten.TenantID, "access.self_review") == 0 {
+	exOfficio(e.admin, "POST", base+"/decide", map[string]any{"ids": []any{mine[0]["id"]}, "decision": "keep"}, http.StatusOK)
+	if writtenByDefault(t, e.ten.TenantID, "access.self_review") == 0 {
 		t.Fatal("la revisione di sé resta scritta")
 	}
 	// Se li affida, e toglie davvero il proprio gruppo.
@@ -144,7 +144,7 @@ func TestAmministratoreRivedeISuoiAccessi(t *testing.T) {
 	if gruppo == nil {
 		t.Fatal("il gruppo dell'amministratore non è nella campagna")
 	}
-	e.admin.conMotivo("POST", base+"/decide", map[string]any{"ids": []any{gruppo["id"]}, "decision": "revoke", "note": "non mi serve più"}, "lo decido io", http.StatusOK)
+	e.admin.withReason("POST", base+"/decide", map[string]any{"ids": []any{gruppo["id"]}, "decision": "revoke", "note": "non mi serve più"}, "lo decido io", http.StatusOK)
 	if it := findItem(itemsOf(e.admin, ref, ""), "group", gruppo["subject"].(string), "Fornitori"); it["outcome"] != "applied" {
 		t.Fatalf("revoca del proprio gruppo: %v", it)
 	}
@@ -154,11 +154,11 @@ func TestAmministratoreRivedeISuoiAccessi(t *testing.T) {
 	if len(gm) == 0 || gm[0]["can_decide"] == true {
 		t.Fatalf("voci di chi gestisce: %v", gm)
 	}
-	gest.conMotivo("POST", base+"/decide", map[string]any{"ids": []any{gm[0]["id"]}, "decision": "keep"}, "x", http.StatusUnprocessableEntity)
-	gest.conMotivo("POST", base+"/reassign", map[string]any{"ids": []any{gm[0]["id"]}, "reviewer_id": gest.member}, "x", http.StatusUnprocessableEntity)
+	gest.withReason("POST", base+"/decide", map[string]any{"ids": []any{gm[0]["id"]}, "decision": "keep"}, "x", http.StatusUnprocessableEntity)
+	gest.withReason("POST", base+"/reassign", map[string]any{"ids": []any{gm[0]["id"]}, "reviewer_id": gest.member}, "x", http.StatusUnprocessableEntity)
 }
 
-func TestAmministratoreValidaLaSuaEvidenza(t *testing.T) {
+func TestAdminValidatesOwnEvidence(t *testing.T) {
 	e := newTracEnv(t)
 	e.admin.do("POST", "/api/v1/grc/starters/dora", map[string]any{"enable": true}, http.StatusCreated)
 	ctl := e.admin.do("POST", "/api/v1/grc/controls", map[string]any{"title": "Backup", "text": "Backup giornalieri.", "owner_id": e.admin.member, "frequency": "quarterly",
@@ -177,8 +177,8 @@ func TestAmministratoreValidaLaSuaEvidenza(t *testing.T) {
 	if !daFare(e.admin, ev) {
 		t.Fatal("l'evidenza dell'amministratore è tra le sue cose da fare")
 	}
-	dUfficio(e.admin, "POST", "/api/v1/grc/evidence/"+ev+"/validate", map[string]any{}, http.StatusOK)
-	if st := e.admin.do("GET", "/api/v1/grc/evidence/"+ev, nil, http.StatusOK)["status"]; st != "valid" || scrittiDUfficio(t, e.tenantID, "evidence.validate_own") == 0 {
+	exOfficio(e.admin, "POST", "/api/v1/grc/evidence/"+ev+"/validate", map[string]any{}, http.StatusOK)
+	if st := e.admin.do("GET", "/api/v1/grc/evidence/"+ev, nil, http.StatusOK)["status"]; st != "valid" || writtenByDefault(t, e.tenantID, "evidence.validate_own") == 0 {
 		t.Fatalf("evidenza validata: %v", st)
 	}
 	// Chi segue la conformità senza amministrare non valida la propria.
@@ -191,10 +191,10 @@ func TestAmministratoreValidaLaSuaEvidenza(t *testing.T) {
 	if daFare(co, ev) || co.do("GET", "/api/v1/grc/evidence/"+ev, nil, http.StatusOK)["can"].(map[string]any)["validate"] == true {
 		t.Fatal("chi carica non valida")
 	}
-	co.conMotivo("POST", "/api/v1/grc/evidence/"+ev+"/validate", map[string]any{}, "x", http.StatusUnprocessableEntity)
+	co.withReason("POST", "/api/v1/grc/evidence/"+ev+"/validate", map[string]any{}, "x", http.StatusUnprocessableEntity)
 }
 
-func TestAmministratoreAccettaITest(t *testing.T) {
+func TestAdminAcceptsTests(t *testing.T) {
 	e := newTracEnv(t)
 	const base = "/api/v1/testing"
 	lista := func(v any) []any { l, _ := v.([]any); return l }
@@ -228,7 +228,7 @@ func TestAmministratoreAccettaITest(t *testing.T) {
 		if f := e.admin.do("GET", "/api/v1/approvals/steps/"+step+"/signature", nil, http.StatusOK); f["kind"] != "test_acceptance" || f["decided"] != nil {
 			t.Fatalf("%s: la pagina da firmare: %v", nome, f)
 		}
-		dUfficio(e.admin, "POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+		exOfficio(e.admin, "POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 		if stato(id) != "signed" {
 			t.Fatalf("%s: %v", nome, stato(id))
 		}
@@ -242,7 +242,7 @@ func TestAmministratoreAccettaITest(t *testing.T) {
 	}
 }
 
-func TestAmministratoreEQuattroOcchi(t *testing.T) {
+func TestAdminAndFourEyes(t *testing.T) {
 	e := newRespEnv(t, map[string]tenant.MemberInput{"prima": {Roles: []string{"viewer"}}, "seconda": {Roles: []string{"viewer"}}})
 	prima, adm := e.as("prima"), e.adm
 	var gate string
@@ -254,7 +254,7 @@ func TestAmministratoreEQuattroOcchi(t *testing.T) {
 	e.assign("approvals", "approval_policy", gate, map[string]any{"member_id": e.ids["prima"]})
 	e.assign("approvals", "approval_policy", gate, map[string]any{"member_id": e.ids["seconda"]})
 	url := "/api/v1/approval-policies/" + gate
-	proponi := func(esito string) string {
+	propose := func(esito string) string {
 		det := adm.do("GET", url, nil, http.StatusOK)
 		out := asObj(asObj(det["rules"])["outcomes"])
 		return prima.do("PUT", url, map[string]any{"version": det["version"], "rules": map[string]any{
@@ -265,21 +265,21 @@ func TestAmministratoreEQuattroOcchi(t *testing.T) {
 	}
 
 	// La proposta di un altro: l'amministratore l'approva o la ritira.
-	id := proponi("Prioritizzazione")
+	id := propose("Prioritizzazione")
 	if v := vista(adm, id); v["can_approve"] != true || v["can_withdraw"] != true {
 		t.Fatalf("comandi dell'amministratore: %v", v)
 	}
 	if v := vista(prima, id); v["can_approve"] != false {
 		t.Fatalf("chi prepara non approva: %v", v)
 	}
-	prima.conMotivo("POST", "/api/v1/config-proposals/"+id+"/approve", nil, "x", http.StatusForbidden)
-	adm.conMotivo("POST", "/api/v1/config-proposals/"+id+"/withdraw", nil, "da rifare", http.StatusOK)
+	prima.withReason("POST", "/api/v1/config-proposals/"+id+"/approve", nil, "x", http.StatusForbidden)
+	adm.withReason("POST", "/api/v1/config-proposals/"+id+"/withdraw", nil, "da rifare", http.StatusOK)
 	if st := vista(adm, id)["status"]; st != "withdrawn" {
 		t.Fatalf("ritirata d'ufficio: %v", st)
 	}
 
 	// La sua: l'ha preparata prima di diventare amministratore, e se l'approva.
-	id = proponi("Prioritizzazione")
+	id = propose("Prioritizzazione")
 	if _, err := testDB.Owner.Exec(context.Background(), `insert into role_assignments (tenant_id, role_id, member_id)
 		select r.tenant_id, r.id, m.id from roles r join members m on m.tenant_id = r.tenant_id where r.key = 'tenant_admin' and m.id = $1`, e.ids["prima"]); err != nil {
 		t.Fatal(err)
@@ -291,13 +291,13 @@ func TestAmministratoreEQuattroOcchi(t *testing.T) {
 	if n := asObj(prima.do("GET", "/api/v1/todo/count", nil, http.StatusOK))["config_changes"]; n != float64(1) {
 		t.Fatalf("la trova tra le cose da fare: %v", n)
 	}
-	prima.conMotivo("POST", "/api/v1/config-proposals/"+id+"/approve", nil, "lo decido io", http.StatusOK)
+	prima.withReason("POST", "/api/v1/config-proposals/"+id+"/approve", nil, "lo decido io", http.StatusOK)
 	if st := vista(prima, id)["status"]; st != "approved" {
 		t.Fatalf("approvata: %v", st)
 	}
 }
 
-func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
+func TestAdminApprovesOwnTransfers(t *testing.T) {
 	e := newBudgetEnv(t, "btam")
 	period, ids := e.baseTree()
 	dem, _ := e.request("Una richiesta che non c'entra")
@@ -305,7 +305,7 @@ func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 		return u.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)
 	}
 	riga := func(u *user, id any) map[string]any {
-		return vociDi(u.do("GET", "/api/v1/budget/transfers?period_id="+period, nil, http.StatusOK)["items"], "id", id.(string))[0]
+		return entriesOf(u.do("GET", "/api/v1/budget/transfers?period_id="+period, nil, http.StatusOK)["items"], "id", id.(string))[0]
 	}
 	passo := func(u *user, id any) map[string]any {
 		l, _ := asObj(riga(u, id)["approval"])["steps"].([]any)
@@ -315,7 +315,7 @@ func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 		return l[0].(map[string]any)
 	}
 	posta := func(u *user, step any) []map[string]any {
-		return vociDi(u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "step_id", step.(string))
+		return entriesOf(u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"], "step_id", step.(string))
 	}
 	avvisi := func(u *user, event string) (n int) {
 		for _, x := range asList(u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"]) {
@@ -344,7 +344,7 @@ func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 		t.Fatalf("al responsabile dell'area: %v", d)
 	}
 	decisioni := asList(e.area.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"])
-	if d := vociDi(decisioni, "step_id", s["id"].(string)); len(d) != 1 || asObj(d[0]["context"])["reason"] != "Spostamento" {
+	if d := entriesOf(decisioni, "step_id", s["id"].(string)); len(d) != 1 || asObj(d[0]["context"])["reason"] != "Spostamento" {
 		t.Fatalf("in «Da fare»: %v", decisioni)
 	}
 	if c := jsonString(e.admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["waiting"]); !strings.Contains(c, "Sviluppo → Infrastruttura") {
@@ -353,11 +353,11 @@ func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 	if o := jsonString(e.admin.do("GET", "/api/v1/approvals/open", nil, http.StatusOK)["items"]); !strings.Contains(o, "Sviluppo → Infrastruttura") {
 		t.Fatalf("tra le approvazioni aperte: %v", o)
 	}
-	decidi := func(u *user, id any, want int) {
-		u.conMotivo("POST", "/api/v1/approvals/steps/"+id.(string)+"/decision", map[string]any{"decision": "approved"}, "lo decido io", want)
+	decideNow := func(u *user, id any, want int) {
+		u.withReason("POST", "/api/v1/approvals/steps/"+id.(string)+"/decision", map[string]any{"decision": "approved"}, "lo decido io", want)
 	}
 	e.area.do("POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved_with_conditions", "conditions": "Una"}, http.StatusUnprocessableEntity)
-	dUfficio(e.admin, "POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	exOfficio(e.admin, "POST", "/api/v1/approvals/steps/"+s["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	if st := riga(e.admin, r["id"]); st["status"] != "approved" || st["approval"] != nil || avvisi(e.area, "by_admin_approved") != 1 || avvisi(e.area, "") != 0 {
 		t.Fatalf("trasferimento approvato, e chi doveva deciderlo lo sa: %v", st)
 	}
@@ -369,7 +369,7 @@ func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 	if s["can_decide"] == true || avvisi(e.area, "reminder") != 1 {
 		t.Fatalf("chi ha chiesto non decide: %v", s)
 	}
-	decidi(e.fin, s["id"], http.StatusForbidden)
+	decideNow(e.fin, s["id"], http.StatusForbidden)
 	e.fin.do("POST", "/api/v1/approvals/requests/"+r["approval_request_id"].(string)+"/withdraw", map[string]any{"reason": "Non serve"}, http.StatusNoContent)
 	if st := riga(e.fin, r["id"]); st["status"] == "pending" || st["status"] == "approved" || avvisi(e.area, "withdrawn") != 1 {
 		t.Fatalf("ritirato: %v", st)
@@ -384,7 +384,7 @@ func TestAmministratoreApprovaISuoiTrasferimenti(t *testing.T) {
 
 // Nessuna regola di approvazione per il budget: non c'è nessuno da aspettare, quindi «invia» lo approva subito, per
 // chiunque prepari i budget. Lo stesso se la regola che vale per quell'importo non ha passi.
-func TestBudgetSenzaRegoleDiApprovazione(t *testing.T) {
+func TestBudgetWithoutApprovalRules(t *testing.T) {
 	for nome, sql := range map[string]string{
 		"spenta": `update approval_policies set active = false where stage in ('@budget', '@budget_transfer')`,
 		"tolta":  `update approval_policies set stage = '@budget_di_prima', active = false where stage = '@budget'`,
@@ -400,7 +400,7 @@ func TestBudgetSenzaRegoleDiApprovazione(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, u := range []*user{e.admin, e.fin} {
-				key, id := e.budgetInviato(u, "Nessuna regola", e.sponsor.member)
+				key, id := e.budgetSubmitted(u, "Nessuna regola", e.sponsor.member)
 				if st := u.do("GET", "/api/v1/finance/budgets/"+id, nil, http.StatusOK)["status"]; st != "approved" {
 					t.Fatalf("senza regole si approva inviandolo: %v", st)
 				}

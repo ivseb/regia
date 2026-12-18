@@ -129,7 +129,7 @@ var prKey string // chiave dell'elemento citato dalla PR (impostata dal test)
 
 func (f *fakeCommitsGitea) prTitle() string { return prKey + " corregge il totale" }
 
-func TestCommitElementi(t *testing.T) {
+func TestCommitElements(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")

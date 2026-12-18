@@ -7,9 +7,9 @@ import { call, createTenant, login } from "./fixtures";
 // Percorsi statici del router, compresi quelli registrati con eaPage.
 // I rimandi portano a pagine già incluse. Il consenso OAuth richiede parametri specifici.
 const router = readFileSync(resolve(import.meta.dirname, "..", "src", "router.tsx"), "utf8");
-const esclusi = new Set(["/", "/continuity", "/ranking", "/settings/path", "/authorize"]);
+const excluded = new Set(["/", "/continuity", "/ranking", "/settings/path", "/authorize"]);
 const percorsi = router.matchAll(/(?:\bpath\s*:\s*|\beaPage\(\s*)["'](\/[^"'$]*)["']/g);
-export const pagineStatiche = [...new Set(Array.from(percorsi, (m) => m[1]))].filter((p) => !esclusi.has(p)).sort();
+export const staticPages = [...new Set(Array.from(percorsi, (m) => m[1]))].filter((p) => !excluded.has(p)).sort();
 
 // Discovery richiede un'attivazione esplicita. Lascia intatta la demo condivisa
 // fra i worker e misura la pagina operativa in un'organizzazione dedicata.

@@ -7,28 +7,28 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { crumbs } from "../../crumbs";
 import { tr, type Key } from "../../i18n/core";
-import { SEGNALI, pannelliApi, type Segnale } from "../../panelsApi";
+import { SEGNALI, panelsApi, type Signal } from "../../panelsApi";
 import { PipelineGuide } from "./PipelineGuide";
 import { cveOnly } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../ui";
 import { OP_KINDS, type OpKind } from "../../vulnOps";
 import { Dialog } from "../work-ui";
-import { Mono, NomeServizio, Sezione, giorno } from "./parts";
+import { Mono, ServiceName, Sezione, giorno } from "./parts";
 import { nomeProvider } from "./Development";
 
-type Evento = { id: string; quando: Key; accende: Key; nota: Key; path: string; comando?: string; corpo?: object };
+type Event = { id: string; quando: Key; turnsOn: Key; nota: Key; path: string; command?: string; corpo?: object };
 
 const svc = (name: string) => ({ name });
 /** Gli eventi, nell'ordine in cui succedono. I nomi negli esempi sono inventati. */
-const EVENTI: Evento[] = [
+const EVENTI: Event[] = [
   {
     id: "branches",
     quando: "panels.col.ev.branches",
-    accende: "panels.sviluppo",
+    turnsOn: "panels.sviluppo",
     nota: "panels.col.ev.branches.nota",
     path: "branches",
-    comando: "regia-ci branch",
+    command: "regia-ci branch",
     // i18n-ok: dati d'esempio.
     corpo: {
       service: svc("web-spedizioni"),
@@ -50,10 +50,10 @@ const EVENTI: Evento[] = [
   {
     id: "check-runs",
     quando: "panels.col.ev.checks",
-    accende: "panels.sviluppo",
+    turnsOn: "panels.sviluppo",
     nota: "panels.col.ev.checks.nota",
     path: "check-runs",
-    comando: "regia-ci check --name prove --outcome passed",
+    command: "regia-ci check --name prove --outcome passed",
     corpo: {
       service: svc("api-spedizioni"),
       commit: "9c41d7e",
@@ -66,10 +66,10 @@ const EVENTI: Evento[] = [
   {
     id: "vuln-reports",
     quando: "panels.col.ev.vulns",
-    accende: "panels.vulnerabilita",
+    turnsOn: "panels.vulnerabilita",
     nota: "panels.col.ev.vulns.nota",
     path: "vuln-reports",
-    comando: "regia-ci scan --image IMMAGINE --branch develop",
+    command: "regia-ci scan --image IMMAGINE --branch develop",
     corpo: {
       service: svc("api-spedizioni"),
       branch: "renovate/libreria-token-5",
@@ -82,10 +82,10 @@ const EVENTI: Evento[] = [
   {
     id: "findings",
     quando: "panels.col.ev.findings",
-    accende: "panels.vulnerabilita",
+    turnsOn: "panels.vulnerabilita",
     nota: "panels.col.ev.findings.nota",
     path: "findings",
-    comando: "regia-ci findings --category secret --file risultati.sarif",
+    command: "regia-ci findings --category secret --file risultati.sarif",
     corpo: {
       service: svc("app-corrieri"),
       category: "secret",
@@ -97,10 +97,10 @@ const EVENTI: Evento[] = [
   {
     id: "dependency-updates",
     quando: "panels.col.ev.updates",
-    accende: "panels.sviluppo",
+    turnsOn: "panels.sviluppo",
     nota: "panels.col.ev.updates.nota",
     path: "dependency-updates",
-    comando: "regia-ci updates --file aggiornamenti.json",
+    command: "regia-ci updates --file aggiornamenti.json",
     corpo: {
       service: svc("web-spedizioni"),
       engine: "renovate",
@@ -117,10 +117,10 @@ const EVENTI: Evento[] = [
   {
     id: "releases",
     quando: "panels.col.ev.releases",
-    accende: "panels.rilasci",
+    turnsOn: "panels.rilasci",
     nota: "panels.col.ev.releases.nota",
     path: "releases",
-    comando: "regia-ci release --version-id 1.8.0 --state candidate",
+    command: "regia-ci release --version-id 1.8.0 --state candidate",
     corpo: {
       service: svc("motore-tariffe"),
       version: "1.8.0",
@@ -134,10 +134,10 @@ const EVENTI: Evento[] = [
   {
     id: "deployments",
     quando: "panels.col.ev.deployments",
-    accende: "panels.ambienti",
+    turnsOn: "panels.ambienti",
     nota: "panels.col.ev.deployments.nota",
     path: "deployments",
-    comando: "regia-ci deploy --environment produzione-estero --status waiting",
+    command: "regia-ci deploy --environment produzione-estero --status waiting",
     corpo: {
       service: svc("portale-partner"),
       environment: "produzione-estero",
@@ -151,15 +151,15 @@ const EVENTI: Evento[] = [
   {
     id: "junit",
     quando: "panels.col.ev.junit",
-    accende: "panels.rilasci",
+    turnsOn: "panels.rilasci",
     nota: "panels.col.ev.junit.nota",
     path: "",
-    comando: "regia-ci junit --file junit.xml",
+    command: "regia-ci junit --file junit.xml",
   },
   {
     id: "lifecycles",
     quando: "panels.col.ev.lifecycles",
-    accende: "panels.per.titolo",
+    turnsOn: "panels.per.titolo",
     nota: "panels.col.ev.lifecycles.nota",
     path: "lifecycles",
     // i18n-ok: dati d'esempio.
@@ -188,7 +188,7 @@ const ESEGUE: Record<OpKind, Key> = {
 };
 const A_PARTE: OpKind[] = ["merge_update", "prepare_release"];
 
-function UnSegnale({ s }: { s: Segnale }) {
+function OneSignal({ s }: { s: Signal }) {
   if (s.state === "none") return <span className="text-muted">{tr("panels.col.non_serve")}</span>;
   if (s.state === "missing") return <span className="font-semibold text-flag">{tr("panels.col.non_arriva")}</span>;
   return (
@@ -200,8 +200,8 @@ function UnSegnale({ s }: { s: Segnale }) {
 
 export function CollegamentiPage() {
   const focus = cveOnly(useMe().data);
-  const [ev, setEv] = useState<Evento | null>(null);
-  const q = useQuery({ queryKey: ["pannelli", "segnali"], queryFn: () => pannelliApi.segnali() });
+  const [ev, setEv] = useState<Event | null>(null);
+  const q = useQuery({ queryKey: ["pannelli", "segnali"], queryFn: () => panelsApi.segnali() });
   const items = q.data?.items ?? [];
   const slice = useFilteredPages(items, (s) => [s.service, s.application, s.application_ref, s.repository, s.provider]);
   return (
@@ -239,7 +239,7 @@ export function CollegamentiPage() {
                 {slice.items.map((s) => (
                   <tr key={s.service_id} data-testid={`segnali-${s.service}`}>
                     <td className="intera">
-                      <NomeServizio name={s.service} app={s.application_ref} title={s.application} origin={s.origin} />
+                      <ServiceName name={s.service} app={s.application_ref} title={s.application} origin={s.origin} />
                       <span className="block text-[13px] text-muted">
                         {[s.provider && nomeProvider(s.provider), s.repository].filter(Boolean).join(", ")}
                       </span>
@@ -251,7 +251,7 @@ export function CollegamentiPage() {
                     </td>
                     {SEGNALI.map((k) => (
                       <td key={k} data-l={tr(`panels.col.seg.${k}`)}>
-                        <UnSegnale s={s[k]} />
+                        <OneSignal s={s[k]} />
                       </td>
                     ))}
                   </tr>
@@ -284,7 +284,7 @@ export function CollegamentiPage() {
                   <td data-l={tr("panels.col.evento")}>
                     <Mono>{e.path || e.id}</Mono>
                   </td>
-                  <td data-l={tr("panels.col.accende")}>{tr(e.accende)}</td>
+                  <td data-l={tr("panels.col.accende")}>{tr(e.turnsOn)}</td>
                   <td className="fai">
                     <button type="button" className="btn py-1.5" onClick={() => setEv(e)}>
                       {tr("panels.col.esempio")}
@@ -357,11 +357,11 @@ export function CollegamentiPage() {
       {ev && (
         <Dialog title={tr(ev.quando)} onClose={() => setEv(null)} wide>
           <p className="m-0 text-[14px]">{tr(ev.nota)}</p>
-          {ev.comando && (
+          {ev.command && (
             <>
               <h3 className="m-0 text-[14px]">{tr("panels.col.con_comando")}</h3>
               <pre className="m-0 overflow-x-auto border border-hair bg-side p-3 font-mono text-[12.5px] whitespace-pre-wrap">
-                {ev.comando}
+                {ev.command}
               </pre>
             </>
           )}

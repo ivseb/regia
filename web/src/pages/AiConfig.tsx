@@ -24,7 +24,7 @@ import {
 } from "../aiApi";
 import { PageHeader } from "../shell";
 import { Select } from "../select";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { fmtNumber } from "../i18n/format";
@@ -208,7 +208,7 @@ function ProviderForm({
   const k = kinds.find((x) => x.key === kind);
   const cloud = k?.cloud ?? "";
   const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => {
       const body: ProviderInput = {
         name,

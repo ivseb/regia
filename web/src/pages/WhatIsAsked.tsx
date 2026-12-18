@@ -9,7 +9,7 @@ import { api, type ElementDetail } from "../api";
 import type { FieldView } from "../fieldsApi";
 import { isEmpty, useCanEditData, useSaveField } from "../fields";
 import { PageMarkdown } from "../kbMarkdown";
-import { pianodocApi } from "../docplanApi";
+import { plandocApi } from "../docplanApi";
 import { useT } from "../i18n/react";
 import { ErrorNote, SectionTitle, date, euroRange } from "../ui";
 import { periodLabel } from "./quarters";
@@ -24,11 +24,11 @@ export function fieldsInBox(detail: ElementDetail): FieldView[] {
 }
 
 /** Il dettaglio senza i campi che stanno già in «Cosa si chiede»: il pannello «Campi» non li ripete. */
-export function senzaCosaSiChiede(detail: ElementDetail): ElementDetail {
+export function withoutAsk(detail: ElementDetail): ElementDetail {
   if (detail.element.type !== "business_request") return detail;
-  const dentro = new Set(fieldsInBox(detail).map((f) => f.key));
-  if (dentro.size === 0) return detail;
-  return { ...detail, custom_fields: (detail.custom_fields ?? []).filter((f) => !dentro.has(f.key)) };
+  const inside = new Set(fieldsInBox(detail).map((f) => f.key));
+  if (inside.size === 0) return detail;
+  return { ...detail, custom_fields: (detail.custom_fields ?? []).filter((f) => !inside.has(f.key)) };
 }
 
 type Heading = "h4" | "h5";
@@ -119,8 +119,8 @@ function Documento({
   }, [can, sections]);
   // Lungo: più di qualche capoverso; sotto resta intero.
   const all = sections.map((s) => s.text).join("\n");
-  const lungo = all.length > 600 || all.split("\n").filter((r) => r.trim()).length > 10;
-  const chiuso = clamp && lungo && !expanded && editing === null;
+  const long = all.length > 600 || all.split("\n").filter((r) => r.trim()).length > 10;
+  const chiuso = clamp && long && !expanded && editing === null;
   const submit = (s: Section) => {
     const patch = s.field ? { fields: { [s.field.key]: draft.trim() ? draft : null } } : { body_text: draft };
     save.mutate(patch, { onSuccess: () => setEditing(null) });
@@ -208,7 +208,7 @@ function Documento({
               </section>
             ))}
           </div>
-          {clamp && lungo && editing === null && (
+          {clamp && long && editing === null && (
             <button
               type="button"
               className="min-h-6 self-start text-[12.5px] text-accent underline"
@@ -258,7 +258,7 @@ export function WhatIsAsked({ detail }: { detail: ElementDetail }) {
 
 type Req = { id: string; key: string; title: string; state: string; restricted?: boolean };
 
-function RichiestaLetta({ r, skipBody }: { r: Req; skipBody: string }) {
+function RequestRead({ r, skipBody }: { r: Req; skipBody: string }) {
   const t = useT();
   // Stessa chiave della scheda della richiesta: se è già stata aperta non si rilegge. Senza diritto di lettura (403, 404)
   // restano il titolo e la fase, senza errore.
@@ -293,23 +293,23 @@ function RichiestaLetta({ r, skipBody }: { r: Req; skipBody: string }) {
           <span className="text-[12.5px] text-muted">{t("whatIsAsked.project.phase", { phase: r.state })}</span>
         )}
       </div>
-      {q.data && <LettaCorpo detail={q.data} skipBody={skipBody} />}
+      {q.data && <ReadBody detail={q.data} skipBody={skipBody} />}
     </li>
   );
 }
 
-function LettaCorpo({ detail, skipBody }: { detail: ElementDetail; skipBody: string }) {
+function ReadBody({ detail, skipBody }: { detail: ElementDetail; skipBody: string }) {
   const model = useModel(detail, false, skipBody);
   if (model.sections.length === 0 && model.facts.length === 0) return null;
   return <Documento detail={detail} model={model} clamp heading="h5" />;
 }
 
 /** Il documento dei requisiti di business (BR) del progetto, se il piano documentale lo prevede: stato e link alla pagina. */
-function RigaBR({ projectKey }: { projectKey: string }) {
+function BRRow({ projectKey }: { projectKey: string }) {
   const t = useT();
   const q = useQuery({
     queryKey: ["pianodoc", "project", projectKey],
-    queryFn: () => pianodocApi.forProject(projectKey),
+    queryFn: () => plandocApi.forProject(projectKey),
     retry: false,
   });
   // Il documento si riconosce dalla chiave della riga del piano, non dal nome.
@@ -338,7 +338,7 @@ function RigaBR({ projectKey }: { projectKey: string }) {
 }
 
 /** Panoramica del progetto: «La richiesta del business», una voce per ogni richiesta da cui nasce. Senza richieste, niente. */
-export function RichiestaDelBusiness({ requests, projectKey }: { requests: Req[]; projectKey?: string }) {
+export function BusinessRequest({ requests, projectKey }: { requests: Req[]; projectKey?: string }) {
   const t = useT();
   // La descrizione del progetto nato dalla richiesta è la stessa della richiesta: sta già in testa alla scheda.
   const prj = useQuery({
@@ -356,10 +356,10 @@ export function RichiestaDelBusiness({ requests, projectKey }: { requests: Req[]
       data-testid="richiesta-del-business-riquadro"
     >
       <SectionTitle>{t("whatIsAsked.project.title")}</SectionTitle>
-      {projectKey && <RigaBR projectKey={projectKey} />}
+      {projectKey && <BRRow projectKey={projectKey} />}
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {requests.map((r) => (
-          <RichiestaLetta key={r.id} r={r} skipBody={skipBody} />
+          <RequestRead key={r.id} r={r} skipBody={skipBody} />
         ))}
       </ul>
     </section>

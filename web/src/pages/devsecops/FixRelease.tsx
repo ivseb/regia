@@ -6,9 +6,9 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { rilasciApi, type ReleaseDetail } from "../../releasesApi";
+import { releasesApi, type ReleaseDetail } from "../../releasesApi";
 import { EntitySelect } from "../../select";
-import { ErrorNote, useInvioUnico } from "../../ui";
+import { ErrorNote, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { ChangeField } from "./ChangeField";
@@ -22,7 +22,7 @@ function useRefresh() {
 }
 
 /** Il comando e il modulo per collegare o cambiare il change. `has`: il rilascio ne ha già uno. */
-export function CollegaChange({
+export function LinkChange({
   releaseId,
   has,
   current,
@@ -38,9 +38,9 @@ export function CollegaChange({
   const [open, setOpen] = useState(false);
   const [change, setChange] = useState("");
   const [request, setRequest] = useState("");
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
-      rilasciApi.setReleaseChange(releaseId, { change: change.trim() || undefined, request: request || undefined }),
+      releasesApi.setReleaseChange(releaseId, { change: change.trim() || undefined, request: request || undefined }),
     onSuccess: () => {
       setOpen(false);
       setChange("");
@@ -107,14 +107,14 @@ export function CollegaChange({
 }
 
 /** «Annulla questa registrazione»: solo per i rilasci registrati a mano. */
-export function AnnullaRegistrazione({ d, id }: { d: ReleaseDetail; id: string }) {
+export function CancelEntry({ d, id }: { d: ReleaseDetail; id: string }) {
   const t = useT();
   const refresh = useRefresh();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const m = useMutation({
-    mutationFn: () => rilasciApi.voidRelease(id, reason.trim()),
+    mutationFn: () => releasesApi.voidRelease(id, reason.trim()),
     onSuccess: (res) => {
       refresh();
       void navigate({ to: "/releases/$id", params: { id: res.plan?.id ?? res.release.id } });
@@ -174,7 +174,7 @@ export function AnnullaRegistrazione({ d, id }: { d: ReleaseDetail; id: string }
 }
 
 /** Per un rilascio annullato: chi, quando e perché. */
-export function RegistrazioneAnnullata({ d }: { d: ReleaseDetail }) {
+export function EntryCancelled({ d }: { d: ReleaseDetail }) {
   const t = useT();
   const v = d.release.voided;
   if (!v) return null;

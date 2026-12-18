@@ -10,7 +10,7 @@ import { polApi } from "../../policyApi";
 import { pathVisible } from "../../modules";
 import { Pages } from "../../components/Pages";
 import { Loading, ErrorNote } from "../../ui";
-import { Pannello, Sezione } from "./parts";
+import { Panel, Sezione } from "./parts";
 import { useExposure } from "./ExposureBlock";
 
 type Check = {
@@ -318,7 +318,7 @@ export function PipelineList({ application = "" }: { application?: string }) {
 export function PipelinesPage() {
   const me = useMe().data;
   return (
-    <Pannello
+    <Panel
       title={tr("oversight.pipeline")}
       testid="pannello-pipeline"
       actions={
@@ -337,10 +337,10 @@ export function PipelinesPage() {
         )}
       </div>
       <PipelineList />
-    </Pannello>
+    </Panel>
   );
 }
-export function Priorita({ mine }: { mine: boolean }) {
+export function Priority({ mine }: { mine: boolean }) {
   const me = useMe().data;
   const canVuln = reads(me?.active_tenant?.permissions ?? [], "vuln.read"),
     gate = pathVisible(me, "/devsecops/gate");

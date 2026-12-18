@@ -2,11 +2,11 @@ import { Pages } from "../../components/Pages";
 // Pianificare dal change (docs/rilasci.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
 // ruolo Release manager pianifica il rilascio con il change già scritto e le applicazioni del change proposte.
 // Sotto, i rilasci già pianificati o arrivati per quel change (server: devsecops/plans.go, change/create.go).
-import { nomeAmbiente } from "../../environments";
+import { environmentName } from "../../environments";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rilasciApi, type ReleaseRow, type ReleaseStatus } from "../../releasesApi";
+import { releasesApi, type ReleaseRow, type ReleaseStatus } from "../../releasesApi";
 import type { ChangeView } from "../../changeApi";
 import { EntitySelect, Select } from "../../select";
 import { ErrorNote, date } from "../../ui";
@@ -28,7 +28,7 @@ export function ChangeReleasePlans({ c }: { c: ChangeView }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
   const filter = { change: c.number, exact: "1", limit: 25, offset: page * 25 };
-  const q = useQuery({ queryKey: ["releases", filter], queryFn: () => rilasciApi.list(filter) });
+  const q = useQuery({ queryKey: ["releases", filter], queryFn: () => releasesApi.list(filter) });
   const rows = (q.data?.items ?? []).filter(
     (r) => r.change_number?.toUpperCase() === c.number.toUpperCase() || r.request_key === c.number,
   );
@@ -74,7 +74,7 @@ function PlanRow({ r }: { r: ReleaseRow }) {
       </Link>
       <span>{r.application || r.space || r.service}</span>
       <span className={r.production ? "font-semibold" : "text-muted"}>
-        {r.environment ? nomeAmbiente(r.environment) : "—"}
+        {r.environment ? environmentName(r.environment) : "—"}
       </span>
       <span className={r.status === "planned" ? "text-accent" : "text-muted"}>{t(STATUS_TEXT[r.status])}</span>
       <span className="tabular text-muted">
@@ -103,7 +103,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
   const app = choice === ALTRA ? other : choice;
   const plan = useMutation({
     mutationFn: () =>
-      rilasciApi.plan({
+      releasesApi.plan({
         version: version.trim(),
         application: app,
         change: c.number,
@@ -188,7 +188,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
           <option value="">{t("releases.manage.piano.ambiente_produzione")}</option>
           {environments.map((e) => (
             <option key={e} value={e}>
-              {nomeAmbiente(e)}
+              {environmentName(e)}
             </option>
           ))}
         </Select>

@@ -17,7 +17,7 @@ export function ChangeField({
   testId?: string;
 }) {
   const t = useT();
-  const [esterno, setEsterno] = useState(value !== "" && !isUUID(value));
+  const [esterno, setExternal] = useState(value !== "" && !isUUID(value));
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="label">{t("releases.campochange.etichetta")}</span>
@@ -48,7 +48,7 @@ export function ChangeField({
         type="button"
         className="self-start border-0 bg-transparent p-0 text-left text-[12px] text-muted underline"
         onClick={() => {
-          setEsterno(!esterno);
+          setExternal(!esterno);
           onChange("");
         }}
       >

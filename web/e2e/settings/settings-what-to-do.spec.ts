@@ -2,8 +2,8 @@
 // «Cosa vuoi fare?» con le domande che la persona può portare a termine, sinonimi nella ricerca
 // e voci marcate «sola lettura» quando la persona le vede ma non le può modificare.
 import { expect, test } from "@playwright/test";
-import { login, apriGruppiConfigurazione } from "../fixtures";
-import { expectNoHorizontalScroll, reteFerma } from "../fixtures";
+import { login, openConfigGroups } from "../fixtures";
+import { expectNoHorizontalScroll, networkStalled } from "../fixtures";
 
 test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi", async ({ page }) => {
   await login(page, "admin");
@@ -17,9 +17,9 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   expect(await cosa.getByRole("listitem").count()).toBeGreaterThanOrEqual(10);
   await expect(cosa.getByTestId("domanda-riprendi")).toContainText("Riprendi");
   // Viene prima dell'elenco per obiettivo.
-  const sopra = await cosa.boundingBox();
+  const above = await cosa.boundingBox();
   const persone = await page.getByTestId("obiettivo-people").boundingBox();
-  expect(sopra!.y).toBeLessThan(persone!.y);
+  expect(above!.y).toBeLessThan(persone!.y);
   // Nessuna voce in sola lettura per chi ha tutti i permessi.
   await expect(page.getByText("sola lettura", { exact: true })).toHaveCount(0);
 
@@ -69,7 +69,7 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   await expect(page).toHaveURL(/\/requests/);
 
   await page.goto("/settings");
-  await apriGruppiConfigurazione(page);
+  await openConfigGroups(page);
   // Scorecard e organi si consultano, ma li modifica il governo del portafoglio.
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("sola lettura");
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria (sola lettura)" })).toBeVisible();
@@ -81,7 +81,7 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   // Il governo del portafoglio, invece, la scorecard la modifica.
   await login(page, "pmo");
   await page.goto("/settings");
-  await apriGruppiConfigurazione(page);
+  await openConfigGroups(page);
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria", exact: true })).toBeVisible();
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveCount(0);
   // Oltre la sesta domanda le altre stanno dietro «Altre N domande».
@@ -97,7 +97,7 @@ test.describe("in inglese", () => {
     await login(page, "dev");
     await page.goto("/settings");
     await expect(page.getByRole("region", { name: "What do you want to do?" })).toBeVisible();
-    await apriGruppiConfigurazione(page);
+    await openConfigGroups(page);
     await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("read-only");
     await page.getByLabel("Search a setting").fill("committee");
     await expect(page.getByRole("link", { name: /^Open .* \(read-only\)$/ }).first()).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("in inglese", () => {
 test("la palette ⌘K usa i sinonimi dell'indice: «renovate» trova le regole delle vulnerabilità", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/settings");
-  await reteFerma(page); // la scorciatoia si registra a pagina pronta
+  await networkStalled(page); // la scorciatoia si registra a pagina pronta
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
   await dialog.getByRole("combobox").fill("renovate");

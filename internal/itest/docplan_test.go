@@ -15,7 +15,7 @@ import (
 // pagina, il suo autore e il suo approvatore (facoltativo); se il dato cambia il piano si aggiorna; il cancello della
 // fase si blocca finché i documenti non sono approvati; documento e fascicolo si stampano con impronta.
 func TestPianoDocumentale(t *testing.T) {
-	e := newDafareEnv(t)
+	e := newTodoEnv(t)
 	admin, pm, req, spo, altro := e.users["admin"], e.users["pm"], e.users["req"], e.users["spo"], e.users["altro"]
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 
@@ -118,14 +118,14 @@ func TestPianoDocumentale(t *testing.T) {
 	}
 
 	// --- Il cancello della fase Analisi si blocca finché il documento non è approvato -----------------
-	var analisiPhase string
+	var analysisPhase string
 	for _, p := range admin.do("GET", "/api/v1/projects/"+pk+"/plan", nil, http.StatusOK)["phases"].([]any) {
 		if p.(map[string]any)["name"] == "Analisi" {
-			analisiPhase = p.(map[string]any)["id"].(string)
+			analysisPhase = p.(map[string]any)["id"].(string)
 		}
 	}
-	admin.do("PATCH", "/api/v1/plan-phases/"+analisiPhase, map[string]any{"gate_enabled": true}, http.StatusOK)
-	r := admin.do("POST", "/api/v1/plan-phases/"+analisiPhase+"/gate", nil, http.StatusUnprocessableEntity)
+	admin.do("PATCH", "/api/v1/plan-phases/"+analysisPhase, map[string]any{"gate_enabled": true}, http.StatusOK)
+	r := admin.do("POST", "/api/v1/plan-phases/"+analysisPhase+"/gate", nil, http.StatusUnprocessableEntity)
 	if r["code"] != "validation.projects.gate_docs_missing" || !strings.Contains(r["detail"].(string), "Analisi dei requisiti") {
 		t.Fatalf("il cancello dice quali documenti mancano: %v", r)
 	}
@@ -136,7 +136,7 @@ func TestPianoDocumentale(t *testing.T) {
 	// In modalità ad avviso il cancello si chiede lo stesso.
 	plan["settings"] = map[string]any{"space_key": "DOC", "gate_mode": "warn"}
 	admin.do("PUT", "/api/v1/projects/document-plan", plan, http.StatusOK)
-	admin.do("POST", "/api/v1/plan-phases/"+analisiPhase+"/gate", nil, http.StatusOK)
+	admin.do("POST", "/api/v1/plan-phases/"+analysisPhase+"/gate", nil, http.StatusOK)
 	// Chi decide il cancello legge la fase, i documenti che mancano e chi lo chiede, senza aprire il progetto.
 	visto := false
 	for _, u := range []*user{spo, pm, admin} {
@@ -181,7 +181,7 @@ func TestPianoDocumentale(t *testing.T) {
 	if !cond("unapproved_required_documents: 0") {
 		t.Fatal("approvato il documento il fatto scende a 0")
 	}
-	admin.do("POST", "/api/v1/plan-phases/"+analisiPhase+"/gate", nil, http.StatusUnprocessableEntity) // già in approvazione dal giro «avviso»
+	admin.do("POST", "/api/v1/plan-phases/"+analysisPhase+"/gate", nil, http.StatusUnprocessableEntity) // già in approvazione dal giro «avviso»
 
 	// --- Documento senza approvatore: lo completa l'autore -----------------------------------------------
 	setField(admin, pk, "dimensione_progetto", "Grande")
@@ -439,8 +439,8 @@ func TestPianoDocumentale(t *testing.T) {
 
 // Un documento con un gruppo come autore: la vista del piano controlla l'appartenenza al gruppo dopo aver letto i
 // documenti (prima la query stava dentro il ciclo e dava «conn busy», cioè 500, a chiunque non fosse l'autore).
-func TestPianoDocumentaleGruppoAutore(t *testing.T) {
-	e := newDafareEnv(t)
+func TestDocumentPlanAuthorGroup(t *testing.T) {
+	e := newTodoEnv(t)
 	admin, altro := e.users["admin"], e.users["altro"]
 	admin.do("POST", "/api/v1/kb/spaces", map[string]any{"key": "DOC", "name": "Documentazione"}, http.StatusCreated)
 	admin.do("POST", "/api/v1/fields", map[string]any{"key": "dimensione_progetto", "name": "Dimensione", "data_type": "enum",

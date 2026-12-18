@@ -13,8 +13,8 @@ import (
 
 // Una catena sola per budget e richiesta: con «Insieme» chi approva il budget approva anche la richiesta.
 
-// avantiFinoAPrioritizzazione porta la richiesta in Prioritizzazione, da dove si chiede l'approvazione.
-func (e *budgetEnv) avantiFinoAPrioritizzazione(id string) {
+// forwardUntilPrioritization porta la richiesta in Prioritizzazione, da dove si chiede l'approvazione.
+func (e *budgetEnv) forwardUntilPrioritization(id string) {
 	e.t.Helper()
 	for _, to := range []string{"Inviata", "Triage", "Valutazione"} {
 		e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
@@ -23,15 +23,15 @@ func (e *budgetEnv) avantiFinoAPrioritizzazione(id string) {
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
 }
 
-// budgetApprovatoDallaCatena crea, invia e fa approvare dallo sponsor un budget di 10.000 € (un solo passo).
-func (e *budgetEnv) budgetApprovatoDallaCatena(key string, cat string) {
+// budgetApprovedByChain crea, invia e fa approvare dallo sponsor un budget di 10.000 € (un solo passo).
+func (e *budgetEnv) budgetApprovedByChain(key string, cat string) {
 	e.t.Helper()
-	b := e.nuovoBudget(key, cat, 1_000_000, nil)
+	b := e.newBudget(key, cat, 1_000_000, nil)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
 }
 
-func (e *budgetEnv) modoApprovazione(mode string) {
+func (e *budgetEnv) approvalMode(mode string) {
 	e.t.Helper()
 	got := e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"approval_mode": mode}, http.StatusOK)
 	if got["approval_mode"] != mode {
@@ -39,8 +39,8 @@ func (e *budgetEnv) modoApprovazione(mode string) {
 	}
 }
 
-// richiestaApprovazione restituisce la richiesta di approvazione di processo della richiesta (non quella del budget).
-func (e *budgetEnv) richiestaApprovazione(key string) map[string]any {
+// approvalRequest restituisce la richiesta di approvazione di processo della richiesta (non quella del budget).
+func (e *budgetEnv) approvalRequest(key string) map[string]any {
 	e.t.Helper()
 	for _, a := range e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"].([]any) {
 		if m := a.(map[string]any); m["subject"] == "stage_gate" {
@@ -50,12 +50,12 @@ func (e *budgetEnv) richiestaApprovazione(key string) map[string]any {
 	return nil
 }
 
-func (e *budgetEnv) statoDi(key string) string {
+func (e *budgetEnv) statusOf(key string) string {
 	e.t.Helper()
 	return e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"].(map[string]any)["state"].(string)
 }
 
-func (e *budgetEnv) passiSenzaDecisioni(req map[string]any, versione string) {
+func (e *budgetEnv) stepsWithoutDecisions(req map[string]any, versione string) {
 	e.t.Helper()
 	steps := req["steps"].([]any)
 	if len(steps) == 0 {
@@ -69,8 +69,8 @@ func (e *budgetEnv) passiSenzaDecisioni(req map[string]any, versione string) {
 	}
 }
 
-// passoRuolo e passoOrgano sono i passi di una politica scritta dai test.
-func passoRuolo(role string) map[string]any {
+// stepRole e passoOrgano sono i passi di una politica scritta dai test.
+func stepRole(role string) map[string]any {
 	return map[string]any{"approvers": []any{map[string]any{"role": role}}}
 }
 
@@ -78,8 +78,8 @@ func passoOrgano(body string) map[string]any {
 	return map[string]any{"approvers": []any{map[string]any{"body": body}}}
 }
 
-// politicaRichiesta riscrive l'approvazione della richiesta con un'unica regola per tutti, con i passi indicati.
-func (e *budgetEnv) politicaRichiesta(passi ...map[string]any) {
+// requestPolicy riscrive l'approvazione della richiesta con un'unica regola per tutti, con i passi indicati.
+func (e *budgetEnv) requestPolicy(passi ...map[string]any) {
 	e.t.Helper()
 	items := e.admin.do("GET", "/api/v1/approval-policies?process=demand_standard", nil, http.StatusOK)["items"].([]any)
 	if len(items) != 1 {
@@ -91,10 +91,10 @@ func (e *budgetEnv) politicaRichiesta(passi ...map[string]any) {
 	e.admin.do("PUT", url, map[string]any{"version": det["version"], "rules": map[string]any{"outcomes": det["rules"].(map[string]any)["outcomes"], "rules": []any{rule}}}, http.StatusOK)
 }
 
-// decidiComitato approva il passo ancora in attesa della richiesta (il comitato), d'ufficio come amministratore.
-func (e *budgetEnv) decidiComitato(key string) {
+// decideCommittee approva il passo ancora in attesa della richiesta (il comitato), d'ufficio come amministratore.
+func (e *budgetEnv) decideCommittee(key string) {
 	e.t.Helper()
-	for _, st := range e.richiestaApprovazione(key)["steps"].([]any) {
+	for _, st := range e.approvalRequest(key)["steps"].([]any) {
 		if m := st.(map[string]any); m["decision"] == "pending" {
 			e.admin.do("POST", "/api/v1/approvals/steps/"+m["id"].(string)+"/decision", map[string]any{"decision": "approved", "comment": "Deciso dal comitato"}, http.StatusNoContent)
 			return
@@ -113,8 +113,8 @@ func (e *budgetEnv) auditConteggio(action string) int {
 	return n
 }
 
-// cronologiaParziale cerca nella cronologia dell'elemento la nota «coperta in parte» e la restituisce.
-func (e *budgetEnv) cronologiaParziale(key string) map[string]any {
+// partialHistory cerca nella cronologia dell'elemento la nota «coperta in parte» e la restituisce.
+func (e *budgetEnv) partialHistory(key string) map[string]any {
 	e.t.Helper()
 	for _, a := range e.admin.do("GET", "/api/v1/elements/"+key+"/activity", nil, http.StatusOK)["items"].([]any) {
 		m := a.(map[string]any)
@@ -137,24 +137,24 @@ func catenaSeparata(t *testing.T, e *ondataEnv) {
 }
 
 // (a) Insieme: budget approvato, poi la richiesta entra in approvazione e passa da sola, con la nota.
-func TestCatenaInsiemeBudgetPoiRichiesta(t *testing.T) {
+func TestChainTogetherBudgetThenRequest(t *testing.T) {
 	e := newBudgetEnv(t, "bcat")
 	e.baseTree()
-	e.politicaRichiesta(passoRuolo("sponsor")) // la stessa catena del budget: lo sponsor
+	e.requestPolicy(stepRole("sponsor")) // la stessa catena del budget: lo sponsor
 	cat := e.categories()["CONS"]
-	key, id := e.richiestaConUnita("Una catena sola", e.dsv)
-	e.budgetApprovatoDallaCatena(key, cat)
-	e.avantiFinoAPrioritizzazione(id)
+	key, id := e.requestWithUnit("Una catena sola", e.dsv)
+	e.budgetApprovedByChain(key, cat)
+	e.forwardUntilPrioritization(id)
 
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
-	if s := e.statoDi(key); s != "Pianificazione" {
+	if s := e.statusOf(key); s != "Pianificazione" {
 		t.Fatalf("la richiesta prosegue come dopo un'approvazione: %q", s)
 	}
-	req := e.richiestaApprovazione(key)
+	req := e.approvalRequest(key)
 	if req == nil || req["status"] != "approved" {
 		t.Fatalf("approvazione chiusa: %v", req)
 	}
-	e.passiSenzaDecisioni(req, "v1")
+	e.stepsWithoutDecisions(req, "v1")
 	if n := len(e.sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)); n != 0 {
 		t.Fatalf("nessuna decisione in più allo sponsor: %d", n)
 	}
@@ -174,47 +174,47 @@ func TestCatenaInsiemeBudgetPoiRichiesta(t *testing.T) {
 // (b) Insieme: la richiesta è già in attesa quando il budget viene approvato → si chiude allo stesso modo.
 // Il gate chiede un budget approvato prima dell'approvazione: qui è un budget senza passi (approvato subito,
 // senza decisioni di persone), che non copre la richiesta; la chiude la revisione approvata dalla catena.
-func TestCatenaInsiemeRichiestaPoiBudget(t *testing.T) {
+func TestChainTogetherRequestThenBudget(t *testing.T) {
 	e := newBudgetEnv(t, "bcab")
 	e.baseTree()
-	e.politicaRichiesta(passoRuolo("sponsor")) // la stessa catena del budget: lo sponsor
+	e.requestPolicy(stepRole("sponsor")) // la stessa catena del budget: lo sponsor
 	cat := e.categories()["CONS"]
 	key, id := e.request("Prima la richiesta")
 	budgetApprovato(t, id)
-	e.avantiFinoAPrioritizzazione(id)
+	e.forwardUntilPrioritization(id)
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
-	if s := e.statoDi(key); s != "Approvazione" {
+	if s := e.statusOf(key); s != "Approvazione" {
 		t.Fatalf("un budget senza decisioni di persone non copre la richiesta: %q", s)
 	}
-	b := e.nuovoBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
+	b := e.newBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v2", "approved")
-	if s := e.statoDi(key); s != "Pianificazione" {
+	if s := e.statusOf(key); s != "Pianificazione" {
 		t.Fatalf("approvato il budget, la richiesta in attesa si chiude: %q", s)
 	}
-	req := e.richiestaApprovazione(key)
+	req := e.approvalRequest(key)
 	if req == nil || req["status"] != "approved" {
 		t.Fatalf("approvazione chiusa: %v", req)
 	}
-	e.passiSenzaDecisioni(req, "v2")
+	e.stepsWithoutDecisions(req, "v2")
 	if n := len(e.sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)); n != 0 {
 		t.Fatalf("niente più da decidere per lo sponsor: %d", n)
 	}
 }
 
 // Un budget respinto non fa nulla alla richiesta in attesa.
-func TestCatenaBudgetRespintoNonTocca(t *testing.T) {
+func TestChainRejectedBudgetDoesNotTouch(t *testing.T) {
 	e := newBudgetEnv(t, "bcar")
 	e.baseTree()
 	cat := e.categories()["CONS"]
 	key, id := e.request("Budget respinto")
 	budgetApprovato(t, id)
-	e.avantiFinoAPrioritizzazione(id)
+	e.forwardUntilPrioritization(id)
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
-	b := e.nuovoBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
+	b := e.newBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v2", "rejected")
-	if req := e.richiestaApprovazione(key); req == nil || req["status"] != "pending" || e.statoDi(key) != "Approvazione" {
+	if req := e.approvalRequest(key); req == nil || req["status"] != "pending" || e.statusOf(key) != "Approvazione" {
 		t.Fatalf("la richiesta resta in attesa: %v", req)
 	}
 }
@@ -223,16 +223,16 @@ func TestCatenaBudgetRespintoNonTocca(t *testing.T) {
 func TestCatenaSeparatamente(t *testing.T) {
 	e := newBudgetEnv(t, "bcas")
 	e.baseTree()
-	e.modoApprovazione("separate")
+	e.approvalMode("separate")
 	cat := e.categories()["CONS"]
-	key, id := e.richiestaConUnita("Due approvazioni", e.dsv)
-	e.budgetApprovatoDallaCatena(key, cat)
-	e.avantiFinoAPrioritizzazione(id)
+	key, id := e.requestWithUnit("Due approvazioni", e.dsv)
+	e.budgetApprovedByChain(key, cat)
+	e.forwardUntilPrioritization(id)
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
-	if s := e.statoDi(key); s != "Approvazione" {
+	if s := e.statusOf(key); s != "Approvazione" {
 		t.Fatalf("la richiesta aspetta la sua approvazione: %q", s)
 	}
-	if req := e.richiestaApprovazione(key); req == nil || req["status"] != "pending" {
+	if req := e.approvalRequest(key); req == nil || req["status"] != "pending" {
 		t.Fatalf("approvazione in attesa: %v", req)
 	}
 	if n := len(e.sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)); n != 1 {
@@ -242,7 +242,7 @@ func TestCatenaSeparatamente(t *testing.T) {
 
 // (d) Le organizzazioni nuove partono da «Insieme»; quelle che c'erano prima della migrazione, anche senza riga
 // delle impostazioni, diventano «Separatamente».
-func TestCatenaPredefinitoEMigrazione(t *testing.T) {
+func TestChainDefaultAndMigration(t *testing.T) {
 	e := newBudgetEnv(t, "bcam")
 	if got := e.fin.do("GET", "/api/v1/budget/settings", nil, http.StatusOK); got["approval_mode"] != "together" {
 		t.Fatalf("un'organizzazione nuova approva insieme: %v", got)
@@ -302,20 +302,20 @@ func TestCatenaPredefinitoEMigrazione(t *testing.T) {
 // (e) Con «Insieme», se la politica del budget non ha il comitato che la richiesta chiede, la richiesta approvata
 // «insieme al budget» salta solo lo sponsor, che ha approvato il budget, e aspetta ancora il comitato:
 // nessuno viene saltato in silenzio.
-func TestCatenaInsiemeAspettaIlComitato(t *testing.T) {
+func TestChainTogetherWaitsForCommittee(t *testing.T) {
 	e := newBudgetEnv(t, "bcap")
 	e.baseTree()
-	e.politicaRichiesta(passoRuolo("sponsor"), passoOrgano("investment_committee"))
+	e.requestPolicy(stepRole("sponsor"), passoOrgano("investment_committee"))
 	cat := e.categories()["CONS"]
-	key, id := e.richiestaConUnita("Serve anche il comitato", e.dsv)
-	e.budgetApprovatoDallaCatena(key, cat) // il budget da 10.000 € lo approva solo lo sponsor
-	e.avantiFinoAPrioritizzazione(id)
+	key, id := e.requestWithUnit("Serve anche il comitato", e.dsv)
+	e.budgetApprovedByChain(key, cat) // il budget da 10.000 € lo approva solo lo sponsor
+	e.forwardUntilPrioritization(id)
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 
-	if s := e.statoDi(key); s != "Approvazione" {
+	if s := e.statusOf(key); s != "Approvazione" {
 		t.Fatalf("la richiesta aspetta ancora il comitato: %q", s)
 	}
-	req := e.richiestaApprovazione(key)
+	req := e.approvalRequest(key)
 	if req == nil || req["status"] != "pending" {
 		t.Fatalf("approvazione ancora in attesa: %v", req)
 	}
@@ -336,38 +336,38 @@ func TestCatenaInsiemeAspettaIlComitato(t *testing.T) {
 	if e.auditConteggio("approval.together_partial") != 1 || e.auditConteggio("approval.together") != 0 {
 		t.Fatal("registro: serve approval.together_partial e non approval.together")
 	}
-	if got := e.cronologiaParziale(key); got == nil || len(got["covered"].([]any)) != 1 || len(got["remaining"].([]any)) != 1 {
+	if got := e.partialHistory(key); got == nil || len(got["covered"].([]any)) != 1 || len(got["remaining"].([]any)) != 1 {
 		t.Fatalf("cronologia della copertura parziale: %v", got)
 	}
 	// Il comitato decide e la richiesta prosegue.
-	e.decidiComitato(key)
-	if s := e.statoDi(key); s != "Pianificazione" {
+	e.decideCommittee(key)
+	if s := e.statusOf(key); s != "Pianificazione" {
 		t.Fatalf("dopo il comitato la richiesta prosegue: %q", s)
 	}
 }
 
 // (f) Il caso inverso: la richiesta è già in attesa di sponsor e comitato quando il budget viene approvato dallo
 // sponsor; si salta il passo dello sponsor e il comitato resta da decidere.
-func TestCatenaInsiemeRichiestaPoiBudgetAspettaIlComitato(t *testing.T) {
+func TestChainTogetherRequestThenBudgetWaitsForCommittee(t *testing.T) {
 	e := newBudgetEnv(t, "bcai")
 	e.baseTree()
-	e.politicaRichiesta(passoRuolo("sponsor"), passoOrgano("investment_committee"))
+	e.requestPolicy(stepRole("sponsor"), passoOrgano("investment_committee"))
 	cat := e.categories()["CONS"]
 	key, id := e.request("Prima la richiesta, poi il budget")
 	budgetApprovato(t, id) // budget senza decisioni di persone: non copre la richiesta
-	e.avantiFinoAPrioritizzazione(id)
+	e.forwardUntilPrioritization(id)
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
-	if req := e.richiestaApprovazione(key); req == nil || req["status"] != "pending" || len(req["steps"].([]any)) != 2 {
+	if req := e.approvalRequest(key); req == nil || req["status"] != "pending" || len(req["steps"].([]any)) != 2 {
 		t.Fatalf("approvazione in attesa di sponsor e comitato: %v", req)
 	}
-	b := e.nuovoBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
+	b := e.newBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
 	e.decideInbox(e.sponsor, "Budget 2026 · v2", "approved")
 
-	if s := e.statoDi(key); s != "Approvazione" {
+	if s := e.statusOf(key); s != "Approvazione" {
 		t.Fatalf("la richiesta aspetta ancora il comitato: %q", s)
 	}
-	req := e.richiestaApprovazione(key)
+	req := e.approvalRequest(key)
 	steps := req["steps"].([]any)
 	if req["status"] != "pending" || steps[0].(map[string]any)["decision"] != "skipped" || steps[1].(map[string]any)["decision"] != "pending" {
 		t.Fatalf("sponsor coperto, comitato in attesa: %v", req)
@@ -375,11 +375,11 @@ func TestCatenaInsiemeRichiestaPoiBudgetAspettaIlComitato(t *testing.T) {
 	if n := len(e.sponsor.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any)); n != 0 {
 		t.Fatalf("niente più da decidere per lo sponsor: %d", n)
 	}
-	if e.auditConteggio("approval.together_partial") != 1 || e.cronologiaParziale(key) == nil {
+	if e.auditConteggio("approval.together_partial") != 1 || e.partialHistory(key) == nil {
 		t.Fatal("manca la nota della copertura parziale")
 	}
-	e.decidiComitato(key)
-	if s := e.statoDi(key); s != "Pianificazione" {
+	e.decideCommittee(key)
+	if s := e.statusOf(key); s != "Pianificazione" {
 		t.Fatalf("dopo il comitato la richiesta prosegue: %q", s)
 	}
 }

@@ -29,7 +29,7 @@ import (
 // vulnerabilità non si leggono più con il solo element.read. La prova fissa, ruolo per ruolo, chi legge che cosa
 // secondo la tabella approvata: registri, schede, ricerca, viste salvate, esportazioni, cruscotto, collegati in
 // breve. Chi è coinvolto in un elemento lo legge comunque; l'amministratore legge tutto.
-func TestLetturaPerModulo(t *testing.T) {
+func TestReadByModule(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("lpm-"+time.Now().Format("150405.000"), ".", "")

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { eaApi, type C4Model, type GraphNode, type RelationType } from "../../eaApi";
 import { useT } from "../../i18n/react";
 
@@ -92,7 +92,7 @@ function useRoot(m: C4Model): GraphNode | undefined {
   return graph.data?.nodes.find((n) => n.id === m.root_id);
 }
 
-export function C4Fonti({
+export function C4Sources({
   model,
   canWrite,
   onOpen,
@@ -181,7 +181,7 @@ const fits = (keys: string[] | null | undefined, type: string) => !keys || keys.
 const label = (n: GraphNode) => `${n.name} · ${n.key}${n.code ? ` · ${n.code}` : ""} · ${n.type_name}`;
 
 /** Pannello di destra: i due moduli per aggiungere al catalogo. `open` dice quale è aperto. */
-export function C4Aggiungi({
+export function C4Add({
   model,
   open,
   onOpen,
@@ -263,7 +263,7 @@ function AddLink({
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: async () => {
       const attrs: Record<string, unknown> = {};
       if (protocol.trim() && has("protocol")) attrs.protocol = protocol.trim();
@@ -402,7 +402,7 @@ function AddTech({
   });
   const have = new Set((profile.data?.technologies ?? []).map((x) => x.id));
   const free = (techs.data?.items ?? []).filter((x) => !have.has(x.id));
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: async () => {
       // L'API sostituisce l'insieme delle tecnologie: si rilegge quello attuale per non perdere nulla.
       const cur = await eaApi.profile(root!.key);

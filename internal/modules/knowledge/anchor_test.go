@@ -2,7 +2,7 @@ package knowledge
 
 import "testing"
 
-func TestLocateSceglieIlContesto(t *testing.T) {
+func TestLocatePicksContext(t *testing.T) {
 	text := AnchorText("# Titolo\n\nIl server si riavvia ogni notte.\n\nSe il server si riavvia di giorno, avvisa il team.\n")
 	a := Anchor{Quote: "server si riavvia", Prefix: "Se il ", Suffix: " di giorno, avvisa", Pos: -1}
 	got, ok := Locate(text, a)
@@ -14,7 +14,7 @@ func TestLocateSceglieIlContesto(t *testing.T) {
 	}
 }
 
-func TestLocateSeguePosizioneEOrfano(t *testing.T) {
+func TestLocateFollowsPositionAndOrphan(t *testing.T) {
 	before := AnchorText("Prima riga.\n\nAvvia il servizio e controlla i log. Poi avvia il servizio e controlla i log.")
 	a := Anchor{Quote: "avvia il servizio", Pos: -1}
 	first, ok := Locate(before, a)

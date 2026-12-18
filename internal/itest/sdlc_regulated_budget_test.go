@@ -25,7 +25,7 @@ import (
 )
 
 // Il modello regolato fa entrare il comitato investimenti sopra la soglia d'importo del budget, e sotto no.
-func TestSdlcRegolatoBudgetComitato(t *testing.T) {
+func TestSdlcRegulatedBudgetCommittee(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sdlcb-"+time.Now().Format("150405.000"), ".", "")

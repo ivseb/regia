@@ -1,7 +1,7 @@
 // Procedura guidata «Coinvolgi un team»: anteprima e conferma (internal/api/involve_team.go).
 import { call } from "./api";
 
-export type CoinvolgiInput = {
+export type InvolveInput = {
   team_id?: string;
   new_team?: string;
   process: string;
@@ -13,7 +13,7 @@ export type CoinvolgiInput = {
   mandatory: boolean;
 };
 
-export type CoinvolgiResult = {
+export type InvolveResult = {
   team: string;
   team_new: boolean;
   review: {
@@ -31,7 +31,7 @@ export type CoinvolgiResult = {
   applied: boolean;
 };
 
-export const coinvolgiApi = {
-  preview: (i: CoinvolgiInput) => call<CoinvolgiResult>("POST", "/involve/preview", i),
-  apply: (i: CoinvolgiInput) => call<CoinvolgiResult>("POST", "/involve", i),
+export const involveApi = {
+  preview: (i: InvolveInput) => call<InvolveResult>("POST", "/involve/preview", i),
+  apply: (i: InvolveInput) => call<InvolveResult>("POST", "/involve", i),
 };

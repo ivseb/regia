@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-func TestAvvioGuida(t *testing.T) {
+func TestSetupGuide(t *testing.T) {
 	a := newAdminEnv(t)
 	ownerUser := a.createMember("responsabile", "editor")
 	other := a.createMember("collega", "editor")
@@ -75,7 +75,7 @@ func TestAvvioGuida(t *testing.T) {
 	}
 }
 
-func TestAvvioIstanzaGiaConfigurata(t *testing.T) {
+func TestSetupInstanceAlreadyConfigured(t *testing.T) {
 	d := needDB(t)
 	newTenant(t, d)
 	ctx := context.Background()
@@ -88,7 +88,7 @@ func TestAvvioIstanzaGiaConfigurata(t *testing.T) {
 	}
 }
 
-func TestAvvioCollaudo(t *testing.T) {
+func TestSetupStaging(t *testing.T) {
 	a := newAdminEnv(t)
 	const guide = "/api/v1/setup/guida"
 	const run = "/api/v1/setup/test-run"
@@ -140,7 +140,7 @@ func TestAvvioCollaudo(t *testing.T) {
 	}
 }
 
-func TestAvvioTuttiIModuli(t *testing.T) {
+func TestSetupAllModules(t *testing.T) {
 	a := newAdminEnv(t)
 	const guide = "/api/v1/setup/guida"
 	plan := a.admin.do("GET", guide, nil, 200)["plan"].(map[string]any)
@@ -163,7 +163,7 @@ func TestAvvioTuttiIModuli(t *testing.T) {
 	}
 }
 
-func TestAvvioIncaricoGruppo(t *testing.T) {
+func TestSetupGroupAssignment(t *testing.T) {
 	a := newAdminEnv(t)
 	colleague := a.createMember("gruppo", "editor")
 	group := a.groupID("PMO")

@@ -19,11 +19,11 @@ import {
   type TypeConfig,
   type TypeUpdate,
 } from "../typesApi";
-import { ErrorNote, Loading, SectionTitle, ago, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, ago, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { BozzaBar, useBozza } from "../casa/Draft";
+import { DraftBar, useDraft } from "../casa/Draft";
 import { diffFields } from "../casa/differences";
 
 const NEW = "nuovo";
@@ -288,7 +288,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
     enPlural: t.labels.en?.plural ?? "",
   };
   // Bozza del tipo: si vede cosa cambia e si pubblica; si ricorda finché non si pubblica o si scarta.
-  const bozza = useBozza(base, `tipo.${t.key}`);
+  const bozza = useDraft(base, `tipo.${t.key}`);
   const d = bozza.draft;
   function set<K extends keyof typeof base>(k: K, v: (typeof base)[K]) {
     bozza.patch({ [k]: v } as Partial<typeof base>);
@@ -433,7 +433,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             />
           </Labeled>
         </div>
-        <BozzaBar
+        <DraftBar
           changes={changes}
           pending={save.isPending}
           error={save.error}
@@ -553,7 +553,7 @@ function NewType({
       module: m && creatable.includes(m.module) ? m.module : x.module,
     }));
   };
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       typesApi.create({
         key: d.key,

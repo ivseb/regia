@@ -9,9 +9,9 @@ test("si duplica un modello di sistema: la chiave nasce dal nome e le fasi sono 
   const mod = page.getByTestId("pianodoc-modelli");
 
   // Una riga di spiegazione per ogni fase di un modello di sistema.
-  const cascata = mod.getByRole("listitem").filter({ hasText: "A cascata" });
-  await cascata.getByText("Cosa si fa in ogni fase").click();
-  await expect(cascata).toContainText("Si progetta la soluzione prima di costruirla.");
+  const cascade = mod.getByRole("listitem").filter({ hasText: "A cascata" });
+  await cascade.getByText("Cosa si fa in ogni fase").click();
+  await expect(cascade).toContainText("Si progetta la soluzione prima di costruirla.");
 
   const nome = uniq("Cascata nostra");
   await mod.getByRole("button", { name: "Duplica: A cascata" }).click();

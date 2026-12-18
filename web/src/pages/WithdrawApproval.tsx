@@ -3,7 +3,7 @@
 // per i budget inviati e i trasferimenti in attesa.
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { approvazioniApi, type ApprovalRequestMore } from "../approvalsApi";
+import { approvalsApi, type ApprovalRequestMore } from "../approvalsApi";
 import { ErrorNote, ago, date } from "../ui";
 import { useT } from "../i18n/react";
 
@@ -25,7 +25,7 @@ export function WithdrawApproval({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const run = useMutation({
-    mutationFn: () => approvazioniApi.withdraw(requestId, reason),
+    mutationFn: () => approvalsApi.withdraw(requestId, reason),
     onSuccess: () => {
       setOpen(false);
       setReason("");
@@ -84,7 +84,7 @@ export function RemindApproval({
   // Chi ha ricevuto il sollecito: «mandato a Anna, Bruno» invece di «mandato a chi deve decidere».
   const [sent, setSent] = useState<string[] | null>(null);
   const run = useMutation({
-    mutationFn: () => approvazioniApi.remind(request.id),
+    mutationFn: () => approvalsApi.remind(request.id),
     onSuccess: (r) => {
       setSent(r?.to ?? []);
       onDone();

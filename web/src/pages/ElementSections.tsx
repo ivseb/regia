@@ -19,7 +19,7 @@ import { BudgetInDecision } from "./BudgetInDecision";
 import { RequestConditions } from "./committees/RequestConditions";
 import { DecideStep, isYourStep } from "./DecideStep";
 import { scrollToDecisionSettled } from "./decisionScroll";
-import { PrenotaProssima } from "./agenda/ItemAgenda";
+import { BookNext } from "./agenda/ItemAgenda";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire
 // nell'id così com'è, o il motivo del blocco non arriva ai lettori di schermo.
@@ -328,7 +328,7 @@ function StepRow({
       {/* Il passo aspetta un organo: la prenotazione della sua prossima finestra sta qui. */}
       {!done && !withdrawn && (
         <div className="pl-4 md:pl-7">
-          <PrenotaProssima refKey={refKey} organo={step.approver} />
+          <BookNext refKey={refKey} organo={step.approver} />
         </div>
       )}
       {!deciding && <ReassignStep step={step} onDone={onDone} />}

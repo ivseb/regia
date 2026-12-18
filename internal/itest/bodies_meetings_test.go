@@ -12,7 +12,7 @@ import (
 // Organi e sedute: consegne con i ruoli negli organi, «Cambia giorno o ora»
 // su una serie di finestre, avviso sulle feste, «Riunisci questi organi», «Dove interviene».
 
-func TestOrganiConsegneConIRuoliNegliOrgani(t *testing.T) {
+func TestBodiesDeliveriesWithBodyRoles(t *testing.T) {
 	a := newComitatiEnv(t, "orgcons")
 	h := "/api/v1/admin/members/" + a.chair + "/handover"
 	var body []map[string]any
@@ -45,7 +45,7 @@ func TestOrganiConsegneConIRuoliNegliOrgani(t *testing.T) {
 	}
 }
 
-func TestOrganiSpostaSerieDiFinestre(t *testing.T) {
+func TestBodiesMoveWindowSeries(t *testing.T) {
 	a := newAgendaEnv(t, "orgsposta")
 	ids := a.publish() // martedì 5, 12, 19 gennaio 2027, alle 10
 	_, key := a.request("Prova spostamento")
@@ -102,7 +102,7 @@ func TestOrganiSpostaSerieDiFinestre(t *testing.T) {
 	}
 }
 
-func TestOrganiPubblicaAvvisaSulleFeste(t *testing.T) {
+func TestBodiesPublishWarnsOnHolidays(t *testing.T) {
 	a := newAgendaEnv(t, "orgfeste")
 	slots := "/api/v1/governance/bodies/" + a.bodyID + "/slots"
 	// Lunedì 25 dicembre 2028 e lunedì 1 gennaio 2029: due feste.
@@ -129,7 +129,7 @@ func TestOrganiPubblicaAvvisaSulleFeste(t *testing.T) {
 	}
 }
 
-func TestOrganiRiunisciDueOrgani(t *testing.T) {
+func TestBodiesMergeTwoBodies(t *testing.T) {
 	a := newAgendaEnv(t, "orgmerge")
 	ids := a.publish()
 	// Un secondo organo dello stesso tipo, con un membro in più.

@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-func TestSignificatoRipiegoSuNome(t *testing.T) {
+func TestMeaningFallbackOnName(t *testing.T) {
 	casi := map[string]string{
-		"Bozza": MeaningBozza, "inviata": MeaningInviata, "TRIAGE": MeaningPresaInCarico,
-		"Valutazione": MeaningValutazione, "Stima di massima": MeaningValutazione, "Prioritizzazione": MeaningPriorita,
-		"Approvazione": MeaningApprovazione, "Pianificazione": MeaningApprovata, "In esecuzione": MeaningEsecuzione,
-		"In pianificazione": MeaningPianificazione, "In chiusura": MeaningChiusura, "Altro": "",
+		"Bozza": MeaningDraft, "inviata": MeaningSent, "TRIAGE": MeaningTakenInCharge,
+		"Valutazione": MeaningAssessment, "Stima di massima": MeaningAssessment, "Prioritizzazione": MeaningPriority,
+		"Approvazione": MeaningApproval, "Pianificazione": MeaningApproved, "In esecuzione": MeaningExecution,
+		"In pianificazione": MeaningPlanning, "In chiusura": MeaningClosure, "Altro": "",
 	}
 	for nome, want := range casi {
 		if got := ResolveMeaning("", nome); got != want {
@@ -19,27 +19,27 @@ func TestSignificatoRipiegoSuNome(t *testing.T) {
 	}
 }
 
-func TestSignificatoDichiaratoVince(t *testing.T) {
-	if got := ResolveMeaning(MeaningApprovata, "In portafoglio"); got != MeaningApprovata {
+func TestDeclaredMeaningWins(t *testing.T) {
+	if got := ResolveMeaning(MeaningApproved, "In portafoglio"); got != MeaningApproved {
 		t.Fatalf("dichiarato: %q", got)
 	}
 	// Dichiarato diverso dal nome: vince il dichiarato.
-	if got := ResolveMeaning(MeaningBozza, "Pianificazione"); got != MeaningBozza {
+	if got := ResolveMeaning(MeaningDraft, "Pianificazione"); got != MeaningDraft {
 		t.Fatalf("dichiarato su nome noto: %q", got)
 	}
 }
 
-func TestSignificatoStateByMeaningSaltaFuoriPercorso(t *testing.T) {
+func TestMeaningStateByMeaningSkipsOffPath(t *testing.T) {
 	states := []State{
-		{ID: "1", Name: "Sospesa", OffPath: true, Meaning: MeaningApprovata},
-		{ID: "2", Name: "In portafoglio", Meaning: MeaningApprovata},
-		{ID: "3", Name: "Altra", Meaning: MeaningApprovata},
+		{ID: "1", Name: "Sospesa", OffPath: true, Meaning: MeaningApproved},
+		{ID: "2", Name: "In portafoglio", Meaning: MeaningApproved},
+		{ID: "3", Name: "Altra", Meaning: MeaningApproved},
 	}
-	st, ok := StateByMeaning(states, MeaningApprovata)
+	st, ok := StateByMeaning(states, MeaningApproved)
 	if !ok || st.ID != "2" {
 		t.Fatalf("attesa la prima sul percorso: %v %v", st, ok)
 	}
-	if _, ok := StateByMeaning(states, MeaningBozza); ok {
+	if _, ok := StateByMeaning(states, MeaningDraft); ok {
 		t.Fatal("significato assente")
 	}
 	if _, ok := StateByMeaning(states, ""); ok {
@@ -47,20 +47,20 @@ func TestSignificatoStateByMeaningSaltaFuoriPercorso(t *testing.T) {
 	}
 }
 
-func TestSignificatoStatiRisolti(t *testing.T) {
-	w := &Workflow{Phases: []Phase{{Name: "Bozza", Category: "todo"}, {Name: "Da valutare", Category: "todo", Meaning: MeaningValutazione}}}
+func TestMeaningResolvedStatuses(t *testing.T) {
+	w := &Workflow{Phases: []Phase{{Name: "Bozza", Category: "todo"}, {Name: "Da valutare", Category: "todo", Meaning: MeaningAssessment}}}
 	opts := []State{{ID: "a", Name: "Bozza"}, {ID: "b", Name: "Da valutare"}}
 	got := phaseStates(w, opts)
-	if got[0].Meaning != MeaningBozza || got[1].Meaning != MeaningValutazione {
+	if got[0].Meaning != MeaningDraft || got[1].Meaning != MeaningAssessment {
 		t.Fatalf("significati risolti: %+v", got)
 	}
 }
 
-func TestSignificatoValidazione(t *testing.T) {
+func TestMeaningValidation(t *testing.T) {
 	base := func() *Workflow {
 		return &Workflow{Initial: "A", Phases: []Phase{
-			{Name: "A", Category: "todo", Meaning: MeaningBozza},
-			{Name: "B", Category: "in_progress", Meaning: MeaningApprovata},
+			{Name: "A", Category: "todo", Meaning: MeaningDraft},
+			{Name: "B", Category: "in_progress", Meaning: MeaningApproved},
 		}, Transitions: []Transition{{From: []string{"A"}, To: "B", Label: "Avanti"}}}
 	}
 	if HasErrors(Validate(base())) {
@@ -72,13 +72,13 @@ func TestSignificatoValidazione(t *testing.T) {
 		t.Fatalf("significato fuori vocabolario accettato: %+v", ps)
 	}
 	w = base()
-	w.Phases[1].Meaning = MeaningBozza
+	w.Phases[1].Meaning = MeaningDraft
 	if ps := Validate(w); !problemAt(ps, "phases[1].meaning") {
 		t.Fatalf("significato doppio accettato: %+v", ps)
 	}
 	// Fuori percorso lo stesso significato è ammesso.
 	w = base()
-	w.Phases[1].Meaning, w.Phases[1].OffPath = MeaningBozza, true
+	w.Phases[1].Meaning, w.Phases[1].OffPath = MeaningDraft, true
 	if ps := Validate(w); problemAt(ps, "phases[1].meaning") {
 		t.Fatalf("fase fuori percorso rifiutata: %+v", ps)
 	}
@@ -94,27 +94,27 @@ func problemAt(ps []Problem, path string) bool {
 }
 
 // Il significato dichiarato da una fase non si ricava più dal nome di un'altra.
-func TestSignificatoDichiaratoToglieIlRipiego(t *testing.T) {
+func TestDeclaredMeaningRemovesFallback(t *testing.T) {
 	w := &Workflow{Phases: []Phase{
-		{Name: "In portafoglio", Category: "in_progress", Meaning: MeaningApprovata},
+		{Name: "In portafoglio", Category: "in_progress", Meaning: MeaningApproved},
 		{Name: "Pianificazione", Category: "in_progress"},
 		{Name: "In esecuzione", Category: "in_progress"},
 	}}
 	options := []State{{ID: "1", Name: "In portafoglio"}, {ID: "2", Name: "Pianificazione"}, {ID: "3", Name: "In esecuzione"}}
 	states := phaseStates(w, options)
-	if st, ok := StateByMeaning(states, MeaningApprovata); !ok || st.ID != "1" {
+	if st, ok := StateByMeaning(states, MeaningApproved); !ok || st.ID != "1" {
 		t.Fatalf("approvata: %v %v", st, ok)
 	}
 	if states[1].Meaning != "" {
 		t.Fatalf("«Pianificazione» non deve più valere per nome: %q", states[1].Meaning)
 	}
-	if states[2].Meaning != MeaningEsecuzione {
+	if states[2].Meaning != MeaningExecution {
 		t.Fatalf("«In esecuzione» resta per nome: %q", states[2].Meaning)
 	}
 }
 
-func TestSignificatiPerTipo(t *testing.T) {
-	if got := MeaningsFor("business_request"); len(got) != 8 || got[3].Key != MeaningValutazione || len(got[3].Names) != 2 {
+func TestMeaningsByType(t *testing.T) {
+	if got := MeaningsFor("business_request"); len(got) != 8 || got[3].Key != MeaningAssessment || len(got[3].Names) != 2 {
 		t.Fatalf("richiesta: %v", got)
 	}
 	if got := MeaningsFor("project"); len(got) != 3 {

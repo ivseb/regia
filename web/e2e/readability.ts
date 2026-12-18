@@ -1,10 +1,10 @@
 // Funzione autonoma, eseguita da Playwright nel browser. Misura il testo effettivo:
 // un contenitore largo zero può comunque mostrare il nome su una lettera per riga.
 export function misuraLeggibilita() {
-  const problemi: { causa: string; testo: string; larghezza: number; righe: number; y: number }[] = [];
+  const problemi: { cause: string; testo: string; larghezza: number; righe: number; y: number }[] = [];
   const root = document.documentElement;
   if (root.scrollWidth > root.clientWidth + 1) {
-    problemi.push({ causa: "pagina più larga della finestra", testo: "", larghezza: root.scrollWidth, righe: 0, y: 0 });
+    problemi.push({ cause: "pagina più larga della finestra", testo: "", larghezza: root.scrollWidth, righe: 0, y: 0 });
   }
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
@@ -32,7 +32,7 @@ export function misuraLeggibilita() {
     const larghezza = Math.round(Math.max(...righe.values()));
     if (righe.size >= 3 && (larghezza <= 32 || (righe.size >= 4 && testo.length / righe.size < 3.6))) {
       problemi.push({
-        causa: "testo compresso",
+        cause: "testo compresso",
         testo: testo.slice(0, 120),
         larghezza,
         righe: righe.size,

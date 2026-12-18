@@ -1,7 +1,7 @@
 // La pagina della story per chi ci lavora, quella della richiesta
 // per il demand manager, le schede che scorrono e la tabella delle applicazioni colpite a schermo stretto.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, memberId, newRequest, uniq, apriSezione } from "../fixtures";
+import { advance, apiAs, call, login, memberId, newRequest, uniq, openSection } from "../fixtures";
 
 test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in alto e criteri in vista", async ({
   page,
@@ -30,15 +30,15 @@ test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in
   await expect(page.getByTestId("registra-ore").getByRole("button", { name: "Registra ore" })).toBeVisible();
   await expect(page.getByTestId("criteri-in-vista")).toContainText("meno di un secondo");
   // Un solo pulsante principale; «Chiudi» non è tra i pulsanti in vista ma in «Altro».
-  const finito = page.getByRole("button", { name: /^Ho finito: manda in revisione/ });
-  await expect(finito).toBeVisible();
+  const finished = page.getByRole("button", { name: /^Ho finito: manda in revisione/ });
+  await expect(finished).toBeVisible();
   await expect(page.getByRole("button", { name: "Chiudi", exact: true })).toBeHidden();
   await page.getByLabel("Altro: altre azioni sul lavoro").click();
   await expect(page.getByRole("menuitem", { name: "Chiudi", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Dopo l'invio un messaggio dice dove è andata e chi rivede.
-  await finito.click();
+  await finished.click();
   await expect(page.getByTestId("passaggio-fatto")).toContainText(/Passata a «In revisione»/);
   await expect(page.getByTestId("passaggio-fatto")).toContainText(/La rivede/);
 
@@ -78,7 +78,7 @@ test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei
   const yn = (await numeri.boundingBox())!.y;
   expect(yd).toBeLessThan(yn);
   // Mai valutata: niente «8 di 8, sotto la linea di taglio». Senza decisione in attesa i numeri sono chiusi.
-  await apriSezione(page, "I numeri per decidere");
+  await openSection(page, "I numeri per decidere");
   await expect(page.getByText("in graduatoria dopo la valutazione")).toBeVisible();
   await expect(page.getByText("sotto la linea di taglio")).toHaveCount(0);
 

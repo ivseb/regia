@@ -26,7 +26,7 @@ import (
 
 // Modello «persona sola / home lab»: moduli, tipi (Attività, Bug, Idea), flusso a quattro fasi per i tre
 // tipi, solo la priorità tra i campi, team con spazio e board kanban senza sprint. Riapplicarlo non duplica.
-func TestAvvioModelloPersonaSola(t *testing.T) {
+func TestSetupModelSinglePerson(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("persona-"+time.Now().Format("150405.000"), ".", "")

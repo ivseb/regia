@@ -7,14 +7,14 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../i18n/react";
-import { indietroApi, type PhaseCorrection } from "../goBackApi";
+import { backApi, type PhaseCorrection } from "../goBackApi";
 import type { DependencyPath } from "../requestPathApi";
 import { useStateName } from "../stateLabels";
 import { useMe } from "../shell";
 import { MutError } from "./adminUi";
 
 /** Il modulo della correzione, aperto: dove torna, perché, che cosa succede. */
-export function CorreggiFasePanel({
+export function FixStagePanel({
   refKey,
   c,
   nm,
@@ -42,7 +42,7 @@ export function CorreggiFasePanel({
   );
   const [reason, setReason] = useState("");
   const save = useMutation({
-    mutationFn: () => indietroApi.correct(refKey, to, reason.trim()),
+    mutationFn: () => backApi.correct(refKey, to, reason.trim()),
     onSuccess: () => {
       onDone(to);
       // Scheda, percorso, correzione e proposte stanno tutti sotto ["element", …].
@@ -132,7 +132,7 @@ export function FixRequestStage({ p }: { p: DependencyPath }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const nm = (name: string) => stateName(name, p.phases.find((ph) => ph.name === name)?.labels);
-  if (done && !(c && c.closed)) return <CorreggiFaseFatto refKey={p.key} to={nm(done)} />;
+  if (done && !(c && c.closed)) return <FixStageDone refKey={p.key} to={nm(done)} />;
   // Da una fase in corso la correzione si apre da «Altro» nella scheda: qui comparirebbe su ogni richiesta.
   if (!c || !c.closed) return null;
   return (
@@ -152,7 +152,7 @@ export function FixRequestStage({ p }: { p: DependencyPath }) {
           </button>
         </div>
       ) : (
-        <CorreggiFasePanel
+        <FixStagePanel
           refKey={p.key}
           c={c}
           nm={nm}
@@ -168,7 +168,7 @@ export function FixRequestStage({ p }: { p: DependencyPath }) {
   );
 }
 
-export function CorreggiFaseFatto({ refKey, to }: { refKey: string; to: string }) {
+export function FixStageDone({ refKey, to }: { refKey: string; to: string }) {
   const t = useT();
   return (
     <div role="status" className="border-l-2 border-accent pl-3 text-[13px]" data-testid="correggi-fase-fatto">

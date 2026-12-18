@@ -21,7 +21,7 @@ import (
 // capacità dei team e alle ore attese dei fogli ore di quella sede e non alle altre; una
 // settimana con il sabato lavorativo; le scadenze in giorni lavorativi saltano la chiusura;
 // permessi (amministratore, finance.write e responsabile «Organizzazione» sì, utente normale no).
-func TestCalendarioAziendale(t *testing.T) {
+func TestCompanyCalendar(t *testing.T) {
 	e := newRespEnv(t, viewers("uff:finance", "resp", "plain", "mil", "rom", "sab"))
 	ctx := context.Background()
 	obj := asObj
@@ -233,7 +233,7 @@ func TestCalendarioAziendale(t *testing.T) {
 }
 
 // Un'organizzazione nuova riceve il suo calendario predefinito dal provisioning.
-func TestCalendarioProvision(t *testing.T) {
+func TestCalendarProvision(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("cal-"+time.Now().Format("150405.000000"), ".", "")

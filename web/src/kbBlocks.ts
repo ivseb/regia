@@ -56,7 +56,7 @@ const CALLOUT_WORDS: Record<string, string> = {
   nota: "NOTA",
   note: "NOTA",
   info: "NOTA",
-  suggerimento: "SUGGERIMENTO",
+  suggestion: "SUGGERIMENTO",
   tip: "SUGGERIMENTO",
   importante: "IMPORTANTE",
   important: "IMPORTANTE",

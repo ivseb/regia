@@ -3,17 +3,14 @@
 // (web/test/vuln-remedies.test.ts) le usano così come sono.
 
 /** Il minimo che serve di una vulnerabilità per scrivere l'avviso: descrizione e indirizzo. */
-export type ConAvviso = { description?: string | null; url?: string | null };
+export type WithAlert = { description?: string | null; url?: string | null };
 
 /**
  * L'avviso di una CVE letto dalle sue vulnerabilità (una per applicazione e pacchetto): la prima
  * descrizione che c'è e gli indirizzi distinti degli avvisi, al massimo `max`. Solo indirizzi
  * http(s): un altro schema non è mai un collegamento.
  */
-export function avvisoDellaCVE(
-  items: ConAvviso[] | null | undefined,
-  max = 3,
-): { description: string; urls: string[] } {
+export function cveNotice(items: WithAlert[] | null | undefined, max = 3): { description: string; urls: string[] } {
   let description = "";
   const urls: string[] = [];
   for (const it of items ?? []) {
@@ -33,7 +30,7 @@ export type ConCVE = { id: string; cve: string; service_id: string | null; stage
  * ma su pacchetti diversi (busybox, busybox-binsh, ssl_client…): una riga sola, con gli altri pacchetti
  * sotto. Senza servizio non si accorpa nulla. L'ordine è quello di arrivo.
  */
-export function accorpaStessaCVE<T extends ConCVE>(items: T[] | null | undefined): { principale: T; altri: T[] }[] {
+export function mergeSameCVE<T extends ConCVE>(items: T[] | null | undefined): { principale: T; altri: T[] }[] {
   const out: { principale: T; altri: T[] }[] = [];
   const at = new Map<string, number>();
   for (const it of items ?? []) {
@@ -54,7 +51,7 @@ export function accorpaStessaCVE<T extends ConCVE>(items: T[] | null | undefined
 }
 
 /** Nel dettaglio, «la stessa vulnerabilità altrove»: una riga per applicazione (o servizio) con i suoi pacchetti. */
-export function altroveRaggruppato<
+export function elsewhereGrouped<
   T extends { application?: string | null; service?: string | null; package: string | null },
 >(others: T[] | null | undefined): { nome: string; packages: string[] }[] {
   const out: { nome: string; packages: string[] }[] = [];
@@ -75,6 +72,6 @@ export function altroveRaggruppato<
  * dicono che non finisce nel prodotto, «optional» che potrebbe non servire. Mai una deduzione
  * dal nome del pacchetto: se lo SBOM non lo dice, non c'è nulla da scrivere.
  */
-export function ambitoDelPacchetto(scope: string | null | undefined): "development" | "excluded" | "optional" | null {
+export function packageScope(scope: string | null | undefined): "development" | "excluded" | "optional" | null {
   return scope === "development" || scope === "excluded" || scope === "optional" ? scope : null;
 }

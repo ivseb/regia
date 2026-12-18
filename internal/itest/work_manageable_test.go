@@ -14,7 +14,7 @@ import (
 // Il lavoro si gestisce dalla scheda: scadenza, etichette (e la loro gestione in Configurazione), eliminazione,
 // spostamento in un altro team, cambio di tipo, chi segue; e i bug dei passi di test, anche a esecuzione conclusa.
 // Permessi e riservati compresi: un riferimento inesistente nel corpo risponde 422, un elemento nell'URL 404.
-func TestLavoroGestibileDallaScheda(t *testing.T) {
+func TestWorkManageableFromTab(t *testing.T) {
 	e := newTMEnv(t, "lg")
 	d := needDB(t)
 	ctx := context.Background()
@@ -215,7 +215,7 @@ func TestLavoroGestibileDallaScheda(t *testing.T) {
 
 // Un bug di un passo fallito: si collega uno che c'è, si stacca quello sbagliato, e si può farlo anche a
 // esecuzione conclusa (l'esito non cambia).
-func TestBugDelPassoCollegaStaccaEConclusa(t *testing.T) {
+func TestLinkStepBugDetachesAndConcludes(t *testing.T) {
 	e := newTMEnv(t, "lgb")
 	const base = "/api/v1/testing"
 	admin, qa, tester, viewer := e.admin, e.qa, e.tester, e.viewer

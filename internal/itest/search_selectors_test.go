@@ -25,7 +25,7 @@ import (
 // Selettore comune dell'interfaccia: gli elenchi di entità accettano q (ricerca nel nome), limit
 // (massimo 200) e ids (restringe a certe voci), così il selettore funziona uguale con 60 o 60.000 voci;
 // senza parametri l'elenco resta completo e un altro tenant non compare mai.
-func TestRicercaSelettori(t *testing.T) {
+func TestSearchSelectors(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	eng := engine.New()

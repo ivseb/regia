@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { approvazioniApi, type OpenApproval } from "../approvalsApi";
+import { approvalsApi, type OpenApproval } from "../approvalsApi";
 import { PageHeader } from "../shell";
 import { ErrorNote, ago } from "../ui";
 import { Chip } from "./TodoParts";
@@ -80,14 +80,14 @@ function Row({ it }: { it: OpenApproval }) {
  * Richiamo in «Da fare» per chi amministra un iter: quante approvazioni sono ferme, con il collegamento
  * all'elenco. Il menu resta corto (menu-snello): la pagina si apre da qui. Niente di fermo, niente richiamo.
  */
-export function useApprovazioniFerme(): number {
-  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
+export function useStalledApprovals(): number {
+  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvalsApi.open });
   return (open.data?.items ?? []).filter((x) => x.why !== "waiting").length;
 }
 
-export function ApprovazioniFermeNote() {
+export function StalledApprovalsNote() {
   const t = useT();
-  const stuck = useApprovazioniFerme();
+  const stuck = useStalledApprovals();
   if (stuck === 0) return null;
   return (
     <p className="m-0 text-[13px]" data-testid="ferme-richiamo">
@@ -101,7 +101,7 @@ export function ApprovazioniFermeNote() {
 
 export function StalledApprovals() {
   const t = useT();
-  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvazioniApi.open });
+  const open = useQuery({ queryKey: ["approvals", "open"], queryFn: approvalsApi.open });
   const items = open.data?.items ?? [];
   const [why, setWhy] = useState<OpenApproval["why"] | "all">("all");
   const [term, setTerm] = useState("");

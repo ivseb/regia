@@ -3,7 +3,7 @@
 // con il lucchetto e il motivo; il pulsante apre «Correggi la fase» già su «Prioritizzazione»; dopo la
 // correzione la stima si cambia di nuovo. La configurazione per tipo sta nella scheda del processo.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, newRequest, uniq, valoreScelto } from "../fixtures";
+import { advance, apiAs, call, login, newRequest, uniq, chosenValue } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco", async ({
@@ -23,7 +23,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   const el = await call(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
 
@@ -69,5 +69,5 @@ test("la scheda del processo mostra «Modificabile fino a» dei dati della richi
   const blocchi = page.getByTestId("blocchi-tipo");
   await expect(blocchi.getByRole("heading", { name: /Modificabile fino a/ })).toBeVisible();
   await expect(blocchi.getByLabel("Stima massima")).toHaveAttribute("data-value", "Prioritizzazione");
-  expect(await valoreScelto(blocchi.getByLabel("Data desiderata"))).toBe("");
+  expect(await chosenValue(blocchi.getByLabel("Data desiderata"))).toBe("");
 });

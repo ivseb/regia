@@ -9,7 +9,7 @@ import (
 
 // «Chi approva» per le politiche senza tipo unico (budget): il costruttore usa i dati comuni a richieste e
 // progetti, e il server accetta nella condizione libera solo quelli.
-func TestChiApprovaCondizioneSenzaTipo(t *testing.T) {
+func TestWhoApprovesConditionWithoutType(t *testing.T) {
 	e := newBudgetEnv(t, "cnt")
 	var id string
 	for _, it := range e.admin.do("GET", "/api/v1/approval-policies?area=budget", nil, http.StatusOK)["items"].([]any) {
@@ -41,7 +41,7 @@ func TestChiApprovaCondizioneSenzaTipo(t *testing.T) {
 		}}
 	}
 	r := e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("estimate_max: >100000")})
-	if r.status != http.StatusUnprocessableEntity || codiceErrore(r) != "validation.chi_approva.if_fact_not_common" {
+	if r.status != http.StatusUnprocessableEntity || errorCode(r) != "validation.chi_approva.if_fact_not_common" {
 		t.Fatalf("un dato non comune: %d %s", r.status, r.body)
 	}
 	r = e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("category: in_progress")})

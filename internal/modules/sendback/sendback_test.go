@@ -4,7 +4,7 @@ import "testing"
 
 // La fase di ritorno: la scelta in configurazione vince; senza scelta vale «Da ridecidere» se il processo
 // ce l'ha; altrimenti non è configurata (l'azione lo dice).
-func TestFaseDiRitornoEffettiva(t *testing.T) {
+func TestEffectiveReturnStage(t *testing.T) {
 	con := []string{"Bozza", "In esecuzione", "Da ridecidere"}
 	senza := []string{"Bozza", "In esecuzione"}
 	for _, c := range []struct {

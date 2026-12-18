@@ -24,7 +24,7 @@ import (
 )
 
 // I tre numeri delle vulnerabilità.
-func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
+func TestVulnerabilitiesThreeNumbersOneCount(t *testing.T) {
 	d := needDB(t)
 	slug := "treconti-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
@@ -73,12 +73,12 @@ func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 	// assegnato, quindi sono tutte quelle importanti da correggere o senza correzione; le già corrette no.
 	num := func(v any) int { f, _ := v.(float64); return int(f) }
 	iv := admin.do("GET", "/api/v1/devsecops/interventions", nil, http.StatusOK)
-	tutte, daGestire := 0, 0
+	tutte, toManage := 0, 0
 	for _, x := range list(iv["items"]) {
 		it := obj(x)
 		tutte += num(it["distinct"])
 		if (it["state"] == "todo" || it["state"] == "nofix") && it["important"] == true {
-			daGestire += num(it["distinct"])
+			toManage += num(it["distinct"])
 		}
 	}
 	pagina := num(obj(iv["unowned"])["open"])
@@ -86,8 +86,8 @@ func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 	if u := obj(admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["unowned_vulns"]); u != nil {
 		daFare = num(u["open"])
 	}
-	if pagina == 0 || daFare != pagina || pagina != daGestire {
-		t.Errorf("senza responsabile: Da fare %d, pagina %d, righe da gestire %d: devono coincidere e non essere zero", daFare, pagina, daGestire)
+	if pagina == 0 || daFare != pagina || pagina != toManage {
+		t.Errorf("senza responsabile: Da fare %d, pagina %d, righe da gestire %d: devono coincidere e non essere zero", daFare, pagina, toManage)
 	}
 	// L'elenco per CVE conta le CVE diverse (una per servizio qui): quante sono in tutte le righe della pagina.
 	cves := admin.do("GET", "/api/v1/devsecops/vuln/cves", nil, http.StatusOK)
@@ -95,11 +95,11 @@ func TestVulnerabilitaTreNumeriUnSoConto(t *testing.T) {
 		t.Errorf("l'elenco per CVE ne conta %d, la pagina in tutto %d", num(cves["total"]), tutte)
 	}
 	// Le già corrette nella 1.1.0 si dicono anche nell'elenco, finché non arrivano in produzione; l'altra no.
-	pronte := map[string]int{}
+	readyF := map[string]int{}
 	for _, x := range list(cves["items"]) {
-		pronte[strings.ToLower(obj(x)["cve"].(string))] = num(obj(x)["ready"])
+		readyF[strings.ToLower(obj(x)["cve"].(string))] = num(obj(x)["ready"])
 	}
-	if pronte[strings.ToLower(mixed)] != 2 || pronte[strings.ToLower(single)] != 1 || pronte[strings.ToLower(shared)] != 2 {
-		t.Errorf("già corrette nell'elenco per CVE: %v", pronte)
+	if readyF[strings.ToLower(mixed)] != 2 || readyF[strings.ToLower(single)] != 1 || readyF[strings.ToLower(shared)] != 2 {
+		t.Errorf("già corrette nell'elenco per CVE: %v", readyF)
 	}
 }

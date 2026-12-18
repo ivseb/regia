@@ -13,7 +13,7 @@ import (
 // L'analisi alla creazione vale anche
 // per il lavoro (task, story, bug) e per le applicazioni: duplicati dello stesso tipo, fra quelli
 // che la persona vede.
-func TestAITriageAltriTipi(t *testing.T) {
+func TestAITriageOtherTypes(t *testing.T) {
 	e := newOndata2(t, "trtipi")
 	fake := e.admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)

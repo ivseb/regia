@@ -17,7 +17,7 @@ import {
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Step } from "../api";
-import { portaleDocumentiApi } from "../portalDocumentsApi";
+import { portalDocumentsApi } from "../portalDocumentsApi";
 import {
   kb,
   type Comparison,
@@ -47,7 +47,7 @@ import { Dialog } from "./work-ui";
 import { useTypeNames } from "../typesApi";
 import { useT } from "../i18n/react";
 import { withTexts } from "../i18n/core";
-import { pianodocApi } from "../docplanApi";
+import { plandocApi } from "../docplanApi";
 import { fmtDate, fmtDateTime, fmtTime } from "../i18n/format";
 import { Trans } from "../i18n/Trans";
 import { EmptyState } from "../emptyState";
@@ -2213,7 +2213,7 @@ export function KnowledgePage({
 function PageNotReadable({ pageKey, error }: { pageKey: string; error: unknown }) {
   const author = useQuery({
     queryKey: ["portale", "documento", pageKey],
-    queryFn: () => portaleDocumentiApi.get(pageKey),
+    queryFn: () => portalDocumentsApi.get(pageKey),
     retry: false,
   });
   if (author.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
@@ -2323,7 +2323,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const owner = useQuery({
     queryKey: ["pianodoc", "page", p.key],
     enabled: moduleOn(useMe().data, "projects"),
-    queryFn: () => pianodocApi.print(p.key),
+    queryFn: () => plandocApi.print(p.key),
     retry: false,
     staleTime: 60_000,
   });
@@ -2493,7 +2493,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
         )}
         {/* Il documento controllato si sceglie da qui, non solo dal menu «Altro». */}
         {!p.controlled && d.rights.write && !history && (
-          <NonControllato pageKey={p.key} onControl={() => setDialog("control")} />
+          <Unchecked pageKey={p.key} onControl={() => setDialog("control")} />
         )}
         {p.controlled && !history && <ReadingsNotice pageKey={p.key} />}
         {history ? (
@@ -2725,7 +2725,7 @@ function ControlledPanel({
   const plan = useQuery({
     queryKey: ["pianodoc", "page", p.key],
     enabled: moduleOn(useMe().data, "projects"),
-    queryFn: () => pianodocApi.print(p.key),
+    queryFn: () => plandocApi.print(p.key),
     retry: false,
     staleTime: 60_000,
   });
@@ -2979,7 +2979,7 @@ function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
   const doc = useQuery({
     queryKey: ["pianodoc", "page", pageKey],
     enabled: moduleOn(useMe().data, "projects"),
-    queryFn: () => pianodocApi.print(pageKey),
+    queryFn: () => plandocApi.print(pageKey),
     retry: false,
     staleTime: 60_000,
   });
@@ -3476,12 +3476,12 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 
 /** Pagina non controllata: «Bozza · non controllato». Se il piano documentale del progetto l'ha segnata completa (l'autore
  * l'ha consegnata, senza approvatori), lo dice con le parole del piano: le due pagine non si contraddicono. */
-function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: () => void }) {
+function Unchecked({ pageKey, onControl }: { pageKey: string; onControl: () => void }) {
   const t = useT();
   const doc = useQuery({
     queryKey: ["pianodoc", "page", pageKey],
     enabled: moduleOn(useMe().data, "projects"),
-    queryFn: () => pianodocApi.print(pageKey),
+    queryFn: () => plandocApi.print(pageKey),
     retry: false,
     staleTime: 60_000,
   });

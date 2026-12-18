@@ -1,14 +1,14 @@
 // Configurazione → Indicatori: pacchetto di partenza, misure, obiettivi e soglie, e la soglia del semaforo di qualità.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { indicatoriApi, type Catalog, type Indicator, type IndicatorInput, type MeasureRef } from "../../indicatorsApi";
+import { indicatorsApi, type Catalog, type Indicator, type IndicatorInput, type MeasureRef } from "../../indicatorsApi";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { EmptyState } from "../../emptyState";
 import { Select } from "../../select";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
-import { StatoIndicatore, fmtValue } from "./shared";
+import { IndicatorStatus, fmtValue } from "./shared";
 
 const dyn = (key: string) => lookup(key) ?? key.split(".").pop() ?? key;
 const numOrNull = (s: string): number | null => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
@@ -16,15 +16,15 @@ const numOrNull = (s: string): number | null => (s.trim() === "" || Number.isNaN
 export function IndicatoriConfigPage() {
   const t = useT();
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["indicators"], queryFn: indicatoriApi.list });
-  const cat = useQuery({ queryKey: ["indicators-catalog"], queryFn: indicatoriApi.catalog });
+  const list = useQuery({ queryKey: ["indicators"], queryFn: indicatorsApi.list });
+  const cat = useQuery({ queryKey: ["indicators-catalog"], queryFn: indicatorsApi.catalog });
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const can = !!list.data?.can_configure;
   const refresh = () => void qc.invalidateQueries({ queryKey: ["indicators"] });
-  const starter = useInvioUnico({
-    mutationFn: indicatoriApi.starter,
+  const starter = useSingleSubmission({
+    mutationFn: indicatorsApi.starter,
     onSuccess: (r) => {
       setMsg(
         r.added.length > 0
@@ -99,7 +99,7 @@ export function IndicatoriConfigPage() {
                   <span className="min-w-0 flex-1 font-semibold">{i.name}</span>
                   {!i.enabled && <span className="text-[12px] text-muted">{t("indicators.spento")}</span>}
                   <span className="text-[13px]">{fmtValue(i.current?.value, i.unit, t)}</span>
-                  <StatoIndicatore status={i.current?.status ?? "nodata"} />
+                  <IndicatorStatus status={i.current?.status ?? "nodata"} />
                   <button
                     className="btn"
                     aria-expanded={open === i.key}
@@ -127,22 +127,22 @@ export function IndicatoriConfigPage() {
             ))}
           </ul>
         </section>
-        <Qualita can={can} />
+        <Quality can={can} />
       </div>
     </>
   );
 }
 
-function Qualita({ can }: { can: boolean }) {
+function Quality({ can }: { can: boolean }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["indicators-quality"], queryFn: indicatoriApi.quality });
+  const q = useQuery({ queryKey: ["indicators-quality"], queryFn: indicatorsApi.quality });
   const [v, setV] = useState("0");
   const [ok, setOk] = useState(false);
   useEffect(() => {
     if (q.data) setV(String(q.data.quality_blockers_max));
   }, [q.data]);
-  const save = useInvioUnico({
-    mutationFn: () => indicatoriApi.saveQuality(Number(v)),
+  const save = useSingleSubmission({
+    mutationFn: () => indicatorsApi.saveQuality(Number(v)),
     onSuccess: () => setOk(true),
   });
   return (
@@ -266,15 +266,15 @@ function Editor({
     else if (ind) b.clear_breakdown = true;
     return b;
   };
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
-      ind ? indicatoriApi.update(ind.key, body()) : indicatoriApi.create({ ...body(), key: d.key, name: d.name }),
+      ind ? indicatorsApi.update(ind.key, body()) : indicatorsApi.create({ ...body(), key: d.key, name: d.name }),
     onSuccess: (r) => {
       setSaved(true);
       onDone(r.key);
     },
   });
-  const del = useInvioUnico({ mutationFn: () => indicatoriApi.remove(ind!.key), onSuccess: () => onDeleted?.() });
+  const del = useSingleSubmission({ mutationFn: () => indicatorsApi.remove(ind!.key), onSuccess: () => onDeleted?.() });
   const measure = cat.measures.find((m) => m.name === d.numerator.measure);
   const dis = !can;
   const id = (k: string) => `ind-${ind?.key ?? "nuovo"}-${k}`;

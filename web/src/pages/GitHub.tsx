@@ -22,7 +22,7 @@ import {
   type TestResult,
 } from "../githubApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { TagSchemeQuestions } from "./TagSchemes";
 import { ActionsAppSection, AppReturnNotice, AppWizard, ReadAppStatus } from "./GitHubApp";
@@ -381,7 +381,7 @@ function IntegrationForm({
   const [archived, setArchived] = useState(c?.include_archived ?? false);
   const [authors, setAuthors] = useState((c?.update_authors ?? []).join("\n"));
   const [active, setActive] = useState(it?.active ?? true);
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: async () => {
       const body: IntegrationInput = {
         name,
@@ -1182,7 +1182,7 @@ function ProfilesTab({
   const [preset, setPreset] = useState("");
   const [importErr, setImportErr] = useState<unknown>(null);
   const [imported, setImported] = useState<string | null>(null);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => githubApi.createProfile({ preset }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["gh-profiles"] });

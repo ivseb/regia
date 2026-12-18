@@ -106,7 +106,7 @@ func eaList(v any) []map[string]any {
 // Architettura enterprise: capability e gerarchia, dipendenze con la
 // validazione dei tipi, analisi d'impatto a più livelli con cicli, diagrammi, fatti per le
 // condizioni, razionalizzazione, import ed export, isolamento tra tenant.
-func TestArchitetturaEnterprise(t *testing.T) {
+func TestEnterpriseArchitecture(t *testing.T) {
 	needDB(t)
 	eng := engine.New()
 	ap := approval.Register(eng)

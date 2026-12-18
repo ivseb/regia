@@ -31,7 +31,7 @@ import (
 // Le pipeline di un servizio nella scheda dell'applicazione: i workflow con eventi e job, i
 // controlli riportati con l'ultimo esito e il link all'esecuzione, e il motivo quando l'elenco
 // dei workflow non si può leggere.
-func TestDevsecopsPipelineServizi(t *testing.T) {
+func TestDevsecopsServicePipelines(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "pip-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

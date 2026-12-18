@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
 import type { TabKey } from "../ElementPage";
 import { projectKeys, projectsApi, type ItemRef, type Overview } from "../../projectsApi";
-import { dafareApi } from "../../todoApi";
+import { todoApi } from "../../todoApi";
 import { EmptyState } from "../../emptyState";
 import { ErrorNote, Loading, SectionTitle, date, euro } from "../../ui";
 import { moneyExact } from "../../money";
@@ -21,7 +21,7 @@ import { RagMark } from "../StatusReports";
 import { AssignRoleButton } from "../PeopleRoles";
 import { statusLabel, versionLabel } from "../finance-ui";
 import { ProjectFrame } from "./Consistency";
-import { RichiestaDelBusiness } from "../WhatIsAsked";
+import { BusinessRequest } from "../WhatIsAsked";
 import { RisksList, useCanManageRisks } from "./ProjectRisks";
 import { RequestSendback } from "./RequestSendback";
 import { CRProposal } from "./ProjectBaseline";
@@ -41,7 +41,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   const conflictText = useConflictText();
   const q = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
   // Stessa richiesta (e stessa cache) dell'elenco «In attesa di accettazione»: serve a sapere se il riquadro è vuoto.
-  const waiting = useQuery({ queryKey: ["project-waiting", refKey], queryFn: () => dafareApi.supplierWaiting(refKey) });
+  const waiting = useQuery({ queryKey: ["project-waiting", refKey], queryFn: () => todoApi.supplierWaiting(refKey) });
   // Dopo l'ultima decisione l'elenco si svuota, ma il riquadro resta: dentro c'è la conferma («SAL-1: accettato.»).
   const [hadWaiting, setHadWaiting] = useState(false);
   useEffect(() => {
@@ -91,7 +91,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
       <RequestSendback refKey={refKey} part="attesa" />
       {/* Da quale richiesta nasce il progetto: cosa si chiede, con obiettivi e requisiti. */}
-      <RichiestaDelBusiness requests={q.data.project.requests} projectKey={refKey} />
+      <BusinessRequest requests={q.data.project.requests} projectKey={refKey} />
       {empty ? (
         <EmptyState
           title={t("projects.overview.emptyTitle")}

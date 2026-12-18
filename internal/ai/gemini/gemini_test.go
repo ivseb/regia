@@ -24,7 +24,7 @@ func authOK(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-var cercaTool = []ai.ToolSpec{{Name: "cerca", Description: "Cerca", Schema: map[string]any{"type": "object",
+var searchTool = []ai.ToolSpec{{Name: "cerca", Description: "Cerca", Schema: map[string]any{"type": "object",
 	"properties": map[string]any{"testo": map[string]any{"type": "string"}}, "required": []string{"testo"}}}}
 
 // Chiamata di strumenti: la firma del ragionamento torna invariata, il risultato porta il nome
@@ -61,7 +61,7 @@ func TestGeminiTools(t *testing.T) {
 	}
 	ctx := context.Background()
 	msgs := []ai.Message{{Role: ai.RoleUser, Text: "cerca magazzino"}}
-	r1, err := p.Chat(ctx, ai.Request{Model: ModelDeep, System: "regole", Messages: msgs, Tools: cercaTool, Deep: true, MaxTokens: 2000})
+	r1, err := p.Chat(ctx, ai.Request{Model: ModelDeep, System: "regole", Messages: msgs, Tools: searchTool, Deep: true, MaxTokens: 2000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestGeminiTools(t *testing.T) {
 		t.Fatalf("dichiarazione: %v", decl)
 	}
 	msgs = append(msgs, r1.Message, ai.Message{Role: ai.RoleUser, ToolResults: []ai.ToolResult{{CallID: r1.Message.ToolCalls[0].ID, Content: "DEM-1 Magazzino"}}})
-	r2, err := p.Chat(ctx, ai.Request{Model: ModelDeep, Messages: msgs, Tools: cercaTool, Deep: true})
+	r2, err := p.Chat(ctx, ai.Request{Model: ModelDeep, Messages: msgs, Tools: searchTool, Deep: true})
 	if err != nil || r2.Message.Text != "Ho trovato DEM-1." || r2.Stop != ai.StopEnd {
 		t.Fatalf("risposta: %+v %v", r2, err)
 	}
@@ -156,7 +156,7 @@ func TestGeminiStreamCountModels(t *testing.T) {
 	if err != nil || blocked.Stop != ai.StopRefusal {
 		t.Fatalf("blocco: %+v %v", blocked, err)
 	}
-	n, err := p.(ai.TokenCounter).CountTokens(ctx, ai.Request{Model: ModelFast, System: "regole", Tools: cercaTool, Messages: []ai.Message{{Role: ai.RoleUser, Text: "x"}}})
+	n, err := p.(ai.TokenCounter).CountTokens(ctx, ai.Request{Model: ModelFast, System: "regole", Tools: searchTool, Messages: []ai.Message{{Role: ai.RoleUser, Text: "x"}}})
 	if err != nil || n <= 40 {
 		t.Fatalf("conteggio (contenuti + stima di istruzioni e strumenti): %d %v", n, err)
 	}
@@ -179,7 +179,7 @@ func TestGeminiStreamCountModels(t *testing.T) {
 // Una risposta troncata dal limite di token può arrivare senza parti: non torna nella
 // richiesta successiva (Gemini rifiuterebbe il contenuto vuoto), e il livello di ragionamento
 // resta basso per le richieste brevi anche al livello approfondito.
-func TestGeminiRispostaVuotaEBreve(t *testing.T) {
+func TestGeminiEmptyAndShortReply(t *testing.T) {
 	vuota := convert(ai.Request{Model: "gemini-4-carbon"}, content{}, "MAX_TOKENS", "", nil, "")
 	if vuota.Stop != ai.StopMaxTokens || vuota.Message.Text != "" {
 		t.Fatalf("risposta troncata: %+v", vuota)
@@ -208,7 +208,7 @@ func TestGeminiRispostaVuotaEBreve(t *testing.T) {
 }
 
 // Il ragionamento configurato arriva come thinkingLevel; su Gemini 3 Pro il medio diventa alto.
-func TestGeminiRagionamentoConfigurato(t *testing.T) {
+func TestGeminiReasoningConfigured(t *testing.T) {
 	lvl := func(model, effort string) string {
 		return build(ai.Request{Model: model, Effort: effort}).GenerationConfig.ThinkingConfig.ThinkingLevel
 	}

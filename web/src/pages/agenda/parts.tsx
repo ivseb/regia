@@ -28,7 +28,7 @@ export function bytesOf(n: number): string {
 }
 
 /** Gli allegati scelti per la seduta, scaricabili. */
-export function AllegatiPrenotazione({ files }: { files: BookingFile[] }) {
+export function BookingAttachments({ files }: { files: BookingFile[] }) {
   const t = useT();
   if (files.length === 0) return null;
   return (
@@ -46,7 +46,7 @@ export function AllegatiPrenotazione({ files }: { files: BookingFile[] }) {
 }
 
 /** La scadenza dell'esito: la data promessa e, se è passata senza esito, il ritardo. */
-export function ScadenzaEsito({
+export function DeadlineOutcome({
   date,
   late,
   delivered,

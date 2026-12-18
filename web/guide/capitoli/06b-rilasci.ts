@@ -88,7 +88,7 @@ film(F, async (s) => {
   };
 
   /** Porta un elemento a metà schermo, così la didascalia non lo copre, e lo mette in evidenza. */
-  const mostra = async (l: Locator) => {
+  const show = async (l: Locator) => {
     await l.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "smooth" }));
     await s.pause(700);
     await s.spot(l);
@@ -217,7 +217,7 @@ film(F, async (s) => {
       it: "Confronta il contenuto previsto con l’avanzamento. Verifica l’inclusione quando arriva il pacchetto.",
     },
     async () => {
-      await mostra(page.getByText(t("Planned items", "Contenuto previsto"), { exact: true }).first().locator("../.."));
+      await show(page.getByText(t("Planned items", "Contenuto previsto"), { exact: true }).first().locator("../.."));
     },
   );
   await s.step(
@@ -273,7 +273,7 @@ film(F, async (s) => {
         }),
         NAME,
       );
-      await mostra(page.getByRole("article").filter({ hasText: NAME }).first());
+      await show(page.getByRole("article").filter({ hasText: NAME }).first());
       await s.photo();
     },
   );
@@ -302,7 +302,7 @@ film(F, async (s) => {
       );
       await expect(page).toHaveURL(/metrics/);
       await s.settle();
-      await mostra(page.getByTestId("metrica-spiegazione").first());
+      await show(page.getByTestId("metrica-spiegazione").first());
     },
   );
   await s.step(

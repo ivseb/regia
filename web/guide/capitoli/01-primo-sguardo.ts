@@ -78,7 +78,7 @@ async function prepare(title: string) {
   const el = await call(dm, "GET", `/api/v1/elements/${req.id}`);
   await call(dm, "PATCH", `/api/v1/elements/${req.id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/bonifici-istantanei" },
+    fields: { release_plan: "https://intranet.example.com/releases/bonifici-istantanei" },
   });
   // Il budget sta nell'esercizio 2027 (in pianificazione): quello 2026 è quasi pieno per i dati degli altri capitoli.
   const ov = await call(admin, "GET", "/api/v1/finance/overview");

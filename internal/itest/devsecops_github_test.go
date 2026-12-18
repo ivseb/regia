@@ -525,8 +525,8 @@ func TestGitHubWebhooks(t *testing.T) {
 	e.sync(id, false)
 	e.ing.take()
 	repos := e.repos(id)
-	ordiniExt := repos["esempio/ordini-api"]["external_id"].(string)
-	catalogoExt := repos["esempio/catalogo-web"]["external_id"].(string)
+	ordersExt := repos["esempio/ordini-api"]["external_id"].(string)
+	catalogExt := repos["esempio/catalogo-web"]["external_id"].(string)
 	secret := "segreto-del-webhook-di-prova"
 
 	post := func(integration, event, delivery string, payload any, sign string) (int, map[string]any) {
@@ -549,7 +549,7 @@ func TestGitHubWebhooks(t *testing.T) {
 		e.gh.WaitIdle()
 		return resp.StatusCode, out
 	}
-	rel := map[string]any{"action": "published", "repository": map[string]any{"id": json.Number(ordiniExt), "full_name": "esempio/ordini-api"}}
+	rel := map[string]any{"action": "published", "repository": map[string]any{"id": json.Number(ordersExt), "full_name": "esempio/ordini-api"}}
 
 	if st, _ := post(id, "release", "d-0", rel, ""); st != http.StatusUnauthorized {
 		t.Fatalf("webhook senza firma: %d", st)
@@ -593,7 +593,7 @@ func TestGitHubWebhooks(t *testing.T) {
 		t.Fatalf("check_suite: %+v", calls)
 	}
 	// Repository non associato, evento non gestito: ignorati.
-	ign := map[string]any{"action": "published", "repository": map[string]any{"id": json.Number(catalogoExt), "full_name": "esempio/catalogo-web"}}
+	ign := map[string]any{"action": "published", "repository": map[string]any{"id": json.Number(catalogExt), "full_name": "esempio/catalogo-web"}}
 	if st, out := post(id, "release", "d-4", ign, secret); st != http.StatusOK || !strings.Contains(out["message"].(string), "non associato") {
 		t.Fatalf("repository ignorato: %d %v", st, out)
 	}

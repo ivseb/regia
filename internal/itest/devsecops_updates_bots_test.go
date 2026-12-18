@@ -173,8 +173,8 @@ func TestDevsecopsAggiornamentiRobot(t *testing.T) {
 		slices.Sort(out)
 		return out
 	}
-	// associa scopre i repository di un'integrazione e conferma le proposte; restituisce il servizio.
-	associa := func(base, id, full string) string {
+	// associate scopre i repository di un'integrazione e conferma le proposte; restituisce il servizio.
+	associate := func(base, id, full string) string {
 		t.Helper()
 		admin.do("POST", base+"/integrations/"+id+"/discover", nil, http.StatusOK)
 		var repo map[string]any
@@ -224,7 +224,7 @@ func TestDevsecopsAggiornamentiRobot(t *testing.T) {
 		"app_id": fg.AppID, "installation_id": fg.InstallationID, "private_key": fg.PrivateKeyPEM(), "webhook_secret": "segreto-del-webhook-di-prova",
 		"private_network": true, "update_authors": []string{"regia-robot"},
 	}, http.StatusCreated)["id"].(string)
-	ordini := associa(GH, ghID, "esempio/ordini-api")
+	ordini := associate(GH, ghID, "esempio/ordini-api")
 
 	// Il CI manda un aggiornamento con un altro motore: il connettore non lo chiude.
 	ciTok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
@@ -283,7 +283,7 @@ func TestDevsecopsAggiornamentiRobot(t *testing.T) {
 	const GT = "/api/v1/devsecops/gitea"
 	gtID := admin.do("POST", GT+"/integrations", map[string]any{"name": "Gitea locale", "base_url": gts.URL, "owners": []string{"acme"}, "token": gtToken,
 		"webhook_secret": "segreto-del-webhook-di-prova", "private_network": true, "update_authors": []string{"renovate"}}, http.StatusCreated)["id"].(string)
-	magazzino := associa(GT, gtID, "acme/magazzino")
+	magazzino := associate(GT, gtID, "acme/magazzino")
 	gtFake.set(
 		giteaPull(1, "renovate", "fix(deps): update rust crate serde to 1.0.200", "renovate/serde-1.x",
 			"| Package | Change |\n|---|---|\n| [serde](https://serde.rs) | `1.0.190` -> `1.0.200` |\n"),

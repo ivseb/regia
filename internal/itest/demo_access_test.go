@@ -22,7 +22,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-func TestDemoAccessi(t *testing.T) {
+func TestDemoAccesses(t *testing.T) {
 	python, err := exec.LookPath("python3")
 	if err != nil {
 		t.Skip("prova dello script demo disponibile con python3")

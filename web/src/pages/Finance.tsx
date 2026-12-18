@@ -27,7 +27,7 @@ import { useT } from "../i18n/react";
 import { PageHeader } from "../shell";
 import { LatestChanges } from "../casa/LatestChanges";
 import { SubmitError } from "./SubmitError";
-import { ErrorNote, SectionTitle, date, euroRange, useBozzaModulo, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, date, euroRange, useModuleDraft, useSingleSubmission } from "../ui";
 import { BudgetSettingsForm } from "./budget/BudgetSettingsForm";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { BudgetSource, NO_NODE, type SourceLine } from "./budget/BudgetSource";
@@ -36,7 +36,7 @@ import {
   METHOD_KEYS,
   SOURCE_KEYS,
   SCurve,
-  VoceRiservata,
+  ConfidentialEntry,
   centsToInput,
   fmtMonth,
   versionLabel,
@@ -50,7 +50,7 @@ import {
 } from "./finance-ui";
 import { FinanceTabs, subTabClass } from "./portfolio-ui";
 import { WithdrawApproval } from "./WithdrawApproval";
-import { ApriApprovazione, BudgetChiDecide } from "./BudgetChiDecide";
+import { OpenApproval, BudgetChiDecide } from "./BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
 import { Markdown } from "../markdown";
 
@@ -450,7 +450,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               >
                 <Td>
                   {b.restricted ? (
-                    <VoceRiservata />
+                    <ConfidentialEntry />
                   ) : (
                     <span className="flex min-w-0 flex-col">
                       <button
@@ -569,7 +569,7 @@ function EditFiscalYear({ fy, onDone }: { fy: FiscalYear; onDone: () => void }) 
   const [status, setStatus] = useState<string>(fy.status);
   const [ask, setAsk] = useState(false);
   const invalidate = useInvalidate();
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => financeApi.updateFiscalYear(fy.id, { name, start_date: start, end_date: end, status }),
     onSuccess: () => {
       invalidate();
@@ -641,7 +641,7 @@ function NewFiscalYear({ ov, onDone }: { ov: FinOverview; onDone: (id: string) =
   const [end, setEnd] = useState(`${y}-12-31`);
   const [env, setEnv] = useState("");
   const invalidate = useInvalidate();
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       financeApi.createFiscalYear({ name, start_date: start, end_date: end, envelope_cents: parseMoney(env) }),
     onSuccess: (f) => {
@@ -865,7 +865,7 @@ function BudgetDetail({
       onClose();
     },
   });
-  const derive = useInvioUnico({
+  const derive = useSingleSubmission({
     mutationFn: (kind: BudgetKind) =>
       financeApi.createBudget({ element: b.data!.element_id, fiscal_year_id: b.data!.fiscal_year_id, kind }),
     onSuccess: (nb) => {
@@ -1069,11 +1069,11 @@ function NewBudget({
   const t = useT();
   // Il modulo aperto, l'elemento e le righe restano cambiando scheda; uscendo dalla pagina con
   // righe scritte si chiede conferma (useBozzaModulo).
-  const bozza = useBozzaModulo<NewBudgetDraft>(
+  const bozza = useModuleDraft<NewBudgetDraft>(
     { open: false, element: richiesta ?? "", lines: [], allocId: "" },
     `nuovo-budget.${fyID}.${richiesta ?? ""}`,
     {
-      modificato: (d) =>
+      modified: (d) =>
         d.open &&
         (d.lines.length > 1 ||
           d.lines.some((l) => l.amount.trim() !== "" || l.note.trim() !== "") ||
@@ -1117,7 +1117,7 @@ function NewBudget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, estimate, element]);
   // «Crea e invia»: la bozza nasce e va subito in approvazione, un passo invece di due.
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: async (send: boolean) => {
       const b = await financeApi.createBudget({
         element,
@@ -1250,7 +1250,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   });
   const toD = useQuery({ queryKey: ["finance", "budget", toB], queryFn: () => financeApi.budget(toB), enabled: !!toB });
   const invalidate = useInvalidate();
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       financeApi.createTransfer({
         from_line_id: fromL,
@@ -1293,11 +1293,15 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
           <tr key={t.id} className="border-b border-hair">
             <Td mono>{date(t.created_at)}</Td>
             <Td>
-              {t.from_restricted ? <VoceRiservata /> : <span className="font-mono text-accent">{t.from_element}</span>}{" "}
+              {t.from_restricted ? (
+                <ConfidentialEntry />
+              ) : (
+                <span className="font-mono text-accent">{t.from_element}</span>
+              )}{" "}
               <span className="text-muted">{t.from_category}</span>
             </Td>
             <Td>
-              {t.to_restricted ? <VoceRiservata /> : <span className="font-mono text-accent">{t.to_element}</span>}{" "}
+              {t.to_restricted ? <ConfidentialEntry /> : <span className="font-mono text-accent">{t.to_element}</span>}{" "}
               <span className="text-muted">{t.to_category}</span>
             </Td>
             <Td right mono>
@@ -1310,7 +1314,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
                 <WithdrawApproval requestId={t.approval_request_id} kind="transfer" onDone={invalidate} short />
               )}
               {t.status === "pending" && t.approval_request_id && !t.from_restricted && (
-                <ApriApprovazione elementKey={t.from_element} />
+                <OpenApproval elementKey={t.from_element} />
               )}
             </Td>
             <Td hide="hidden md:table-cell">
@@ -1538,7 +1542,7 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             </Td>
             <Td mono={!c.restricted} hide="hidden sm:table-cell">
               {c.restricted ? (
-                <VoceRiservata />
+                <ConfidentialEntry />
               ) : (
                 <Link to="/e/$key" params={{ key: c.element_key }} className="text-accent no-underline hover:underline">
                   {c.element_key}
@@ -1548,7 +1552,7 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             <Td hide="hidden md:table-cell">{c.category}</Td>
             <Td>
               {c.restricted ? (
-                <VoceRiservata className="text-[11.5px] sm:hidden" />
+                <ConfidentialEntry className="text-[11.5px] sm:hidden" />
               ) : (
                 <span className="font-mono text-[11.5px] text-accent sm:hidden">{c.element_key} </span>
               )}
@@ -1617,7 +1621,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   // Sforamento segnalato dall'ultima voce registrata: resta in vista finché non se ne registra un'altra.
   const [overrun, setOverrun] = useState<BudgetOverrun | null>(null);
   const invalidate = useInvalidate();
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       financeApi.createCost({
         element: f.element.trim(),
@@ -1836,7 +1840,7 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
       invalidate();
     },
   });
-  const confirm = useInvioUnico({
+  const confirm = useSingleSubmission({
     mutationFn: () => financeApi.confirmImport(run!.id, file!.text, skip),
     onSuccess: (r) => {
       setRun(r);
@@ -2135,7 +2139,7 @@ function ProfileEditor({
   // Colonne: quelle del profilo più quelle lette dal file scelto.
   const cols = Array.from(new Set([...Object.keys(m.columns), ...header]));
   const invalidate = useInvalidate();
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => financeApi.saveProfile(asNew ? null : profile!.id, name, m, target),
     onSuccess: (p) => {
       invalidate();
@@ -2391,7 +2395,7 @@ function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                 {date(w.work_date)}
               </Td>
               <Td mono={!w.restricted}>
-                {w.restricted ? <VoceRiservata /> : <span className="text-accent">{w.element_key}</span>}
+                {w.restricted ? <ConfidentialEntry /> : <span className="text-accent">{w.element_key}</span>}
               </Td>
               <Td>{w.member}</Td>
               <Td right mono>
@@ -2441,7 +2445,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
   const [to, setTo] = useState(rate?.valid_to ?? "");
   const [note, setNote] = useState(rate?.note ?? "");
   const invalidate = useInvalidate();
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => {
       const r = {
         member_id: subject === "member" ? member : null,
@@ -2549,7 +2553,7 @@ function WorkLogForm({ richiesta }: { richiesta?: string }) {
     capitalizable: false,
   });
   const invalidate = useInvalidate();
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       financeApi.createWorkLog({
         element: f.element.trim(),
@@ -2983,7 +2987,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
   const invalidate = useInvalidate();
   const rates = useQuery({ queryKey: ["finance", "fx"], queryFn: financeApi.exchangeRates });
   const [cat, setCat] = useState({ name: "", code: "", nature: "opex", sourcing: "external" });
-  const addCat = useInvioUnico({
+  const addCat = useSingleSubmission({
     mutationFn: () => financeApi.createCategory(cat),
     onSuccess: () => {
       invalidate();
@@ -2995,7 +2999,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
     onSuccess: invalidate,
   });
   const [fs, setFs] = useState("");
-  const addFs = useInvioUnico({
+  const addFs = useSingleSubmission({
     mutationFn: () => financeApi.createFundingSource(fs),
     onSuccess: () => {
       invalidate();

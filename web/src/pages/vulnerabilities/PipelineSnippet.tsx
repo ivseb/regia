@@ -45,7 +45,7 @@ jq -n --slurpfile r grype.json --arg s "$SERVICE" --arg v "$VERSION" \\
   -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" --data-binary @-`; // i18n-ok: comandi
 
 /** Il pezzo del sistema, con l'indirizzo di Regia e (se noto) il nome del servizio. */
-export function pezzo(k: Sistema, url: string, servizio: string): string {
+export function piece(k: Sistema, url: string, servizio: string): string {
   switch (k) {
     case "github": // i18n-ok: comandi
       return `- uses: actions/checkout@v4
@@ -133,14 +133,14 @@ ${servizio ? `export REGIA_SERVICE=${servizio}\n` : ""}ci/others/regia.sh scan -
 /** La scelta del sistema, il pezzo e il pulsante «Copia». */
 export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: string }) {
   const [k, setK] = useState<Sistema>(() => iniziale(kind));
-  const [copiato, setCopiato] = useState(false);
+  const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const url = window.location.origin;
-  const codice = pezzo(k, url, servizio);
+  const codice = piece(k, url, servizio);
   const nome = (s: { k: Sistema; nome: string | null }) =>
     s.nome ?? tr(s.k === "altro" ? "prepare.pezzo.sistema.altro" : "prepare.pezzo.sistema.curl");
-  const scelto = SISTEMI.find((s) => s.k === k)!;
+  const chosen = SISTEMI.find((s) => s.k === k)!;
   const cambia = (v: Sistema) => {
     setK(v);
     try {
@@ -149,11 +149,11 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
       /* si ricorda solo in questa pagina */
     }
   };
-  const copia = () => {
+  const duplicate = () => {
     void navigator.clipboard?.writeText(codice).then(() => {
-      setCopiato(true);
+      setCopied(true);
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopiato(false), 2000);
+      timer.current = window.setTimeout(() => setCopied(false), 2000);
     });
   };
   return (
@@ -176,11 +176,11 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
             ))}
           </Select>
         </label>
-        <button type="button" className="btn min-h-11" onClick={copia} data-testid="pezzo-copia">
+        <button type="button" className="btn min-h-11" onClick={duplicate} data-testid="pezzo-copia">
           {tr("prepare.pezzo.copia")}
         </button>
         <span role="status" aria-live="polite" className="text-[12.5px] text-muted">
-          {copiato ? tr("prepare.pezzo.copiato") : ""}
+          {copied ? tr("prepare.pezzo.copiato") : ""}
         </span>
       </div>
       <pre
@@ -191,7 +191,7 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
         {codice}
       </pre>
       {!PROVATI.includes(k) && k !== "curl" && (
-        <p className="m-0 text-muted">{tr("prepare.pezzo.non_provato", { sistema: nome(scelto) })}</p>
+        <p className="m-0 text-muted">{tr("prepare.pezzo.non_provato", { sistema: nome(chosen) })}</p>
       )}
       <p className="m-0 text-muted">{tr("prepare.pezzo.token")}</p>
       <p className="m-0">

@@ -2,13 +2,13 @@
 // confondere la prova con i dati veri. Vedi internal/api/sandbox.go.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { provaApi } from "../sandboxApi";
+import { sandboxApi } from "../sandboxApi";
 import { useEnterTenant } from "../useEnterTenant";
 import { useT } from "../i18n/react";
 
 export function SandboxBar() {
   const t = useT();
-  const state = useQuery({ queryKey: ["sandbox"], queryFn: provaApi.state, staleTime: 60_000 });
+  const state = useQuery({ queryKey: ["sandbox"], queryFn: sandboxApi.state, staleTime: 60_000 });
   const enter = useEnterTenant();
   const s = state.data;
   if (!s || s.role !== "sandbox") return null;

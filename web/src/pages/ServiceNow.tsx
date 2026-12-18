@@ -23,7 +23,7 @@ import {
   type SNTestResult,
 } from "../servicenowApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { SNChangeRow, SNIncidentRow } from "./ServiceNowRecords";
 import { useT } from "../i18n/react";
@@ -344,7 +344,7 @@ function IntegrationForm({
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [removeHook, setRemoveHook] = useState(false);
   const [active, setActive] = useState(it?.active ?? true);
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: async () => {
       const body: SNIntegrationInput = {
         name,

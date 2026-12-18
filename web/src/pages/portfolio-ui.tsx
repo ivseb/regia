@@ -50,8 +50,8 @@ function PageTabs({
     if (!n || !sub || getComputedStyle(n).flexWrap !== "wrap") return;
     const kids = [...n.children] as HTMLElement[];
     // Le schede sono allineate in basso: va a capo se il fondo di una sta più in giù di quello della prima.
-    const fondo = (k: HTMLElement) => k.offsetTop + k.offsetHeight;
-    const capo = kids.some((k) => fondo(k) > fondo(kids[0]) + 4);
+    const bottom = (k: HTMLElement) => k.offsetTop + k.offsetHeight;
+    const capo = kids.some((k) => bottom(k) > bottom(kids[0]) + 4);
     if (capo && via < sorelle.length) setVia(via + 1);
   });
   useEffect(() => {
@@ -169,7 +169,7 @@ export function DevsecopsTabs() {
 }
 
 /** Schede dei rilasci: l'elenco con i pannelli e il calendario. */
-export function RilasciTabs() {
+export function ReleasesTabs() {
   const t = useT();
   return <PageTabs paths={RILASCI_TABS} label={t("shell.nav.rilasci")} labels={{ "/releases": t("panels.rilasci") }} />;
 }

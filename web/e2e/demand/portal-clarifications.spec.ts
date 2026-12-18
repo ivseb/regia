@@ -1,7 +1,7 @@
 // Portale del richiedente: chiarimento chiesto da chi segue la richiesta, una sola
 // lista di bozze in home, «Correggi» dopo l'invio, date dei passi e cosa serve da te. Anche a 375 px.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, expectNoHorizontalScroll, login, mostraTuttoPortale, newRequest, uniq } from "../fixtures";
+import { advance, apiAs, expectNoHorizontalScroll, login, showAllPortal, newRequest, uniq } from "../fixtures";
 
 test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e risponde dal portale", async ({
   page,
@@ -31,17 +31,17 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
   await page.context().clearCookies();
   await login(page, "richiedente");
   await page.goto("/portal");
-  await mostraTuttoPortale(page);
-  const tornate = page.getByTestId("portale-tornate");
-  await expect(tornate).toContainText("Ti hanno fatto una domanda");
-  await tornate.getByRole("link", { name: `Rispondi alla domanda su ${title}` }).click();
+  await showAllPortal(page);
+  const returned = page.getByTestId("portale-tornate");
+  await expect(returned).toContainText("Ti hanno fatto una domanda");
+  await returned.getByRole("link", { name: `Rispondi alla domanda su ${title}` }).click();
   const domande = page.getByTestId("portale-domande");
   await expect(domande).toContainText("Quante persone useranno il cruscotto?");
   await expect(domande).toContainText("La risposta arriva a");
   // Le domande vengono prima del resto: il riquadro sta sopra al percorso.
   const yBox = (await domande.boundingBox())!.y;
-  const yPercorso = (await page.getByRole("region", { name: "A che punto è" }).boundingBox())!.y;
-  expect(yBox).toBeLessThan(yPercorso);
+  const yPath = (await page.getByRole("region", { name: "A che punto è" }).boundingBox())!.y;
+  expect(yBox).toBeLessThan(yPath);
   // Date dei passi e cosa serve da te.
   await expect(domande.getByText("Cosa serve da te")).toBeVisible();
   await expect(page.getByText(/Per ora non devi fare niente|Per ora niente/)).toHaveCount(0);
@@ -91,7 +91,7 @@ test("home del portale: una sola lista di bozze, e la richiesta inviata si segna
 
   await login(page, "richiedente");
   await page.goto("/portal");
-  await mostraTuttoPortale(page);
+  await showAllPortal(page);
   // La richiesta ancora da inviare sta con le bozze, non tra le richieste; le carte non ripetono le bozze.
   await expect(page.getByRole("region", { name: "Bozze" }).getByText(bozza)).toBeVisible();
   await expect(page.getByRole("region", { name: "Le mie richieste" }).getByText(bozza)).toHaveCount(0);

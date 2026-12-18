@@ -6,14 +6,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
-import { indietroApi, type ProcessProposal } from "../goBackApi";
+import { backApi, type ProcessProposal } from "../goBackApi";
 import { ConfirmButton, MutError } from "./adminUi";
 
 export function ProcessProposals({ refKey, phase }: { refKey: string; phase: string }) {
   // La fase nella chiave: dopo un passaggio la proposta giusta è un'altra.
   const q = useQuery({
     queryKey: ["element", refKey, "proposte", phase],
-    queryFn: () => indietroApi.proposals(refKey),
+    queryFn: () => backApi.proposals(refKey),
     retry: false,
   });
   const [done, setDone] = useState<{ p: ProcessProposal; version: number; moved: number }[]>([]);
@@ -60,7 +60,7 @@ function Proposta({
   const qc = useQueryClient();
   const stateName = useStateName();
   const apply = useMutation({
-    mutationFn: () => indietroApi.applyProposal(refKey, p.key),
+    mutationFn: () => backApi.applyProposal(refKey, p.key),
     onSuccess: (r) => {
       onDone(r.version, r.moved);
       void qc.invalidateQueries({ queryKey: ["element"] });

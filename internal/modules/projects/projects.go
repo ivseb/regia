@@ -416,7 +416,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 			return nil
 		}
 		// Accettare la parte non è avviare il lavoro (start_gate.go).
-		if m, _, err := s.eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccettata {
+		if m, _, err := s.eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccepted {
 			return nil
 		}
 		return checkGate(ctx, tx, el)

@@ -33,14 +33,14 @@ export function RequestConditions({ elementKey, requestId }: { elementKey: strin
       </h4>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((c) => (
-          <Voce key={c.id} c={c} elementKey={elementKey} />
+          <Entry key={c.id} c={c} elementKey={elementKey} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Voce({ c, elementKey }: { c: Condition; elementKey: string }) {
+function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
   const t = useT();
   const qc = useQueryClient();
   const [mode, setMode] = useState<"" | "met" | "edit">("");

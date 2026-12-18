@@ -28,7 +28,7 @@ import (
 // pipeline e verifica dei file delle azioni consentite, non si avviano azioni su di lui; i dati che la
 // pipeline continua a inviare si accettano e il servizio resta archiviato; solo chi configura può farlo e
 // ogni passaggio è nell'audit.
-func TestDevsecopsServiziArchiviati(t *testing.T) {
+func TestDevsecopsArchivedServices(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "arc-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

@@ -12,9 +12,9 @@ import { ApiError } from "../../api";
 import { ErrorNote, SectionTitle, ago } from "../../ui";
 import { CRIT_NAME, type Crit } from "../../vulnApi";
 import { campaignApi, type DependencyUpdate, type RenovateServiceView } from "../../vulnCampaignApi";
-import { daGuardare, jsonLeggibile, ordinaAggiornamenti } from "../../vulnCampaign";
+import { toWatch, jsonLeggibile, sortUpdates } from "../../vulnCampaign";
 import { UNIONE } from "./RenovatePolicyEditor";
-import { CercaAggiornamenti, ChiediProposta } from "./RenovateActions";
+import { SearchUpdates, AskProposal } from "./RenovateActions";
 
 const CONFRONTO: Record<string, string> = {
   get unknown() {
@@ -100,9 +100,9 @@ function ServiceRenovate({ id }: { id: string }) {
 }
 
 /** Un aggiornamento in attesa. */
-function Aggiornamento({ u }: { u: DependencyUpdate }) {
+function Update({ u }: { u: DependencyUpdate }) {
   const red = u.risk !== "ok";
-  const inAttesa = u.state === "pending_approval";
+  const pending = u.state === "pending_approval";
   return (
     <li
       className={`border-b border-hair py-2 pl-3 ${red ? "border-l-4 border-l-danger" : "border-l-4 border-l-transparent"}`}
@@ -119,7 +119,7 @@ function Aggiornamento({ u }: { u: DependencyUpdate }) {
           <span className="font-semibold">{u.title}</span>
         )}
         <span className="text-[12px] font-semibold" data-testid="aggiornamento-stato">
-          {tr(inAttesa ? "vulnerabilities.agg.stato.da_approvare" : "vulnerabilities.agg.stato.aperta")}
+          {tr(pending ? "vulnerabilities.agg.stato.da_approvare" : "vulnerabilities.agg.stato.aperta")}
         </span>
         <span className="text-[12px] text-muted">
           {tr(`vulnerabilities.rnv.tipo.${u.update_type}` as "vulnerabilities.rnv.tipo.other")}
@@ -147,9 +147,9 @@ function Aggiornamento({ u }: { u: DependencyUpdate }) {
           {u.packages.map((p) => `${p.name}${p.from || p.to ? ` ${p.from ?? "?"} → ${p.to ?? "?"}` : ""}`).join(" · ")}
         </span>
       )}
-      {inAttesa && (
+      {pending && (
         <span className="mt-1 block">
-          <ChiediProposta aggiornamento={{ id: u.id, state: u.state, service: u.service_id }} />
+          <AskProposal aggiornamento={{ id: u.id, state: u.state, service: u.service_id }} />
         </span>
       )}
     </li>
@@ -157,8 +157,8 @@ function Aggiornamento({ u }: { u: DependencyUpdate }) {
 }
 
 function Aggiornamenti({ v }: { v: RenovateServiceView }) {
-  const xs = ordinaAggiornamenti(v.updates);
-  const red = daGuardare(xs);
+  const xs = sortUpdates(v.updates);
+  const red = toWatch(xs);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="flex flex-wrap items-baseline gap-x-3">
@@ -175,14 +175,14 @@ function Aggiornamenti({ v }: { v: RenovateServiceView }) {
       ) : (
         <ul className="m-0 flex list-none flex-col border-t border-hair p-0">
           {xs.map((u) => (
-            <Aggiornamento key={u.id} u={u} />
+            <Update key={u.id} u={u} />
           ))}
         </ul>
       )}
       {xs.some((u) => u.state === "pending_approval") && (
         <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.agg.stato.spiega")}</p>
       )}
-      <CercaAggiornamenti servizio={v.service_id} />
+      <SearchUpdates servizio={v.service_id} />
     </div>
   );
 }

@@ -33,11 +33,11 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   await page.goto(`/e/${p.key}?tab=plan`);
   const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(fasi).toBeVisible();
-  const primoGantt = page.getByRole("button", { name: "Modifica la fase Analisi" }).nth(1);
-  await expect(primoGantt).toBeVisible();
-  const boxFasi = (await fasi.boundingBox())!;
-  const boxGantt = (await primoGantt.boundingBox())!;
-  expect(boxFasi.y).toBeLessThan(boxGantt.y);
+  const firstGantt = page.getByRole("button", { name: "Modifica la fase Analisi" }).nth(1);
+  await expect(firstGantt).toBeVisible();
+  const stageBox = (await fasi.boundingBox())!;
+  const boxGantt = (await firstGantt.boundingBox())!;
+  expect(stageBox.y).toBeLessThan(boxGantt.y);
 
   // il pulsante solo sulla fase corrente; le altre dicono quando.
   await expect(fasi.getByRole("button", { name: "Chiedi l'approvazione del cancello" })).toHaveCount(1);
@@ -56,10 +56,10 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   await menu.getByRole("checkbox", { name: "Serve un'approvazione per passare alla fase successiva" }).uncheck();
   const motivo = menu.getByTestId("cancello-modello-motivo");
   await expect(motivo).toBeVisible();
-  const spegni = motivo.getByRole("button", { name: "Spegni il cancello" });
-  await expect(spegni).toBeDisabled();
+  const turnOff = motivo.getByRole("button", { name: "Spegni il cancello" });
+  await expect(turnOff).toBeDisabled();
   await motivo.getByLabel("Perché lo spegni").fill("Progetto interno: decide il PM");
-  await spegni.click();
+  await turnOff.click();
   await expect(analisi).toContainText("Si passa alla fase successiva senza approvazione.");
   await req.dispose();
 });

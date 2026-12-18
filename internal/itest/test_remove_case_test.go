@@ -9,7 +9,7 @@ import (
 
 // Togliere dal ciclo un caso messo per errore: l'interfaccia usa la rotta che
 // c'era già. Si toglie finché non ha esecuzioni; il lettore non può; il caso resta nel catalogo.
-func TestGestioneTestTogliCaso(t *testing.T) {
+func TestTestManagementRemoveCase(t *testing.T) {
 	e := newTMEnv(t, "tmtc")
 	const base = "/api/v1/testing"
 	qa, tester, viewer := e.qa, e.tester, e.viewer

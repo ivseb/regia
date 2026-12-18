@@ -21,7 +21,7 @@ func actionsOf(resp map[string]any) []string {
 	return out
 }
 
-func TestRegistroConfigUltimeModifiche(t *testing.T) {
+func TestConfigLogLatestChanges(t *testing.T) {
 	e := newRespEnv(t, viewers("uno", "nessuno"))
 	adm := e.adm
 	proc := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
@@ -116,7 +116,7 @@ func TestRegistroConfigUltimeModifiche(t *testing.T) {
 	adm.do("GET", "/api/v1/config-audit?area=finance", nil, http.StatusOK)
 }
 
-func TestRegistroConfigFiltroArea(t *testing.T) {
+func TestConfigLogAreaFilter(t *testing.T) {
 	e := newRespEnv(t, viewers("uno"))
 	adm := e.adm
 	proc := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)

@@ -120,7 +120,7 @@ func items(m map[string]any) map[string]map[string]any {
 
 // Un modello di change standard: si scrive in bozza, il CAB lo approva in seduta (chi lo ha proposto no),
 // poi Check dice se un change lo rispetta, con il perché; scadenza e revoca lo sospendono.
-func TestModelloStandardCicloECheck(t *testing.T) {
+func TestStandardModelCycleAndCheck(t *testing.T) {
 	e := newCABEnv(t, "mcs")
 	// Prima del primo uso il tipo non c'è: nasce lazy.
 	list := e.admin.do("GET", "/api/v1/change-models", nil, http.StatusOK)
@@ -295,7 +295,7 @@ func TestModelloStandardCicloECheck(t *testing.T) {
 
 // Un punto di seduta ha uno scopo: la revisione a posteriori, la presa d'atto e la decisione con condizioni
 // valgono per qualsiasi elemento (qui un modello standard), non solo per le richieste.
-func TestOrdineDelGiornoPerScopo(t *testing.T) {
+func TestAgendaByScope(t *testing.T) {
 	e := newCABEnv(t, "scopo")
 	mk := func(title string) map[string]any {
 		return e.autore.do("POST", "/api/v1/change-models", map[string]any{"title": title, "condition": "tipo_intervento: Minor"}, http.StatusCreated)
@@ -344,7 +344,7 @@ func TestOrdineDelGiornoPerScopo(t *testing.T) {
 }
 
 // Un incidente collegato a un change autorizzato da un modello standard propone la revoca di quel modello.
-func TestIncidenteSuChangeProponeRevoca(t *testing.T) {
+func TestIncidentOnChangeProposesRevocation(t *testing.T) {
 	e := newCABEnv(t, "inc")
 	m := e.autore.do("POST", "/api/v1/change-models", map[string]any{"title": "Correttivo", "condition": "tipo_intervento: Minor"}, http.StatusCreated)
 	e.autore.do("POST", "/api/v1/elements/"+m["id"].(string)+"/transitions", map[string]any{"to": "In approvazione"}, http.StatusOK)

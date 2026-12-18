@@ -35,7 +35,7 @@ func mcpConnect(t *testing.T, base, token string) *mcp.ClientSession {
 // inesistenti o già impattate, limiti), finiscono nelle tabelle delle funzioni A, C e D con
 // l'origine «mcp», si decidono nell'interfaccia come le altre e contano nella resa a parte. Permessi
 // e moduli come le API; nessuna chiamata al modello di Regia; ogni chiamata nel registro.
-func TestAIMCPProposte(t *testing.T) {
+func TestAIMCPProposals(t *testing.T) {
 	e := newTMEnv(t, "mcpprop")
 	d := needDB(t)
 	ctx := context.Background()

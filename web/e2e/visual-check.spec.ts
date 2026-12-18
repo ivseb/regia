@@ -5,21 +5,13 @@
 // Per ogni pagina e larghezza: misura la pagina ferma, poi apre uno alla volta i controlli che
 // aprono elenchi o pannelli (mai pulsanti che salvano o cambiano stato) e misura ogni apertura.
 import { test, type Page } from "@playwright/test";
-import { accediPerVista, pagineStatiche } from "./pages";
+import { accediPerVista, staticPages } from "./pages";
 import { call } from "./fixtures";
-import {
-  DA_NON_APRIRE,
-  marcaTrigger,
-  misuraNellaPagina,
-  riga,
-  rigaPagina,
-  schermata,
-  type Difetto,
-} from "./visual-check";
+import { DA_NON_APRIRE, marcaTrigger, measureInPage, riga, pageRow, schermata, type Defect } from "./visual-check";
 
 test.skip(!process.env.CONTROLLO_VISIVO, "controllo visivo: parte solo con CONTROLLO_VISIVO=1");
 
-type Voce = { path: string | ((page: Page) => Promise<string | null>); etichetta: string; utenti: string[] };
+type Entry = { path: string | ((page: Page) => Promise<string | null>); etichetta: string; utenti: string[] };
 const PERSONALI = ["/portal", "/portal/new", "/todo", "/approvals", "/notifications", "/profile", "/requests"];
 const TAB = [
   "sintesi",
@@ -51,8 +43,8 @@ const primo = (tipo: string) => async (page: Page) => {
   return r?.items?.[0]?.key ?? null;
 };
 
-const voci: Voce[] = [];
-for (const p of pagineStatiche)
+const voci: Entry[] = [];
+for (const p of staticPages)
   voci.push({ path: p, etichetta: p, utenti: PERSONALI.includes(p) ? ["admin", "richiedente", "sponsor"] : ["admin"] });
 for (const k of ["DEM-4", "DEM-5", "ARC-5"]) voci.push({ path: `/e/${k}`, etichetta: `/e/${k}`, utenti: ["admin"] });
 for (const [t, e] of [
@@ -156,7 +148,7 @@ for (const { w, h } of larghezze) {
           page.setDefaultTimeout(5000);
           const path = typeof v.path === "string" ? v.path : await v.path(page);
           if (!path) {
-            rigaPagina({ pagina: v.etichetta, larghezza: w, utente, aperture: 0, esito: "dato demo mancante" });
+            pageRow({ pagina: v.etichetta, larghezza: w, utente, aperture: 0, esito: "dato demo mancante" });
             return;
           }
           const risposte: number[] = [];
@@ -170,14 +162,13 @@ for (const { w, h } of larghezze) {
           const t0 = Date.now();
           const visti = new Set<string>();
           const nuovi = async (aperto?: string) => {
-            const lista: Difetto[] = await page.evaluate(misuraNellaPagina, w);
+            const lista: Defect[] = await page.evaluate(measureInPage, w);
             for (const d of lista) {
               const chiave = `${d.tipo}|${d.sel}|${d.testo}|${d.rect.x},${d.rect.y},${d.rect.w},${d.rect.h}`;
-              const chiaveLasca = `${d.tipo}|${d.sel}|${d.testo}`;
-              if (visti.has(chiave) || (d.tipo !== "b" && d.tipo !== "g" && visti.has(chiaveLasca) && !aperto))
-                continue;
+              const looseKey = `${d.tipo}|${d.sel}|${d.testo}`;
+              if (visti.has(chiave) || (d.tipo !== "b" && d.tipo !== "g" && visti.has(looseKey) && !aperto)) continue;
               visti.add(chiave);
-              visti.add(chiaveLasca);
+              visti.add(looseKey);
               const firma = `${d.tipo}|${d.sel}`;
               const n = contatore.get(firma) ?? 0;
               contatore.set(firma, n + 1);
@@ -218,7 +209,7 @@ for (const { w, h } of larghezze) {
             )
               .replace(/\s+/g, " ")
               .slice(0, 40);
-            const apreFinestra =
+            const opensWindow =
               (await t.getAttribute("aria-haspopup", { timeout: 500 }).catch(() => null)) === "dialog";
             let cliccato = false;
             for (let giro = 0; giro < 2 && !cliccato; giro++) {
@@ -248,7 +239,7 @@ for (const { w, h } of larghezze) {
             if (!cliccato) continue;
             // Alla prima apertura React può ancora dover caricare il dialogo.
             // Inviare Esc prima che sia comparso salta la misura e lo lascia aperto.
-            if (apreFinestra) {
+            if (opensWindow) {
               const visibile = await page
                 .locator(
                   'dialog[open]:visible,[role="dialog"]:visible,[role="alertdialog"]:visible,[aria-modal="true"]:visible',
@@ -277,30 +268,30 @@ for (const { w, h } of larghezze) {
             if ((await t.getAttribute("aria-expanded", { timeout: 500 }).catch(() => null)) === "true")
               await t.click({ timeout: 1500 }).catch(() => undefined);
             // Una finestra che resta aperta dopo Esc: si annota (difetto d'uso) e si riparte dalla pagina ricaricata.
-            const finestre = page.locator(
+            const windows = page.locator(
               '[role=dialog]:visible,[aria-modal="true"]:visible,.fixed.inset-0.z-\\[60\\]:visible',
             );
-            await finestre
+            await windows
               .first()
               .waitFor({ state: "hidden", timeout: 1500 })
               .catch(() => undefined);
-            let resta = await finestre.count();
+            let resta = await windows.count();
             if (resta > 0) {
               // Seconda chance: il pulsante di chiusura della finestra (non è un Esc ignorato se il pulsante c'è).
-              const chiudi = finestre
+              const chiudi = windows
                 .first()
                 .getByRole("button", { name: /chiudi|annulla|salta|×/i })
                 .first();
               if (await chiudi.count()) {
                 await chiudi.click({ timeout: 1500 }).catch(() => undefined);
                 await page.waitForTimeout(300);
-                resta = await finestre.count();
+                resta = await windows.count();
                 if (resta === 0) fallite.push(`${nome}: Esc non chiude la finestra, il pulsante sì`);
               }
             }
             if (resta > 0) {
               fallite.push(
-                `${nome}: la finestra resta aperta dopo Esc ${await finestre
+                `${nome}: la finestra resta aperta dopo Esc ${await windows
                   .first()
                   .evaluate((e) => e.outerHTML.slice(0, 160), undefined, { timeout: 500 })
                   .catch(() => "")}`,
@@ -316,7 +307,7 @@ for (const { w, h } of larghezze) {
               await page.evaluate(marcaTrigger, DA_NON_APRIRE.source);
             }
           }
-          rigaPagina({
+          pageRow({
             pagina: v.etichetta,
             larghezza: w,
             utente,

@@ -8,9 +8,9 @@ import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { OptionSelect } from "../../select";
 import { useStateName } from "../../stateLabels";
-import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
 import { campagnaApi, type CampagnaPagina } from "../../campagnaApi";
-import { BarraPlafond, StatoChip } from "./campaign-ui";
+import { CeilingBar, StatusChip } from "./campaign-ui";
 import { CampaignStages } from "./CampaignStages";
 import { CampaignCandidates } from "./CampaignCandidates";
 import { CampaignCensus } from "./CampaignCensus";
@@ -19,8 +19,8 @@ import { CampaignBaseline } from "./CampaignBaseline";
 // La pagina di una campagna, a schede: fasi e scadenze, candidature, censimento e baseline.
 
 const SCHEDE = ["fasi", "candidature", "censimento", "baseline"] as const;
-type Scheda = (typeof SCHEDE)[number];
-const NOMI: Record<Scheda, Key> = {
+type Tab = (typeof SCHEDE)[number];
+const NOMI: Record<Tab, Key> = {
   fasi: "campaign.scheda.fasi",
   candidature: "campaign.scheda.candidature",
   censimento: "campaign.scheda.censimento",
@@ -30,7 +30,7 @@ const NOMI: Record<Scheda, Key> = {
 export function CampagnaPage({ id }: { id: string }) {
   const t = useT();
   const q = useQuery({ queryKey: ["campagne", id], queryFn: () => campagnaApi.get(id) });
-  const [scheda, setScheda] = useState<Scheda>("censimento");
+  const [scheda, setTab] = useState<Tab>("censimento");
   const c = q.data;
   return (
     <>
@@ -45,13 +45,13 @@ export function CampagnaPage({ id }: { id: string }) {
           <>
             <div className="flex flex-col gap-2 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-6">
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-                <StatoChip status={c.status} />
+                <StatusChip status={c.status} />
                 <span>{t("campaign.esercizio", { year: c.fiscal_year })}</span>
                 {c.status === "closed" && c.closed_at && (
                   <span>· {t("campaign.chiusaIl", { when: date(c.closed_at) })}</span>
                 )}
               </div>
-              <BarraPlafond envelope={c.envelope_cents} used={c.committed_cents} />
+              <CeilingBar envelope={c.envelope_cents} used={c.committed_cents} />
             </div>
             <TabRail>
               <div
@@ -67,7 +67,7 @@ export function CampagnaPage({ id }: { id: string }) {
                     aria-selected={scheda === k}
                     aria-controls="pannello-campagna"
                     data-testid={`scheda-${k}`}
-                    onClick={() => setScheda(k)}
+                    onClick={() => setTab(k)}
                     className={`touch-44 shrink-0 bg-transparent pb-2.5 ${scheda === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
                   >
                     {t(NOMI[k])}
@@ -121,19 +121,19 @@ function Azioni({ c }: { c: CampagnaPagina }) {
         </button>
       )}
       {open.error && <ErrorNote error={open.error} />}
-      {closing && <ChiudiCampagna c={c} onDone={() => setClosing(false)} />}
+      {closing && <CloseCampaign c={c} onDone={() => setClosing(false)} />}
     </>
   );
 }
 
-function ChiudiCampagna({ c, onDone }: { c: CampagnaPagina; onDone: () => void }) {
+function CloseCampaign({ c, onDone }: { c: CampagnaPagina; onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const stateName = useStateName();
   const type = useQuery({ queryKey: ["type", "business_request"], queryFn: () => api.type("business_request") });
   const [note, setNote] = useState("");
   const [move, setMove] = useState("");
-  const close = useInvioUnico({
+  const close = useSingleSubmission({
     mutationFn: () => campagnaApi.close(c.id, { note, move_over_to: move || undefined }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["campagne"] });

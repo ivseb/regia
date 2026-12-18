@@ -15,7 +15,7 @@ export type HeldParts = {
   can_ask: boolean;
 };
 
-export const progettiFermeApi = {
+export const stalledProjectsApi = {
   held: (ref: string) => call<HeldParts>("GET", `/projects/${encodeURIComponent(ref)}/held-parts`),
 };
 

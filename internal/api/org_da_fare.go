@@ -18,16 +18,16 @@ import (
 // il ruolo di fornitore non ha «Da fare» e non compare. Se il conteggio di un'organizzazione fallisce
 // la voce manca: il selettore mostra il nome senza numero.
 func (s *Server) orgDaFareRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/me/todo-elsewhere", session(s.daFareAltrove))
+	mux.HandleFunc("GET /api/v1/me/todo-elsewhere", session(s.todoElsewhere))
 }
 
-type daFareAltrove struct {
+type todoElsewhere struct {
 	TenantID string `json:"tenant_id"`
 	Total    int    `json:"total"`
 }
 
-func (s *Server) daFareAltrove(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	out := []daFareAltrove{}
+func (s *Server) todoElsewhere(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	out := []todoElsewhere{}
 	for _, m := range p.Tenants {
 		if m.TenantID == p.TenantID || !m.Active() || m.MemberType == "supplier" {
 			continue
@@ -47,7 +47,7 @@ func (s *Server) daFareAltrove(w http.ResponseWriter, r *http.Request, p *auth.P
 		if err != nil {
 			continue
 		}
-		out = append(out, daFareAltrove{TenantID: m.TenantID, Total: total})
+		out = append(out, todoElsewhere{TenantID: m.TenantID, Total: total})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
 }

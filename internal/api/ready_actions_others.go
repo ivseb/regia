@@ -25,10 +25,10 @@ type campoIn struct {
 	Field   string `json:"field"`   // chiave del campo del tipo (anche personalizzato)
 }
 
-// campoObbligatorio aggiunge, ai passaggi che entrano nella fase, il controllo (gate) «il campo è
+// requiredField aggiunge, ai passaggi che entrano nella fase, il controllo (gate) «il campo è
 // compilato»: lo stesso che si scrive a mano nell'editor dei processi. Poi bozza e pubblicazione.
-func (e *azioneEnv) campoObbligatorio(raw json.RawMessage) (*azioneResult, error) {
-	in, err := azioneInput[campoIn](raw)
+func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
+	in, err := actionInput[campoIn](raw)
 	if err != nil {
 		return nil, err
 	}
@@ -44,10 +44,10 @@ func (e *azioneEnv) campoObbligatorio(raw json.RawMessage) (*azioneResult, error
 		return nil, engine.NotFound("field", "field", "campo inesistente nel tipo del processo")
 	}
 	field := meta.Fields[fi]
-	res := newAzioneResult()
+	res := newActionResult()
 	var phase string
 	var entering int
-	pe, err := e.modificaProcesso(in.Process, e.t("azione.campo.note", i18n.P{"field": field.Name, "phase": strings.TrimSpace(in.Phase)}), func(w *engine.Workflow) error {
+	pe, err := e.editProcess(in.Process, e.t("azione.campo.note", i18n.P{"field": field.Name, "phase": strings.TrimSpace(in.Phase)}), func(w *engine.Workflow) error {
 		pi := slices.IndexFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, strings.TrimSpace(in.Phase)) })
 		if pi < 0 {
 			return engine.InvalidParams("validation.azione.phase_unknown", "phase", map[string]any{"phase": in.Phase}, "la fase %q non esiste nel processo", in.Phase)
@@ -86,7 +86,7 @@ func (e *azioneEnv) campoObbligatorio(raw json.RawMessage) (*azioneResult, error
 		k = "azione.campo.frase.one"
 	}
 	res.say(e.t(k, i18n.P{"field": field.Name, "phase": phase, "n": entering}))
-	e.frasiProcesso(res, pe)
+	e.processPhrases(res, pe)
 	res.Data["field"], res.Data["phase"], res.Data["transitions"] = field.Key, phase, entering
 	return res, nil
 }
@@ -94,18 +94,18 @@ func (e *azioneEnv) campoObbligatorio(raw json.RawMessage) (*azioneResult, error
 // ---------------------------------------------------------------------------
 // 5. Aggiungi un passaggio per tornare indietro
 
-type indietroIn struct {
+type backIn struct {
 	Process string   `json:"process"`
 	From    string   `json:"from"`  // fase da cui si torna indietro
 	To      string   `json:"to"`    // fase in cui si torna
 	Roles   []string `json:"roles"` // chi può farlo (ruoli sulla richiesta); vuoto = chi può modificarla
 }
 
-// passaggioIndietro aggiunge un passaggio da X a Y nella bozza e pubblica spostando le richieste
+// handoffBack aggiunge un passaggio da X a Y nella bozza e pubblica spostando le richieste
 // ferme in X alla versione nuova (le fasi di cui cambiano i passaggi in uscita passano da sole, come
 // nell'editor: DefaultTransitionRule e ChangedExits).
-func (e *azioneEnv) passaggioIndietro(raw json.RawMessage) (*azioneResult, error) {
-	in, err := azioneInput[indietroIn](raw)
+func (e *actionEnv) handoffBack(raw json.RawMessage) (*actionResult, error) {
+	in, err := actionInput[backIn](raw)
 	if err != nil {
 		return nil, err
 	}
@@ -129,9 +129,9 @@ func (e *azioneEnv) passaggioIndietro(raw json.RawMessage) (*azioneResult, error
 			roleNames = append(roleNames, meta.Roles[ri].Name)
 		}
 	}
-	res := newAzioneResult()
+	res := newActionResult()
 	var from, to string
-	pe, err := e.modificaProcesso(in.Process, e.t("azione.indietro.note", i18n.P{"from": in.From, "to": in.To}), func(w *engine.Workflow) error {
+	pe, err := e.editProcess(in.Process, e.t("azione.indietro.note", i18n.P{"from": in.From, "to": in.To}), func(w *engine.Workflow) error {
 		find := func(name string) int {
 			return slices.IndexFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, strings.TrimSpace(name)) })
 		}
@@ -162,7 +162,7 @@ func (e *azioneEnv) passaggioIndietro(raw json.RawMessage) (*azioneResult, error
 		who = e.t("azione.indietro.ruoli", i18n.P{"roles": strings.Join(roleNames, ", ")})
 	}
 	res.say(e.t("azione.indietro.frase", i18n.P{"from": from, "to": to, "who": who}))
-	e.frasiProcesso(res, pe)
+	e.processPhrases(res, pe)
 	res.Data["from"], res.Data["to"], res.Data["roles"] = from, to, roles
 	return res, nil
 }
@@ -176,12 +176,12 @@ type slaIn struct {
 	Criticality string `json:"criticality"` // criticità dell'applicazione; vuoto = per tutte
 }
 
-// slaVulnerabilita cambia una riga della tabella degli SLA con la funzione di salvataggio della
+// slaVulnerability cambia una riga della tabella degli SLA con la funzione di salvataggio della
 // politica delle vulnerabilità (SaveVulnPolicy: stesso controllo, stesso ricalcolo delle scadenze).
 // L'anteprima dice quante vulnerabilità aperte cambiano scadenza (PreviewVulnPolicy). Il permesso
 // è quello di DevSecOps (devsecops.admin, anche come incarico dell'area).
-func (e *azioneEnv) slaVulnerabilita(raw json.RawMessage) (*azioneResult, error) {
-	in, err := azioneInput[slaIn](raw)
+func (e *actionEnv) slaVulnerability(raw json.RawMessage) (*actionResult, error) {
+	in, err := actionInput[slaIn](raw)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +246,7 @@ func (e *azioneEnv) slaVulnerabilita(raw json.RawMessage) (*azioneResult, error)
 		return nil, err
 	}
 	_ = saved
-	res := newAzioneResult()
+	res := newActionResult()
 	where := e.t("azione.sla.tutte")
 	if in.Criticality != "" {
 		where = e.t("azione.sla.criticita", i18n.P{"c": e.t("azione.sla.c." + in.Criticality)})
@@ -263,7 +263,7 @@ func (e *azioneEnv) slaVulnerabilita(raw json.RawMessage) (*azioneResult, error)
 	if pv.Proposed.Overdue != pv.Current.Overdue {
 		res.say(e.t("azione.sla.scadute", i18n.P{"a": pv.Current.Overdue, "b": pv.Proposed.Overdue}))
 	}
-	res.Links = append(res.Links, azioneLink{Kind: "vulns"})
+	res.Links = append(res.Links, actionLink{Kind: "vulns"})
 	res.entityType = "vuln_policy"
 	res.Data["severity"], res.Data["days"], res.Data["criticality"], res.Data["changed"], res.Data["recomputed"] = in.Severity, in.Days, in.Criticality, changed, recomputed
 	return res, nil
@@ -277,11 +277,11 @@ type normaIn struct {
 	Application string `json:"application"` // id o chiave dell'applicazione
 }
 
-// normaApplicazione aggiunge una decisione «applicabile» per l'applicazione, tenendo quelle già prese a
+// applicationRegulation aggiunge una decisione «applicabile» per l'applicazione, tenendo quelle già prese a
 // mano sul requisito (SetRequirementApplicability le sostituisce tutte). Voce sensibile
 // `requirement_applicability`: chi non amministra crea una proposta.
-func (e *azioneEnv) normaApplicazione(raw json.RawMessage) (*azioneResult, error) {
-	in, err := azioneInput[normaIn](raw)
+func (e *actionEnv) applicationRegulation(raw json.RawMessage) (*actionResult, error) {
+	in, err := actionInput[normaIn](raw)
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +333,7 @@ func (e *azioneEnv) normaApplicazione(raw json.RawMessage) (*azioneResult, error
 		return nil, err
 	}
 	name := strings.TrimSpace(rd.Framework.Name + " " + rd.Ref)
-	res := newAzioneResult()
+	res := newActionResult()
 	res.say(e.t("azione.norma.frase", i18n.P{"req": name, "app": app.Name}))
 	if replaced != "" {
 		res.say(e.t("azione.norma.prima", i18n.P{"app": app.Name, "status": e.t("azione.norma.stato." + replaced)}))
@@ -346,7 +346,7 @@ func (e *azioneEnv) normaApplicazione(raw json.RawMessage) (*azioneResult, error
 		res.say(e.t(k, i18n.P{"n": kept}))
 	}
 	e.approvazione(res, sub)
-	res.Links = append(res.Links, azioneLink{Kind: "requirement", Key: reqID, Extra: rd.Framework.Key})
+	res.Links = append(res.Links, actionLink{Kind: "requirement", Key: reqID, Extra: rd.Framework.Key})
 	res.entityType, res.entityID = "requirement", reqID
 	res.Data["requirement"], res.Data["application"], res.Data["kept"] = reqID, app.ID, kept
 	return res, nil

@@ -28,7 +28,7 @@ import (
 // Gli eventi aggiunti al formato: rami e pull request, pipeline in corso, versioni candidate, installazioni in
 // attesa e tolte, rilievi in SARIF. L'ordine d'arrivo non conta, mandare due volte non raddoppia, e di un segreto
 // non si conserva mai il valore.
-func TestDevsecopsEventiPipeline(t *testing.T) {
+func TestDevsecopsPipelineEvents(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "eventi-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { riskApi, type Entity, type EntityInput } from "../riskApi";
-import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../ui";
 import { EmptyState } from "../emptyState";
 import { tr } from "../i18n/core";
 import { Markdown } from "../markdown";
@@ -210,7 +210,7 @@ function EntityForm({ types, entity, onDone }: { types: string[]; entity?: Entit
     notes: entity?.notes ?? "",
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => {
       const body: EntityInput = {
         ...f,

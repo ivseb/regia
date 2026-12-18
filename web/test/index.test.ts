@@ -23,7 +23,7 @@ registerHooks({
 
 await setLang("it", false);
 const { configEntries, searchEntries } = await import("../src/casa/configIndex.ts");
-const { cosaFare } = await import("../src/casa/questions.ts");
+const { whatToDo } = await import("../src/casa/questions.ts");
 
 const me = (permissions: string[], modules?: Record<string, boolean>): Me => ({
   account_id: "a",
@@ -82,18 +82,18 @@ test("chi vede la voce ma non può modificarla la trova in sola lettura", () => 
 });
 
 test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
-  const tutte = cosaFare(me(["*"]));
+  const tutte = whatToDo(me(["*"]));
   assert.ok(tutte.length >= 10);
   assert.ok(tutte.every((d) => d.text.length > 0));
 
   // Chi scrive le richieste può riprenderle, ma non configura i processi; capire come funziona un progetto
   // (pagina in sola lettura) è aperto a chi legge.
-  assert.deepEqual(ids(cosaFare(me(["element.read", "element.write"]))), ["riprendi", "progetto"]);
+  assert.deepEqual(ids(whatToDo(me(["element.read", "element.write"]))), ["riprendi", "progetto"]);
   // Chi legge soltanto può solo capire come funziona un progetto.
-  assert.deepEqual(ids(cosaFare(me(["element.read"]))), ["progetto"]);
+  assert.deepEqual(ids(whatToDo(me(["element.read"]))), ["progetto"]);
 
   // Coinvolgere un team: amministratore dell'organizzazione o dei processi.
-  const proc = ids(cosaFare(me(["element.read", "process.admin"])));
+  const proc = ids(whatToDo(me(["element.read", "process.admin"])));
   assert.ok(proc.includes("coinvolgi"));
   assert.ok(proc.includes("approva"));
   assert.ok(proc.includes("azDomanda"));
@@ -101,21 +101,21 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
   assert.ok(!proc.includes("comitato"));
 
   // Un modulo spento toglie le sue domande (le valutazioni stanno nella domanda).
-  const senzaDomanda = ids(cosaFare(me(["*"], { demand: false })));
-  assert.ok(!senzaDomanda.includes("azDomanda"));
-  assert.ok(!senzaDomanda.includes("comitato"));
-  assert.ok(senzaDomanda.includes("persona"));
+  const withoutQuestion = ids(whatToDo(me(["*"], { demand: false })));
+  assert.ok(!withoutQuestion.includes("azDomanda"));
+  assert.ok(!withoutQuestion.includes("comitato"));
+  assert.ok(withoutQuestion.includes("persona"));
 
   // La domanda porta alla scheda giusta, con l'aiuto quando il link da solo non basta.
   const q = tutte.find((d) => d.id === "azDomanda")!;
   assert.equal(q.to, "/settings/actions/domanda");
   assert.match(q.hint ?? "", /Valutazioni/);
   // Una domanda per compito: niente doppioni dell'azione pronta, «Decidere chi approva» porta a «Chi approva».
-  const idsTutte = ids(tutte);
+  const allIds = ids(tutte);
   for (const doppione of ["obbligatorio", "questionario", "norma", "approvaBudget"])
-    assert.ok(!idsTutte.includes(doppione), doppione);
+    assert.ok(!allIds.includes(doppione), doppione);
   assert.equal(tutte.find((d) => d.id === "approva")!.to, "/settings/who-approves");
-  assert.ok(ids(cosaFare(me(["element.read", "finance.write"]))).includes("approva"));
+  assert.ok(ids(whatToDo(me(["element.read", "finance.write"]))).includes("approva"));
   assert.match(tutte.find((d) => d.id === "riprendi")!.hint ?? "", /Riprendi/);
 });
 

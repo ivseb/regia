@@ -28,7 +28,7 @@ import (
 // da ignorare esce dalla matrice; un'analisi che dice l'ambiente fa da dichiarazione se Regia non
 // ha mai visto deploy lì; nella matrice solo i rami duraturi; «cosa porta la promozione» tra un
 // ambiente e il successivo; sulla vulnerabilità la PR del robot che la chiude.
-func TestDevsecopsAmbientiERami(t *testing.T) {
+func TestDevsecopsEnvironmentsAndBranches(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "rami-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

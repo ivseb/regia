@@ -18,7 +18,7 @@ import {
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../ownersApi";
 import { OwnerLine } from "./OwnersUi";
-import { ErrorNote, SectionTitle, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../ui";
 import { moneyExact } from "../money";
 import { fmtScore } from "./Evaluation";
 import { useT } from "../i18n/react";
@@ -27,33 +27,33 @@ import { fmtDate, loc } from "../i18n/format";
 import { PortfolioTabs } from "./portfolio-ui";
 import { LatestChanges } from "../casa/LatestChanges";
 import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../committeesApi";
-import { SedutaAnnullata, MeetingActions, SedutaPannello } from "./committees/MeetingActions";
-import { CorrectDecision, CorrezioniStoria, lastRectification } from "./committees/CorrectDecision";
+import { MeetingCancelled, MeetingActions, MeetingPanel } from "./committees/MeetingActions";
+import { CorrectDecision, FixHistory, lastRectification } from "./committees/CorrectDecision";
 import { ConditionsInput, emptyCondition } from "./committees/ConditionsInput";
 import { DoesNotMoveRequest } from "./committees/DoesNotMoveRequest";
 import {
-  AvvisoConflitto,
+  ConflictAlert,
   AgendaItemContext,
-  RiepilogoConflitti,
-  puntiConConflitto,
+  ConflictsRecap,
+  pointsWithConflict,
   roleName,
 } from "./committees/AgendaItemContext";
 import {
-  EsitiScopo,
-  IntestazioneScopo,
-  TipoPunto,
-  esitoScopo,
+  ScopeOutcomes,
+  ScopeHeader,
+  ItemKind,
+  scopeOutcome,
   groupByPurpose,
   purposeOf,
   showHeads,
 } from "./cab/AgendaByPurpose";
 import { Markdown } from "../markdown";
 import { PageMarkdown } from "../kbMarkdown";
-import { derogheApi, type RatifyItem } from "../waiversApi";
-import { BookableFields, campiAgendaDi, campiAgendaInput } from "./agenda/BookableFields";
+import { waiversApi, type RatifyItem } from "../waiversApi";
+import { BookableFields, agendaFieldsOf, agendaFieldsInput } from "./agenda/BookableFields";
 import { BodyWindows } from "./agenda/BodyWindows";
 import { MeetingBookingsList } from "./agenda/MeetingBookingsList";
-import { ArchiviaOrgano, Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./committees/BodyExtras";
+import { ArchiveBody, Assenza, DoveInterviene, AbsentMembers, DuplicateBodies } from "./committees/BodyExtras";
 
 // Governance (demand.md §7): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
@@ -159,7 +159,7 @@ export function Governance() {
           >
             {t("work.governance.bodies")}
           </SectionTitle>
-          {canNew && <OrganiDoppi bodies={(bodies.data?.items ?? []).filter((b) => !b.archived)} />}
+          {canNew && <DuplicateBodies bodies={(bodies.data?.items ?? []).filter((b) => !b.archived)} />}
           {editing === "new" && <BodyForm onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
           <ul className="m-0 flex list-none flex-col p-0">
             {shown.map((b) => (
@@ -208,7 +208,7 @@ export function Governance() {
                       </span>
                     )}
                   </span>
-                  <MembriAssenti body={b} />
+                  <AbsentMembers body={b} />
                   <span>
                     <span className="text-muted">{t("work.governance.quorum")}</span>{" "}
                     <span className="font-mono tabular">{b.quorum_required}</span>
@@ -240,7 +240,7 @@ export function Governance() {
                 {b.bookable && !b.archived && (
                   <BodyWindows key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />
                 )}
-                {(canAdmin || b.can_edit) && editing !== b && <ArchiviaOrgano body={b} />}
+                {(canAdmin || b.can_edit) && editing !== b && <ArchiveBody body={b} />}
                 {editing === b && <LatestChanges area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
             ))}
@@ -419,7 +419,7 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
   const [location, setLocation] = useState("");
   const [link, setLink] = useState("");
   const [propose, setPropose] = useState(true);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       portfolioApi.createMeeting({
         body_id: body,
@@ -529,7 +529,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
   const [autoAgenda, setAutoAgenda] = useState(body?.auto_agenda ?? false);
   const [sampleSize, setSampleSize] = useState(String(body?.sample_size ?? 0));
   const [ratify, setRatify] = useState(body?.ratify_offsession ?? false);
-  const [agenda, setAgenda] = useState(() => campiAgendaDi(body));
+  const [agenda, setAgenda] = useState(() => agendaFieldsOf(body));
   const [members, setMembers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((body?.members ?? []).map((m) => [m.member_id, m.voting])),
   );
@@ -545,7 +545,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         auto_agenda: autoAgenda,
         sample_size: Number(sampleSize) || 0,
         ratify_offsession: ratify,
-        ...campiAgendaInput(agenda),
+        ...agendaFieldsInput(agenda),
         members: Object.entries(members).map(([member_id, voting]) => ({ member_id, voting })),
         groups: Object.entries(groups).map(([group_id, voting]) => ({ group_id, voting })),
         // Descrizione e limite si rimandano com'erano: il modulo non li mostra e salvare non deve cancellarli.
@@ -906,7 +906,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
         {m.status === "cancelled" ? (
           <>
             <span className="font-semibold text-danger">{t("work.governance.canceledTitle")}</span>
-            <SedutaAnnullata m={m} />
+            <MeetingCancelled m={m} />
           </>
         ) : (
           <span
@@ -964,7 +964,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
           </div>
         )}
         <ErrorNote error={status.error} />
-        <SedutaPannello
+        <MeetingPanel
           key={`${m.scheduled_at}|${m.title}|${m.location}|${m.link}`}
           m={m}
           mode={mode}
@@ -985,13 +985,13 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
               {t("work.governance.agenda")}
             </SectionTitle>
             {m.items.length === 0 && <p className="m-0 text-muted">{t("work.governance.noAgenda")}</p>}
-            <RiepilogoConflitti items={m.items} />
+            <ConflictsRecap items={m.items} />
             {/* Ordine del giorno composto: i punti stanno raggruppati per scopo. */}
             {(() => {
               const gruppi = groupByPurpose(m.items);
               return gruppi.map((g) => (
                 <div key={g.purpose} className="flex flex-col">
-                  {showHeads(gruppi) && <IntestazioneScopo purpose={g.purpose} count={g.items.length} />}
+                  {showHeads(gruppi) && <ScopeHeader purpose={g.purpose} count={g.items.length} />}
                   <ol className="m-0 flex list-none flex-col p-0">
                     {g.items.map((it, i) => (
                       <AgendaRow
@@ -1000,7 +1000,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
                         it={it}
                         n={g.first + i}
                         onDone={set}
-                        conflictCompact={puntiConConflitto(m.items) >= 2}
+                        conflictCompact={pointsWithConflict(m.items) >= 2}
                       />
                     ))}
                   </ol>
@@ -1098,7 +1098,7 @@ function AgendaRow({
             )}
             {it.step_active && !it.outcome && <span className="text-accent">{t("work.governance.waitingBoard")}</span>}
             {it.proposed && <span className="text-muted">{t("work.governance.proposed")}</span>}
-            <TipoPunto type={it.type} typeName={it.type_name} itemKey={it.key} />
+            <ItemKind type={it.type} typeName={it.type_name} itemKey={it.key} />
           </span>
           {/* che cosa si chiede di decidere e di che cosa si tratta, senza aprire la richiesta. */}
           {it.ask && (
@@ -1116,7 +1116,7 @@ function AgendaRow({
           <span
             className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}
           >
-            {t(esitoScopo(it.purpose, outcome) ?? OUTCOMES[outcome])}
+            {t(scopeOutcome(it.purpose, outcome) ?? OUTCOMES[outcome])}
             {rect && <span className="font-normal"> · {t("committees.correggi.rettificata")}</span>}
           </span>
         ) : (
@@ -1133,7 +1133,7 @@ function AgendaRow({
         )}
       </div>
       {file && <CabEvidence reference={it.key} onVersion={setVersion} decided={!!outcome} />}
-      <AvvisoConflitto it={it} compact={conflictCompact} />
+      <ConflictAlert it={it} compact={conflictCompact} />
       <AgendaItemContext it={it} />
       {it.outcome && (it.conditions || it.note) && (
         <div className="flex flex-col gap-0.5 pl-9 text-[12.5px] text-muted">
@@ -1147,7 +1147,7 @@ function AgendaRow({
       {it.outcome && (
         <div className="flex flex-col gap-1.5 pl-9">
           {noStepDecided && <DoesNotMoveRequest it={it} after />}
-          <CorrezioniStoria it={it} />
+          <FixHistory it={it} />
           <CorrectDecision m={m} it={it} onDone={onDone} />
         </div>
       )}
@@ -1176,7 +1176,7 @@ function AgendaRow({
               </div>
             </div>
           ) : !mode && purposeOf(it.purpose) !== "decision" ? (
-            <EsitiScopo
+            <ScopeOutcomes
               purpose={purposeOf(it.purpose)}
               quorumReached={m.quorum.reached}
               pending={decide.isPending}
@@ -1248,7 +1248,7 @@ function AgendaRow({
                   disabled={decide.isPending}
                 >
                   {t("work.governance.record", {
-                    outcome: t(esitoScopo(it.purpose, mode) ?? OUTCOMES[mode] ?? "work.governance.outcome.approved"),
+                    outcome: t(scopeOutcome(it.purpose, mode) ?? OUTCOMES[mode] ?? "work.governance.outcome.approved"),
                   })}
                 </button>
                 <button type="button" className="btn" onClick={() => setMode(null)}>
@@ -1271,7 +1271,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
   const [ref, setRef] = useState("");
   // dopo l'aggiunta si dice se i membri sono stati avvisati e quanti.
   const [added, setAdded] = useState<string | null>(null);
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: (key: string) => portfolioApi.addItem(m.id, key),
     onSuccess: (d) => {
       setRef("");
@@ -1551,7 +1551,7 @@ export function DaRatificare({ bodyId, cab = false }: { bodyId: string; cab?: bo
     queryFn: () =>
       cab
         ? call<{ items: RatifyItem[] }>("GET", "/devsecops/cab/bodies/" + bodyId + "/to-ratify")
-        : derogheApi.toRatify(bodyId),
+        : waiversApi.toRatify(bodyId),
   });
   const items = q.data?.items ?? [];
   if (q.error) return <ErrorNote error={q.error} />;

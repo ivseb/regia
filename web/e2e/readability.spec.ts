@@ -1,9 +1,9 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { moduleOfPath } from "../src/modules";
-import { call, login, reteFerma } from "./fixtures";
+import { call, login, networkStalled } from "./fixtures";
 import { misuraLeggibilita } from "./readability";
-import { misuraNellaPagina } from "./visual-check";
-import { accediPerVista, pagineStatiche } from "./pages";
+import { measureInPage } from "./visual-check";
+import { accediPerVista, staticPages } from "./pages";
 
 // 1474 riproduce il pannello Capability, 768 e 790 includono la barra laterale aperta.
 const risoluzioni = [
@@ -104,7 +104,7 @@ async function apri(page: Page, path: string) {
   expect(response?.ok(), path).toBeTruthy();
   const titolo = page.locator("h1").first();
   await expect(titolo).toBeVisible();
-  await reteFerma(page, 2500);
+  await networkStalled(page, 2500);
   await expect(titolo).toHaveText(/\S/);
   await expect(titolo).not.toHaveText(
     /^(accedi|accesso negato|pagina non trovata|modulo (spento|disattivato)|errore|caricamento.*)$/i,
@@ -128,8 +128,8 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
       <div hidden style="width:6px;word-break:break-all">Elemento nascosto</div>
       <div style="width:6px;word-break:break-all;visibility:hidden">Altro nascosto</div>`);
     expect(await page.evaluate(misuraLeggibilita)).toMatchObject([
-      { causa: "pagina più larga della finestra" },
-      { causa: "testo compresso", testo: "Gateway pagamenti" },
+      { cause: "pagina più larga della finestra" },
+      { cause: "testo compresso", testo: "Gateway pagamenti" },
     ]);
   });
 
@@ -139,7 +139,7 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
         <nav style="width:100px; overflow-x:auto; white-space:nowrap"><button>Pipeline</button><button>Rami</button></nav>
         <button id="next">Avanti</button>
       </div>`);
-    const overlaps = async () => (await page.evaluate(misuraNellaPagina, 375)).filter((d) => d.tipo === "e");
+    const overlaps = async () => (await page.evaluate(measureInPage, 375)).filter((d) => d.tipo === "e");
     expect(await overlaps()).toHaveLength(0);
     await page.locator("#next").evaluate((el) => {
       el.style.marginLeft = "-12px";
@@ -155,18 +155,18 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
       "/api/v1/tenant/modules",
     );
     const moduli = new Set(
-      pagineStatiche
+      staticPages
         .filter((p) => !p.startsWith("/settings/"))
         .map(moduleOfPath)
         .filter(Boolean),
     );
     expect(items.filter((m) => !m.enabled).map((m) => m.key)).toEqual(["discovery"]);
     expect([...moduli].sort()).toEqual(items.map((m) => m.key).sort());
-    expect(pagineStatiche).toContain("/architecture/capability");
-    expect(pagineStatiche.length).toBeGreaterThan(100);
+    expect(staticPages).toContain("/architecture/capability");
+    expect(staticPages.length).toBeGreaterThan(100);
   });
 
-  for (const path of [...pagineStatiche.map(indirizzo), ...viste]) {
+  for (const path of [...staticPages.map(indirizzo), ...viste]) {
     const utente = path.startsWith("/portal") ? "richiedente" : "admin";
     test(`${path} · ${utente}`, async ({ page }, info) => {
       await accediPerVista(page, utente, path);
@@ -248,9 +248,9 @@ test.describe("Leggibilità", { tag: "@readability" }, () => {
       });
     });
     await apri(page, "/documents/DOC-1");
-    const pannello = page.getByTestId("chi-firma-e-perche");
-    await expect(pannello.getByText("Revisore dimostrativo").first()).toBeVisible();
-    await expect(pannello.getByText(/stessa persona/i)).toBeVisible();
+    const panel = page.getByTestId("chi-firma-e-perche");
+    await expect(panel.getByText("Revisore dimostrativo").first()).toBeVisible();
+    await expect(panel.getByText(/stessa persona/i)).toBeVisible();
     await verifica(page, info, "/documents/DOC-1");
   });
 

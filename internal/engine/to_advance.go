@@ -57,7 +57,7 @@ func IsTakeStep(from, to string, states []State) bool {
 	if mt == "" {
 		mt = ResolveMeaning("", to)
 	}
-	return mf == MeaningInviata && mt == MeaningPresaInCarico
+	return mf == MeaningSent && mt == MeaningTakenInCharge
 }
 
 // advancePhases: fase (in minuscolo) → tipo di mossa.

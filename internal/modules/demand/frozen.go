@@ -105,7 +105,7 @@ func (s *Service) Frozen(ctx context.Context, tx pgx.Tx, el *engine.Element) (bo
 	if err != nil {
 		return false, err
 	}
-	return m == engine.MeaningApprovata || m == engine.MeaningEsecuzione, nil
+	return m == engine.MeaningApproved || m == engine.MeaningExecution, nil
 }
 
 // contentLock è il controllo del contenuto fermo che il modulo registra sul motore (engine/frozen_content.go).

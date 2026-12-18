@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi, type CardGap, type CardResult, type DraftKind } from "../aiApi";
 import type { ElementDetail } from "../api";
 import { ErrorNote } from "../ui";
-import { useSpiega } from "../tidy";
+import { useExplain } from "../tidy";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import { AnswerText, LinkedText } from "./Assistant";
@@ -187,7 +187,11 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
     },
   });
   const st = status.data;
-  const spiega = useSpiega("assistente", st?.masked ? t("ai.card.noteMasked") : t("ai.card.note"), t("ai.card.title"));
+  const explain = useExplain(
+    "assistente",
+    st?.masked ? t("ai.card.noteMasked") : t("ai.card.note"),
+    t("ai.card.title"),
+  );
   const f = { ...(st?.enabled ? (st.features ?? {}) : {}) };
   if (!DECISION_TYPES.includes(el.type)) f.gaps = false;
   if (!f.summaries && !f.gaps && !f.drafts) return null;
@@ -241,9 +245,9 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
           </div>
         )}
         {/* Che cosa legge l'assistente: dietro il «?», così la riga resta una. */}
-        {spiega.bottone}
+        {explain.bottone}
       </div>
-      {spiega.testo}
+      {explain.testo}
       {draftOpen && f.drafts && !blocked && (
         <form
           className="flex flex-col gap-2 border-t border-hair pt-3"

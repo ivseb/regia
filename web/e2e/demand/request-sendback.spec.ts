@@ -2,7 +2,7 @@
 // richiesta) decide dal portale e sceglie di chiudere; il progetto si annulla e la richiesta si chiude.
 // Controllo a schermo a 1440 e 375 px, senza scorrimento orizzontale.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { advance, apiAs, apriSezione, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
+import { advance, apiAs, openSection, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 type Step = { id: string; can_decide: boolean };
@@ -27,7 +27,7 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
+    fields: { release_plan: "https://intranet.example.com/releases/piano" },
   });
   await advance(dm.req, id, "Approvazione");
   const deciders: APIRequestContext[] = [];
@@ -54,7 +54,7 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   // Il PM (qui l'amministratore) riporta la richiesta dalla scheda del progetto.
   await login(page, "admin");
   await page.goto(`/e/${project!.key}`);
-  await apriSezione(page, "Altri dettagli");
+  await openSection(page, "Altri dettagli");
   const sez = page.getByTestId("ritorno-richiesta");
   await expect(sez).toBeVisible();
   await sez.getByTestId("ritorno-apri").click();

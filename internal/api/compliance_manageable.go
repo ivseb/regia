@@ -14,7 +14,7 @@ import (
 
 // Comandi che mancavano per cambiare ciò che già si vedeva (conformità gestibile): i server sono qui,
 // ciascun gruppo accanto al suo tema. Le rotte si registrano tutte da qui.
-func (s *Server) conformitaGestibileRoutes(mux *http.ServeMux) {
+func (s *Server) manageableComplianceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/architecture/assets/{id}", inTenant(s.setAssetKind))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/campaigns/{id}", inTenant(s.vulnUpdateCampaign))
 	mux.HandleFunc("DELETE /api/v1/devsecops/vuln/recipes/{id}", inTenant(s.vulnDeleteRecipe))

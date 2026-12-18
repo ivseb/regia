@@ -14,8 +14,8 @@ import {
 import { PageHeader, useMe } from "../shell";
 import { managesAll } from "../ownersApi";
 import { OwnerLine } from "./OwnersUi";
-import { AzioniOggetto } from "./ReadyActionsLink";
-import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading, useInvioUnico } from "../ui";
+import { ObjectActions } from "./ReadyActionsLink";
+import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading, useSingleSubmission } from "../ui";
 import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { describeCondition, humanFact, keyFrom, priorityTies } from "./processEditor/model";
@@ -25,15 +25,15 @@ import { useTypeFacts } from "../casaApi";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { BozzaBar, useBozza } from "../casa/Draft";
+import { DraftBar, useDraft } from "../casa/Draft";
 import { diffFields } from "../casa/differences";
-import { VersionFlow, VersionLifecycle, VigoreDates, type FlowOptions, type FlowPreview } from "../versions";
+import { VersionFlow, VersionLifecycle, InForceDates, type FlowOptions, type FlowPreview } from "../versions";
 import { ProcessGuides } from "./ProcessGuides";
 import { LatestChanges } from "../casa/LatestChanges";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { RestoreVersion } from "./RestoreVersion";
-import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/restore";
-import { BlocchiTipo } from "./Blocks";
+import { RestoreOutcome, avoidEditorSave, type Esito } from "../casa/restore";
+import { BlockTypes } from "./Blocks";
 import { grantorsText, useGrantors } from "../chiConcede";
 
 // Configurazione dei processi: elenco con una spiegazione e la
@@ -41,7 +41,7 @@ import { grantorsText, useGrantors } from "../chiConcede";
 // della definizione in tabelle e, per i casi avanzati, il JSON.
 
 // L'editor visuale si carica alla prima apertura (bundle iniziale più leggero).
-const AvvisiProcesso = lazy(() => import("./OrgNotices").then((m) => ({ default: m.AvvisiProcesso })));
+const ProcessAlerts = lazy(() => import("./OrgNotices").then((m) => ({ default: m.ProcessAlerts })));
 const ProcessEditor = lazy(() => import("./processEditor/Editor"));
 
 const CATEGORY: Record<string, string> = {
@@ -528,7 +528,7 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
           : undefined;
     if (t) setType(t);
   };
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: async () => {
       const base = {
         key: effectiveKey,
@@ -775,7 +775,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
       />
       <div className="flex flex-col gap-8 px-4 md:px-7 pb-10">
         {proc.description && <p className="m-0 max-w-3xl text-muted">{proc.description}</p>}
-        {proc.can_edit !== false && <AzioniOggetto nomi={["campo", "indietro"]} oggetto={proc.key} />}
+        {proc.can_edit !== false && <ObjectActions nomi={["campo", "indietro"]} oggetto={proc.key} />}
         {/* Il disegno del processo in cima: è quello che chi arriva vuole cambiare; applicabilità, campi, versioni e guide stanno sotto. */}
         <section className="flex flex-col gap-5">
           <div
@@ -808,7 +808,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
           )}
           {view === "avvisi" && (
             <Suspense fallback={<Loading />}>
-              <AvvisiProcesso processKey={proc.key} />
+              <ProcessAlerts processKey={proc.key} />
             </Suspense>
           )}
           {view === "read" && <VersionView proc={proc} number={selected} />}
@@ -822,14 +822,14 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
         <ProcessPublishFlow proc={proc} />
         <Settings proc={proc} />
         {/* «Modificabile fino a» dei campi del tipo (blocchi per fase, Blocks.tsx). */}
-        <BlocchiTipo typeKey={proc.type} />
+        <BlockTypes typeKey={proc.type} />
         <Versions
           proc={proc}
           selected={selected}
           onSelect={setShown}
           onRestored={() => {
             // L'editor, se è aperto, si rimonta dalla bozza nuova senza riscriverla con i suoi cambiamenti non salvati.
-            if (view === "editor") evitaSalvataggioEditor(proc.key);
+            if (view === "editor") avoidEditorSave(proc.key);
             setEditorGen((g) => g + 1);
           }}
         />
@@ -845,7 +845,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
   const t = useT();
   const qc = useQueryClient();
   // Priorità e applicabilità sono una bozza: si vede cosa cambia e si pubblica (o si scarta).
-  const { draft, patch, discard, dirty } = useBozza(
+  const { draft, patch, discard, dirty } = useDraft(
     { priority: String(proc.priority), when: proc.applies_when, name: proc.name, description: proc.description ?? "" },
     `processo.${proc.key}.applicabilita`,
   );
@@ -1000,7 +1000,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
           </p>
         )}
         <div className="basis-full">
-          <BozzaBar
+          <DraftBar
             changes={changes}
             blocked={!priorityOk || !name.trim()}
             pending={save.isPending}
@@ -1042,7 +1042,7 @@ function Versions({
   const qc = useQueryClient();
   // «Riporta la vN in bozza»: la versione scelta, finché il pannello è aperto.
   const [restoring, setRestoring] = useState<number | null>(null);
-  const [esito, setEsito] = useState<Esito | null>(null);
+  const [esito, setOutcome] = useState<Esito | null>(null);
   const canRestore = proc.can_edit !== false;
   return (
     <section className="flex flex-col gap-2">
@@ -1080,13 +1080,13 @@ function Versions({
                     : t("settings.processes.savedAgo", { when: ago(v.created_at) })}
                 </td>
                 <td className="px-3 py-2">
-                  <VigoreDates
+                  <InForceDates
                     key={`${v.id}-${v.effective_from}-${v.effective_to}`}
                     lifecycle={v.lifecycle}
                     from={v.effective_from}
                     to={v.effective_to}
                     onSave={async (b) => {
-                      const p = await api.setVigore(proc.key, v.number, b);
+                      const p = await api.setInForce(proc.key, v.number, b);
                       qc.setQueryData(["process", proc.key], p);
                       qc.invalidateQueries({ queryKey: ["processes"] });
                     }}
@@ -1102,7 +1102,7 @@ function Versions({
                       className="text-[12.5px] text-accent hover:underline"
                       aria-expanded={restoring === v.number}
                       onClick={() => {
-                        setEsito(null);
+                        setOutcome(null);
                         setRestoring(restoring === v.number ? null : v.number);
                       }}
                       data-testid={`riporta-v${v.number}`}
@@ -1116,7 +1116,7 @@ function Versions({
           </tbody>
         </table>
       </div>
-      {esito && <EsitoRipristino esito={esito} />}
+      {esito && <RestoreOutcome esito={esito} />}
       {restoring !== null && (
         <RestoreVersion
           key={restoring}
@@ -1125,7 +1125,7 @@ function Versions({
           onClose={() => setRestoring(null)}
           onRestored={(e) => {
             setRestoring(null);
-            setEsito(e);
+            setOutcome(e);
             onRestored();
           }}
         />

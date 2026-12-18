@@ -20,7 +20,7 @@ func TestIndependent(t *testing.T) {
 	}
 }
 
-func TestAlternativeDiFirma(t *testing.T) {
+func TestSignatureAlternatives(t *testing.T) {
 	a := Destination{Step: 1, Kind: "role", Mode: ModeAny, eligible: []string{"a"}}
 	b := Destination{Step: 1, Kind: "member", Mode: ModeAny, eligible: []string{"b"}}
 	body := Destination{Step: 1, Kind: "body", Mode: ModeAny, Quorum: 2}

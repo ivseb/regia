@@ -32,7 +32,7 @@ import (
 // Schede dei progetti gestibili: rischi collegati al progetto e alla richiesta, responsabile e eliminazione di una
 // voce del piano, epic esistente, richiesta tolta dal progetto, deliverable del fornitore. Ogni caso con i permessi:
 // chi non pianifica (dev) e chi non gestisce i rischi non possono.
-func TestProgettiGestibili(t *testing.T) {
+func TestManageableProjects(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prg-"+time.Now().Format("150405.000"), ".", "")

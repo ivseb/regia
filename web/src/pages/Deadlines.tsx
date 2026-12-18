@@ -11,7 +11,7 @@ import { EmptyState } from "../emptyState";
 import { ErrorNote, Loading } from "../ui";
 import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
-import { derogheApi, type DeadlineItem, type DeadlineKind } from "../waiversApi";
+import { waiversApi, type DeadlineItem, type DeadlineKind } from "../waiversApi";
 
 const KINDS: DeadlineKind[] = [
   "waiver",
@@ -38,7 +38,7 @@ export function ScadenzePage() {
   const [within, setWithin] = useState(0);
   const q = useQuery({
     queryKey: ["deadlines", kind, status, body, within],
-    queryFn: () => derogheApi.deadlines({ kind, status, body, within }),
+    queryFn: () => waiversApi.deadlines({ kind, status, body, within }),
   });
   const items = q.data?.items ?? [];
   const groups = useMemo(() => {
@@ -234,11 +234,11 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
   const [until, setUntil] = useState("");
   const run = useMutation({
     mutationFn: () => {
-      if (mode === "step") return derogheApi.stepDone(it.id, text);
+      if (mode === "step") return waiversApi.stepDone(it.id, text);
       if (mode === "revoke")
-        return it.kind === "override_gate" ? derogheApi.revokeOverride(it.id) : derogheApi.revokeVuln(it.id, text);
-      if (it.kind === "waiver") return derogheApi.renewRequirement(it.key, { reason: text, expires_on: until });
-      return derogheApi.renewVuln(it.id, { reason: text, until });
+        return it.kind === "override_gate" ? waiversApi.revokeOverride(it.id) : waiversApi.revokeVuln(it.id, text);
+      if (it.kind === "waiver") return waiversApi.renewRequirement(it.key, { reason: text, expires_on: until });
+      return waiversApi.renewVuln(it.id, { reason: text, until });
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["deadlines"] });

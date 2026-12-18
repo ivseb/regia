@@ -3,19 +3,19 @@
 // Con il modulo DevSecOps spento non compare (e non chiama l'API, che risponderebbe 404).
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { fornitoriApi } from "../../suppliersApi";
+import { providersApi } from "../../suppliersApi";
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
-import { giornoTesto } from "./parts";
+import { dayText } from "./parts";
 
 export function AssignedTo({ appKey }: { appKey: string }) {
   const t = useT();
   const on = moduleOn(useMe().data, "devsecops");
   const q = useQuery({
     queryKey: ["supplier-assignments", appKey],
-    queryFn: () => fornitoriApi.ofApplication(appKey),
+    queryFn: () => providersApi.ofApplication(appKey),
     staleTime: 60_000,
     enabled: on,
   });
@@ -29,7 +29,7 @@ export function AssignedTo({ appKey }: { appKey: string }) {
           <span>
             <Trans
               k={a.state === "active" ? "suppliers.app.active" : "suppliers.app.scheduled"}
-              params={{ end: giornoTesto(a.ends_on), start: giornoTesto(a.starts_on) }}
+              params={{ end: dayText(a.ends_on), start: dayText(a.starts_on) }}
               slots={{ supplier: <span className="font-semibold">{a.supplier}</span> }}
             />
           </span>

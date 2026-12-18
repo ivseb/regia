@@ -3,13 +3,13 @@
 // processo ha la scheda «Chi approva» (con il link dall'editor); chi non ha il permesso d'area la
 // vede in sola lettura; sul telefono la tabella va a capo senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, scegli, apriRegolaChiApprova } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, scegli, openRuleWhoApproves } from "../fixtures";
 
 /**
  * Quattro occhi (docs/quattro-occhi.md): chi gestisce la finanza non pubblica da solo una politica, la propone;
  * qui l'amministratore (un secondo responsabile) approva tutte le proposte in attesa dell'iter «Budget».
  */
-async function approvaProposte(playwright: Parameters<typeof apiAs>[0], baseURL: string) {
+async function approveProposals(playwright: Parameters<typeof apiAs>[0], baseURL: string) {
   const adm = await apiAs(playwright, baseURL, "admin");
   const { items } = await call<{ items: { id: string; sensitive_kind: string }[] }>(
     adm.req,
@@ -46,12 +46,12 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await expect(cambia).toContainText("Cosa cambia se pubblichi");
   await expect(cambia.getByRole("listitem").first()).toContainText(/Nuova soglia «Fino a/);
   // La sintassi testuale sta solo in «Opzioni avanzate», chiuso.
-  const avanzate = budget.getByTestId("chi-approva-avanzate");
-  await expect(avanzate).not.toHaveAttribute("open", "");
+  const advanced = budget.getByTestId("chi-approva-avanzate");
+  await expect(advanced).not.toHaveAttribute("open", "");
   await cambia.getByRole("button", { name: "Pubblica" }).click();
   // Quattro occhi: la modifica è una proposta, l'iter resta com'è finché un secondo responsabile non approva.
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
-  await approvaProposte(playwright, baseURL!);
+  await approveProposals(playwright, baseURL!);
   await page.goto("/finance?tab=structure");
   await expect(soglie).toHaveCount(prima + 1);
 
@@ -74,7 +74,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await expect(cambia.getByRole("listitem").first()).toContainText("Non c'è più la soglia");
   await cambia.getByRole("button", { name: "Pubblica" }).click();
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
-  await approvaProposte(playwright, baseURL!);
+  await approveProposals(playwright, baseURL!);
   await page.goto("/finance?tab=structure");
   await expect(soglie).toHaveCount(prima);
 });
@@ -84,18 +84,18 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
-  await apriRegolaChiApprova(politica);
+  await openRuleWhoApproves(politica);
   await expect(politica).toBeVisible();
   await politica.getByTestId("chi-approva-dettagli").locator("summary").first().click();
   await expect(politica.getByTestId("chi-approva-esiti")).toContainText("Se approvata passa in");
-  const oltre = politica.getByTestId("chi-approva-soglia").last();
-  await expect(oltre).toContainText("Oltre");
-  await expect(oltre.getByRole("list")).toContainText(/Sponsor.*→.*PMO.*→.*Comitato investimenti/);
+  const beyond = politica.getByTestId("chi-approva-soglia").last();
+  await expect(beyond).toContainText("Oltre");
+  await expect(beyond.getByRole("list")).toContainText(/Sponsor.*→.*PMO.*→.*Comitato investimenti/);
   // Un approvatore in più all'ultimo passo, poi si scarta.
   await politica.getByRole("button", { name: "Modifica" }).click();
-  await oltre.getByRole("button", { name: "Aggiungi chi approva dopo" }).click();
-  const scelte = oltre.getByRole("combobox", { name: /^Chi approva al passo/ });
-  await scegli(scelte.last(), "Finanza");
+  await beyond.getByRole("button", { name: "Aggiungi chi approva dopo" }).click();
+  const choices = beyond.getByRole("combobox", { name: /^Chi approva al passo/ });
+  await scegli(choices.last(), "Finanza");
   const cambia = politica.getByTestId("chi-approva-cambia");
   await expect(cambia.getByRole("listitem").first()).toContainText(
     /«Oltre .*»: prima Sponsor → PMO → Comitato investimenti, ora .*→ Finanza/,
@@ -117,15 +117,15 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
-  await apriRegolaChiApprova(politica);
-  const oltre = politica.getByTestId("chi-approva-soglia").last();
+  await openRuleWhoApproves(politica);
+  const beyond = politica.getByTestId("chi-approva-soglia").last();
   // In lettura la frase dice già come si chiude il passo (i passi esistenti passano a «tutti»).
-  await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText(
+  await expect(beyond.getByTestId("chi-approva-modo-testo").first()).toContainText(
     "Devono firmare tutte le persone con questo ruolo",
   );
   await politica.getByRole("button", { name: "Modifica" }).click();
   // La scelta iniziale è «tutti»; «ne basta uno» cambia la frase e l'anteprima lo dice.
-  const modo = oltre.getByTestId("chi-approva-modo").first();
+  const modo = beyond.getByTestId("chi-approva-modo").first();
   await expect(modo.getByRole("radio", { name: "Devono firmare tutti" })).toBeChecked();
   await modo.getByRole("radio", { name: "Ne basta uno" }).check();
   const cambia = politica.getByTestId("chi-approva-cambia");
@@ -137,9 +137,9 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
     "/api/v1/approval-policies/approvers",
   );
   expect(groups.length).toBeGreaterThan(0);
-  const scelte = oltre.getByRole("combobox", { name: /^Chi approva al passo/ });
-  await scegli(scelte.first(), { value: `group:${groups[0].key}` });
-  await expect(oltre.getByTestId("chi-approva-modo").first()).toContainText("Chi deve firmare");
+  const choices = beyond.getByRole("combobox", { name: /^Chi approva al passo/ });
+  await scegli(choices.first(), { value: `group:${groups[0].key}` });
+  await expect(beyond.getByTestId("chi-approva-modo").first()).toContainText("Chi deve firmare");
   await expect(cambia).toContainText(groups[0].name);
   await cambia.getByRole("button", { name: "Scarta le modifiche" }).click();
   await expect(cambia).toHaveCount(0);
@@ -152,7 +152,7 @@ test("processo: una regola può avere una condizione («Solo se…»), scritta c
   await page.goto("/processes/demand_standard");
   await page.getByRole("tab", { name: "Chi approva" }).click();
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
-  await apriRegolaChiApprova(politica);
+  await openRuleWhoApproves(politica);
   // In sola lettura nessun costruttore di condizioni.
   await expect(politica.getByTestId("chi-approva-condizione")).toHaveCount(0);
   await politica.getByRole("button", { name: "Modifica" }).click();
@@ -219,7 +219,7 @@ test.describe("telefono", () => {
     await page.goto("/processes/demand_standard");
     await page.getByRole("tab", { name: "Chi approva" }).click();
     const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
-    await apriRegolaChiApprova(politica);
+    await openRuleWhoApproves(politica);
     await politica.getByRole("button", { name: "Modifica" }).click();
     const aggiungi = politica.getByRole("button", { name: "Aggiungi una condizione alla regola 1" });
     expect((await aggiungi.boundingBox())?.height ?? 0, "bersaglio di almeno 44 px").toBeGreaterThanOrEqual(43);

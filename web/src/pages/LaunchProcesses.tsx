@@ -6,7 +6,7 @@ import type { Plan } from "../launch";
 import type { Key } from "../i18n/core";
 import { GuidedTool } from "./LaunchPeople";
 
-const Calendar = lazy(() => import("./Calendars").then((m) => ({ default: m.CalendariPageForm })));
+const Calendar = lazy(() => import("./Calendars").then((m) => ({ default: m.CalendarsPageForm })));
 const Portal = lazy(() => import("./PortalCatalogConfig").then((m) => ({ default: m.PortalCatalogConfigForm })));
 const Projects = lazy(() => import("./projects/ProjectSettings").then((m) => ({ default: m.SettingsForm })));
 const Testing = lazy(() => import("./test/TestConfigPage").then((m) => ({ default: m.TestConfigPageForm })));

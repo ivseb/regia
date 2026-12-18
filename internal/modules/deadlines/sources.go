@@ -48,14 +48,14 @@ func vulnScope(a engine.Actor, x string, n int) (string, []any) {
 // dipendere dai moduli che le scrivono.
 
 func init() {
-	Register(Source{Kind: KindDeroga, Label: "Deroghe ai requisiti", Load: loadDeroghe})
-	Register(Source{Kind: KindEccezione, Label: "Eccezioni sulle vulnerabilità", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
-		return loadVuln(ctx, tx, a, today, "exception", KindEccezione)
+	Register(Source{Kind: KindWaiver, Label: "Deroghe ai requisiti", Load: loadWaivers})
+	Register(Source{Kind: KindException, Label: "Eccezioni sulle vulnerabilità", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
+		return loadVuln(ctx, tx, a, today, "exception", KindException)
 	}})
 	Register(Source{Kind: KindPiano, Label: "Piani di rimedio", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
 		return loadVuln(ctx, tx, a, today, "remediation_plan", KindPiano)
 	}})
-	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Load: loadTappe})
+	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Load: loadStages})
 	Register(Source{Kind: KindOverride, Label: "Override del gate di rilascio", Load: loadOverrides})
 }
 
@@ -67,7 +67,7 @@ const bodyJoin = `
 	    join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
 	    where st.request_id = %s order by st.ordinal limit 1) bd on true`
 
-func loadDeroghe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
+func loadWaivers(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
 	rows, err := tx.Query(ctx, `
 		select x.element_id::text, e.ref, re.ref, re.title, x.expires_on, x.stage, x.renewal_count,
 		       coalesce(wc.name, ''), coalesce(wc.key, ''), wc.max_renewals,
@@ -95,14 +95,14 @@ func loadDeroghe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.
 			&it.BodyID, &it.Body, &it.BodyKind, &renewing); err != nil {
 			return nil, err
 		}
-		it.Kind, it.Ref, it.MaxRenewals = KindDeroga, it.Key, maxPtr(maxR)
+		it.Kind, it.Ref, it.MaxRenewals = KindWaiver, it.Key, maxPtr(maxR)
 		it.Object = it.ObjectRef + " · " + it.Object
 		fill(&it, due, today, stage == "expired")
 		it.Actions = []string{ActionOpen}
 		if !renewing && CanRenew(it.DaysLeft, notice, it.Renewals, maxR) {
 			it.Actions = append(it.Actions, ActionRenew)
 		}
-		if it.Status == statusInVigore {
+		if it.Status == statusInForce {
 			it.Actions = append(it.Actions, ActionRevoke)
 		}
 		out = append(out, it)
@@ -113,9 +113,9 @@ func loadDeroghe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.
 func fill(it *Item, due, today time.Time, expired bool) {
 	it.DueOn = due.Format(time.DateOnly)
 	it.DaysLeft = daysBetween(today, due)
-	it.Status = statusInVigore
+	it.Status = statusInForce
 	if expired || it.DaysLeft < 0 {
-		it.Status = statusScaduta
+		it.Status = statusOverdue
 	}
 }
 
@@ -164,7 +164,7 @@ func loadVuln(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Tim
 		if works && !renewing && CanRenew(it.DaysLeft, notice, it.Renewals, maxR) {
 			it.Actions = append(it.Actions, ActionRenew)
 		}
-		if works && it.Status == statusInVigore {
+		if works && it.Status == statusInForce {
 			it.Actions = append(it.Actions, ActionRevoke)
 		}
 		out = append(out, it)
@@ -183,7 +183,7 @@ func describeCVEs(cves []string, total int) string {
 	return s
 }
 
-func loadTappe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
+func loadStages(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
 	// Chi non legge le vulnerabilità vede le tappe che deve fare lui e quelle dei piani del suo team.
 	scope, scopeArgs := "", []any(nil)
 	if !seesVulns(actor) {
@@ -220,7 +220,7 @@ func loadTappe(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Ti
 		it.DaysLeft = daysBetween(today, due)
 		it.Status = statusDaFare
 		if it.DaysLeft < 0 {
-			it.Status = statusRitardo
+			it.Status = statusDelay
 		}
 		it.Actions = []string{ActionOpen}
 		// La tappa la segna chi la deve fare, chi ha chiesto il piano e chi lavora le vulnerabilità; al

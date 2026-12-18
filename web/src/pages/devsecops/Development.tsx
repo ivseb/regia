@@ -8,20 +8,20 @@ import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
 import {
-  pannelliApi,
-  type Attenzione,
-  type Confronto,
+  panelsApi,
+  type Attention,
+  type Comparison,
   type Pipeline,
   type Ramo,
-  type ServizioInSviluppo,
+  type ServiceInDevelopment,
 } from "../../panelsApi";
 import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { Dialog } from "../work-ui";
-import { Apri, Azione, Mono, NomeServizio, Pannello, Scelta, Sezione, giorno, quando } from "./parts";
-import { nomeAmbiente } from "../../environments";
+import { Apri, Azione, Mono, ServiceName, Panel, Scelta, Sezione, giorno, quando } from "./parts";
+import { environmentName } from "../../environments";
 
-export type SviluppoSearch = { view?: "updates"; app?: string; who?: "people" | "bots"; attention?: boolean };
+export type DevelopmentSearch = { view?: "updates"; app?: string; who?: "people" | "bots"; attention?: boolean };
 
 // i18n-ok: nomi di prodotti.
 const PROVIDER: Record<string, string> = {
@@ -37,7 +37,7 @@ const PROVIDER: Record<string, string> = {
 export const nomeProvider = (p: string): string => PROVIDER[p] ?? (p === "other" ? "" : p);
 
 /** Perché il ramo chiede qualcosa a qualcuno, a parole. */
-export function testoAttenzione(a: Attenzione): string {
+export function warningText(a: Attention): string {
   switch (a.code) {
     case "new_vulns":
       return tr("panels.svi.att.new_vulns", { count: a.n });
@@ -73,7 +73,7 @@ const TONO: Record<Pipeline["state"], string> = {
   failed: "font-semibold text-danger",
 };
 
-export function testoPipeline(p: Pipeline): string {
+export function pipelineText(p: Pipeline): string {
   switch (p.state) {
     case "passed":
       return tr("panels.svi.pip.passed");
@@ -103,12 +103,12 @@ const ESITO: Record<string, () => string> = {
 const TONO_FASE: Record<string, string> = { failed: "text-danger", running: "font-semibold", not_run: "text-muted" };
 
 /** L'esito della pipeline; se arrivano le fasi, si aprono. */
-export function EsitoPipeline({ p }: { p: Pipeline }) {
+export function PipelineOutcome({ p }: { p: Pipeline }) {
   const fasi = p.stages ?? [];
-  if (fasi.length === 0) return <span className={TONO[p.state]}>{testoPipeline(p)}</span>;
+  if (fasi.length === 0) return <span className={TONO[p.state]}>{pipelineText(p)}</span>;
   return (
     <details>
-      <summary className={`cursor-pointer ${TONO[p.state]}`}>{testoPipeline(p)}</summary>
+      <summary className={`cursor-pointer ${TONO[p.state]}`}>{pipelineText(p)}</summary>
       <ul className="m-0 mt-1.5 flex list-none flex-col gap-0.5 p-0 text-[13.5px]">
         {fasi.map((f, i) => (
           <li key={`${f.name}${i}`} className={TONO_FASE[f.outcome] ?? ""}>
@@ -125,7 +125,7 @@ export function EsitoPipeline({ p }: { p: Pipeline }) {
   );
 }
 
-function rispetto(v: Confronto): string {
+function respect(v: Comparison): string {
   switch (v.base) {
     case "branch":
       return tr("panels.svi.rispetto.ramo", { name: v.base_name });
@@ -141,7 +141,7 @@ function rispetto(v: Confronto): string {
 }
 
 /** Le vulnerabilità che il ramo porta o chiude rispetto alla sua destinazione. */
-export function Differenza({ v }: { v: Confronto }) {
+export function Difference({ v }: { v: Comparison }) {
   if (!v.analyzed) return <span className="text-muted">{tr("panels.svi.non_si_sa")}</span>;
   if (!v.base) {
     return (
@@ -170,13 +170,13 @@ export function Differenza({ v }: { v: Confronto }) {
           {v.fixed > 0 && <span className="font-semibold text-ok">{tr("panels.svi.chiuse", { count: v.fixed })}</span>}
         </>
       )}
-      <span className="block text-[13px] text-muted">{rispetto(v)}</span>
+      <span className="block text-[13px] text-muted">{respect(v)}</span>
     </>
   );
 }
 
 /** Il pulsante della riga: l'azione, se si può avviare, o la pagina del ramo. */
-export function FaiSulRamo({ b }: { b: Ramo }) {
+export function DoOnBranch({ b }: { b: Ramo }) {
   const a = b.attention;
   if (!a) return null;
   if (a.action === "open")
@@ -195,7 +195,7 @@ export function FaiSulRamo({ b }: { b: Ramo }) {
   );
 }
 
-export function NomeRamo({ b }: { b: Ramo }) {
+export function BranchName({ b }: { b: Ramo }) {
   return (
     <>
       {b.title && (
@@ -222,19 +222,19 @@ export function NomeRamo({ b }: { b: Ramo }) {
       {b.target && <span className="text-[13px] text-muted"> {tr("panels.svi.verso", { target: b.target })}</span>}
       {b.environment && (
         <span className="block text-[13px] text-muted">
-          {tr("panels.svi.alimenta", { env: nomeAmbiente(b.environment) })}
+          {tr("panels.svi.alimenta", { env: environmentName(b.environment) })}
         </span>
       )}
       {b.attention && (
         <span className="block text-[13.5px] font-semibold text-flag" data-testid="attenzione">
-          {testoAttenzione(b.attention)}
+          {warningText(b.attention)}
         </span>
       )}
     </>
   );
 }
 
-function Rami({ services }: { services: ServizioInSviluppo[] }) {
+function Rami({ services }: { services: ServiceInDevelopment[] }) {
   return (
     <table className="tab-schede" data-testid="tabella-rami">
       <thead>
@@ -256,7 +256,7 @@ function Rami({ services }: { services: ServizioInSviluppo[] }) {
           <tr className="gruppo">
             <td colSpan={6}>
               <span className="flex flex-wrap items-baseline gap-x-3.5">
-                <NomeServizio name={s.name} app={s.application_ref} title={s.application} />
+                <ServiceName name={s.name} app={s.application_ref} title={s.application} />
                 <span className="text-[13px] text-muted">
                   {[
                     nomeProvider(s.provider),
@@ -272,16 +272,16 @@ function Rami({ services }: { services: ServizioInSviluppo[] }) {
           {s.branches.map((b) => (
             <tr key={b.id} data-testid={`ramo-${b.ref}`}>
               <td className="intera">
-                <NomeRamo b={b} />
+                <BranchName b={b} />
               </td>
               <td data-l={tr("panels.svi.col.pipeline")}>
                 <div>
-                  <EsitoPipeline p={b.pipeline} />
+                  <PipelineOutcome p={b.pipeline} />
                 </div>
               </td>
               <td data-l={tr("panels.vulnerabilita")}>
                 <div>
-                  <Differenza v={b.vulns} />
+                  <Difference v={b.vulns} />
                 </div>
               </td>
               <td data-l={tr("panels.svi.col.in_attesa")}>
@@ -290,7 +290,7 @@ function Rami({ services }: { services: ServizioInSviluppo[] }) {
               <td data-l={tr("panels.svi.col.ultimo")} className="whitespace-nowrap">
                 {quando(b.last_at)}
               </td>
-              <td className="fai">{b.attention ? <FaiSulRamo b={b} /> : null}</td>
+              <td className="fai">{b.attention ? <DoOnBranch b={b} /> : null}</td>
             </tr>
           ))}
         </tbody>
@@ -305,10 +305,10 @@ const MOTORE: Record<string, () => string> = {
   other: () => tr("panels.svi.altro_strumento"),
 };
 
-function VistaAggiornamenti({ app }: { app: string }) {
+function UpdatesView({ app }: { app: string }) {
   const q = useQuery({
     queryKey: ["pannelli", "aggiornamenti", app],
-    queryFn: () => pannelliApi.aggiornamenti({ application: app }),
+    queryFn: () => panelsApi.aggiornamenti({ application: app }),
     placeholderData: keepPreviousData,
   });
   const pager = useFilteredPages(
@@ -345,7 +345,7 @@ function VistaAggiornamenti({ app }: { app: string }) {
               {pager.items.map((u) => (
                 <tr key={u.service_id}>
                   <td className="intera">
-                    <NomeServizio name={u.service} app={u.application_ref} />
+                    <ServiceName name={u.service} app={u.application_ref} />
                     <details className="text-[13.5px]">
                       <summary className="cursor-pointer text-muted">
                         {[
@@ -428,7 +428,7 @@ function VistaAggiornamenti({ app }: { app: string }) {
               {d.images.map((i) => (
                 <tr key={i.service_id}>
                   <td className="intera">
-                    <NomeServizio name={i.service} app={i.application_ref} /> <Mono>{i.version}</Mono>
+                    <ServiceName name={i.service} app={i.application_ref} /> <Mono>{i.version}</Mono>
                   </td>
                   <td data-l={tr("panels.svi.img.costruita")}>
                     {tr("panels.svi.img.quando", { day: giorno(i.built_at), count: i.days })}
@@ -450,7 +450,7 @@ function VistaAggiornamenti({ app }: { app: string }) {
 }
 
 /** Solo rami duraturi, con la pipeline superata e niente da chiedere: non c'è lavoro in corso. */
-const fermo = (s: ServizioInSviluppo) =>
+const fermo = (s: ServiceInDevelopment) =>
   s.branches.every(
     (b) =>
       b.lasting &&
@@ -461,13 +461,19 @@ const fermo = (s: ServizioInSviluppo) =>
       b.vulns.added + b.vulns.fixed === 0,
   );
 
-export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onSearch: (s: SviluppoSearch) => void }) {
-  const [regole, setRegole] = useState(false);
-  const [mostra, setMostra] = useState(false);
+export function SviluppoPage({
+  search,
+  onSearch,
+}: {
+  search: DevelopmentSearch;
+  onSearch: (s: DevelopmentSearch) => void;
+}) {
+  const [regole, setRules] = useState(false);
+  const [show, setShow] = useState(false);
   const app = search.app ?? "";
   const vista = search.view ?? "branches";
   // L'elenco intero serve anche alla scelta dell'applicazione: il filtro si fa qui, senza richiamare il server.
-  const q = useQuery({ queryKey: ["pannelli", "sviluppo"], queryFn: () => pannelliApi.sviluppo() });
+  const q = useQuery({ queryKey: ["pannelli", "sviluppo"], queryFn: () => panelsApi.sviluppo() });
   const d = q.data;
   const apps = [
     ...new Map(
@@ -486,14 +492,14 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
     .filter((s) => s.branches.length > 0);
   const filtrato = !!(app || search.who || search.attention);
   // Chi non ha lavoro in corso sta dietro un pulsante, ma solo se resta qualcosa da vedere.
-  const fermi = filtrato ? [] : services.filter(fermo);
-  const raccolti = fermi.length > 1 && fermi.length < services.length;
+  const stalled = filtrato ? [] : services.filter(fermo);
+  const raccolti = stalled.length > 1 && stalled.length < services.length;
   const page = usePages(
-    raccolti && !mostra ? services.filter((s) => !fermi.includes(s)) : services,
-    JSON.stringify([search, mostra]),
+    raccolti && !show ? services.filter((s) => !stalled.includes(s)) : services,
+    JSON.stringify([search, show]),
   );
   return (
-    <Pannello aiuto={tr("panels.svi.intro")} title={tr("panels.sviluppo")} testid="pannello-sviluppo">
+    <Panel aiuto={tr("panels.svi.intro")} title={tr("panels.sviluppo")} testid="pannello-sviluppo">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <Scelta
@@ -531,7 +537,9 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
                 <Select
                   className="field py-1.5 text-fg"
                   value={search.who ?? ""}
-                  onChange={(e) => onSearch({ ...search, who: (e.target.value || undefined) as SviluppoSearch["who"] })}
+                  onChange={(e) =>
+                    onSearch({ ...search, who: (e.target.value || undefined) as DevelopmentSearch["who"] })
+                  }
                 >
                   <option value="">{tr("panels.svi.chi.tutti")}</option>
                   <option value="people">{tr("panels.svi.chi.persone")}</option>
@@ -551,7 +559,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
         </div>
       </div>
       {vista === "updates" ? (
-        <VistaAggiornamenti app={app} />
+        <UpdatesView app={app} />
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
           <ErrorNote error={q.error} />
@@ -574,10 +582,10 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
               <button
                 type="button"
                 className="cursor-pointer border-0 bg-transparent p-0 text-left text-accent underline"
-                onClick={() => setMostra((v) => !v)}
+                onClick={() => setShow((v) => !v)}
                 data-testid="mostra-fermi"
               >
-                {mostra ? tr("panels.svi.nascondi") : tr("panels.svi.mostra", { count: fermi.length })}
+                {show ? tr("panels.svi.nascondi") : tr("panels.svi.mostra", { count: stalled.length })}
               </button>
             </p>
           )}
@@ -590,7 +598,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
                   <button
                     type="button"
                     className="cursor-pointer border-0 bg-transparent p-0 text-accent underline"
-                    onClick={() => setRegole(true)}
+                    onClick={() => setRules(true)}
                   >
                     {tr("panels.svi.regole")}
                   </button>
@@ -612,7 +620,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
         </div>
       )}
       {regole && d && (
-        <Dialog title={tr("panels.svi.regole")} onClose={() => setRegole(false)} wide>
+        <Dialog title={tr("panels.svi.regole")} onClose={() => setRules(false)} wide>
           <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[14px]">
             <li>{tr("panels.svi.regole.1")}</li>
             <li>{tr("panels.svi.regole.2")}</li>
@@ -623,6 +631,6 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
           </p>
         </Dialog>
       )}
-    </Pannello>
+    </Panel>
   );
 }

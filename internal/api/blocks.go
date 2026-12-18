@@ -17,7 +17,7 @@ import (
 //	POST /api/v1/types/{key}/locks/proposal   {accept}: accetta o scarta i blocchi consigliati
 //	GET  /api/v1/elements/{ref}/locks         blocchi in vigore e proposta da decidere (per chi può)
 
-func (s *Server) blocchiRoutes(mux *http.ServeMux) {
+func (s *Server) blocksRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/types/{key}/locks", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.TypeLocks, error) {
 			return s.eng.TypeLocksOf(r.Context(), tx, actorOf(r, p), r.PathValue("key"))

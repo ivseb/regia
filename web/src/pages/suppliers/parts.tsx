@@ -6,19 +6,19 @@ import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 
 /** «30/06/2027» (o «6/30/2027») da «2027-06-30», senza lo slittamento della mezzanotte UTC. */
-export function giornoTesto(ymd: string | null | undefined): string {
+export function dayText(ymd: string | null | undefined): string {
   return fmtDate(ymd ? giorno(ymd) : null);
 }
 
 /** Lo stato dell'affidamento in parole: in corso fino al…, programmato, scaduto, revocato. */
-export function statoTesto(t: ReturnType<typeof useT>, a: Assignment): string {
+export function statusText(t: ReturnType<typeof useT>, a: Assignment): string {
   switch (a.state) {
     case "active":
-      return t("suppliers.state.active", { end: giornoTesto(a.ends_on) });
+      return t("suppliers.state.active", { end: dayText(a.ends_on) });
     case "scheduled":
-      return t("suppliers.state.scheduled", { start: giornoTesto(a.starts_on), end: giornoTesto(a.ends_on) });
+      return t("suppliers.state.scheduled", { start: dayText(a.starts_on), end: dayText(a.ends_on) });
     case "expired":
-      return t("suppliers.state.expired", { end: giornoTesto(a.ends_on) });
+      return t("suppliers.state.expired", { end: dayText(a.ends_on) });
     case "revoked":
       return t("suppliers.state.revoked", { date: fmtDate(a.revoked_at), by: a.revoked_by ?? "—" });
   }
@@ -31,7 +31,7 @@ const TONE: Record<Assignment["state"], string> = {
   revoked: "text-muted",
 };
 
-export function StatoAffidamento({ a }: { a: Assignment }) {
+export function AwardStatus({ a }: { a: Assignment }) {
   const t = useT();
-  return <span className={`text-[12.5px] font-semibold ${TONE[a.state]}`}>{statoTesto(t, a)}</span>;
+  return <span className={`text-[12.5px] font-semibold ${TONE[a.state]}`}>{statusText(t, a)}</span>;
 }

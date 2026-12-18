@@ -2,22 +2,22 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { indicatoriApi, type Indicator } from "../../indicatorsApi";
+import { indicatorsApi, type Indicator } from "../../indicatorsApi";
 import { PageHeader } from "../../shell";
 import { DashboardTabs } from "../portfolio-ui";
-import { ErrorNote, Loading, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, useSingleSubmission } from "../../ui";
 import { EmptyState } from "../../emptyState";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { Andamento, StatoIndicatore, fmtValue, formulaInParole, motivoSenzaDato, obiettivoInParole } from "./shared";
+import { Trend, IndicatorStatus, fmtValue, formulaInParole, reasonWithoutData, objectiveInWords } from "./shared";
 
 export function IndicatoriPage() {
   const t = useT();
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["indicators"], queryFn: indicatoriApi.list });
+  const list = useQuery({ queryKey: ["indicators"], queryFn: indicatorsApi.list });
   const [msg, setMsg] = useState<string | null>(null);
-  const starter = useInvioUnico({
-    mutationFn: indicatoriApi.starter,
+  const starter = useSingleSubmission({
+    mutationFn: indicatorsApi.starter,
     onSuccess: (r) => {
       setMsg(
         r.added.length > 0
@@ -89,7 +89,7 @@ export function IndicatoriPage() {
               data-testid="elenco-indicatori"
             >
               {items.map((i) => (
-                <Scheda key={i.id} ind={i} canCompute={canConfigure} />
+                <Tab key={i.id} ind={i} canCompute={canConfigure} />
               ))}
             </ul>
           </>
@@ -99,35 +99,35 @@ export function IndicatoriPage() {
   );
 }
 
-function Scheda({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
+function Tab({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const compute = useInvioUnico({
-    mutationFn: () => indicatoriApi.compute(ind.key),
+  const compute = useSingleSubmission({
+    mutationFn: () => indicatorsApi.compute(ind.key),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["indicators"] }),
   });
   const c = ind.current;
   const status = !ind.enabled ? "nodata" : (c?.status ?? "nodata");
-  const motivo = motivoSenzaDato(ind, t);
+  const motivo = reasonWithoutData(ind, t);
   return (
     <li className="flex flex-col gap-3 border border-rule p-4" data-testid="scheda-indicatore" data-key={ind.key}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <h2 className="m-0 min-w-0 text-[16px] font-bold leading-tight">{ind.name}</h2>
-        <StatoIndicatore status={status} />
+        <IndicatorStatus status={status} />
       </div>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[34px] font-bold leading-none tracking-[-0.02em]" data-testid="valore-indicatore">
           {fmtValue(c?.value, ind.unit, t)}
         </span>
-        <span className="text-[12.5px] text-muted">{obiettivoInParole(ind, t)}</span>
+        <span className="text-[12.5px] text-muted">{objectiveInWords(ind, t)}</span>
       </div>
       {motivo && (
         <p className="m-0 text-[13px] font-semibold text-flag" data-testid="motivo-indicatore">
           {!ind.enabled ? t("indicators.spento") : motivo}
         </p>
       )}
-      <Andamento values={ind.history} unit={ind.unit} target={ind.target} />
+      <Trend values={ind.history} unit={ind.unit} target={ind.target} />
       {ind.parts.length > 0 && (
         <div>
           <p className="label m-0 mb-1">{t("indicators.parti")}</p>

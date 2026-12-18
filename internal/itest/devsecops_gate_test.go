@@ -33,7 +33,7 @@ import (
 // stesse chiamate ripetute valgono una), override motivato con approvazione, evidenze
 // automatiche dei controlli GRC mappati (rilasci con controlli block superati e decisioni
 // superate), pannello per applicazione e richiesta, isolamento tra tenant.
-func TestGateRilascio(t *testing.T) {
+func TestGateRelease(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -518,18 +518,18 @@ func TestGateRilascio(t *testing.T) {
 	push("vuln-reports", map[string]any{"service": svc, "version": "1.5.0", "scanner": "grype", "scanned_at": "2026-11-30T09:10:00Z", "vulnerabilities": []any{
 		map[string]any{"id": "CVE-2026-40101", "package": "qs", "purl": "pkg:npm/qs@6.5.0", "version": "6.5.0", "fixed_in": "6.5.3", "severity": "medium", "layer": "app"},
 		map[string]any{"id": "CVE-2026-40102", "package": "ms", "purl": "pkg:npm/ms@2.0.0", "version": "2.0.0", "severity": "medium", "layer": "app"}}}, http.StatusAccepted)
-	medie := func(sev string, fixable bool) map[string]any {
+	averages := func(sev string, fixable bool) map[string]any {
 		p := pol("block", []any{rule("vulnerabilities", "block", map[string]any{"severity": sev, "only_fixable": fixable, "max": 0})})
 		pv := reader.do("POST", "/api/v1/devsecops/gate/preview", map[string]any{"application": "ORD", "environment": "prod", "service": "orders-api", "version": "1.5.0", "policy": p}, http.StatusOK)
 		return obj(list(pv["reasons"])[0])
 	}
-	if r := medie("high", true); r["status"] != "pass" {
+	if r := averages("high", true); r["status"] != "pass" {
 		t.Fatalf("medie con la regola sulle alte: %v", r)
 	}
-	if r := medie("medium", true); r["status"] != "fail" || !strings.Contains(r["message"].(string), "1 CVE critica, alta o media con correzione disponibile") {
+	if r := averages("medium", true); r["status"] != "fail" || !strings.Contains(r["message"].(string), "1 CVE critica, alta o media con correzione disponibile") {
 		t.Fatalf("medie correggibili: %v", r)
 	}
-	if r := medie("medium", false); r["status"] != "fail" || !strings.Contains(r["message"].(string), "2 CVE critiche, alte o medie") {
+	if r := averages("medium", false); r["status"] != "fail" || !strings.Contains(r["message"].(string), "2 CVE critiche, alte o medie") {
 		t.Fatalf("medie tutte: %v", r)
 	}
 

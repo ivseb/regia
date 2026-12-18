@@ -15,7 +15,7 @@ import (
 
 // Deroghe ed eccezioni uniformi: classi, rinnovi, piani di rimedio, coda unica delle scadenze, ratifica.
 
-func (s *Server) derogheRoutes(mux *http.ServeMux) {
+func (s *Server) waiversRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/waiver-classes", inTenant(s.waiverClasses))
 	mux.HandleFunc("POST /api/v1/waiver-classes", inTenant(s.createWaiverClass))
 	mux.HandleFunc("PATCH /api/v1/waiver-classes/{id}", inTenant(s.updateWaiverClass))

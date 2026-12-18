@@ -7,7 +7,7 @@ import { Fragment, useMemo, useState, type ReactNode, useEffect, useRef } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import {
-  avvisiApi,
+  noticesApi,
   emptyInput,
   inputOf,
   inputReady,
@@ -99,29 +99,29 @@ const plain = (r: OrgRule, t: ReturnType<typeof useT>) =>
  * Le regole di un processo (`processKey`) o di tutti quelli che la persona vede. Con «Nuova regola» e la
  * modifica sul posto; cancellare chiede conferma.
  */
-export function AvvisiRules({ processKey }: { processKey?: string }) {
+export function AlertRules({ processKey }: { processKey?: string }) {
   const t = useT();
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: ["org-rules", processKey ?? "all"],
-    queryFn: () => avvisiApi.list(processKey),
+    queryFn: () => noticesApi.list(processKey),
     retry: false,
   });
   const [editing, setEditing] = useState<string | null>(null); // id della regola, "new" per una nuova
   const refresh = () => qc.invalidateQueries({ queryKey: ["org-rules"] });
   const save = useMutation({
     mutationFn: ({ id, input }: { id: string | null; input: OrgRuleInput }) =>
-      id ? avvisiApi.update(id, input) : avvisiApi.create(input),
+      id ? noticesApi.update(id, input) : noticesApi.create(input),
     onSuccess: () => {
       setEditing(null);
       void refresh();
     },
   });
   const toggle = useMutation({
-    mutationFn: (r: OrgRule) => avvisiApi.update(r.id, { ...inputOf(r), enabled: !r.enabled }),
+    mutationFn: (r: OrgRule) => noticesApi.update(r.id, { ...inputOf(r), enabled: !r.enabled }),
     onSuccess: () => void refresh(),
   });
-  const remove = useMutation({ mutationFn: (r: OrgRule) => avvisiApi.remove(r.id), onSuccess: () => void refresh() });
+  const remove = useMutation({ mutationFn: (r: OrgRule) => noticesApi.remove(r.id), onSuccess: () => void refresh() });
 
   if (list.isPending) return <Loading className="text-muted" />;
   if (list.error instanceof ApiError && list.error.status === 403)
@@ -531,12 +531,12 @@ function RecipientPick({
 // Viste
 
 /** Scheda «Avvisi» della pagina di un processo. */
-export function AvvisiProcesso({ processKey }: { processKey: string }) {
+export function ProcessAlerts({ processKey }: { processKey: string }) {
   const t = useT();
   return (
     <div className="flex min-w-0 max-w-4xl flex-col gap-4" data-testid="avvisi-processo">
       <p className="m-0 text-[13px] text-muted">{t("settings.avvisi.intro")}</p>
-      <AvvisiRules processKey={processKey} />
+      <AlertRules processKey={processKey} />
     </div>
   );
 }
@@ -546,7 +546,7 @@ export function AvvisiOrganizzazione() {
   const t = useT();
   const me = useMe();
   const canAll = managesAll(me.data, "processes");
-  const list = useQuery({ queryKey: ["org-rules", "all"], queryFn: () => avvisiApi.list(), retry: false });
+  const list = useQuery({ queryKey: ["org-rules", "all"], queryFn: () => noticesApi.list(), retry: false });
   const editable = (list.data?.processes ?? []).filter((p) => p.can_edit);
   return (
     <>
@@ -556,7 +556,7 @@ export function AvvisiOrganizzazione() {
           <p className="m-0 text-muted">{t("settings.avvisi.intro")}</p>
           <p className="m-0 text-muted">{t("settings.avvisi.intro2")}</p>
         </div>
-        <AvvisiRules />
+        <AlertRules />
         {/* L'area intera a chi gestisce tutti i processi; a chi ne gestisce alcuni, quelli suoi. */}
         {canAll ? (
           <LatestChanges area="processes" />

@@ -276,11 +276,11 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 func applyWaiverClasses(ctx context.Context, tx pgx.Tx, actor engine.Actor, res *Result) error {
 	one := 14
 	for _, c := range []deadlines.ClassInput{
-		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.TipoRequisito}, Condition: "type: requirement",
+		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.RequirementKind}, Condition: "type: requirement",
 			MaxDays: 90, MaxRenewals: 1, NoticeDays: &one, Source: "Scelta del modello"},
-		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.TipoVulnerabilita}, Condition: "type: vulnerability",
+		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.VulnerabilityKind}, Condition: "type: vulnerability",
 			MaxDays: 180, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", Source: "Scelta del modello"},
-		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.TipoPianoRimedio}, Condition: "type: remediation_plan",
+		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.RemediationPlanKind}, Condition: "type: remediation_plan",
 			MaxDays: 365, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", RatifyInMeeting: true, Source: "Scelta del modello"},
 	} {
 		has, err := exists(ctx, tx, `select exists (select 1 from waiver_classes where key = $1)`, c.Key)

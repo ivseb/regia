@@ -7,7 +7,7 @@ import { apiAs, call, createTenant, uniq } from "./fixtures";
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 /** Violazioni gravi (serious, critical) delle regole WCAG 2.1 A e AA nella pagina (serve `test.use({ bypassCSP: true })`). */
-export async function axeGravi(page: Page): Promise<unknown[]> {
+export async function axeSevere(page: Page): Promise<unknown[]> {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
     // @ts-expect-error axe è globale dopo addScriptTag
@@ -29,7 +29,7 @@ export type Playwright = Parameters<typeof apiAs>[0];
 export type El = { id: string; key: string };
 
 /** Un'organizzazione nuova con nome e identificativo unici (mai «avvio»). Accede come amministratore. */
-export async function nuovaOrganizzazione(req: APIRequestContext): Promise<{ slug: string; name: string }> {
+export async function newOrganization(req: APIRequestContext): Promise<{ slug: string; name: string }> {
   const id = Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const slug = `regolato-${id}`;
   const name = `Servizi regolati ${id}`;
@@ -38,7 +38,7 @@ export async function nuovaOrganizzazione(req: APIRequestContext): Promise<{ slu
 }
 
 /** Aggiunge alla nuova organizzazione una persona che ha già un account di sviluppo, con i ruoli indicati. */
-export async function aggiungiPersona(
+export async function addPerson(
   admin: APIRequestContext,
   email: string,
   nome: string,
@@ -70,13 +70,13 @@ export async function applicazione(req: APIRequestContext, codice: string): Prom
 }
 
 /** Imposta i campi di un elemento (per nome dell'opzione). */
-export async function scriviCampi(req: APIRequestContext, key: string, fields: Record<string, unknown>) {
+export async function writeFields(req: APIRequestContext, key: string, fields: Record<string, unknown>) {
   const el = await call<{ element: { id: string; version: number } }>(req, "GET", `/api/v1/elements/${key}`);
   await call(req, "PATCH", `/api/v1/elements/${el.element.id}`, { version: el.element.version, fields });
 }
 
 /** Cambia lo stato di un elemento (via API). */
-export async function passa(req: APIRequestContext, key: string, to: string, comment?: string) {
+export async function passes(req: APIRequestContext, key: string, to: string, comment?: string) {
   const el = await call<{ element: { id: string } }>(req, "GET", `/api/v1/elements/${key}`);
   return call(req, "POST", `/api/v1/elements/${el.element.id}/transitions`, comment ? { to, comment } : { to });
 }
@@ -89,7 +89,7 @@ export async function valutazioni(req: APIRequestContext, key: string): Promise<
 }
 
 /** Compila, invia, prende in carico e conclude una valutazione (chi chiama è del team valutatore o amministratore). */
-export async function concludiValutazione(
+export async function concludeAssessment(
   req: APIRequestContext,
   key: string,
   risposte: Record<string, unknown>,
@@ -97,13 +97,13 @@ export async function concludiValutazione(
   nota = "Esito della prova.",
 ) {
   await call(req, "PUT", `/api/v1/reviews/${key}/answers`, { answers: risposte });
-  await passa(req, key, "Inviata al team");
-  await passa(req, key, "In esame");
+  await passes(req, key, "Inviata al team");
+  await passes(req, key, "In esame");
   await call(req, "POST", `/api/v1/reviews/${key}/decision`, { outcome: esito, note: nota });
 }
 
 /** Il questionario di dimensione: sei domande sì/no, tutte «sì» dà «Grande», tutte «no» dà «Piccola». */
-export function risposteDimensione(grande: boolean): Record<string, boolean> {
+export function dimensionAnswers(grande: boolean): Record<string, boolean> {
   return { durata: grande, persone: grande, applicazioni: grande, budget: grande, utenti: grande, dipendenze: grande };
 }
 
@@ -123,10 +123,10 @@ export async function tokenPipeline(
 const FORMATO = "regia.devsecops/v1";
 
 export type Servizio = { name: string; repository: string; application: string };
-export type Vulnerabilita = { id: string; severity: string; package: string; version: string; fixed_in?: string };
+export type Vulnerability = { id: string; severity: string; package: string; version: string; fixed_in?: string };
 
 /** Dichiara il rilascio di una versione in un ambiente, con il numero del change se c'è. */
-export async function dichiaraRilascio(
+export async function declareRelease(
   ci: APIRequestContext,
   servizio: Servizio,
   versione: string,
@@ -145,11 +145,11 @@ export async function dichiaraRilascio(
 }
 
 /** Invia il rapporto di scansione di una versione, con le vulnerabilità indicate. */
-export async function inviaScansione(
+export async function sendScan(
   ci: APIRequestContext,
   servizio: Servizio,
   versione: string,
-  vulnerabilita: Vulnerabilita[],
+  vulnerabilita: Vulnerability[],
   oreFa = 1,
 ) {
   const at = new Date(Date.now() - oreFa * 3_600_000).toISOString();
@@ -163,17 +163,17 @@ export async function inviaScansione(
   });
 }
 
-export type EsitoGate = {
+export type GateOutcome = {
   status: number;
   result: string;
   reasons: { kind: string; label: string; status: string; message: string }[];
 };
 
 /** Chiede il gate di rilascio come la pipeline: 200 se passa, 409 se blocca (l'esito sta nel corpo). */
-export async function chiediGate(
+export async function askGate(
   ci: APIRequestContext,
   richiesta: { application: string; environment: string; version: string; change?: string },
-): Promise<EsitoGate> {
+): Promise<GateOutcome> {
   const r = await ci.post("/api/v1/devsecops/gate", { data: { format: FORMATO, ...richiesta } });
   const body = await r.json();
   expect([200, 409], `gate: ${r.status()} ${JSON.stringify(body).slice(0, 300)}`).toContain(r.status());
@@ -181,14 +181,14 @@ export async function chiediGate(
 }
 
 /** Il motivo di una regola del gate, per tipo (e, se serve, per etichetta). */
-export function motivo(g: EsitoGate, kind: string, etichetta?: RegExp) {
+export function motivo(g: GateOutcome, kind: string, etichetta?: RegExp) {
   const m = g.reasons.find((r) => r.kind === kind && (!etichetta || etichetta.test(r.label)));
   expect(m, `motivo ${kind} del gate: ${JSON.stringify(g.reasons.map((r) => r.kind))}`).toBeTruthy();
   return m!;
 }
 
 /** Dal 22 dicembre al 2 gennaio il gate d'esempio blocca ogni rilascio. Per non far dipendere la prova dal giorno in cui gira, in quei giorni si toglie il blocco dall'ambiente. */
-export async function senzaBloccoDiFineAnno(admin: APIRequestContext) {
+export async function withoutYearEndLock(admin: APIRequestContext) {
   const now = new Date();
   const m = now.getMonth() + 1;
   const g = now.getDate();
@@ -213,7 +213,7 @@ export async function senzaBloccoDiFineAnno(admin: APIRequestContext) {
 }
 
 /** Un ciclo di accettazione eseguito e firmato dal referente di business (via API, come lo farebbe dal portale). */
-export async function uatFirmato(
+export async function uatSigned(
   admin: APIRequestContext,
   referente: APIRequestContext,
   opzioni: { applicazione: string; versione: string; progetto: string; spazio: string },
@@ -259,7 +259,7 @@ export async function uatFirmato(
 }
 
 /** La prossima serata di martedì o giovedì (dalle 18:00 alle 21:00 UTC, cioè dalle 19 alle 22 o dalle 20 alle 23 a Roma: sempre dentro le 18-23 del modello). */
-export function prossimaSerataDelModello(): { start: string; end: string } {
+export function nextModelEvening(): { start: string; end: string } {
   const d = new Date();
   for (let i = 1; i < 9; i++) {
     const g = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + i, 18, 0, 0));

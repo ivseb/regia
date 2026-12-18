@@ -280,7 +280,7 @@ type Reminder = {
   due: string;
   review: boolean;
 };
-export function ScadenzeBenefici() {
+export function BenefitDeadlines() {
   const me = useMe().data?.active_tenant;
   const { data } = useQuery({
     queryKey: ["checkpoints", me?.member_id],

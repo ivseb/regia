@@ -60,19 +60,19 @@ test("scheda di una story: la priorità si salva col clic, e «Lavoro» sta in c
     title: uniq("Storia da ordinare"),
   });
   await page.goto(`/e/${story.key}`);
-  const colonna = page.getByRole("complementary", COLONNA);
-  const apri = colonna.getByRole("button", { name: /^Modifica Priorità/ });
-  const scelte = colonna.getByRole("group", { name: "Priorità" });
+  const column = page.getByRole("complementary", COLONNA);
+  const apri = column.getByRole("button", { name: /^Modifica Priorità/ });
+  const choices = column.getByRole("group", { name: "Priorità" });
 
   // Chi ci lavora e in quale sprint: la prima sezione, sopra i campi.
-  await expect(colonna.locator("summary").first()).toContainText("Lavoro");
+  await expect(column.locator("summary").first()).toContainText("Lavoro");
 
   // Un clic sull'opzione salva e chiude: niente «Salva».
   await apri.click();
-  await expect(scelte).toBeVisible();
-  await expect(colonna.getByRole("button", { name: "Salva", exact: true })).toHaveCount(0);
-  await scelte.getByRole("button", { name: "Alta", exact: true }).click();
-  await expect(scelte).toHaveCount(0);
+  await expect(choices).toBeVisible();
+  await expect(column.getByRole("button", { name: "Salva", exact: true })).toHaveCount(0);
+  await choices.getByRole("button", { name: "Alta", exact: true }).click();
+  await expect(choices).toHaveCount(0);
   await expect(apri).toContainText("Alta");
 
   // È salvato, non solo mostrato.
@@ -81,20 +81,20 @@ test("scheda di una story: la priorità si salva col clic, e «Lavoro» sta in c
 
   // Il clic sull'opzione già scelta chiude senza toglierla.
   await apri.click();
-  await scelte.getByRole("button", { name: "Alta", exact: true }).click();
-  await expect(scelte).toHaveCount(0);
+  await choices.getByRole("button", { name: "Alta", exact: true }).click();
+  await expect(choices).toHaveCount(0);
   await expect(apri).toContainText("Alta");
 
   // Per toglierla c'è «Svuota».
   await apri.click();
-  await colonna.getByRole("button", { name: "Svuota", exact: true }).click();
-  await expect(scelte).toHaveCount(0);
+  await column.getByRole("button", { name: "Svuota", exact: true }).click();
+  await expect(choices).toHaveCount(0);
   await expect(apri).not.toContainText("Alta");
 
   // Esc chiude senza cambiare.
   await apri.click();
   await page.keyboard.press("Escape");
-  await expect(scelte).toHaveCount(0);
+  await expect(choices).toHaveCount(0);
 
   // Il commento parte su una riga, si allarga quando ci si scrive e torna basso dopo l'invio.
   const commento = page.getByLabel("Nuovo commento");

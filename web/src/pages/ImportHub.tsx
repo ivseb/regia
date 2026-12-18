@@ -52,7 +52,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
             </Link>
           ))}
         </nav>
-        <ModelloCsv kind={current} />
+        <CsvTemplate kind={current} />
       </div>
       {current === "work" && <ImportPage embedded />}
       {current === "applications" && (
@@ -75,7 +75,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
 }
 
 /** Modello CSV da scaricare, con le colonne che l'import riconosce. */
-function ModelloCsv({ kind }: { kind: ImportWhat }) {
+function CsvTemplate({ kind }: { kind: ImportWhat }) {
   const t = useT();
   const m = csvModel(kind);
   return (

@@ -7,7 +7,7 @@ import { call } from "../../api";
 import { dsoApi } from "../../devsecopsApi";
 import { useT } from "../../i18n/react";
 import { featureOn } from "../../modules";
-import { pannelliApi, type SegnaliServizio } from "../../panelsApi";
+import { panelsApi, type ServiceSignals } from "../../panelsApi";
 import { pipelineExample } from "../../pipelineExample";
 import { prepareApi } from "../../prepareApi";
 import { useMe } from "../../shell";
@@ -46,7 +46,7 @@ export function UnmappedServices() {
   const me = useMe().data;
   const perms = me?.active_tenant?.permissions ?? [];
   const canMap = perms.some((p) => ["*", "devsecops.admin", "tenant.admin"].includes(p));
-  const signals = useQuery({ queryKey: ["pannelli", "segnali"], queryFn: () => pannelliApi.segnali() });
+  const signals = useQuery({ queryKey: ["pannelli", "segnali"], queryFn: () => panelsApi.segnali() });
   const [service, setService] = useState("");
   const [owner, setOwner] = useState("");
   const assign = useMutation({
@@ -157,7 +157,7 @@ export function UnmappedServices() {
   );
 }
 
-export function PipelineGuide({ items, refresh }: { items: SegnaliServizio[]; refresh: () => void }) {
+export function PipelineGuide({ items, refresh }: { items: ServiceSignals[]; refresh: () => void }) {
   const t = useT();
   const me = useMe().data;
   const [repo, setRepo] = useState("");

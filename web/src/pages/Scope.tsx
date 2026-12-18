@@ -9,7 +9,7 @@ import { useMe } from "../shell";
 import { ErrorNote } from "../ui";
 import { tr as t } from "../i18n/core";
 import { Select } from "../select";
-import { rilasciApi, type Finestra, type ReleaseDetail, type ReleaseItem } from "../releasesApi";
+import { releasesApi, type Finestra, type ReleaseDetail, type ReleaseItem } from "../releasesApi";
 import { PlanButton } from "./devsecops/PlanButton";
 import { ReleaseWindow } from "./devsecops/ReleaseWindow";
 
@@ -349,7 +349,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
   );
   const preview = useQuery({
     queryKey: ["release", selected],
-    queryFn: () => rilasciApi.release(selected!),
+    queryFn: () => releasesApi.release(selected!),
     enabled: !!selected && result.some((p) => p.id === selected),
   });
   return (

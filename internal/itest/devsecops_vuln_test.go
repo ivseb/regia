@@ -35,7 +35,7 @@ import (
 // scadenza dell'eccezione, escalation una volta sola per passo con i destinatari della
 // catena (referente, responsabile dell'unità, unità sopra), fatti per le condizioni,
 // cruscotto, permessi e isolamento tra tenant.
-func TestDevsecopsVulnerabilita(t *testing.T) {
+func TestDevsecopsVulnerabilities(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

@@ -10,7 +10,7 @@ import { fmtDateTime } from "../i18n/format";
 import { useT } from "../i18n/react";
 import { modeName, ruleLine, ruleName } from "./gateConfigModel";
 
-export function StoricoVersioni({
+export function VersionHistory({
   env,
   canRestore,
   onRestore,

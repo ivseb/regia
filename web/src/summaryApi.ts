@@ -231,7 +231,7 @@ export type App360 = {
   has_architecture: boolean;
 };
 
-export const schedaApi = {
+export const tabApi = {
   request: (ref: string) => call<RequestSummary>("GET", `/elements/${q(ref)}/summary`),
   application: (ref: string) => call<App360>("GET", `/architecture/applications/${q(ref)}/360`),
   setBudgetCheck: (ref: string, mode: BudgetCheck["mode"]) =>

@@ -25,7 +25,7 @@ import (
 
 // Fonti di finanziamento: si rinominano, si ricodificano, si disattivano
 // e si riattivano; solo chi scrive la finanza; nome vuoto o già usato no; ogni modifica va nel registro.
-func TestFontiDiFinanziamento(t *testing.T) {
+func TestFundingSources(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("fonti-"+time.Now().Format("150405.000"), ".", "")

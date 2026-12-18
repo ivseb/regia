@@ -5,13 +5,13 @@
 import { useSyncExternalStore } from "react";
 import { call, type Me } from "./api";
 
-export type SimulaRole = { name: string; key?: string; via_group?: string; admin?: boolean };
-export type SimulaObjectRole = { key: string; name: string; elements: number };
-export type SimulaBody = { id: string; name: string; role: "chair" | "secretary" | "member" };
-export type SimulaUnit = { name: string; role: "manager" | "finance_ref" | "member" };
+export type SimulateRole = { name: string; key?: string; via_group?: string; admin?: boolean };
+export type SimulateObjectRole = { key: string; name: string; elements: number };
+export type SimulateBody = { id: string; name: string; role: "chair" | "secretary" | "member" };
+export type SimulateUnit = { name: string; role: "manager" | "finance_ref" | "member" };
 
 /** Una persona che si può simulare, con ciò che serve a sceglierla. */
-export type SimulaPerson = {
+export type SimulatePerson = {
   member_id: string;
   display_name: string;
   email: string;
@@ -19,26 +19,26 @@ export type SimulaPerson = {
   admin: boolean;
   /** I profili di «Chi sei per Regia» (internal/api/roles.go), dal principale. */
   profiles: string[];
-  roles: SimulaRole[];
-  object_roles: SimulaObjectRole[];
+  roles: SimulateRole[];
+  object_roles: SimulateObjectRole[];
   groups: string[];
   teams: string[];
-  bodies: SimulaBody[];
-  units: SimulaUnit[];
+  bodies: SimulateBody[];
+  units: SimulateUnit[];
   supplier?: string;
   last_login_at: string | null;
   /** È la persona che si sta simulando adesso. */
   current: boolean;
 };
 
-export const simulaApi = {
-  people: () => call<{ items: SimulaPerson[] }>("GET", "/admin/impersonation/people"),
+export const simulateApi = {
+  people: () => call<{ items: SimulatePerson[] }>("GET", "/admin/impersonation/people"),
   start: (input: { member_id: string; read_only: boolean }) => call<void>("POST", "/admin/impersonation", input),
   stop: () => call<void>("DELETE", "/admin/impersonation"),
 };
 
 /** Chi può aprire la finestra: chi amministra l'organizzazione, e chi sta già simulando (per cambiare persona). */
-export function canSimula(me: Me): boolean {
+export function canSimulate(me: Me): boolean {
   if (me.impersonated_by) return !me.impersonated_by.read_only;
   const perms = me.active_tenant?.permissions ?? [];
   return perms.includes("*") || perms.includes("tenant.admin");
@@ -54,15 +54,15 @@ function set(next: OpenState) {
   for (const l of listeners) l();
 }
 
-export function openSimula(member?: string) {
+export function openSimulate(member?: string) {
   set({ member });
 }
 
-export function closeSimula() {
+export function closeSimulate() {
   set(null);
 }
 
-export function useSimulaOpen(): OpenState {
+export function useSimulateOpen(): OpenState {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);

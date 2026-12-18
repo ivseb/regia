@@ -25,7 +25,7 @@ import (
 )
 
 // Ciclo completo con orologio isolato, nessuna dipendenza dalla demo condivisa.
-func TestVulnerabilitaCicloOperativo(t *testing.T) {
+func TestVulnerabilitiesOperationalCycle(t *testing.T) {
 	d := needDB(t)
 	slug := "ciclocve-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,

@@ -9,14 +9,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectsApi, projectKeys, type PlanItem } from "../projectsApi";
 import { api, type ElementDetail, type Impact } from "../api";
-import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useInvioUnico } from "../ui";
+import { CHANGE_KINDS, Criticality, ErrorNote, SectionTitle, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { AiImpactProposals } from "./AiImpactProposals";
 import { AiSubmitAnalysis } from "./AiSubmitAnalysis";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Remedy";
-import { BloccoErrore, NeedNote } from "./Blocks";
+import { BlockError, NeedNote } from "./Blocks";
 import { Markdown } from "../markdown";
-import { useAreeOrdine } from "./AreaOrder";
+import { useAreasOrder } from "./AreaOrder";
 
 // Analisi tecnica della richiesta: asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -68,7 +68,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
         .map((i) => i.application_id),
     ),
   ];
-  const createView = useInvioUnico({
+  const createView = useSingleSubmission({
     mutationFn: () =>
       eaApi.createDiagram({
         name: key + " · " + t("analysis.variant"),
@@ -103,7 +103,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
   };
   const cite = useMutation({ mutationFn: (id: string) => api.citeAsset(key, id), onSuccess: refresh });
   const uncite = useMutation({ mutationFn: (id: string) => api.unciteAsset(key, id), onSuccess: refresh });
-  const createImpact = useInvioUnico({
+  const createImpact = useSingleSubmission({
     mutationFn: ({ application_id, proposed }: { application_id: string; proposed?: boolean }) =>
       api.createImpact(key, {
         application_id,
@@ -119,7 +119,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
     },
   });
   // L'ordine di priorità delle aree: lo dà chi può modificarle, e in portafoglio è fermo come loro (AreaOrder.tsx).
-  const ordine = useAreeOrdine(key, an.data?.impacts ?? [], !!an.data?.can_edit && !detail.frozen);
+  const ordine = useAreasOrder(key, an.data?.impacts ?? [], !!an.data?.can_edit && !detail.frozen);
   if (!an.data) return <ErrorNote error={an.error} />;
   // In portafoglio il perimetro è fermo (lo dice la testata): le aree toccate si leggono, la stima di ognuna resta sulla sua scheda.
   const frozen = !!detail.frozen;
@@ -606,7 +606,7 @@ export function ImpactFacts({ impact, onDone }: { impact: Impact; onDone: () => 
               {t("work.analysis.cancel")}
             </button>
           </div>
-          <BloccoErrore error={save.error} elementKey={impact.key} />
+          <BlockError error={save.error} elementKey={impact.key} />
         </form>
       )}
     </section>

@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";
 import { resolve } from "node:path";
 import { call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const root = resolve(import.meta.dirname, "..", "..", "..");
 // Una porta tutta sua (alm.spec.ts usa 8200-8209, sonar.spec.ts 8220-8229: con la stessa di Sonar le due prove,
@@ -91,6 +91,6 @@ test("a 375 px: la pagina della migrazione non scorre in orizzontale", async ({ 
   await login(page, "admin");
   await page.goto("/test/migration");
   await expect(page.getByRole("region", { name: "Migrazioni" })).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   await expectNoHorizontalScroll(page);
 });

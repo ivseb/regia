@@ -5,8 +5,8 @@
 // le richieste create non cambiano le pagine degli altri test (né «demo» né «altro»).
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, mostraTutteDaFare, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, showAllTodo, uniq } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 test.use({ bypassCSP: true });
@@ -79,7 +79,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
       description: "Richiesta per le domande sul grafo.",
     });
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await openGraph(page);
     const answer = await askGraph(page, "Quali richieste aperte ci sono?");
     const query = answer.getByTestId("query-grafo");
@@ -107,7 +107,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await login(page, "admin", TENANT);
     await enableFake(page.request);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await openGraph(page);
     const answer = await askGraph(page, "Quali applicazioni critiche abbiamo?");
     await expect(answer.getByTestId("query-grafo")).toHaveValue("tipo: application");
@@ -126,7 +126,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
       description: "Testo.",
     });
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await page.getByTestId("apri-assistente").click();
     const panel = page.getByTestId("assistant");
     const streamed = page.waitForRequest(
@@ -205,7 +205,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await enableFake(page.request);
     await page.goto("/settings/ai");
     await expect(page.getByRole("heading", { level: 1, name: "Intelligenza artificiale" })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);
@@ -213,7 +213,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await expect(page.getByRole("heading", { name: "Domande sul grafo" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await page.getByRole("button", { name: "Menu" }).click();
     await openGraph(page);
     const answer = await askGraph(page, "Quali richieste aperte ci sono?");

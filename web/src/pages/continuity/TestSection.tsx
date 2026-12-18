@@ -4,7 +4,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, useBozzaModulo } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useModuleDraft } from "../../ui";
 import { useT } from "../../i18n/react";
 import { ProblemActions } from "../ProblemActions";
 import { splitMinutes } from "../../continuityModel";
@@ -83,8 +83,8 @@ function TestEditor({
   const qc = useQueryClient();
   // Ciò che si scrive resta cambiando scheda o pagina (bozza nella sessione); uscendo dalla pagina con
   // modifiche si chiede conferma (useBozzaModulo).
-  const bozza = useBozzaModulo<Draft>(fromView(view), view.can.edit ? `test.${refKey}` : null, {
-    modificato: (x) => Object.keys(changes(view, x)).length > 0,
+  const bozza = useModuleDraft<Draft>(fromView(view), view.can.edit ? `test.${refKey}` : null, {
+    modified: (x) => Object.keys(changes(view, x)).length > 0,
   });
   const d = bozza.draft;
   const setD = bozza.setDraft;

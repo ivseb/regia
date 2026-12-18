@@ -29,7 +29,7 @@ import (
 // copia della configurazione; cambiare un processo e un campo lì non tocca il principale; il confronto
 // dice cosa è nuovo e cosa è cambiato; si promuove solo ciò che si sceglie; tutto è nell'audit; la prova
 // non vede i dati del principale (e viceversa); «ricrea» riallinea.
-func TestAmbienteProvaPromuovi(t *testing.T) {
+func TestSandboxEnvironmentPromote(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prova-"+time.Now().Format("150405.000"), ".", "")

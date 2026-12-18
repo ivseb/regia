@@ -2,16 +2,7 @@
 // in Finanza appena inviato, sulla richiesta e in «Da fare». È d'ufficio: serve la motivazione e resta scritto.
 // Per chi non amministra la separazione resta: vede chi decide e non ha comandi.
 import { test, expect, type Page } from "@playwright/test";
-import {
-  advance,
-  apiAs,
-  call,
-  expectNoHorizontalScroll,
-  login,
-  mostraTutteDaFare,
-  newRequest,
-  uniq,
-} from "../fixtures";
+import { advance, apiAs, call, expectNoHorizontalScroll, login, showAllTodo, newRequest, uniq } from "../fixtures";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 type Api = Parameters<typeof call>[0];
@@ -31,7 +22,7 @@ async function richiesta(req: Api, titolo: string, sponsor?: string | null) {
   return r;
 }
 
-async function chiediBudget(page: Page, key: string) {
+async function askBudget(page: Page, key: string) {
   await page.goto(`/finance?request=${key}`);
   await page.getByRole("button", { name: "Crea e invia in approvazione" }).click();
 }
@@ -49,7 +40,7 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { key } = await richiesta(req, "Budget chiesto dall'amministratore");
   await login(page, "admin");
-  await chiediBudget(page, key);
+  await askBudget(page, key);
   const chi = page.getByTestId("budget-chi-decide");
   await expect(chi).toContainText("decide Marta Ferri (Sponsor)");
   await expect(chi.getByTestId("passo-d-ufficio")).toBeVisible();
@@ -95,11 +86,11 @@ test("l'amministratore è chi chiede e l'unico che approva: il budget è in «Da
   const { req, me } = await apiAs(playwright, baseURL!, "admin");
   const { key } = await richiesta(req, "Budget di cui decide chi lo chiede", me.active_tenant!.member_id);
   await login(page, "admin");
-  await chiediBudget(page, key);
+  await askBudget(page, key);
   await expect(page.getByTestId("passo-d-ufficio")).toContainText("L'approvazione l'hai chiesta tu");
 
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const voce = page
     .locator("li, article")
     .filter({ hasText: key })

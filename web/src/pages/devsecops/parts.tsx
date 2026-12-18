@@ -5,21 +5,21 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EtichettaTerzeParti } from "../../environments";
+import { ThirdPartyLabel } from "../../environments";
 import { tr, type Key } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
-import { pannelliApi } from "../../panelsApi";
+import { panelsApi } from "../../panelsApi";
 import { ErrorNote } from "../../ui";
 import type { OpKind } from "../../vulnOps";
 import { opsApi, type RequestInput } from "../../vulnOpsApi";
 import { PageHeader } from "../../shell";
 import { crumbs } from "../../crumbs";
-import { DevsecopsTabs, RilasciTabs } from "../portfolio-ui";
+import { DevsecopsTabs, ReleasesTabs } from "../portfolio-ui";
 import { Dialog } from "../work-ui";
 
 /** La cornice di un pannello: titolo, schede, e il contenuto con il testo dei pannelli. */
 /** `aiuto`: la frase che spiega il pannello, dietro il «?» del titolo (chiusa di partenza, ricordata per persona). */
-export function Pannello({
+export function Panel({
   title,
   testid,
   actions,
@@ -37,7 +37,7 @@ export function Pannello({
   return (
     <>
       <PageHeader path={crumbs(rilasci ? "delivery" : "devsecops")} title={title} actions={actions} aiuto={aiuto} />
-      {rilasci ? <RilasciTabs /> : <DevsecopsTabs />}
+      {rilasci ? <ReleasesTabs /> : <DevsecopsTabs />}
       <div className="pannello flex max-w-[1320px] min-w-0 flex-col gap-8 px-4 pt-5 pb-24 md:px-7" data-testid={testid}>
         {children}
       </div>
@@ -100,7 +100,7 @@ export function gravi(critical: number, high: number): string {
 }
 
 /** Critiche e alte di una versione. `analyzed` falso: mai analizzata, che non vuol dire pulita. */
-export function Gravi({ analyzed, critical, high }: { analyzed: boolean; critical: number; high: number }) {
+export function Severe({ analyzed, critical, high }: { analyzed: boolean; critical: number; high: number }) {
   if (!analyzed)
     return (
       <span
@@ -116,7 +116,7 @@ export function Gravi({ analyzed, critical, high }: { analyzed: boolean; critica
 }
 
 /** Il nome del servizio: apre il percorso dell'applicazione, se è associato a una. */
-export function NomeServizio({
+export function ServiceName({
   name,
   app,
   title,
@@ -141,7 +141,7 @@ export function NomeServizio({
       ) : (
         <span className="font-semibold">{name}</span>
       )}
-      <EtichettaTerzeParti origin={origin} />
+      <ThirdPartyLabel origin={origin} />
     </span>
   );
 }
@@ -202,8 +202,8 @@ const CHE_COSA: Record<OpKind, Key[]> = {
 };
 
 /** Le azioni che chi guarda può avviare adesso, per servizio. Una sola chiamata per pagina. */
-export function usePronte(): (service: string, kind: string) => boolean {
-  const q = useQuery({ queryKey: ["ops-ready"], queryFn: pannelliApi.pronte, staleTime: 60_000, retry: false });
+export function useReady(): (service: string, kind: string) => boolean {
+  const q = useQuery({ queryKey: ["ops-ready"], queryFn: panelsApi.readyF, staleTime: 60_000, retry: false });
   return (service, kind) => (q.data?.services[service] ?? []).includes(kind as OpKind);
 }
 
@@ -219,16 +219,16 @@ export function Azione({
   primary,
   url,
   urlLabel,
-  altrimenti = null,
+  otherwise = null,
 }: {
   r: Richiesta;
   label?: string;
   primary?: boolean;
   url?: string | null;
   urlLabel?: string;
-  altrimenti?: ReactNode;
+  otherwise?: ReactNode;
 }) {
-  const pronta = usePronte();
+  const pronta = useReady();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const m = useMutation({
@@ -260,7 +260,7 @@ export function Azione({
       </span>
     );
   }
-  if (!pronta(r.service, r.kind)) return url ? <Apri url={url} label={urlLabel} /> : <>{altrimenti}</>;
+  if (!pronta(r.service, r.kind)) return url ? <Apri url={url} label={urlLabel} /> : <>{otherwise}</>;
   const nome = label ?? tr(`panels.az.${r.kind}`);
   return (
     <>

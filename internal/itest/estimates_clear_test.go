@@ -12,7 +12,7 @@ import (
 // già raggiunta (il controllo «stima» verso la Prioritizzazione) non si toglie: il rifiuto dice perché e che
 // cosa fare, la scheda lo annuncia prima (needed), e l'amministratore lo fa lo stesso d'ufficio. Con i
 // blocchi per fase, svuotare vale come modificare.
-func TestStimeDellaRichiestaSiSvuotano(t *testing.T) {
+func TestRequestEstimatesAreCleared(t *testing.T) {
 	e := newOndataEnv(t, "stimesvuota")
 	r := e.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Archivio digitale", "sponsor_id": e.sponsor.member}, http.StatusCreated)
 	key, id := r["key"].(string), r["id"].(string)

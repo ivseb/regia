@@ -3,20 +3,20 @@
 // ambiente); sotto, per l'applicazione, i rami con dove girano. Si aggiorna da sola ogni minuto.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { bloccata, perGravita, type InstallazioneOggi } from "../../dashboard";
+import { blocked, perGravita, type InstallationToday } from "../../dashboard";
 import { tr } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
-import { pannelliApi, type Ramo } from "../../panelsApi";
+import { panelsApi, type Ramo } from "../../panelsApi";
 import { ErrorNote, Loading } from "../../ui";
-import { BarraGravi, Legenda, Lineetta } from "./charts";
-import { Azione, Gravi, Mono, NomeServizio, Sezione, giorno, gravi, quando } from "./parts";
-import { Differenza, EsitoPipeline, FaiSulRamo, NomeRamo } from "./Development";
-import { nomeAmbiente, serveEtichettaProduzione } from "../../environments";
+import { SeverityBar, Legenda, Lineetta } from "./charts";
+import { Azione, Severe, Mono, ServiceName, Sezione, giorno, gravi, quando } from "./parts";
+import { Difference, PipelineOutcome, DoOnBranch, BranchName } from "./Development";
+import { environmentName, needsProductionLabel } from "../../environments";
 
 const coppia = (c: number, h: number) => `${fmtNumber(c)} / ${fmtNumber(h)}`;
 
 /** Com'era la stessa versione al rilascio: le CVE escono anche dopo, senza che il codice cambi. */
-function DalRilascio({ x }: { x: InstallazioneOggi }) {
+function FromRelease({ x }: { x: InstallationToday }) {
   if (!x.today || !x.at_release) return null;
   const d = x.today.critical + x.today.high - x.at_release.critical - x.at_release.high;
   if (d === 0 && x.today.critical + x.today.high === 0) return null;
@@ -35,7 +35,7 @@ function DalRilascio({ x }: { x: InstallazioneOggi }) {
   );
 }
 
-function ControProduzione({ x }: { x: InstallazioneOggi }) {
+function AgainstProduction({ x }: { x: InstallationToday }) {
   const v = x.versus;
   if (!v) return null;
   if (v.same) return <span className="block text-[13px] text-muted">{tr("panels.cru.come_produzione")}</span>;
@@ -58,7 +58,7 @@ function ControProduzione({ x }: { x: InstallazioneOggi }) {
 }
 
 /** Quando è stata analizzata la versione che gira: i numeri valgono per quel giorno. */
-function Analisi({ x }: { x: InstallazioneOggi }) {
+function Analisi({ x }: { x: InstallationToday }) {
   if (!x.scanned_at) return <span className="text-muted">{tr("panels.cru.nessuna_analisi")}</span>;
   return (
     <span className={x.old_scan ? "font-semibold text-flag" : ""}>
@@ -67,13 +67,13 @@ function Analisi({ x }: { x: InstallazioneOggi }) {
   );
 }
 
-export function TabellaInstallazioni({
+export function InstallationsTable({
   items,
-  perAmbiente,
+  byEnvironment,
   testid,
 }: {
-  items: InstallazioneOggi[];
-  perAmbiente?: boolean;
+  items: InstallationToday[];
+  byEnvironment?: boolean;
   testid: string;
 }) {
   const max = Math.max(
@@ -85,9 +85,9 @@ export function TabellaInstallazioni({
       ),
     ),
   );
-  const piuServizi = new Set(items.map((x) => x.service_id)).size > 1;
+  const moreServices = new Set(items.map((x) => x.service_id)).size > 1;
   const col = {
-    dove: tr(perAmbiente ? "panels.cru.col.ambiente" : "panels.cru.col.servizio"),
+    dove: tr(byEnvironment ? "panels.cru.col.ambiente" : "panels.cru.col.servizio"),
     versione: tr("panels.cru.col.versione"),
     oggi: tr("panels.cru.col.oggi"),
     storia: tr("panels.cru.col.storia"),
@@ -116,13 +116,13 @@ export function TabellaInstallazioni({
         {items.map((x) => (
           <tr key={x.service_id + x.environment_id} data-testid={`stato-${x.service}-${x.environment}`}>
             <td className="intera">
-              {perAmbiente ? (
+              {byEnvironment ? (
                 <>
-                  <b>{nomeAmbiente(x.environment)}</b>
+                  <b>{environmentName(x.environment)}</b>
                   <span className="block text-[13px] text-muted">
                     {[
-                      serveEtichettaProduzione(x.environment, x.production) ? tr("panels.amb.produzione") : "",
-                      piuServizi ? x.service : "",
+                      needsProductionLabel(x.environment, x.production) ? tr("panels.amb.produzione") : "",
+                      moreServices ? x.service : "",
                     ]
                       .filter(Boolean)
                       .join(", ")}
@@ -130,7 +130,7 @@ export function TabellaInstallazioni({
                 </>
               ) : (
                 <>
-                  <NomeServizio name={x.service} app={x.application_ref} title={x.application} origin={x.origin} />
+                  <ServiceName name={x.service} app={x.application_ref} title={x.application} origin={x.origin} />
                   <span className="block text-[13px] text-muted">
                     {[x.application && x.application !== x.service ? x.application : "", x.environment]
                       .filter(Boolean)
@@ -177,7 +177,7 @@ export function TabellaInstallazioni({
             </td>
             <td data-l={col.oggi}>
               <span className="min-w-0">
-                <Gravi analyzed={!!x.today} critical={x.today?.critical ?? 0} high={x.today?.high ?? 0} />
+                <Severe analyzed={!!x.today} critical={x.today?.critical ?? 0} high={x.today?.high ?? 0} />
                 {x.today && x.today.kev > 0 && (
                   <span className="block text-[13px] font-semibold text-danger" title={tr("vulnerabilities.kev.title")}>
                     {tr("environments.matrice.kev", { count: x.today.kev })}
@@ -185,7 +185,7 @@ export function TabellaInstallazioni({
                 )}
                 {x.today &&
                   x.today.critical + x.today.high + (x.at_release?.critical ?? 0) + (x.at_release?.high ?? 0) > 0 && (
-                    <BarraGravi v={x.today} max={max} prima={x.at_release} />
+                    <SeverityBar v={x.today} max={max} prima={x.at_release} />
                   )}
                 {x.today && x.today.critical + x.today.high > 0 && (
                   <span className="block text-[13px] text-muted" title={tr("panels.cru.strati_title")}>
@@ -195,13 +195,13 @@ export function TabellaInstallazioni({
                     })}
                   </span>
                 )}
-                {x.today && x.today.medium + x.today.low > 0 && perAmbiente && (
+                {x.today && x.today.medium + x.today.low > 0 && byEnvironment && (
                   <span className="block text-[13px] text-muted">
                     {tr("panels.cru.medie_basse", { medium: fmtNumber(x.today.medium), low: fmtNumber(x.today.low) })}
                   </span>
                 )}
-                <DalRilascio x={x} />
-                <ControProduzione x={x} />
+                <FromRelease x={x} />
+                <AgainstProduction x={x} />
               </span>
             </td>
             <td data-l={col.storia}>
@@ -214,7 +214,7 @@ export function TabellaInstallazioni({
               <span className="min-w-0">
                 <span
                   className={
-                    bloccata(x)
+                    blocked(x)
                       ? "font-semibold text-danger"
                       : x.checks === "warn"
                         ? "text-flag"
@@ -239,7 +239,7 @@ export function TabellaInstallazioni({
             <td data-l={col.analisi} className="corta">
               <span className="min-w-0">
                 <Analisi x={x} />
-                {(perAmbiente || !x.today || x.old_scan) && (
+                {(byEnvironment || !x.today || x.old_scan) && (
                   <span className="mt-1.5 block">
                     <Azione r={{ kind: "rescan", service: x.service_id, environment: x.environment_id }} />
                   </span>
@@ -259,7 +259,7 @@ function Rilasciato({ b }: { b: Ramo }) {
     <>
       {b.runs.map((r) => (
         <span key={r.environment + r.version} className="block">
-          {nomeAmbiente(r.environment)}: <Mono>{r.version}</Mono>
+          {environmentName(r.environment)}: <Mono>{r.version}</Mono>
           {r.exact && <span className="text-[13px] text-ok"> {tr("panels.cru.ramo.aggiornato")}</span>}
           {r.temporary && <span className="text-[13px] text-muted"> {tr("panels.cru.ramo.temporaneo")}</span>}
         </span>
@@ -312,7 +312,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
         {rami.map((b) => (
           <tr key={b.id} data-testid={`ramo-${b.ref}`}>
             <td className="intera">
-              <NomeRamo b={b} />
+              <BranchName b={b} />
             </td>
             <td data-l={col.dove}>
               <span className="min-w-0">
@@ -321,7 +321,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
             </td>
             <td data-l={col.sicurezza}>
               <span className="min-w-0">
-                <Gravi analyzed={b.vulns.analyzed} critical={b.vulns.critical} high={b.vulns.high} />
+                <Severe analyzed={b.vulns.analyzed} critical={b.vulns.critical} high={b.vulns.high} />
                 {b.vulns.version ? (
                   <span className="block text-[13px] text-muted">
                     {tr("panels.svi.della_versione", { version: b.vulns.version })}
@@ -330,7 +330,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
                   b.vulns.analyzed &&
                   b.vulns.base && (
                     <span className="block text-[13px]">
-                      <Differenza v={b.vulns} />
+                      <Difference v={b.vulns} />
                     </span>
                   )
                 )}
@@ -338,7 +338,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
             </td>
             <td data-l={col.pipeline}>
               <span className="min-w-0">
-                <EsitoPipeline p={b.pipeline} />
+                <PipelineOutcome p={b.pipeline} />
                 <span className="block text-[13px] text-muted">
                   {tr("panels.per.ultimo_lavoro", { quando: quando(b.last_at) })}
                 </span>
@@ -352,7 +352,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
               )}
             </td>
             <td className="fai">
-              <FaiSulRamo b={b} />
+              <DoOnBranch b={b} />
             </td>
           </tr>
         ))}
@@ -362,15 +362,15 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
 }
 
 /** Nella scheda di un'applicazione: che cosa gira in ogni ambiente e a che punto è ogni ramo, sempre aggiornato. */
-export function StatoApplicazione({ application }: { application: string }) {
+export function ApplicationStatus({ application }: { application: string }) {
   const d = useQuery({
     queryKey: ["pannelli", "cruscotto", 30, application],
-    queryFn: () => pannelliApi.cruscotto(30, { application }),
+    queryFn: () => panelsApi.cruscotto(30, { application }),
     refetchInterval: 60_000,
   });
   const p = useQuery({
     queryKey: ["pannelli", "percorso", application],
-    queryFn: () => pannelliApi.percorsi(application),
+    queryFn: () => panelsApi.percorsi(application),
     refetchInterval: 60_000,
   });
   const ordine = new Map((d.data?.environments ?? []).map((e, i) => [e.name, i]));
@@ -392,7 +392,7 @@ export function StatoApplicazione({ application }: { application: string }) {
         {d.isPending && <Loading rows={3} />}
         {d.data &&
           (items.length > 0 ? (
-            <TabellaInstallazioni items={items} perAmbiente testid="stato-installazioni" />
+            <InstallationsTable items={items} byEnvironment testid="stato-installazioni" />
           ) : (
             <p className="mt-3 mb-0 max-w-[80ch] text-muted">{tr("panels.cru.gira_vuoto")}</p>
           ))}

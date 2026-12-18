@@ -19,7 +19,7 @@ import (
 // non trova la richiesta riservata né i suoi figli in nessuna strada (lettura, ricerca, query,
 // elenchi, graduatoria, export, collegamenti, notifiche, MCP). La vedono il creatore, lo
 // stakeholder, chi è nell'elenco (anche tramite gruppo), l'amministratore e l'auditor.
-func TestRiservatezza(t *testing.T) {
+func TestConfidentiality(t *testing.T) {
 	e := newOndata2(t, "riserv")
 	slug := e.slug
 	add := func(name string, in tenant.MemberInput) *user {

@@ -8,7 +8,7 @@ import { modulesApi, type ModuleKey } from "../modules";
 import { PageHeader } from "../shell";
 import { ErrorNote, Loading, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { ModuloCompiti } from "./WhoDoesWhat";
+import { TasksModule } from "./WhoDoesWhat";
 
 export function ModulesConfig() {
   const t = useT();
@@ -119,7 +119,7 @@ export function ModulesConfig() {
           )}
         </div>
         {justOn.map((k) => (
-          <ModuloCompiti key={k} module={k} />
+          <TasksModule key={k} module={k} />
         ))}
         <p className="m-0 text-[12px] text-muted">{t("settings.modules.ilRevisoreRuoloAuditor")}</p>
       </div>

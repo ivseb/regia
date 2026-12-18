@@ -16,7 +16,7 @@ import (
 // Il lavoro si gestisce dalla scheda (modules/work/manageable.go): scadenza, etichette, eliminazione,
 // spostamento in un altro team, cambio di tipo; e chi segue un elemento.
 
-func (s *Server) workGestibileRoutes(mux *http.ServeMux) {
+func (s *Server) manageableWorkRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/due", inTenant(s.workSetDue))
 	mux.HandleFunc("GET /api/v1/work/elements/{ref}/labels", inTenant(s.workLabelsOf))
 	mux.HandleFunc("PUT /api/v1/work/elements/{ref}/labels", inTenant(s.workSetLabels))

@@ -11,7 +11,7 @@ import { useT } from "../../i18n/react";
 import { ItemLink } from "./shared";
 import { QuotaError } from "./UnlockedBudget";
 import { projectKeys, projectsApi, type Part, type Parts, type PlanItem, type PlanItemView } from "../../projectsApi";
-import { roleKeys, ruoliApi } from "../../rolesApi";
+import { roleKeys, rolesApi } from "../../rolesApi";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
@@ -82,7 +82,7 @@ export function PartPanel({
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: projectKeys.part(item.id), queryFn: () => projectsApi.part(item.id) });
-  const roles = useQuery({ queryKey: roleKeys.of(item.key), queryFn: () => ruoliApi.roles(item.key) });
+  const roles = useQuery({ queryKey: roleKeys.of(item.key), queryFn: () => rolesApi.roles(item.key) });
   // L'errore della quota (oltre il budget approvato o oltre lo sbloccato) si legge accanto al campo.
   const [quotaErr, setQuotaErr] = useState<unknown>(null);
   if (q.error) return <ErrorNote error={q.error} />;
@@ -127,7 +127,7 @@ export function PartPanel({
                       placeholder={t("projects.parte.who.appoint", { role: r.name })}
                       disabled={busy}
                       value=""
-                      onChange={(v) => v && act(() => ruoliApi.set(item.key, r.key, { member_id: v }))}
+                      onChange={(v) => v && act(() => rolesApi.set(item.key, r.key, { member_id: v }))}
                     />
                   )}
                 </span>

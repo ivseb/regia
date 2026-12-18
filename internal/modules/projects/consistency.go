@@ -61,7 +61,7 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 			if err != nil {
 				return nil, err
 			}
-			if m == engine.MeaningAccettata {
+			if m == engine.MeaningAccepted {
 				continue
 			}
 		}

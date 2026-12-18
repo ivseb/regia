@@ -464,11 +464,11 @@ func summarize(o *GateOutcome, mode string) string {
 	}
 	switch {
 	case o.Overridden:
-		return fmt.Sprintf("Superato con un override approvato (%s).", regoleNonSoddisfatte(bad))
+		return fmt.Sprintf("Superato con un override approvato (%s).", unmetRules(bad))
 	case o.Result == "pass":
 		return fmt.Sprintf("Tutte le regole dell'ambiente %s sono soddisfatte.", o.Environment)
 	case o.Result == "warn" && mode == "warn" && o.RawResult == "fail":
-		return fmt.Sprintf("%s: il gate è in modalità avviso e non blocca.", capFirst(regoleNonSoddisfatte(bad)))
+		return fmt.Sprintf("%s: il gate è in modalità avviso e non blocca.", capFirst(unmetRules(bad)))
 	case o.Result == "warn":
 		if bad == 1 {
 			return "1 regola con un avviso: il rilascio può procedere."
@@ -483,27 +483,27 @@ func summarize(o *GateOutcome, mode string) string {
 		}
 	}
 	if warn := bad - fail; warn > 0 && fail > 0 {
-		return fmt.Sprintf("Il rilascio è bloccato: %s, %s.", regoleCheBloccano(fail), regoleCheAvvisano(warn))
+		return fmt.Sprintf("Il rilascio è bloccato: %s, %s.", blockingRules(fail), warningRules(warn))
 	}
-	return fmt.Sprintf("Il rilascio è bloccato: %s.", regoleNonSoddisfatte(bad))
+	return fmt.Sprintf("Il rilascio è bloccato: %s.", unmetRules(bad))
 }
 
-func regoleCheBloccano(n int) string {
+func blockingRules(n int) string {
 	if n == 1 {
 		return "1 regola lo blocca"
 	}
 	return fmt.Sprintf("%d regole lo bloccano", n)
 }
 
-func regoleCheAvvisano(n int) string {
+func warningRules(n int) string {
 	if n == 1 {
 		return "1 avvisa soltanto"
 	}
 	return fmt.Sprintf("%d avvisano soltanto", n)
 }
 
-// regoleNonSoddisfatte scrive «1 regola non soddisfatta» o «N regole non soddisfatte».
-func regoleNonSoddisfatte(n int) string {
+// unmetRules scrive «1 regola non soddisfatta» o «N regole non soddisfatte».
+func unmetRules(n int) string {
 	if n == 1 {
 		return "1 regola non soddisfatta"
 	}
@@ -579,11 +579,11 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 	for i, im := range open {
 		if i == 4 && len(open) > 5 {
 			// Le schede dei requisiti stanno sugli impatti e sulla richiesta, non sull'applicazione.
-			out = append(out, g.reason(r, "fail", altriImpatti(len(open)-4), s.requisitiLink(ctx, tx, open[i].Request, open[i].Impact, open[i].Summary.Missing)))
+			out = append(out, g.reason(r, "fail", otherImpacts(len(open)-4), s.requirementsLink(ctx, tx, open[i].Request, open[i].Impact, open[i].Summary.Missing)))
 			break
 		}
 		text := fmt.Sprintf("%s · %s, impatto «%s» · %s: %s", im.RequestTtl, im.Request, im.ImpactTtl, im.Impact, requirements.MissingMessage(im.Summary.Missing))
-		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.requisitiLink(ctx, tx, im.Request, im.Impact, im.Summary.Missing)))
+		out = append(out, g.reason(r, "fail", clip(text, 300)+ellipsis(text, 300), s.requirementsLink(ctx, tx, im.Request, im.Impact, im.Summary.Missing)))
 	}
 	if len(out) == 0 { // per sicurezza: i motivi del modulo dei requisiti così come sono
 		for _, text := range res.Reasons {
@@ -611,7 +611,7 @@ func (s *Service) unappliedReason(ctx context.Context, tx pgx.Tx, g *gateCtx, r 
 	return []GateReason{g.reason(r, "fail", msg, s.elementLinkOf("business_request", g.req.Key, "requirements"))}, nil
 }
 
-func altriImpatti(n int) string {
+func otherImpacts(n int) string {
 	if n == 1 {
 		return "… e un altro impatto con requisiti da completare."
 	}
@@ -818,7 +818,7 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 		day := ca.AuthorizedAt.Format("02/01/2006")
 		msg := fmt.Sprintf("Il change %s è autorizzato (%s, il %s).", ca.Number, changeViaLabel(ca.Via), day)
 		switch {
-		case ca.Ref == "amministratore" && ca.Via == ChangeViaResponsabile:
+		case ca.Ref == "amministratore" && ca.Via == ChangeViaOwner:
 			msg = fmt.Sprintf("Il change %s è autorizzato d’ufficio dall’amministratore (revisione %d, il %s).", ca.Number, ca.Revision, day)
 		case ca.Ref != "" && ca.Via == ChangeViaStandard:
 			// Il riferimento del modello standard è il suo codice: si legge.

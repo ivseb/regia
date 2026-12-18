@@ -12,7 +12,7 @@ import (
 	"regia/internal/ai"
 )
 
-var cercaTool = []ai.ToolSpec{{Name: "cerca", Description: "Cerca", Schema: map[string]any{"type": "object",
+var searchTool = []ai.ToolSpec{{Name: "cerca", Description: "Cerca", Schema: map[string]any{"type": "object",
 	"properties": map[string]any{"testo": map[string]any{"type": "string"}}, "required": []string{"testo"}}}}
 
 // Server locale che risponde come l'API di Ollama: modelli installati con le capacità (anche
@@ -91,7 +91,7 @@ func TestOllama(t *testing.T) {
 	}
 
 	msgs := []ai.Message{{Role: ai.RoleUser, Text: "cerca magazzino"}}
-	r1, err := p.Chat(ctx, ai.Request{Model: "qwen4:32b", System: "regole", Messages: msgs, Tools: cercaTool, MaxTokens: 500})
+	r1, err := p.Chat(ctx, ai.Request{Model: "qwen4:32b", System: "regole", Messages: msgs, Tools: searchTool, MaxTokens: 500})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestOllama(t *testing.T) {
 	}
 	msgs = append(msgs, r1.Message, ai.Message{Role: ai.RoleUser, ToolResults: []ai.ToolResult{{CallID: r1.Message.ToolCalls[0].ID, Content: "DEM-1"}}})
 	var got []string
-	r2, err := p.(ai.Streamer).ChatStream(ctx, ai.Request{Model: "qwen4:32b", Messages: msgs, Tools: cercaTool}, func(s string) { got = append(got, s) })
+	r2, err := p.(ai.Streamer).ChatStream(ctx, ai.Request{Model: "qwen4:32b", Messages: msgs, Tools: searchTool}, func(s string) { got = append(got, s) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestOllama(t *testing.T) {
 	if am := sent[1].(map[string]any); am["thinking"] != "penso" || am["tool_calls"] == nil {
 		t.Fatalf("risposta del modello rimandata: %v", am)
 	}
-	if _, err := p.Chat(ctx, ai.Request{Model: "gemma:2b", Messages: msgs, Tools: cercaTool}); ai.ErrorCode(err) != "tools_unsupported" {
+	if _, err := p.Chat(ctx, ai.Request{Model: "gemma:2b", Messages: msgs, Tools: searchTool}); ai.ErrorCode(err) != "tools_unsupported" {
 		t.Fatalf("modello senza strumenti: %v", err)
 	}
 }

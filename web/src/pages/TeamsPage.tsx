@@ -9,7 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ErrorNote, date, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, date, Loading, useSingleSubmission } from "../ui";
 import { Person } from "./work-ui";
 import { BoardColumnsEditor, SpaceModelCreate } from "./BoardColumnsEditor";
 import { proposeKey } from "../boardKey";
@@ -19,7 +19,7 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { ABSENCE_KINDS, addDays, isoDay, tempoApi, type Absence, type TeamMember, type TeamView } from "../tempoApi";
-import { ArchiviaTeam, TeamArchiviati } from "./TeamArchive";
+import { ArchiveTeam, ArchivedTeams } from "./TeamArchive";
 import { TeamContact } from "./TeamContact";
 
 const fmtH = (h: number) => h.toLocaleString(loc(), { maximumFractionDigits: 1 });
@@ -50,7 +50,7 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
     onSuccess: (r) => (setError(null), refresh(r)),
     onError: setError,
   });
-  const createSpace = useInvioUnico({
+  const createSpace = useSingleSubmission({
     mutationFn: (v: { team: string; model: string }) => workApi.createSpace(v.team, undefined, v.model),
     onSuccess: () => (
       setError(null),
@@ -107,10 +107,10 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
               creating={createSpace.isPending}
             />
             {/* Doppioni e team sciolti si archiviano. */}
-            {canCreate && <ArchiviaTeam id={team.id} name={team.name} />}
+            {canCreate && <ArchiveTeam id={team.id} name={team.name} />}
           </div>
         ))}
-        {canCreate && <TeamArchiviati />}
+        {canCreate && <ArchivedTeams />}
         <Absences canPickOthers />
       </div>
     </>
@@ -454,7 +454,7 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
   const [kind, setKind] = useState("vacation");
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () =>
       tempoApi.createAbsence({
         member_id: who || undefined,

@@ -3,7 +3,7 @@
 // sull'elenco degli elementi. Senza elementi con codice non mostra niente.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { rilasciApi } from "../releasesApi";
+import { releasesApi } from "../releasesApi";
 import { date } from "../ui";
 import { useT } from "../i18n/react";
 
@@ -11,7 +11,7 @@ export function InProduction({ refKey }: { refKey: string }) {
   const t = useT();
   const q = useQuery({
     queryKey: ["element-production", refKey],
-    queryFn: () => rilasciApi.production(refKey),
+    queryFn: () => releasesApi.production(refKey),
     staleTime: 60_000,
     retry: false,
   });

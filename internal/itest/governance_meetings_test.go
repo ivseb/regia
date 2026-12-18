@@ -15,7 +15,7 @@ import (
 // Chi decide in seduta vede le decisioni dei passi precedenti con le
 // condizioni, il totale del budget in decisione (non la stima) e gli avvisi di conflitto d'interesse; la decisione
 // registrata dopo la conferma lo lascia scritto nell'audit e il verbale lo elenca.
-func TestSeduteContestoDelPunto(t *testing.T) {
+func TestSessionsItemContext(t *testing.T) {
 	c := newComitatiEnv(t, "sedctx")
 	ctx := context.Background()
 	if err := tenant.Provision(ctx, testDB, c.e.slug, []tenant.Provisioner{finance.Provision}); err != nil {
@@ -94,7 +94,7 @@ func TestSeduteContestoDelPunto(t *testing.T) {
 }
 
 // Il Registro di audit si esporta in CSV con gli stessi filtri e permessi della lista.
-func TestRegistroAuditEsportaCSV(t *testing.T) {
+func TestAuditLogExportsCSV(t *testing.T) {
 	c := newComitatiEnv(t, "auexp")
 	code, h, body := c.admin.get("/api/v1/audit/export")
 	if code != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(string(body), "seq,data,azione,tipo_oggetto") || !strings.Contains(string(body), "chiave_oggetto,titolo_oggetto") {

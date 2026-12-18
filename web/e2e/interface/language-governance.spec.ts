@@ -3,7 +3,7 @@
 // lasciano parole italiane tipiche dell'interfaccia. La lingua viene dal browser
 // (Accept-Language), perché la persona non ha scelto: non tocca gli altri test.
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { apiAs, call, login, reteFerma, uniq } from "../fixtures";
+import { apiAs, call, login, networkStalled, uniq } from "../fixtures";
 
 test.use({ locale: "en-US" });
 
@@ -113,7 +113,7 @@ test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline"
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await noItalian(page, title);
   }
   await page.goto("/devsecops/metrics");
@@ -121,7 +121,7 @@ test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline"
   await noItalian(page, "metriche DORA");
   await page.goto("/settings/devsecops/policy?tab=adherence");
   await expect(page.getByRole("heading", { name: "Pipeline policy", exact: true })).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   await noItalian(page, "aderenza");
 });
 

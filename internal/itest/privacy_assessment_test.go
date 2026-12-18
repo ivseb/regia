@@ -28,7 +28,7 @@ import (
 // è «da valutare» (nessun orologio, nessuna scadenza, nessuna voce in «Da fare»); solo dopo
 // «È una violazione» corre l'orologio delle 72 ore; «Non è una violazione» lo toglie dall'elenco e la
 // valutazione resta registrata (compare solo con «tutti gli incidenti»).
-func TestViolazioniSoloSeClassificate(t *testing.T) {
+func TestViolationsOnlyIfClassified(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("valut-"+time.Now().Format("150405.000"), ".", "")

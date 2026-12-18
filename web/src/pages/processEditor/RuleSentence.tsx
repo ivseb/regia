@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { processEditorApi, type Definition, type ProcessMeta, type Rule, type RuleAction } from "../../api";
-import { casaApi } from "../../casaApi";
+import { homeApi } from "../../casaApi";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { requirementsApi } from "../../requirementsApi";
 import { reviewsApi } from "../../reviewsApi";
@@ -458,7 +458,7 @@ function CountPreview({ when, type }: { when: string; type: string }) {
   const debounced = useDebounced(when.trim());
   const q = useQuery({
     queryKey: ["regola-conto", type, debounced],
-    queryFn: () => casaApi.count(debounced, type),
+    queryFn: () => homeApi.count(debounced, type),
     enabled: !!debounced,
     retry: false,
   });

@@ -31,7 +31,7 @@ export type ManualFindingInput = {
   found_at: string;
 };
 
-export const rilieviApi = {
+export const findingsApi = {
   create: (b: ManualFindingInput) => call<Detail>("POST", "/devsecops/vuln/manual", b),
   update: (id: string, b: ManualFindingUpdate) =>
     call<Detail>("PATCH", `/devsecops/vuln/manual/${encodeURIComponent(id)}`, b),

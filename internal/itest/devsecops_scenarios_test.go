@@ -30,7 +30,7 @@ import (
 
 // Gli scenari d'esempio passano dagli eventi delle pipeline, e i pannelli DevSecOps raccontano le situazioni per
 // cui sono stati scritti. Caricarli due volte dà lo stesso risultato.
-func TestDevsecopsScenari(t *testing.T) {
+func TestDevsecopsScenarios(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "scenari-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -209,7 +209,7 @@ func TestDevsecopsScenari(t *testing.T) {
 
 // Le azioni nuove partono dai pannelli: unire e preparare un rilascio hanno il permesso a parte, e si unisce solo
 // con i controlli riusciti.
-func TestDevsecopsAzioniPannelli(t *testing.T) {
+func TestDevsecopsPanelActions(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "azioni-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

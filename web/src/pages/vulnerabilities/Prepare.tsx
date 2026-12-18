@@ -18,9 +18,9 @@ import { tr, type Key } from "../../i18n/core";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import {
   PREP_STEPS,
-  paginaIntegrazione,
+  integrationPage,
   prepareApi,
-  riepilogo,
+  recap,
   type PrepApp,
   type PrepFacts,
   type PrepService,
@@ -32,7 +32,7 @@ import {
 import { day } from "./parts";
 import { PipelineSnippet } from "./PipelineSnippet";
 import { OP_KIND_NAME } from "./Operations";
-import { EnvironmentsAndBranches, statoAmbienti } from "./EnvironmentsAndBranches";
+import { EnvironmentsAndBranches, environmentsStatus } from "./EnvironmentsAndBranches";
 import { dsoApi, type Config } from "../../devsecopsApi";
 
 const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "bg-flag", na: "bg-hair" };
@@ -55,14 +55,14 @@ function Stato({ state }: { state: PrepState }) {
 }
 
 /** Il servizio da cui viene lo stato del passo (il più indietro). */
-function servizioDel(app: PrepApp, s: PrepStep): PrepService {
+function serviceOf(app: PrepApp, s: PrepStep): PrepService {
   return app.services.find((x) => x.name === s.service) ?? app.services[0];
 }
 
 const AZIONI = ["rescan", "prepare_fix"] as const;
 
 /** Le azioni (tra «Rilancia l'analisi» e «Prepara la correzione») in un certo stato, per nome. */
-function azioniIn(f: PrepFacts, state: string): string {
+function actionsIn(f: PrepFacts, state: string): string {
   return AZIONI.filter((k) => f[k] === state)
     .map((k) => `«${OP_KIND_NAME[k]}»`)
     .join(tr("prepare.motivo.actions.e"));
@@ -73,7 +73,7 @@ function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
   const repo = f.connector_repository || "—";
   const periodic = f.last_periodic_scan_at;
   // Per le azioni il motivo è quello del tipo più indietro: si nomina quale (o quali) dei due.
-  const azioni = azioniIn(f, s.reason);
+  const azioni = actionsIn(f, s.reason);
   // Il motivo viene dal server (prepare.go, PrepareStep.Reason): le chiavi sono nel catalogo.
   const out = [
     tr(`prepare.motivo.${s.key}.${s.reason}` as Key, {
@@ -87,8 +87,9 @@ function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
   if (s.key === "actions" && s.state === "todo") {
     // L'altra azione: se è già pronta lo si dice; se è indietro per un altro motivo, anche quello.
     const altro = AZIONI.map((k) => f[k]).find((st) => st !== s.reason && st !== "ready");
-    if (altro) out.push(tr(`prepare.motivo.actions.${altro}` as Key, { azioni: azioniIn(f, altro) }));
-    else if (azioniIn(f, "ready")) out.push(tr("prepare.motivo.actions.gia_pronta", { azioni: azioniIn(f, "ready") }));
+    if (altro) out.push(tr(`prepare.motivo.actions.${altro}` as Key, { azioni: actionsIn(f, altro) }));
+    else if (actionsIn(f, "ready"))
+      out.push(tr("prepare.motivo.actions.gia_pronta", { azioni: actionsIn(f, "ready") }));
   }
   if (s.key === "renovate" && f.dependabot && (s.reason === "missing" || s.reason === "unknown"))
     out.push(tr("prepare.motivo.renovate.dependabot"));
@@ -96,9 +97,9 @@ function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
 }
 
 /** Il collegamento alla pagina di un'integrazione, sulla scheda dei repository. */
-function LinkIntegrazione({ kind, id, children }: { kind: string; id?: string | null; children: ReactNode }) {
+function IntegrationLink({ kind, id, children }: { kind: string; id?: string | null; children: ReactNode }) {
   const search = { tab: "repository" as const, ...(id ? { integration: id } : {}) };
-  const to = paginaIntegrazione(kind);
+  const to = integrationPage(kind);
   if (to === "/settings/integrations/gitlab")
     return (
       <Link to={to} search={{ tab: "projects", ...(id ? { integration: id } : {}) }} className="btn no-underline">
@@ -115,7 +116,7 @@ function LinkIntegrazione({ kind, id, children }: { kind: string; id?: string | 
 /** Il pulsante (o la nota per chi non può) del passo da fare. */
 function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
   if (s.state !== "todo") return null;
-  const f = servizioDel(app, s).facts;
+  const f = serviceOf(app, s).facts;
   const nota = (k: "connected" | "release_scan" | "weekly_scan" | "actions") => (
     <p className="m-0 text-[12.5px] text-muted">{tr(`prepare.chiedi.${k}`)}</p>
   );
@@ -124,9 +125,9 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       if (!v.can_connect) return nota("connected");
       if (f.integration_id)
         return (
-          <LinkIntegrazione kind={f.integration_kind} id={f.integration_id}>
+          <IntegrationLink kind={f.integration_kind} id={f.integration_id}>
             {tr("prepare.azione.collega_repository")}
-          </LinkIntegrazione>
+          </IntegrationLink>
         );
       const kinds = [...new Set(v.integrations.map((i) => i.kind))];
       if (kinds.length === 0) {
@@ -147,11 +148,11 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       return (
         <span className="flex flex-wrap gap-2">
           {kinds.map((k) => (
-            <LinkIntegrazione key={k} kind={k}>
+            <IntegrationLink key={k} kind={k}>
               {kinds.length > 1
                 ? tr("prepare.azione.collega_su", { name: KIND_NAME[k] ?? k })
                 : tr("prepare.azione.collega_repository")}
-            </LinkIntegrazione>
+            </IntegrationLink>
           ))}
         </span>
       );
@@ -210,7 +211,7 @@ type TecKey =
   | "dependabot";
 
 /** I dati tecnici dietro un passo, ripiegati. */
-function Tecnici({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: string }) {
+function Technical({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: string }) {
   const yes = (b: boolean) => tr(b ? "prepare.tec.si" : "prepare.tec.no");
   const legge = [
     f.profile_reads_sbom && tr("prepare.tec.legge_sbom"),
@@ -276,7 +277,7 @@ function Tecnici({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: stri
 
 /** Un passo dell'applicazione: stato, titolo, a cosa serve, perché, pulsante, dettagli. */
 function Passo({ app, s, n, v }: { app: PrepApp; s: PrepStep; n: number; v: PrepView }) {
-  const f = servizioDel(app, s).facts;
+  const f = serviceOf(app, s).facts;
   const next = app.next_step === s.key;
   return (
     <li
@@ -297,13 +298,13 @@ function Passo({ app, s, n, v }: { app: PrepApp; s: PrepStep; n: number; v: Prep
         {s.service && s.state !== "done" && <> {tr("prepare.nel_servizio", { service: s.service })}</>}
       </p>
       <Azione app={app} s={s} v={v} />
-      <Tecnici s={s} f={f} servizio={servizioDel(app, s).name} />
+      <Technical s={s} f={f} servizio={serviceOf(app, s).name} />
     </li>
   );
 }
 
 /** Il dettaglio per servizio, ripiegato: un servizio per riga, lo stato di ogni passo. */
-function PerServizio({ app }: { app: PrepApp }) {
+function ByService({ app }: { app: PrepApp }) {
   if (app.services.length < 2) return null;
   return (
     <details className="text-[12.5px]">
@@ -447,25 +448,25 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
             <Passo key={s.key} app={app} s={s} n={i + 1} v={v} />
           ))}
         </ol>
-        <PerServizio app={app} />
+        <ByService app={app} />
       </div>
     </section>
   );
 }
 
 /** Lo stato degli ambienti in una riga: riconosciuti, da rivedere, ignorati. */
-function statoInParole(c: Config): string {
+function statusInWords(c: Config): string {
   if (c.environments.length === 0) return tr("environments.rami.stato_vuoto");
-  const st = statoAmbienti(c.environments);
-  const parti = [tr("environments.rami.stato_riconosciuti", { count: st.riconosciuti })];
-  if (st.daRivedere) parti.push(tr("environments.rami.stato_da_rivedere", { count: st.daRivedere }));
-  if (st.ignorati) parti.push(tr("environments.rami.stato_ignorati", { count: st.ignorati }));
-  return parti.join(", ");
+  const st = environmentsStatus(c.environments);
+  const parts = [tr("environments.rami.stato_riconosciuti", { count: st.recognized })];
+  if (st.toReview) parts.push(tr("environments.rami.stato_da_rivedere", { count: st.toReview }));
+  if (st.ignorati) parts.push(tr("environments.rami.stato_ignorati", { count: st.ignorati }));
+  return parts.join(", ");
 }
 
 /** «Ambienti e rami» per tutta l'organizzazione: aperta se c'è un ambiente da rivedere. */
-function AmbientiOrganizzazione({ c }: { c: Config }) {
-  const [aperta, setAperta] = useState(() => statoAmbienti(c.environments).daRivedere > 0);
+function OrganizationEnvironments({ c }: { c: Config }) {
+  const [aperta, setAperta] = useState(() => environmentsStatus(c.environments).toReview > 0);
   const id = "prepara-ambienti-e-rami";
   return (
     <section className="flex flex-col gap-2" aria-label={tr("environments.rami.titolo")} data-testid="prepara-ambienti">
@@ -485,7 +486,7 @@ function AmbientiOrganizzazione({ c }: { c: Config }) {
         {tr("environments.rami.titolo")}
       </SectionTitle>
       <p className="m-0 border-l-2 border-rule pl-3 text-[13.5px] tabular">
-        {statoInParole(c)}
+        {statusInWords(c)}
         <span className="text-muted"> · {tr("environments.rami.per_tutti")}</span>
       </p>
       <div id={id} hidden={!aperta}>
@@ -528,15 +529,15 @@ export function PreparaPage() {
     -1,
     team + soloDaFare + goal,
   );
-  const r = riepilogo(portfolio);
+  const r = recap(portfolio);
   const unassigned = goal === "govern" && portfolio.some((a) => !a.team_id);
   // Con poche applicazioni i passi restano aperti; con tante si parte dalla matrice e si apre
   // quella che interessa (null = nessuna scelta ancora: vale la regola delle poche).
-  const [aperte, setAperte] = useState<Set<string> | null>(null);
+  const [aperte, setOpenF] = useState<Set<string> | null>(null);
   const POCHE = 3;
-  const eAperta = (id: string) => (aperte ? aperte.has(id) : items.length <= POCHE);
+  const isOpen = (id: string) => (aperte ? aperte.has(id) : items.length <= POCHE);
   const cambia = (id: string, on?: boolean) =>
-    setAperte((cur) => {
+    setOpenF((cur) => {
       const next = new Set(cur ?? (items.length <= POCHE ? items.map((a) => a.application_id) : []));
       if (on ?? !next.has(id)) next.add(id);
       else next.delete(id);
@@ -559,7 +560,7 @@ export function PreparaPage() {
         <FlowHealth />
         <UnmappedServices />
         <p className="m-0 max-w-3xl text-muted">{tr("prepare.intro")}</p>
-        {!focus && cfg.data && <AmbientiOrganizzazione c={cfg.data} />}
+        {!focus && cfg.data && <OrganizationEnvironments c={cfg.data} />}
         <ErrorNote error={q.error} />
         {q.isPending && <Loading rows={4} />}
         {v && (
@@ -679,7 +680,7 @@ export function PreparaPage() {
                 key={a.application_id}
                 app={{ ...a, steps: v.items.find((o) => o.application_id === a.application_id)?.steps ?? a.steps }}
                 v={v}
-                aperta={eAperta(a.application_id)}
+                aperta={isOpen(a.application_id)}
                 cambia={() => cambia(a.application_id)}
               />
             ))}

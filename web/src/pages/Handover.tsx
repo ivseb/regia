@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, q } from "../api";
-import { ruoliApi } from "../rolesApi";
+import { rolesApi } from "../rolesApi";
 import { EntitySelect } from "../select";
 import { ErrorNote, Loading } from "../ui";
 import { tr } from "../i18n/core";
@@ -113,7 +113,7 @@ function itemText(it: HandoverItem): string {
   }
 }
 
-export function SospensioneConConsegne({
+export function SuspensionWithDeliveries({
   memberId,
   onSuspend,
   pending,
@@ -137,10 +137,10 @@ export function SospensioneConConsegne({
       for (const it of items.filter((x) => x.kind === "role")) {
         try {
           if ((it.others ?? 0) === 0 || it.single) {
-            await ruoliApi.set(it.key, it.role!, { member_id: to, replace: true, reason });
+            await rolesApi.set(it.key, it.role!, { member_id: to, replace: true, reason });
           } else {
-            await ruoliApi.set(it.key, it.role!, { member_id: to });
-            await ruoliApi.remove(it.key, it.role!, { member_id: memberId, group_id: null, name: "" }, reason);
+            await rolesApi.set(it.key, it.role!, { member_id: to });
+            await rolesApi.remove(it.key, it.role!, { member_id: memberId, group_id: null, name: "" }, reason);
           }
           moved++;
         } catch (e) {

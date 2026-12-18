@@ -7,10 +7,10 @@ import { PageHeader } from "../shell";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../casa/configIndex";
-import { cercaDomande, cosaFare } from "../casa/questions";
+import { searchQuestions, whatToDo } from "../casa/questions";
 import { LaunchTasks } from "./LaunchTasks";
 import { MyAreas } from "./OwnersUi";
-import { ContenutiRisultati, useContenuti } from "./ConfigContents";
+import { ContentResults, useContents } from "./ConfigContents";
 
 /** Quante domande di «Cosa vuoi fare?» si vedono subito; le altre stanno dietro «Altre N domande». */
 const DOMANDE_VISIBILI = 6;
@@ -43,19 +43,19 @@ export function ConfigHome() {
   const search = useRef<HTMLInputElement>(null);
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
   const shown = useMemo(() => searchEntries(all, q), [all, q]);
-  const domande = useMemo(() => cosaFare(me.data), [me.data, t]);
-  const trovate = useMemo(() => cercaDomande(domande, q), [domande, q]);
-  const dentro = useContenuti(q);
+  const domande = useMemo(() => whatToDo(me.data), [me.data, t]);
+  const foundF = useMemo(() => searchQuestions(domande, q), [domande, q]);
+  const inside = useContents(q);
   const stretto = useStretto();
-  const [altre, setAltre] = useState(false);
+  const [altre, setOthers] = useState(false);
   // Scelte della persona sui gruppi; dove non ha scelto, a schermo largo sono aperti e a schermo stretto chiusi.
-  const [scelti, setScelti] = useState<Record<string, boolean>>({});
+  const [chosenOnes, setChosen] = useState<Record<string, boolean>>({});
   const hash = useLocation({ select: (l) => l.hash });
   const cerca = q.trim() !== "";
   const goals = cerca ? [...new Set(shown.map((e) => e.goal))] : GOALS.filter((g) => shown.some((e) => e.goal === g));
   function jumpTo(goal: string) {
     if (!goal) return;
-    setScelti((state) => ({ ...state, [goal]: true }));
+    setChosen((state) => ({ ...state, [goal]: true }));
     window.requestAnimationFrame(() => {
       const heading = document.getElementById(`obiettivo-${goal}`);
       heading?.querySelector("button")?.focus({ preventScroll: true });
@@ -66,7 +66,7 @@ export function ConfigHome() {
   useEffect(() => {
     const m = /^obiettivo-(.+)$/.exec(hash ?? "");
     if (!m) return;
-    setScelti((c) => ({ ...c, [m[1]]: true }));
+    setChosen((c) => ({ ...c, [m[1]]: true }));
     window.setTimeout(() => document.getElementById(`obiettivo-${m[1]}`)?.scrollIntoView?.(), 0);
   }, [hash]);
   return (
@@ -107,7 +107,7 @@ export function ConfigHome() {
             {cerca && (
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 text-[13px]">
                 <span role="status">
-                  {!dentro.loading && t("ux.results", { n: shown.length + trovate.length + dentro.hits.length })}
+                  {!inside.loading && t("ux.results", { n: shown.length + foundF.length + inside.hits.length })}
                 </span>
                 <button
                   type="button"
@@ -206,7 +206,7 @@ export function ConfigHome() {
                     aria-expanded={altre}
                     aria-controls="cosa-fare-elenco"
                     data-testid="cosa-fare-altre"
-                    onClick={() => setAltre((v) => !v)}
+                    onClick={() => setOthers((v) => !v)}
                   >
                     {altre
                       ? t("casa.cosaFare.meno")
@@ -217,7 +217,7 @@ export function ConfigHome() {
             )}
           </div>
         )}
-        {trovate.length > 0 && (
+        {foundF.length > 0 && (
           <section
             className="flex max-w-3xl flex-col"
             aria-labelledby="cosa-fare-trovate"
@@ -227,7 +227,7 @@ export function ConfigHome() {
               {t("casa.cosaFare.title")}
             </h2>
             <ul className="m-0 list-none p-0">
-              {trovate.map((d) => (
+              {foundF.map((d) => (
                 <li key={d.id} className="border-b border-hair" data-testid={`domanda-trovata-${d.id}`}>
                   <Link
                     to={d.to}
@@ -243,18 +243,18 @@ export function ConfigHome() {
             </ul>
           </section>
         )}
-        {shown.length === 0 && trovate.length === 0 && dentro.hits.length === 0 && !dentro.loading && (
+        {shown.length === 0 && foundF.length === 0 && inside.hits.length === 0 && !inside.loading && (
           <p className="m-0 text-muted" role="status">
-            {dentro.active ? t("config.cerca.nessuno") : t("casa.indice.none")}
+            {inside.active ? t("config.cerca.nessuno") : t("casa.indice.none")}
           </p>
         )}
-        <ContenutiRisultati hits={dentro.hits} entries={all} />
+        <ContentResults hits={inside.hits} entries={all} />
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 lg:grid-cols-2">
           {goals.map((g, pos) => {
             const items = shown.filter((e) => e.goal === g);
             // Cercando si aprono da soli tutti i gruppi con risultati; altrimenti a schermo largo
             // restano aperti i primi GRUPPI_APERTI, gli altri sono intestazioni con il numero di voci.
-            const aperto = cerca || (scelti[g] ?? (!stretto && pos < GRUPPI_APERTI));
+            const aperto = cerca || (chosenOnes[g] ?? (!stretto && pos < GRUPPI_APERTI));
             return (
               <section
                 key={g}
@@ -269,7 +269,7 @@ export function ConfigHome() {
                     aria-expanded={aperto}
                     aria-controls={`obiettivo-${g}-voci`}
                     disabled={cerca}
-                    onClick={() => setScelti((c) => ({ ...c, [g]: !aperto }))}
+                    onClick={() => setChosen((c) => ({ ...c, [g]: !aperto }))}
                   >
                     <span aria-hidden="true" className="font-mono text-[13px] text-muted">
                       {aperto ? "−" : "+"}

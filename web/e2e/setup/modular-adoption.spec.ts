@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { scegli, call, createTenant, expectNoHorizontalScroll, login, reteFerma } from "../fixtures";
+import { scegli, call, createTenant, expectNoHorizontalScroll, login, networkStalled } from "../fixtures";
 
 async function sandbox(page: Page, prefix: string) {
   const tenant = prefix + "-" + randomUUID().slice(0, 12);
@@ -61,7 +61,7 @@ test("Moduli · 25 viste isolate, pagine complementari e ripristino", async ({ p
     current = path;
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     const main = await page.locator("main").innerText();
     if (
       /modulo .+ spento|modulo disattivato|errore inatteso/i.test(main) ||
@@ -191,20 +191,20 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
     expect((await me()).cve_only).toBeTruthy();
     await page.goto("/releases");
     await expect(page).toHaveURL(/\/devsecops\/vulnerabilities/);
-    await reteFerma(page);
+    await networkStalled(page);
     await expect(page.getByTestId("simula-barra")).toBeVisible();
     await expect(page.locator("a[href='/releases']:visible")).toHaveCount(0);
     await expect(page.locator("a[href='/projects']:visible")).toHaveCount(0);
     await expect(page.getByTestId("apri-assistente")).toHaveCount(0);
     await page.goto("/devsecops/vulnerabilities/prepare");
     await expect(page.getByTestId("pipeline-unmapped")).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     expect(faults).toEqual([]);
     await call(api, "DELETE", act);
     await call(api, "PUT", profile, { scope: "group", group_id: group, features: ["releases"] });
     await call(api, "POST", act, { member_id, read_only: true });
     await page.goto("/releases");
-    await reteFerma(page);
+    await networkStalled(page);
     await expect(page).toHaveURL(/\/releases/);
     await expect(page.locator("main")).toContainText("Rilasci");
     expect(faults).toEqual([]);

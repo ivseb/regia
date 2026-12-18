@@ -28,7 +28,7 @@ import (
 // Catalogo del portale: una voce con il suo modulo a passi, la bozza di modifica che si pubblica, la
 // condizione di visibilità di un campo, l'instradamento al team, più bozze per voce e utente, «È questa» e
 // l'isolamento tra tenant.
-func TestCatalogoPortale(t *testing.T) {
+func TestPortalCatalog(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

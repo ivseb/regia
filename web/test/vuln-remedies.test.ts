@@ -2,12 +2,12 @@
 // l'ambito dei pacchetti. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accorpaStessaCVE, altroveRaggruppato, ambitoDelPacchetto, avvisoDellaCVE } from "../src/vulnRemedies.ts";
+import { mergeSameCVE, elsewhereGrouped, packageScope, cveNotice } from "../src/vulnRemedies.ts";
 
 test("avviso: la prima descrizione che c'è e gli indirizzi distinti, solo http(s)", () => {
-  assert.deepEqual(avvisoDellaCVE(null), { description: "", urls: [] });
-  assert.deepEqual(avvisoDellaCVE([{}, { description: "  ", url: "" }]), { description: "", urls: [] });
-  const a = avvisoDellaCVE([
+  assert.deepEqual(cveNotice(null), { description: "", urls: [] });
+  assert.deepEqual(cveNotice([{}, { description: "  ", url: "" }]), { description: "", urls: [] });
+  const a = cveNotice([
     { description: null, url: "https://avviso.example/1" },
     { description: " Overflow nel parser ", url: "https://avviso.example/1" },
     { description: "Un'altra", url: "javascript:alert(1)" },
@@ -17,7 +17,7 @@ test("avviso: la prima descrizione che c'è e gli indirizzi distinti, solo http(
   ]);
   assert.equal(a.description, "Overflow nel parser");
   assert.deepEqual(a.urls, ["https://avviso.example/1", "http://avviso.example/2", "https://avviso.example/3"]);
-  assert.deepEqual(avvisoDellaCVE([{ url: "https://a.example/x" }, { url: "https://a.example/y" }], 1).urls, [
+  assert.deepEqual(cveNotice([{ url: "https://a.example/x" }, { url: "https://a.example/y" }], 1).urls, [
     "https://a.example/x",
   ]);
 });
@@ -30,7 +30,7 @@ test("stessa CVE su più pacchetti dello stesso servizio: una riga sola con gli 
     stage,
     package: pkg,
   });
-  const righe = accorpaStessaCVE([
+  const righe = mergeSameCVE([
     v("1", "CVE-1", "s1", "busybox"),
     v("2", "CVE-2", "s1", "openssl"),
     v("3", "CVE-1", "s1", "busybox-binsh"),
@@ -51,7 +51,7 @@ test("stessa CVE su più pacchetti dello stesso servizio: una riga sola con gli 
       ["8", []],
     ],
   );
-  assert.deepEqual(accorpaStessaCVE(null), []);
+  assert.deepEqual(mergeSameCVE(null), []);
 });
 
 test("la stessa vulnerabilità altrove: una riga per applicazione, pacchetti senza doppioni", () => {
@@ -61,7 +61,7 @@ test("la stessa vulnerabilità altrove: una riga per applicazione, pacchetti sen
     package: pkg,
   });
   assert.deepEqual(
-    altroveRaggruppato([
+    elsewhereGrouped([
       o("Ordini", "orders", "busybox"),
       o("Ordini", "orders", "ssl_client"),
       o("Ordini", "batch", "busybox"),
@@ -77,12 +77,12 @@ test("la stessa vulnerabilità altrove: una riga per applicazione, pacchetti sen
 });
 
 test("ambito dello SBOM: si dice solo ciò che lo SBOM dichiara", () => {
-  assert.equal(ambitoDelPacchetto("development"), "development");
-  assert.equal(ambitoDelPacchetto("excluded"), "excluded");
-  assert.equal(ambitoDelPacchetto("optional"), "optional");
+  assert.equal(packageScope("development"), "development");
+  assert.equal(packageScope("excluded"), "excluded");
+  assert.equal(packageScope("optional"), "optional");
   // «required» o niente: nessuna frase, e mai una deduzione («solo nei test»).
-  assert.equal(ambitoDelPacchetto("required"), null);
-  assert.equal(ambitoDelPacchetto(""), null);
-  assert.equal(ambitoDelPacchetto(null), null);
-  assert.equal(ambitoDelPacchetto("test"), null);
+  assert.equal(packageScope("required"), null);
+  assert.equal(packageScope(""), null);
+  assert.equal(packageScope(null), null);
+  assert.equal(packageScope("test"), null);
 });

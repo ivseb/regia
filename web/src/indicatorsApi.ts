@@ -109,7 +109,7 @@ export type Monitoring = {
   projects_total: number;
 };
 
-export const indicatoriApi = {
+export const indicatorsApi = {
   list: () => call<{ items: Indicator[]; can_configure: boolean; starter_missing: number }>("GET", "/indicators"),
   get: (id: string) => call<Indicator>("GET", `/indicators/${q(id)}`),
   catalog: () => call<Catalog>("GET", "/indicators/catalog"),

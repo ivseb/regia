@@ -3,7 +3,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { login } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 // La CSP dell'app (script-src 'self') blocca lo script iniettato: solo qui la si ignora.
@@ -58,7 +58,7 @@ for (const p of pages) {
     await login(page, p.who);
     await page.goto(p.path);
     await expect(page.getByRole("heading", { level: 1, name: p.ready })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     const bad = (await axe(page)).filter((v) => v.impact === "serious" || v.impact === "critical");
     expect(bad, JSON.stringify(bad, null, 1)).toEqual([]);
   });

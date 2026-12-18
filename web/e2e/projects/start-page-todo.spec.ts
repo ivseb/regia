@@ -4,12 +4,12 @@
 // appena segnalato per il risk manager, le sedute per segretario e presidente, l'epic nato dal work
 // package per il team lead.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, apriChiSei, call, login, memberId, mostraTutteDaFare, newRequest, PASSWORD, uniq } from "../fixtures";
+import { apiAs, openWhoYouAre, call, login, memberId, showAllTodo, newRequest, PASSWORD, uniq } from "../fixtures";
 
 const NAV = "Navigazione principale";
 
 /** Accesso dal modulo, come una persona: si parte da «/». */
-async function entra(page: Page, who: string) {
+async function enters(page: Page, who: string) {
   await page.goto("/");
   await page.getByLabel("Email").fill(`${who}@demo.test`);
   await page.getByLabel("Password").fill(PASSWORD);
@@ -31,9 +31,9 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
   });
   await dev.req.dispose();
 
-  await entra(page, "rischi");
+  await enters(page, "rischi");
   await expect(page).toHaveURL(/\/todo$/);
-  const chi = await apriChiSei(page);
+  const chi = await openWhoYouAre(page);
   await expect(chi.locator('[data-profile="risk"]')).toContainText("Risk manager.");
   await expect(chi.locator('[data-profile="assurance"]')).toHaveCount(0);
   await expect(
@@ -53,10 +53,10 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
 });
 
 test("la pagina iniziale è «Da fare» per tutti: anche il demand manager parte da lì", async ({ page }) => {
-  await entra(page, "dm");
+  await enters(page, "dm");
   await expect(page).toHaveURL(/\/todo$/);
   await page.context().clearCookies();
-  await entra(page, "dev");
+  await enters(page, "dev");
   await expect(page).toHaveURL(/\/todo$/);
   // Il timer di «Oggi» non si confonde con il passaggio di fase.
   const oggi = page.getByRole("region", { name: "Il tuo lavoro di oggi" });
@@ -74,8 +74,8 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
     await page.context().clearCookies();
     await login(page, who);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
-    await apriChiSei(page);
+    await showAllTodo(page);
+    await openWhoYouAre(page);
     const row = page.getByTestId("chi-sei").locator(`[data-profile="${profile}"]`);
     await expect(row.getByRole("link", { name: link })).toHaveAttribute("href", href);
     // Non è più «Sicurezza e conformità» per tutti.
@@ -89,7 +89,7 @@ test("ogni ruolo specialistico ha il suo primo passo, e «Rischi e conformità»
     await page.context().clearCookies();
     await login(page, who);
     await page.goto("/todo");
-    await mostraTutteDaFare(page);
+    await showAllTodo(page);
     await expect(
       page.getByRole("navigation", { name: NAV }).getByRole("link", { name: "Rischi e conformità", exact: true }),
     ).toHaveAttribute("href", href);
@@ -131,8 +131,8 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   // Il segretario (Davide Costa): il ruolo, la voce di menu, l'ordine del giorno e il verbale da scrivere.
   await login(page, "pmo");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
-  await apriChiSei(page);
+  await showAllTodo(page);
+  await openWhoYouAre(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="committee"]')).toContainText(
     `Segretario di «${body.name}»`,
   );
@@ -154,7 +154,7 @@ test("sedute: il segretario scrive il verbale, il presidente lo approva, e il me
   await page.context().clearCookies();
   await login(page, "admin");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const voce = page.getByRole("region", { name: /^Sedute/ }).getByRole("listitem", { name: svolta, exact: true });
   await expect(voce.getByRole("link", { name: "Approva il verbale" })).toHaveAttribute(
     "href",
@@ -194,7 +194,7 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
 
   await login(page, "lead");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await card.getByRole("button", { name: "Accetta il work package", exact: true }).click();
   const fatto = page.getByTestId("dafare-fatto");
@@ -206,9 +206,9 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
 
   // Nel backlog del team l'epic senza story si vede, con il passo successivo.
   await page.goto(`/delivery/backlog?space=${team.space_key}`);
-  const vuoti = page.getByTestId("epic-senza-story");
-  await expect(vuoti.getByRole("link", { name: epicKey, exact: true })).toBeVisible();
-  await expect(vuoti.getByRole("link", { name: `Aggiungi le story a ${epicKey}` })).toBeVisible();
+  const emptyOnes = page.getByTestId("epic-senza-story");
+  await expect(emptyOnes.getByRole("link", { name: epicKey, exact: true })).toBeVisible();
+  await expect(emptyOnes.getByRole("link", { name: `Aggiungi le story a ${epicKey}` })).toBeVisible();
 });
 
 test("la conferma di «Prendi in carico» porta alla richiesta", async ({ page, playwright, baseURL }) => {
@@ -217,7 +217,7 @@ test("la conferma di «Prendi in carico» porta alla richiesta", async ({ page, 
   await rq.req.dispose();
   await login(page, "dm");
   await page.goto("/todo");
-  await mostraTutteDaFare(page);
+  await showAllTodo(page);
   const card = page.getByRole("listitem", { name: key, exact: true });
   await card.getByRole("button", { name: "Prendi in carico", exact: true }).click();
   await page

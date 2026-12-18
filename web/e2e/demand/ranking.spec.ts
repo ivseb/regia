@@ -1,7 +1,7 @@
 // Portafoglio: il cursore del budget sposta la linea di taglio e aggiorna dentro, impegnato
 // e residuo; la simulazione si annulla senza salvare. Il vecchio indirizzo /ranking porta qui.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, apriSimula, login, uniq, unitaRichiedente } from "../fixtures";
+import { apiAs, call, openSimulate, login, uniq, requesterUnit } from "../fixtures";
 
 // Le due prove usano lo stesso tenant «altro»: una dopo l'altra, per non contarsi le richieste a vicenda.
 test.describe.configure({ mode: "serial" });
@@ -14,7 +14,7 @@ const keur = (s: string) => Number(s.replace(/[^\d,]/g, "").replace(",", "."));
 test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwright, baseURL }) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
   // L'unità richiedente serve per inviare nelle organizzazioni nuove.
-  const unitId = await unitaRichiedente(req);
+  const unitId = await requesterUnit(req);
   for (const [name, cents] of [
     ["Prima", 10_000_000],
     ["Seconda", 25_000_000],
@@ -50,7 +50,7 @@ test("portafoglio: cursore del budget e linea di taglio", async ({ page, playwri
   await expect(page).toHaveURL(/\/control-room$/);
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const panel = page.getByRole("region", { name: "Budget disponibile" });
-  await apriSimula(page);
+  await openSimulate(page);
   const slider = panel.getByRole("slider", { name: "Budget disponibile (cursore)" });
   const inside = panel.getByRole("definition").nth(0);
   const committed = panel.getByRole("definition").nth(1);
@@ -119,7 +119,7 @@ test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle
   baseURL,
 }) => {
   const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
-  const unitId = await unitaRichiedente(req);
+  const unitId = await requesterUnit(req);
   const mk = async (title: string, mandatory = false) => {
     const c = await call<{ id: string }>(req, "POST", "/api/v1/demand/requests", {
       title: uniq(title),

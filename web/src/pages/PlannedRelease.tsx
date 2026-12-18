@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { grantorNames, rilasciApi, type ReleaseDetail } from "../releasesApi";
+import { grantorNames, releasesApi, type ReleaseDetail } from "../releasesApi";
 import { changeLabel } from "../releaseNotes";
 import type { ManualDecl } from "../devsecopsApi";
 import { EntitySelect, Select } from "../select";
@@ -16,7 +16,7 @@ import { ReleaseWindowFields } from "./devsecops/ReleaseWindowFields";
 import { localToIso, toLocal } from "./devsecops/ReleaseWindow";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 
 /** «Dichiarato a mano da … il …: motivo». */
 export function ManualNote({
@@ -78,11 +78,14 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
             chi: who
               ? t("releases.pianificato.passo.chi_change_manager", { nomi: who })
               : t("releases.pianificato.passo.il_change_manager"),
-            ambiente: nomeAmbiente(p.environment),
+            ambiente: environmentName(p.environment),
           });
       break;
     case "pipeline":
-      text = t("releases.pianificato.passo.pipeline", { versione: p.version, ambiente: nomeAmbiente(p.environment) });
+      text = t("releases.pianificato.passo.pipeline", {
+        versione: p.version,
+        ambiente: environmentName(p.environment),
+      });
       break;
     case "certify":
       text = t("releases.pianificato.passo.certifica", { numero: reference });
@@ -181,7 +184,7 @@ function EditPlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: (
   const [winEnd, setWinEnd] = useState(toLocal(p.window_end));
   const save = useMutation({
     mutationFn: () =>
-      rilasciApi.updatePlan(p.id, {
+      releasesApi.updatePlan(p.id, {
         version: version.trim(),
         planned_for: day,
         change: change.trim(),
@@ -278,7 +281,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
   const many = !info.service && info.services.length > 1;
   const declare = useMutation({
     mutationFn: () =>
-      rilasciApi.declarePlan(p.id, {
+      releasesApi.declarePlan(p.id, {
         at: at ? new Date(at).toISOString() : undefined,
         reason: reason.trim(),
         service: service || undefined,
@@ -301,7 +304,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
       }}
     >
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {t("releases.pianificato.registra.aiuto", { versione: p.version, ambiente: nomeAmbiente(p.environment) })}
+        {t("releases.pianificato.registra.aiuto", { versione: p.version, ambiente: environmentName(p.environment) })}
       </p>
       {info.pipeline && (
         <p

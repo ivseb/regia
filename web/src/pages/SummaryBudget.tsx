@@ -3,7 +3,7 @@
 // approvato» da accendere, spegnere o cambiare.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { schedaApi, type BudgetCheck, type SumDecision } from "../summaryApi";
+import { tabApi, type BudgetCheck, type SumDecision } from "../summaryApi";
 import { ErrorNote, euro } from "../ui";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
@@ -39,7 +39,7 @@ export function BudgetCheckBlock({ check, refKey }: { check: BudgetCheck; refKey
   const qc = useQueryClient();
   const [mode, setMode] = useState(check.mode);
   const save = useMutation({
-    mutationFn: () => schedaApi.setBudgetCheck(refKey, mode),
+    mutationFn: () => tabApi.setBudgetCheck(refKey, mode),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
     },

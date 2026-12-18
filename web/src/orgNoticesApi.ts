@@ -54,7 +54,7 @@ export type OrgRuleInput = {
 
 const base = "/org-notification-rules";
 
-export const avvisiApi = {
+export const noticesApi = {
   list: (process?: string) =>
     call<OrgRuleList>("GET", process ? `${base}?process=${encodeURIComponent(process)}` : base),
   create: (r: OrgRuleInput) => call<OrgRule>("POST", base, r),

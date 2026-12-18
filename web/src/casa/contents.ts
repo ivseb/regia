@@ -3,12 +3,12 @@
 // piano, campi, organi, valutazioni, documenti del piano, gate di rilascio. L'elenco arriva dal server già
 // ristretto a ciò che la persona può leggere (GET /settings/contents); il filtro per parole sta qui
 // perché conosce anche i nomi tradotti («cancello» trova «Cancelli di fase dei progetti»).
-import type { Contenuto, ContenutoKind } from "../configProjectApi";
+import type { Contenuto, ContentKind } from "../configProjectApi";
 import { lookup, tr, type Key } from "../i18n/core";
 import type { ConfigEntry } from "./configIndex";
 
 /** La pagina di configurazione dove sta ogni tipo di contenuto (id della voce dell'indice). */
-export const PAGINA: Record<ContenutoKind, string> = {
+export const PAGINA: Record<ContentKind, string> = {
   policy: "chiApprova", // i18n-ok: identificatore della voce dell'indice
   phase: "modelliPiano", // i18n-ok: identificatore della voce dell'indice
   field: "fields", // i18n-ok: identificatore della voce dell'indice
@@ -20,7 +20,7 @@ export const PAGINA: Record<ContenutoKind, string> = {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export const kindLabel = (k: ContenutoKind): string => tr(`config.cerca.kind.${k}` as Key);
+export const kindLabel = (k: ContentKind): string => tr(`config.cerca.kind.${k}` as Key);
 
 /** Il «dove» in parole: tipo di contenuto e il resto (modello di piano, tipo di valutazione, area dell'iter…). */
 export function dove(c: Contenuto): string {
@@ -32,7 +32,7 @@ export function dove(c: Contenuto): string {
 }
 
 /** Contenuti che corrispondono a tutte le parole (accenti e maiuscole ignorati). */
-export function searchContenuti(items: Contenuto[], query: string, limit = 30): Contenuto[] {
+export function searchContents(items: Contenuto[], query: string, limit = 30): Contenuto[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const out: Contenuto[] = [];

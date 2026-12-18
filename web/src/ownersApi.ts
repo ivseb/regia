@@ -7,7 +7,7 @@ import type { ConfigArea, ConfigObject, ConfigOwner } from "./ownersModel";
 
 export * from "./ownersModel";
 
-export const responsabiliApi = {
+export const ownersApi = {
   owners: (f: { area?: string; kind?: string; key?: string } = {}) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
@@ -25,7 +25,7 @@ export const responsabiliApi = {
 export function useConfigOwners(area: ConfigArea, enabled = true) {
   return useQuery({
     queryKey: ["config-owners", area],
-    queryFn: () => responsabiliApi.owners({ area }),
+    queryFn: () => ownersApi.owners({ area }),
     enabled,
     staleTime: 30_000,
   });

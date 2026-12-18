@@ -28,7 +28,7 @@ import (
 // produzione ma ancora presente in pre resta «da correggere» guardando pre; una versione senza
 // analisi è «mai analizzata»; un deploy fallito lascia la versione precedente; le analisi dei
 // rami stanno a parte («in arrivo»).
-func TestDevsecopsVistePerAmbiente(t *testing.T) {
+func TestDevsecopsViewsPerEnvironment(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "amb-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

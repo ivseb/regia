@@ -13,8 +13,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  blocchiApi,
-  blocchiKeys,
+  blocksApi,
+  blocksKeys,
   lockFromError,
   needFromError,
   type ClearNeed,
@@ -22,7 +22,7 @@ import {
   type TypeLockItem,
   type TypeLocks,
 } from "../blocksApi";
-import { indietroApi } from "../goBackApi";
+import { backApi } from "../goBackApi";
 import { useT } from "../i18n/react";
 import { Select } from "../select";
 import { ErrorNote, SectionTitle } from "../ui";
@@ -48,7 +48,7 @@ export function Lucchetto({ className = "" }: { className?: string }) {
 }
 
 /** «Correggi la fase» già sulla fase giusta: dalla scheda dell'elemento, o portandoci. */
-function useRiporta(elementKey: string) {
+function useReport(elementKey: string) {
   const navigate = useNavigate();
   return (until: string) => {
     const here = window.location.pathname.replace(/\/$/, "").endsWith(`/e/${elementKey}`);
@@ -70,11 +70,11 @@ export function LockNote({
   compact?: boolean;
 }) {
   const t = useT();
-  const riporta = useRiporta(elementKey);
+  const reports = useReport(elementKey);
   // Chi può correggere la fase (amministratore del processo, demand manager, PMO, PM…) e verso dove.
   const correction = useQuery({
     queryKey: ["element", elementKey, "correzione"],
-    queryFn: () => indietroApi.correction(elementKey),
+    queryFn: () => backApi.correction(elementKey),
     retry: false,
     enabled: !lock.requester,
   });
@@ -100,7 +100,7 @@ export function LockNote({
         <button
           type="button"
           className="self-start text-[12.5px] font-semibold text-accent underline"
-          onClick={() => riporta(lock.until)}
+          onClick={() => reports(lock.until)}
         >
           {t("blocks.riporta", { until: lock.until })}
         </button>
@@ -128,10 +128,10 @@ export function NeedNote({
   named?: boolean;
 }) {
   const t = useT();
-  const riporta = useRiporta(elementKey);
+  const reports = useReport(elementKey);
   const correction = useQuery({
     queryKey: ["element", elementKey, "correzione"],
-    queryFn: () => indietroApi.correction(elementKey),
+    queryFn: () => backApi.correction(elementKey),
     retry: false,
     enabled: !!need.until && !compact,
   });
@@ -165,7 +165,7 @@ export function NeedNote({
         <button
           type="button"
           className="self-start text-[12.5px] font-semibold text-accent underline"
-          onClick={() => riporta(need.until)}
+          onClick={() => reports(need.until)}
         >
           {t("blocks.serve.riporta", { until: need.until })}
         </button>
@@ -179,7 +179,7 @@ export function NeedNote({
 }
 
 /** L'errore di un salvataggio: se è un campo bloccato, o un dato che non si può svuotare, il motivo con il rimedio; altrimenti l'errore. */
-export function BloccoErrore({ error, elementKey }: { error: unknown; elementKey: string }) {
+export function BlockError({ error, elementKey }: { error: unknown; elementKey: string }) {
   const t = useT();
   const l = lockFromError(error);
   const n = needFromError(error);
@@ -206,7 +206,7 @@ export function BloccoErrore({ error, elementKey }: { error: unknown; elementKey
 }
 
 /** Ascolta «Correggi la fase» chiesto da un campo bloccato: chi mostra la correzione lo apre sulla fase. */
-export function useCorreggiDaBlocco(enabled: boolean, open: (to: string) => void) {
+export function useFixFromBlock(enabled: boolean, open: (to: string) => void) {
   useEffect(() => {
     if (!enabled) return;
     const on = (e: Event) => {
@@ -222,7 +222,7 @@ export function useCorreggiDaBlocco(enabled: boolean, open: (to: string) => void
 // Configurazione per tipo
 
 /** La proposta dei blocchi consigliati: accettarla li mette in vigore, scartarla la toglie. */
-export function PropostaBlocchi({
+export function ProposalBlocks({
   typeKey,
   typeName,
   items,
@@ -236,9 +236,9 @@ export function PropostaBlocchi({
   const t = useT();
   const qc = useQueryClient();
   const decide = useMutation({
-    mutationFn: (accept: boolean) => blocchiApi.decide(typeKey, accept),
+    mutationFn: (accept: boolean) => blocksApi.decide(typeKey, accept),
     onSuccess: (tl) => {
-      qc.setQueryData(blocchiKeys.type(typeKey), tl);
+      qc.setQueryData(blocksKeys.type(typeKey), tl);
       void qc.invalidateQueries({ queryKey: ["element"] });
       onDone?.(tl);
     },
@@ -282,15 +282,15 @@ export function PropostaBlocchi({
 }
 
 /** «Modificabile fino a» dei campi e dei dati di un tipo, con la proposta se c'è. */
-export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; heading?: boolean }) {
+export function BlockTypes({ typeKey, heading = true }: { typeKey: string; heading?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: blocchiKeys.type(typeKey), queryFn: () => blocchiApi.type(typeKey), retry: false });
+  const q = useQuery({ queryKey: blocksKeys.type(typeKey), queryFn: () => blocksApi.type(typeKey), retry: false });
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const set = useMutation({
-    mutationFn: ({ key, until }: { key: string; until: string }) => blocchiApi.set(typeKey, key, until),
+    mutationFn: ({ key, until }: { key: string; until: string }) => blocksApi.set(typeKey, key, until),
     onSuccess: (tl, v) => {
-      qc.setQueryData(blocchiKeys.type(typeKey), tl);
+      qc.setQueryData(blocksKeys.type(typeKey), tl);
       void qc.invalidateQueries({ queryKey: ["fields-admin"] });
       void qc.invalidateQueries({ queryKey: ["element"] });
       setSavedKey(v.key);
@@ -315,7 +315,7 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
         </span>
       )}
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("blocks.config.intro")}</p>
-      {tl.can_edit && <PropostaBlocchi typeKey={typeKey} typeName={tl.type.name} items={tl.proposal} />}
+      {tl.can_edit && <ProposalBlocks typeKey={typeKey} typeName={tl.type.name} items={tl.proposal} />}
       <table className="w-full max-w-3xl border-collapse text-[13px]">
         <thead>
           <tr className="label h-8 text-left">
@@ -382,7 +382,7 @@ export function BlocchiTipo({ typeKey, heading = true }: { typeKey: string; head
 }
 
 /** La proposta dei blocchi nella scheda di un elemento, per chi la può decidere. */
-export function PropostaBlocchiElemento({
+export function ProposalBlocksElement({
   elementKey,
   typeKey,
   typeName,
@@ -392,12 +392,12 @@ export function PropostaBlocchiElemento({
   typeName: string;
 }) {
   const q = useQuery({
-    queryKey: blocchiKeys.element(elementKey),
-    queryFn: () => blocchiApi.element(elementKey),
+    queryKey: blocksKeys.element(elementKey),
+    queryFn: () => blocksApi.element(elementKey),
     retry: false,
   });
   const [done, setDone] = useState(false);
   const items = q.data?.proposal ?? [];
   if (done || items.length === 0) return null;
-  return <PropostaBlocchi typeKey={typeKey} typeName={typeName} items={items} onDone={() => setDone(true)} />;
+  return <ProposalBlocks typeKey={typeKey} typeName={typeName} items={items} onDone={() => setDone(true)} />;
 }

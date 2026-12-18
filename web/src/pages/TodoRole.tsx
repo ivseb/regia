@@ -7,7 +7,7 @@ import { PersonalTools } from "./PersonalTools";
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { dafareApi, type BodyRole, type MyProfile, type Todo } from "../todoApi";
+import { todoApi, type BodyRole, type MyProfile, type Todo } from "../todoApi";
 import { useMe } from "../shell";
 import { moduleOn, type ModuleKey } from "../modules";
 import { useT } from "../i18n/react";
@@ -214,12 +214,12 @@ function useBoxOpen(member: string): [boolean, (v: boolean) => void] {
   ];
 }
 
-export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
+export function WhoYouAreForRegia({ todo }: { todo?: Todo }) {
   const t = useT();
   const me = useMe().data;
   const id = useId();
   const [open, setOpen] = useBoxOpen(me?.active_tenant?.member_id ?? "");
-  const q = useQuery({ queryKey: ["me", "profilo"], queryFn: dafareApi.profile, staleTime: 5 * 60_000 });
+  const q = useQuery({ queryKey: ["me", "profilo"], queryFn: todoApi.profile, staleTime: 5 * 60_000 });
   if (!q.data) return null;
   const data: MyProfile = q.data;
   const bodies = data.bodies ?? [];

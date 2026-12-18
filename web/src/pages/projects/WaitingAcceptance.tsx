@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectKeys, projectsApi } from "../../projectsApi";
-import { dafareApi, type SupplierWaiting } from "../../todoApi";
+import { todoApi, type SupplierWaiting } from "../../todoApi";
 import { ErrorNote, ago, euro } from "../../ui";
 import { useT } from "../../i18n/react";
 import { fmtNumber } from "../../i18n/format";
@@ -93,7 +93,7 @@ export function WaitingList({ refKey, fallback }: { refKey: string; fallback: Re
   const t = useT();
   const qc = useQueryClient();
   const [msg, setMsg] = useState("");
-  const q = useQuery({ queryKey: ["project-waiting", refKey], queryFn: () => dafareApi.supplierWaiting(refKey) });
+  const q = useQuery({ queryKey: ["project-waiting", refKey], queryFn: () => todoApi.supplierWaiting(refKey) });
   const items: SupplierWaiting[] = q.data?.items ?? [];
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return null;

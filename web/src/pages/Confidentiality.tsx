@@ -7,7 +7,7 @@ import type { ElementDetail } from "../api";
 import { EntitySelect } from "../select";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
-import { riservatezzaApi, type ConfHolder } from "../confidentialityApi";
+import { confidentialityApi, type ConfHolder } from "../confidentialityApi";
 import { useRefreshElement } from "./ElementSections";
 
 const ids = (l: ConfHolder[]) => l.map((h) => h.id);
@@ -35,7 +35,7 @@ export function ConfidentialSide({ detail }: { detail: ElementDetail }) {
     setHints((h) => ({ ...h, ...hintsOf(c.members), ...hintsOf(c.groups) }));
   }, [c]);
   const save = useMutation({
-    mutationFn: (body: { on: boolean }) => riservatezzaApi.set(detail.element.id, { on: body.on, members, groups }),
+    mutationFn: (body: { on: boolean }) => confidentialityApi.set(detail.element.id, { on: body.on, members, groups }),
     onSuccess: (_r, body) => {
       setNote(
         !body.on ? t("confidentiality.removed") : c?.on ? t("confidentiality.savedList") : t("confidentiality.saved"),

@@ -9,15 +9,15 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import {
-  avvioApi,
+  setupApi,
   modelKey,
   MODEL_KEYS,
   type ModelParams,
   type DependencyPath,
   type Applied as AppliedData,
   type AppliedProcess,
-  type AvvioItem,
-  type AvvioPreview,
+  type SetupItem,
+  type SetupPreview,
   type IssueCode,
   type ItemKind,
   type ModelKey,
@@ -33,8 +33,8 @@ import { ErrorNote, Loading, SectionTitle, date } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
-export type AvvioTab = "guide" | "steps" | "models" | "applied";
-const TABS: AvvioTab[] = ["guide", "steps", "models", "applied"];
+export type SetupTab = "guide" | "steps" | "models" | "applied";
+const TABS: SetupTab[] = ["guide", "steps", "models", "applied"];
 
 /** Passo di «Inizia da qui» a cui appartiene ogni area delle incoerenze. */
 const AREA_STEP: Record<TappaKey, StepKey | null> = {
@@ -67,7 +67,7 @@ const stepText = (key: StepKey, part: string) =>
     ? `settings.homeSetup.step.${key}.${part}`
     : `settings.avvio.step.${key}.${part}`) as Key;
 
-export function AvvioPage({ tab }: { tab: AvvioTab }) {
+export function AvvioPage({ tab }: { tab: SetupTab }) {
   const t = useT();
   return (
     <>
@@ -106,14 +106,14 @@ export function AvvioPage({ tab }: { tab: AvvioTab }) {
 function Steps() {
   const t = useT();
   const qc = useQueryClient();
-  const state = useQuery({ queryKey: ["avvio"], queryFn: avvioApi.state });
+  const state = useQuery({ queryKey: ["avvio"], queryFn: setupApi.state });
   const toggle = useMutation({
-    mutationFn: (close: boolean) => (close ? avvioApi.close() : avvioApi.reopen()),
+    mutationFn: (close: boolean) => (close ? setupApi.close() : setupApi.reopen()),
     onSuccess: (data) => qc.setQueryData(["avvio"], data),
   });
   // «Va bene così»: conferma un passo con contenuti di partenza (o toglie la conferma).
   const review = useMutation({
-    mutationFn: (v: { step: StepKey; on: boolean }) => (v.on ? avvioApi.review(v.step) : avvioApi.unreview(v.step)),
+    mutationFn: (v: { step: StepKey; on: boolean }) => (v.on ? setupApi.review(v.step) : setupApi.unreview(v.step)),
     onSuccess: (data) => qc.setQueryData(["avvio"], data),
   });
   // «Va bene l'italiano»: conferma la lingua attuale come lingua dell'organizzazione, senza passare dal profilo.
@@ -127,7 +127,7 @@ function Steps() {
     },
   });
   // Le incoerenze trovate nei dati veri, sotto il passo che le riguarda; se non arrivano la guida funziona uguale.
-  const percorso = useQuery({ queryKey: ["avvio", "percorso"], queryFn: avvioApi.percorso, retry: false });
+  const percorso = useQuery({ queryKey: ["avvio", "percorso"], queryFn: setupApi.percorso, retry: false });
   const issuesOf = (step: StepKey) =>
     (percorso.data?.stages ?? [])
       .filter((tp) => AREA_STEP[tp.key] === step && !tp.not_needed)
@@ -141,7 +141,7 @@ function Steps() {
     <div className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-muted">{t("settings.avvio.intro")}</p>
       <StepZero model={s.model} />
-      <OraFaiQuesto percorso={percorso.data} />
+      <DoThisNow percorso={percorso.data} />
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold tabular" data-testid="avvio-progress">
           {t("settings.avvio.progress", { done: s.done, total: s.total })}
@@ -314,7 +314,7 @@ const ORA_ORDINE: IssueCode[] = [
 ];
 
 /** «Ora fai questo»: le cose da sistemare, in ordine, con il collegamento che le sistema. */
-function OraFaiQuesto({ percorso }: { percorso?: DependencyPath }) {
+function DoThisNow({ percorso }: { percorso?: DependencyPath }) {
   const t = useT();
   const me = useMe().data;
   const rows = (percorso?.stages ?? [])
@@ -382,9 +382,9 @@ const KIND_ORDER: ItemKind[] = [
 function Models({ suggested }: { suggested?: ModelKey }) {
   const t = useT();
   const qc = useQueryClient();
-  const models = useQuery({ queryKey: ["avvio", "modelli"], queryFn: avvioApi.models });
+  const models = useQuery({ queryKey: ["avvio", "modelli"], queryFn: setupApi.models });
   const [open, setOpen] = useState<ModelKey | null>(suggested ?? null);
-  const [result, setResult] = useState<AvvioPreview | null>(null);
+  const [result, setResult] = useState<SetupPreview | null>(null);
   // Prima di applicare si chiede conferma: il modello non si toglie con un pulsante.
   const [confirming, setConfirming] = useState(false);
   const confirmRef = useRef<HTMLDivElement>(null);
@@ -397,7 +397,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
   // Le cose da fare dopo il modello, nell'ordine giusto.
   const dopo = useQuery({
     queryKey: ["avvio", "percorso"],
-    queryFn: avvioApi.percorso,
+    queryFn: setupApi.percorso,
     retry: false,
     enabled: !!result,
   });
@@ -407,13 +407,13 @@ function Models({ suggested }: { suggested?: ModelKey }) {
   const paramsOf = (k: ModelKey): ModelParams | undefined => (k === "persona_sola" ? params : undefined);
   const preview = useQuery({
     queryKey: ["avvio", "anteprima", open, open === "persona_sola" ? params : null],
-    queryFn: () => avvioApi.preview(open!, paramsOf(open!)),
+    queryFn: () => setupApi.preview(open!, paramsOf(open!)),
     enabled: !!open && !result,
     retry: false,
   });
   const apply = useMutation({
     mutationFn: (key: ModelKey) =>
-      avvioApi.apply(
+      setupApi.apply(
         key,
         key === "persona_sola"
           ? { board_key: draft.board_key.trim().toUpperCase(), team_name: draft.team_name.trim() }
@@ -516,7 +516,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                       {t("settings.avvio.applica")}
                     </button>
                   )}
-                  {result && <OraFaiQuesto percorso={dopo.data} />}
+                  {result && <DoThisNow percorso={dopo.data} />}
                   {result && (
                     <div className="flex flex-wrap items-center gap-3">
                       {k === "persona_sola" && result.items.some((i) => i.kind === "board") && (
@@ -569,7 +569,7 @@ function ModelSummary({ k }: { k: ModelKey }) {
 function ApplyBar(props: {
   testid: string;
   k: ModelKey;
-  data: AvvioPreview;
+  data: SetupPreview;
   confirming: boolean;
   confirmRef: React.RefObject<HTMLDivElement | null>;
   pending: boolean;
@@ -672,7 +672,7 @@ function PersonaFields({
   );
 }
 
-function PreviewList({ data, done = false }: { data: AvvioPreview; done?: boolean }) {
+function PreviewList({ data, done = false }: { data: SetupPreview; done?: boolean }) {
   const t = useT();
   const unverified = data.items.some((i) => i.unverified);
   return (
@@ -714,7 +714,7 @@ function PreviewList({ data, done = false }: { data: AvvioPreview; done?: boolea
   );
 }
 
-function PreviewRow({ item, done }: { item: AvvioItem; done: boolean }) {
+function PreviewRow({ item, done }: { item: SetupItem; done: boolean }) {
   const t = useT();
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2" data-state={item.state}>
@@ -756,10 +756,10 @@ function PreviewRow({ item, done }: { item: AvvioItem; done: boolean }) {
 function AppliedTab() {
   const t = useT();
   const qc = useQueryClient();
-  const applied = useQuery({ queryKey: ["avvio", "applicato"], queryFn: avvioApi.applied });
+  const applied = useQuery({ queryKey: ["avvio", "applicato"], queryFn: setupApi.applied });
   const [restoring, setRestoring] = useState<string | null>(null);
   const verify = useMutation({
-    mutationFn: (key: string) => avvioApi.verify(key),
+    mutationFn: (key: string) => setupApi.verify(key),
     onSuccess: (data) => qc.setQueryData(["avvio", "applicato"], data),
   });
   if (applied.isPending) return <Loading />;
@@ -929,9 +929,9 @@ function RestorePanel({
   onDone: (a: AppliedData) => void;
 }) {
   const t = useT();
-  const prev = useQuery({ queryKey: ["avvio", "ripristino", p.key], queryFn: () => avvioApi.restorePreview(p.key) });
+  const prev = useQuery({ queryKey: ["avvio", "ripristino", p.key], queryFn: () => setupApi.restorePreview(p.key) });
   const run = useMutation({
-    mutationFn: (version: number) => avvioApi.restore(p.key, version),
+    mutationFn: (version: number) => setupApi.restore(p.key, version),
     onSuccess: (data) => {
       onDone(data);
       onClose();

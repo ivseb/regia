@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { kb } from "../knowledgeApi";
 import { fieldsApi } from "../fieldsApi";
 import { EntitySelect } from "../select";
-import { ErrorNote, useInvioUnico } from "../ui";
+import { ErrorNote, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 
 // «Documenti collegati» nel dettaglio di ogni elemento (piano, passo 19): le pagine che lo
@@ -33,7 +33,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
     qc.invalidateQueries({ queryKey: ["activity"] });
     qc.invalidateQueries({ queryKey: ["element"] });
   };
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => fieldsApi.addLink(refKey, { type: "documents", direction: "in", target: page }),
     onSuccess: (data) => {
       refresh(data);
@@ -41,7 +41,7 @@ export function LinkedDocuments({ refKey, open }: { refKey: string; open: boolea
       setAdding(false);
     },
   });
-  const remove = useInvioUnico({
+  const remove = useSingleSubmission({
     mutationFn: (relationId: string) => fieldsApi.removeLink(refKey, relationId),
     onSuccess: (data) => refresh(data),
   });

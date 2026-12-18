@@ -173,7 +173,7 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		}
 		planIDs = append(planIDs, p.ID)
 	}
-	byChange, byPlan, err := finestre(ctx, tx, numbers, planIDs)
+	byChange, byPlan, err := windows(ctx, tx, numbers, planIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			planIDs = append(planIDs, *x.PlanID)
 		}
 	}
-	byChange, byPlan, err := finestre(ctx, tx, numbers, planIDs)
+	byChange, byPlan, err := windows(ctx, tx, numbers, planIDs)
 	if err != nil {
 		return nil, err
 	}

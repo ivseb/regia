@@ -8,12 +8,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { cabApi, type CabWindow, type ChangeModel } from "../../cabApi";
 import { PageHeader, useMe } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { EmptyState } from "../../emptyState";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { fmtDate, loc } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { ElencoVerifichePartenza } from "../change/ChecksList";
+import { StartChecksList } from "../change/ChecksList";
 
 const dayNames = () =>
   Array.from({ length: 7 }, (_, i) =>
@@ -39,7 +39,7 @@ export function ModelliStandardPage() {
           </button>
         )}
         {creating && (
-          <NuovoModello
+          <NewModel
             onDone={(m) => {
               setCreating(false);
               setOpen(m.key);
@@ -56,7 +56,7 @@ export function ModelliStandardPage() {
         {list.data && list.data.items.length > 0 && (
           <ul className="m-0 flex list-none flex-col p-0" data-testid="elenco-modelli">
             {list.data.items.map((m) => (
-              <ModelloRiga
+              <ModelRow
                 key={m.id}
                 m={m}
                 open={open === m.key}
@@ -66,20 +66,20 @@ export function ModelliStandardPage() {
             ))}
           </ul>
         )}
-        <ElencoVerifichePartenza />
+        <StartChecksList />
       </div>
     </>
   );
 }
 
 /** Perché il modello vale o no, in una riga. */
-function Validita({ m }: { m: ChangeModel }) {
+function Validity({ m }: { m: ChangeModel }) {
   const t = useT();
   if (m.active) return <span className="text-ok">{t("cab.modelli.vale")}</span>;
   return <span className={m.revoke_proposed_at ? "text-flag" : "text-muted"}>{m.why || t("cab.modelli.nonVale")}</span>;
 }
 
-function ModelloRiga({
+function ModelRow({
   m,
   open,
   onToggle,
@@ -101,10 +101,10 @@ function ModelloRiga({
         <span className="min-w-0 flex-1 font-semibold">{m.title}</span>
         <span className="border border-rule px-1.5 text-[12px]">{m.state}</span>
         <span className="basis-full pl-0 text-[12.5px] sm:basis-auto">
-          <Validita m={m} />
+          <Validity m={m} />
         </span>
       </button>
-      {open && <ModelloDettaglio m={m} canWrite={canWrite} />}
+      {open && <ModelDetail m={m} canWrite={canWrite} />}
     </li>
   );
 }
@@ -115,7 +115,7 @@ function windowText(w: CabWindow, days: string[]): string {
   return [d, h, w.timezone].filter(Boolean).join(" · ");
 }
 
-function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
+function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["change-models"] });
@@ -136,7 +136,7 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
     JSON.stringify(win) !== JSON.stringify(m.window) ||
     until !== (m.valid_until ?? "") ||
     sample !== String(m.sample_rate);
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       cabApi.update(m.key, {
         condition,
@@ -146,10 +146,10 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
       }),
     onSuccess: refresh,
   });
-  const ask = useInvioUnico({ mutationFn: () => api.transition(m.id, "In approvazione"), onSuccess: refresh });
+  const ask = useSingleSubmission({ mutationFn: () => api.transition(m.id, "In approvazione"), onSuccess: refresh });
   const [reopening, setReopening] = useState(false);
   const [reopenWhy, setReopenWhy] = useState("");
-  const reopen = useInvioUnico({
+  const reopen = useSingleSubmission({
     mutationFn: () => api.transition(m.id, "Bozza", reopenWhy.trim()),
     onSuccess: () => {
       setReopening(false);
@@ -159,7 +159,7 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
   });
   const [revoking, setRevoking] = useState(false);
   const [revokeWhy, setRevokeWhy] = useState("");
-  const revoke = useInvioUnico({
+  const revoke = useSingleSubmission({
     mutationFn: () => cabApi.proposeRevocation(m.key, revokeWhy.trim()),
     onSuccess: () => {
       setRevoking(false);
@@ -385,11 +385,11 @@ function ModelloDettaglio({ m, canWrite }: { m: ChangeModel; canWrite: boolean }
   );
 }
 
-function NuovoModello({ onDone, onCancel }: { onDone: (m: ChangeModel) => void; onCancel: () => void }) {
+function NewModel({ onDone, onCancel }: { onDone: (m: ChangeModel) => void; onCancel: () => void }) {
   const t = useT();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => cabApi.create({ title: title.trim(), description: description.trim() }),
     onSuccess: onDone,
   });

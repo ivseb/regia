@@ -27,12 +27,12 @@ import {
 import { COLOR_DOT, FieldEditor, FieldValue, OptionChip } from "../fields";
 import { fieldsConfigRoute } from "../router";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago, mainPath, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, ago, mainPath, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
-import { blocchiApi, blocchiKeys } from "../blocksApi";
-import { BlocchiTipo, PropostaBlocchi } from "./Blocks";
+import { blocksApi, blocksKeys } from "../blocksApi";
+import { BlockTypes, ProposalBlocks } from "./Blocks";
 import { FormulaEditor } from "./FormulaEditor";
 import { LabelsConfig } from "./LabelsConfig";
 
@@ -126,14 +126,14 @@ export function FieldsConfig() {
           <ErrorNote error={list.error} />
           {/* Blocchi consigliati non ancora in vigore (organizzazioni nate prima): la richiesta li ha. */}
           {!tipo && (catalog.data?.types ?? []).some((ty) => ty.key === "business_request") && (
-            <PropostaTipo typeKey="business_request" />
+            <ProposalType typeKey="business_request" />
           )}
           {tipo && catalog.data && (
             <TypeOrder type={tipo} fields={shown.filter((f) => !f.archived)} catalog={catalog.data} />
           )}
           {tipo && (
             <div className="py-5">
-              <BlocchiTipo typeKey={tipo} />
+              <BlockTypes typeKey={tipo} />
             </div>
           )}
           <FieldList items={shown} selected={campo} onSelect={(k) => go({ field: k })} loading={list.isPending} />
@@ -171,12 +171,12 @@ export function FieldsConfig() {
 }
 
 /** La proposta dei blocchi di un tipo, se c'è e chi guarda la può decidere. */
-function PropostaTipo({ typeKey }: { typeKey: string }) {
-  const q = useQuery({ queryKey: blocchiKeys.type(typeKey), queryFn: () => blocchiApi.type(typeKey), retry: false });
+function ProposalType({ typeKey }: { typeKey: string }) {
+  const q = useQuery({ queryKey: blocksKeys.type(typeKey), queryFn: () => blocksApi.type(typeKey), retry: false });
   if (!q.data?.can_edit || q.data.proposal.length === 0) return null;
   return (
     <div className="py-4">
-      <PropostaBlocchi typeKey={typeKey} typeName={q.data.type.name} items={q.data.proposal} />
+      <ProposalBlocks typeKey={typeKey} typeName={q.data.type.name} items={q.data.proposal} />
     </div>
   );
 }
@@ -440,7 +440,7 @@ function FieldForm({
     qc.invalidateQueries({ queryKey: ["element"] });
     onSaved(f);
   };
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: async () => {
       const body: FieldInput = {
         name: d.name,
@@ -1285,7 +1285,7 @@ function ImportButton() {
     onSuccess: (r) => setReport(r.report),
     onError: setError,
   });
-  const run = useInvioUnico({
+  const run = useSingleSubmission({
     mutationFn: () => fieldsApi.importBundle(bundle, false),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fields-admin"] });

@@ -321,7 +321,7 @@ func TestKnowledge(t *testing.T) {
 		t.Fatal(err)
 	}
 	for k, altro := range map[string]string{reqKey: runbook, runbook: reqKey} {
-		trovate := 0
+		foundF := 0
 		for _, it := range lettore.do("GET", "/api/v1/elements/"+k+"/activity", nil, http.StatusOK)["items"].([]any) {
 			m := it.(map[string]any)
 			if m["kind"] != "relation" {
@@ -330,10 +330,10 @@ func TestKnowledge(t *testing.T) {
 			if o, _ := m["other"].(string); !strings.HasPrefix(o, altro+" ") {
 				t.Fatalf("storia di %s: voce senza l'altro lato %s: %v", k, altro, m)
 			}
-			trovate++
+			foundF++
 		}
-		if trovate != 2 {
-			t.Fatalf("storia di %s: %d voci di collegamento, attese 2", k, trovate)
+		if foundF != 2 {
+			t.Fatalf("storia di %s: %d voci di collegamento, attese 2", k, foundF)
 		}
 	}
 	links := lettore.do("GET", "/api/v1/elements/"+reqKey+"/links", nil, http.StatusOK)

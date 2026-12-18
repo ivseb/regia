@@ -29,8 +29,8 @@ import (
 // lo è di un altro riceve 403; sugli oggetti sensibili un delegato crea una proposta e il valore cambia
 // solo quando un secondo responsabile approva.
 
-// newAzioniEnv è newRespEnv con anche la conformità (le norme).
-func newAzioniEnv(t *testing.T, members map[string]tenant.MemberInput) *respEnv {
+// newActionsEnv è newRespEnv con anche la conformità (le norme).
+func newActionsEnv(t *testing.T, members map[string]tenant.MemberInput) *respEnv {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("azp-"+time.Now().Format("150405.000000"), ".", "")
@@ -87,8 +87,8 @@ func versionsOf(u *user, key string) int {
 }
 
 // 1. Domanda nel questionario del mio team.
-func TestAzioniPronteDomanda(t *testing.T) {
-	e := newAzioniEnv(t, viewers("lead1", "lead2", "nessuno"))
+func TestReadyActionsDemand(t *testing.T) {
+	e := newActionsEnv(t, viewers("lead1", "lead2", "nessuno"))
 	adm := e.adm
 	g1, g2 := e.group("Team uno", "lead1"), e.group("Team due", "lead2")
 	tpl := func(name string) map[string]any {
@@ -179,10 +179,10 @@ func TestAzioniPronteDomanda(t *testing.T) {
 
 // 2 e 5. Campo obbligatorio e passaggio per tornare indietro, sul processo che passa dai quattro occhi
 // (ha un passaggio con approvazione).
-func TestAzioniPronteProcessi(t *testing.T) {
+func TestReadyActionsProcesses(t *testing.T) {
 	members := viewers("pm1", "pm2", "pm3", "nessuno")
 	members["req"] = tenant.MemberInput{MemberType: "requester", Roles: []string{"requester"}}
-	e := newAzioniEnv(t, members)
+	e := newActionsEnv(t, members)
 	adm := e.adm
 	proc := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
 	adm.do("POST", "/api/v1/processes", map[string]any{"key": "altro_processo", "name": "Altro processo", "type": proc["type"], "copy_from": "demand_standard"}, http.StatusCreated)
@@ -286,8 +286,8 @@ func TestAzioniPronteProcessi(t *testing.T) {
 }
 
 // 3. Giorni di SLA per una gravità (DevSecOps: area intera).
-func TestAzioniPronteSLA(t *testing.T) {
-	e := newAzioniEnv(t, viewers("sec", "nessuno"))
+func TestReadyActionsSLA(t *testing.T) {
+	e := newActionsEnv(t, viewers("sec", "nessuno"))
 	adm := e.adm
 	e.assign("devsecops", "", "", map[string]any{"member_id": e.ids["sec"]})
 	sec, nessuno := e.as("sec"), e.as("nessuno")
@@ -324,8 +324,8 @@ func TestAzioniPronteSLA(t *testing.T) {
 }
 
 // 4. «Questa norma vale anche per l'applicazione Y»: voce sensibile, un delegato propone e un secondo approva.
-func TestAzioniPronteNorma(t *testing.T) {
-	e := newAzioniEnv(t, map[string]tenant.MemberInput{
+func TestReadyActionsRegulation(t *testing.T) {
+	e := newActionsEnv(t, map[string]tenant.MemberInput{
 		"co1": {Roles: []string{"compliance_officer"}}, "co2": {Roles: []string{"compliance_officer"}}, "nessuno": {Roles: []string{"viewer"}}})
 	adm := e.adm
 	adm.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n" +

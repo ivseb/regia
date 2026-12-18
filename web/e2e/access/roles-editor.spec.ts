@@ -3,7 +3,7 @@
 // che dice quali e «Assegna» che apre l'editor; la voce di menu del responsabile degli accessi e
 // «Indica l'owner» che porta al team owner dell'applicazione.
 import { expect, test } from "@playwright/test";
-import { apiAs, apriSezione, call, login, newRequest, PASSWORD, scegli, uniq } from "../fixtures";
+import { apiAs, openSection, call, login, newRequest, PASSWORD, scegli, uniq } from "../fixtures";
 
 test("richiesta: Responsabile con «Seguo io», un ruolo aggiunto, cambiato e tolto", async ({
   page,
@@ -15,7 +15,7 @@ test("richiesta: Responsabile con «Seguo io», un ruolo aggiunto, cambiato e to
   await r.req.dispose();
   await login(page, "dm");
   await page.goto(`/e/${key}`);
-  await apriSezione(page, "Persone e ruoli");
+  await openSection(page, "Persone e ruoli");
   const side = page.getByTestId("persone-e-ruoli");
   const owner = side.getByTestId("responsabile");
   await expect(owner).toContainText("Nessuno");
@@ -80,7 +80,7 @@ test("richiesta: Responsabile con «Seguo io», un ruolo aggiunto, cambiato e to
     "Marta Ferri",
   );
   await page.goto(`/e/${key}?tab=activity`);
-  await apriSezione(page, "Persone e ruoli");
+  await openSection(page, "Persone e ruoli");
   await expect(page.getByTestId("persone-e-ruoli")).toContainText("Marta Ferri");
   await expect(page.getByTestId("persone-e-ruoli").getByRole("button", { name: "Cambia: Sponsor" })).toHaveCount(0);
 });

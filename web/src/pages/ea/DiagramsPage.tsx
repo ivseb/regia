@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
-import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../ui";
 import {
   canWriteEA,
   eaApi,
@@ -107,11 +107,11 @@ export function DiagramsPage() {
     qc.invalidateQueries({ queryKey: ["ea", "diagrams"] });
     nav({ to: "/architecture/diagrams/$id", params: { id: d.id } });
   };
-  const generate = useInvioUnico({
+  const generate = useSingleSubmission({
     mutationFn: () => eaApi.generateC4(root, genLevel, genName.trim() || undefined),
     onSuccess: onDone,
   });
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => eaApi.createDiagram({ name, kind, layout: { nodes: [], notes: [] } }),
     onSuccess: onDone,
   });

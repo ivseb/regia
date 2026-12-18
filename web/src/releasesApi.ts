@@ -585,7 +585,7 @@ export type CertVersion = {
 export const grantorNames = (names: string[] | undefined, fallback: string): string =>
   names && names.length > 0 ? names.join(", ") : fallback;
 
-export const rilasciApi = {
+export const releasesApi = {
   release: (id: string) => call<ReleaseDetail>("GET", `/devsecops/releases/${q(id)}`),
   production: (ref: string) => call<Production>("GET", `/elements/${q(ref)}/production`),
   settings: () => call<ReleaseSettings>("GET", "/devsecops/release-settings"),

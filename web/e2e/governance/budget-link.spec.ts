@@ -41,7 +41,7 @@ async function setup(req: APIRequestContext) {
   return { fyName, fyId: fy.id, periodId: period.id, key: r.key, nodeId: node.id };
 }
 
-async function nuovoBudget(page: import("@playwright/test").Page, s: Awaited<ReturnType<typeof setup>>) {
+async function newBudget(page: import("@playwright/test").Page, s: Awaited<ReturnType<typeof setup>>) {
   await page.goto("/finance");
   await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(s.fyName));
   await page.getByRole("button", { name: "Nuovo budget" }).click();
@@ -76,7 +76,7 @@ test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scol
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const s = await setup(req);
   await login(page, "finanza");
-  const src = await nuovoBudget(page, s);
+  const src = await newBudget(page, s);
 
   // Il nodo si propone col suo percorso e il disponibile.
   await scegli(src.getByRole("combobox"), new RegExp(s.fyName));
@@ -135,7 +135,7 @@ test("un budget oltre il nodo mostra l'avviso e l'invio viene rifiutato", async 
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const s = await setup(req);
   await login(page, "finanza");
-  const src = await nuovoBudget(page, s);
+  const src = await newBudget(page, s);
   await scegli(src.getByRole("combobox"), new RegExp(s.fyName));
   await page.getByLabel(/^Importo/).fill("4000");
   await page.getByRole("button", { name: "Crea la bozza" }).click();
@@ -150,7 +150,7 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
   const s = await setup(req);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "finanza");
-  const src = await nuovoBudget(page, s);
+  const src = await newBudget(page, s);
   await scegli(src.getByRole("combobox"), new RegExp(s.fyName));
   await page.getByLabel(/^Importo/).fill("2000");
   await expect(src.getByTestId("link-numbers")).toBeVisible();

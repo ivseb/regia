@@ -16,13 +16,13 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// cmdDevChiaviPrecedenti (regia dev chiavi-precedenti, solo sviluppo) fa sembrare gli elementi di
+// cmdDevPreviousKeys (regia dev chiavi-precedenti, solo sviluppo) fa sembrare gli elementi di
 // alcuni tipi nati prima della numerazione per tipo (migrazione 0230): tolto il prefisso, rimessa
 // la chiave dello spazio e riapplicato il prefisso con la stessa funzione della migrazione. Le
 // chiavi di oggi restano quelle (stesso ordine di creazione), la chiave dello spazio va fra gli
 // alias. Serve ai dati demo e all'e2e chiavi-per-tipo: un indirizzo con la chiave di prima porta
 // alla nuova. Si può eseguire con il server avviato (si collega al Postgres incluso).
-func cmdDevChiaviPrecedenti(ctx context.Context, args []string) error {
+func cmdDevPreviousKeys(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("dev chiavi-precedenti", flag.ContinueOnError)
 	slug := fs.String("slug", "demo", "identificativo del tenant")
 	types := fs.String("types", "work_package,impact", "tipi da simulare, separati da virgole (solo tipi con il prefisso fisso)")

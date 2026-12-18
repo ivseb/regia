@@ -34,7 +34,7 @@ export const roleKeys = {
   of: (ref: string) => ["element-roles", ref] as const,
 };
 
-export const ruoliApi = {
+export const rolesApi = {
   roles: (ref: string) => call<ElementRoles>("GET", `/elements/${q(ref)}/roles`),
   set: (ref: string, role: string, h: HolderInput) =>
     call<ElementRoles>("PUT", `/elements/${q(ref)}/stakeholders/${q(role)}`, h),

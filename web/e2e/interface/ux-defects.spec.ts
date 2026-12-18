@@ -3,7 +3,7 @@
 // documenti, diagramma dei processi, ricerca delle vulnerabilità in ⌘K, pulsante principale del triage.
 import { test, expect } from "@playwright/test";
 import { apiAs, advance, login, newRequest, scegli } from "../fixtures";
-import { passaggioInAltro, reteFerma } from "../fixtures";
+import { handoffToOther, networkStalled } from "../fixtures";
 
 test("404 dentro la shell: pagina con stile e link per ripartire", async ({ page }) => {
   await login(page, "admin");
@@ -63,7 +63,7 @@ test("triage: il pulsante principale è il passaggio in avanti", async ({ page, 
   await expect(forward).toHaveClass(/btn-primary/);
   // «Rimanda indietro» sta in «Altro»: in vista c'è solo il passo in avanti.
   await expect(page.getByRole("button", { name: "Rimanda indietro" })).toHaveCount(0);
-  await expect(await passaggioInAltro(page, /^Rimanda indietro/)).toBeVisible();
+  await expect(await handoffToOther(page, /^Rimanda indietro/)).toBeVisible();
 });
 
 test("pagina dei gruppi: il testo segue l'impostazione di ereditarietà", async ({ page }) => {
@@ -157,7 +157,7 @@ test("diagramma dei processi: sta nella colonna e si può tornare alle dimension
 test("⌘K trova le vulnerabilità per identificativo", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/devsecops");
-  await reteFerma(page); // la scorciatoia si registra a pagina pronta
+  await networkStalled(page); // la scorciatoia si registra a pagina pronta
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Palette dei comandi" });
   await dialog.getByRole("combobox").fill("CVE-2026-4");

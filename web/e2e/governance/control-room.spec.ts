@@ -3,7 +3,7 @@
 // roadmap è una lista per mese.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
-import { apriGruppo, apriSimula, reteFerma } from "../fixtures";
+import { openGroup, openSimulate, networkStalled } from "../fixtures";
 
 test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async ({ page, playwright, baseURL }) => {
   const { req: rq } = await apiAs(playwright, baseURL!, "richiedente");
@@ -44,7 +44,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
   const budgetBox = page.getByRole("textbox", { name: "Budget disponibile" });
   await expect(budgetBox).toBeVisible();
-  await apriSimula(page);
+  await openSimulate(page);
   if (cab.plafond) await expect(page.locator("[data-plafond]")).toBeVisible();
 
   // Budget: «aggiungi k€» sposta il valore di 100.
@@ -64,7 +64,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   const stats = page.getByRole("region", { name: "Budget disponibile" });
   await expect(stats.getByRole("definition").nth(0)).toHaveText(new RegExp(`^${total} di ${total}$`));
   const capacity = page.getByRole("region", { name: "Capacità dei team" });
-  await apriGruppo(page, "Capacità dei team");
+  await openGroup(page, "Capacità dei team");
   await expect(capacity.getByRole("button", { name: new RegExp(teamName) })).toContainText(/\d+%/);
   await expect(capacity.getByText(/settimane? oltre la capacità/).first()).toBeVisible();
   await expect(stats.getByRole("definition").nth(3)).not.toHaveText("nessuno");
@@ -87,7 +87,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await expect(capacity.getByRole("button", { name: new RegExp(teamName) })).toContainText("dentro la capacità");
 
   // Scenari: due linee con nome, confronto affiancato.
-  await apriGruppo(page, "Scenari");
+  await openGroup(page, "Scenari");
   const nameA = uniq("Scenario tutto");
   const nameB = uniq("Scenario niente");
   await page.getByRole("textbox", { name: "Nome dello scenario" }).fill(nameB);
@@ -140,9 +140,9 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   expect(pack.items[0].position).toBeGreaterThan(0);
 
   await page.reload();
-  await reteFerma(page); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
+  await networkStalled(page); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
   const pk = page.locator("[data-cabina-pack]");
-  await apriGruppo(page, "Pacchetto della seduta");
+  await openGroup(page, "Pacchetto della seduta");
   // Sotto carico gli altri test aggiornano la cabina e l'elenco a comparsa si riposiziona di continuo:
   // la seduta si sceglie per identificativo, senza aspettare che l'elenco stia fermo.
   await pk.getByRole("combobox", { name: "Seduta" }).click();
@@ -169,7 +169,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   // La roadmap è un gruppo chiuso con titolo e numero di richieste: si apre dal titolo.
   await page.getByRole("button", { name: /^Roadmap con la linea di taglio/ }).click();
   await expect(page.locator("[data-roadmap-months]")).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   await expectNoHorizontalScroll(page);
   for (const name of ["Aggiungi 100 k€", "Togli 10 k€"]) {
     const box = (await page.getByRole("button", { name }).boundingBox())!;

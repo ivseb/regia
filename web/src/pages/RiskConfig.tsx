@@ -28,7 +28,7 @@ import { phrase } from "../casa/groups";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Deadlines";
 import { LatestChanges } from "../casa/LatestChanges";
-import { NormeEditor } from "./riskConfig/Regulations";
+import { RegulationsEditor } from "./riskConfig/Regulations";
 import { ComplianceSettings } from "./riskConfig/ComplianceSettings";
 
 const TONES: Record<Tone, string> = {
@@ -58,7 +58,7 @@ export default function RiskConfig() {
         {t("settings.risk.matriciSogliePoliticaDi")}
         {!c.can_edit && t("settings.risk.perModificareMatriciE")}
       </p>
-      <NormeEditor />
+      <RegulationsEditor />
       <ComplianceSettings />
       <WaitingProposals kinds={["risk_matrix", "risk_acceptance_policy"]} />
       {c.matrices.map((m) => (
@@ -627,7 +627,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                     ...Object.fromEntries(
                       s.criteria.map((c) => [`criterion.${c.key}`, tr("casa.risk.criterionMet", { name: c.name })]),
                     ),
-                    criteri_secondari: tr("casa.risk.secondaryCount"),
+                    secondary_criteria: tr("casa.risk.secondaryCount"),
                     ...names,
                   })
                 : t("casa.risk.outcomeNever")}

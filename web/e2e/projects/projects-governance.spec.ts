@@ -7,7 +7,7 @@ import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "..
 
 type Item = { id: string; key: string };
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1400, 1000, "1400"],
     [375, 900, "375"],
@@ -40,7 +40,7 @@ test("scadenza passata senza date di piano: rosso, con i giorni di ritardo", asy
     "La scadenza è già passata e il piano non ha date",
   );
   await expect(page.getByText(/giorni? lavorativ[oi] oltre|oltre la scadenza/i).first()).toBeVisible();
-  await foto(page, "scadenza-passata");
+  await photo(page, "scadenza-passata");
   await req.dispose();
 });
 
@@ -71,7 +71,7 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
   await form.getByLabel("Motivo della variazione").fill("Seconda finanziaria e fine lavori al 22 gennaio");
   await form.getByLabel("Nuova scadenza (facoltativa)").fill("2032-01-22");
   await form.getByLabel("Nuovo budget (facoltativo)").fill("50000");
-  await foto(page, "cr-modulo");
+  await photo(page, "cr-modulo");
   await form.getByRole("button", { name: "Invia la change request" }).click();
   const cr = page.getByTestId("change-request").first();
   await expect(cr.getByTestId("cr-motivo")).toContainText("Seconda finanziaria e fine lavori al 22 gennaio");
@@ -79,7 +79,7 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
   await expect(cr.getByTestId("cr-scadenza")).toContainText("22");
   await expect(cr.getByTestId("cr-budget")).toContainText("Budget:");
   await expect(cr.getByTestId("cr-budget")).toContainText("Il budget si aggiorna con una revisione in Finanza");
-  await foto(page, "cr-scheda");
+  await photo(page, "cr-scheda");
 
   await page.goto(`/e/${p.key}?tab=overview`);
   const box = page.getByTestId("panoramica-change-request");
@@ -87,7 +87,7 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
     "Seconda finanziaria e fine lavori al 22 gennaio",
   );
   await expect(box.getByTestId("cr-scadenza")).toContainText("Scadenza");
-  await foto(page, "cr-panoramica");
+  await photo(page, "cr-panoramica");
   await req.dispose();
 });
 
@@ -133,7 +133,7 @@ test("date del work package scritte a mano, anche nel passato; «Pianifica» chi
     .toEqual(["2020-01-06", "2020-01-17"]);
   await dates.getByLabel("Fine").fill("2020-01-02");
   await expect(dates).toContainText("La fine è prima dell'inizio");
-  await foto(page, "date-voce");
+  await photo(page, "date-voce");
 
   // «Pianifica le voci senza date»: un solo work package è ancora senza date.
   await page.goto(`/projects/${p.key}/plan`);
@@ -166,7 +166,7 @@ test("«Fissa la baseline» chiede conferma e si può annullare", async ({ page,
   const panel = page.getByRole("region", { name: "Baseline e change request" });
   await panel.getByRole("button", { name: "Fissa la baseline" }).click();
   await expect(panel.getByTestId("baseline-fissa-conferma")).toContainText("Il piano di oggi diventa il riferimento");
-  await foto(page, "baseline-conferma");
+  await photo(page, "baseline-conferma");
   await panel.getByRole("button", { name: "Annulla" }).click();
   await expect(panel.getByText(/non ha ancora una baseline/)).toBeVisible();
   const plan = await call<{ baseline: unknown }>(req, "GET", `/api/v1/projects/${p.key}/plan`);

@@ -11,16 +11,10 @@ import { Term } from "../help";
 import { lookup } from "../i18n/core";
 import { useT } from "../i18n/react";
 import { useStateName } from "../stateLabels";
-import {
-  percorsoApi,
-  type PcNext,
-  type PcTodo,
-  type PcTrigger,
-  type DependencyPath as PercorsoData,
-} from "../requestPathApi";
+import { pathApi, type PcNext, type PcTodo, type PcTrigger, type DependencyPath as PathData } from "../requestPathApi";
 import { useNarrow } from "./timeline";
 import type { TabKey } from "./ElementPage";
-import { PercorsoGuide, ResumeOffer, VersionNotice } from "./RequestPathVersions";
+import { PathGuides, ResumeOffer, VersionNotice } from "./RequestPathVersions";
 import { FixRequestStage } from "./FixRequestStage";
 import { InProduction } from "./InProduction";
 import { describeCondition } from "./processEditor/model";
@@ -30,7 +24,7 @@ import { Collapsible } from "./Collapsible";
 type Name = (name: string, labels?: Record<string, string> | null) => string;
 
 /** compact: pannello chiuso in una riga anche su schermo largo (decisione in primo piano, «decisione prima»). */
-export function PercorsoPanel({
+export function PathPanel({
   refKey,
   onTab,
   compact = false,
@@ -40,11 +34,11 @@ export function PercorsoPanel({
   compact?: boolean;
 }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["element", refKey, "percorso"], queryFn: () => percorsoApi.get(refKey) });
+  const q = useQuery({ queryKey: ["element", refKey, "percorso"], queryFn: () => pathApi.get(refKey) });
   if (q.isPending) return null;
   if (!q.data) return <ErrorNote error={q.error} />;
   return (
-    <PercorsoBody
+    <PathBody
       p={q.data}
       onTab={onTab}
       compact={compact}
@@ -53,13 +47,13 @@ export function PercorsoPanel({
   );
 }
 
-function PercorsoBody({
+function PathBody({
   p,
   onTab,
   label,
   compact,
 }: {
-  p: PercorsoData;
+  p: PathData;
   onTab: (t: TabKey) => void;
   label: string;
   compact: boolean;
@@ -123,7 +117,7 @@ function PercorsoBody({
       <ResumeOffer p={p} />
       <FixRequestStage p={p} />
       <Now p={p} onTab={onTab} />
-      <PercorsoGuide p={p} phaseName={nm(p.current)} />
+      <PathGuides p={p} phaseName={nm(p.current)} />
 
       <div className="flex min-w-0 flex-col gap-2">
         <Involved p={p} onTab={onTab} />
@@ -163,7 +157,7 @@ function PercorsoBody({
   );
 }
 
-function nowHeading(t: ReturnType<typeof useT>, p: PercorsoData): string {
+function nowHeading(t: ReturnType<typeof useT>, p: PathData): string {
   // Sollecitare o ritirare un'approvazione non è un obbligo: la testata lo dice a parole sue, non «Tocca a te».
   const mine = p.todo.some((d) => d.mine && d.kind !== "nudge_approval");
   const nudge = p.todo.some((d) => d.kind === "nudge_approval");
@@ -188,7 +182,7 @@ function todoText(t: ReturnType<typeof useT>, d: PcTodo): string {
   );
 }
 
-function Now({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
+function Now({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
   const t = useT();
   const mine = p.todo.filter((d) => d.mine);
   const rest = p.todo.filter((d) => !d.mine && d.kind !== "nothing");
@@ -275,7 +269,7 @@ function Chip({ children, tone }: { children: string; tone?: "flag" | "muted" })
   return <span className={`pillola ${tone === "flag" ? "pillola-flag" : ""}`}>{children}</span>;
 }
 
-function Involved({ p, onTab }: { p: PercorsoData; onTab: (t: TabKey) => void }) {
+function Involved({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
   const t = useT();
   const open = p.reviews.filter((r) => r.open).length;
   return (
@@ -409,7 +403,7 @@ function AddImpact({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => vo
 // ---------------------------------------------------------------------
 // Il lavoro: richiesta → impatti → epic → story
 
-function Work({ p }: { p: PercorsoData }) {
+function Work({ p }: { p: PathData }) {
   const t = useT();
   const d = p.delivery;
   const total = d?.progress?.total ?? 0;
@@ -503,7 +497,7 @@ function ruleText(t: ReturnType<typeof useT>, r: PcTrigger): string {
   return t(`path.richiesta.rule.${kind}`, { name: r.name || r.ref, role: r.role, rule: r.rule });
 }
 
-function Next({ p, nm }: { p: PercorsoData; nm: Name }) {
+function Next({ p, nm }: { p: PathData; nm: Name }) {
   const t = useT();
   const fwd = p.next.filter((n) => n.forward);
   const others = p.next.filter((n) => !n.forward);

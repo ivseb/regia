@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
 import { CRITICALITY_VALUES, criticalityApi, setCriticalityLabels } from "../criticality";
 import { PageHeader } from "../shell";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 
 export function CriticalityConfig() {
@@ -18,7 +18,7 @@ export function CriticalityConfig() {
   useEffect(() => {
     if (list.data) setDraft(Object.fromEntries(list.data.items.map((i) => [i.value, i.label])));
   }, [list.data]);
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       criticalityApi.save(CRITICALITY_VALUES.map((v) => ({ value: v, label: (draft[v] ?? "").trim() }))),
     onSuccess: (r) => {

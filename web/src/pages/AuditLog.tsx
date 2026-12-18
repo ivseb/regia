@@ -13,7 +13,7 @@ import { dateTime } from "./adminUi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
-import { RipristinaValori } from "../casa/restore";
+import { RestoreValues } from "../casa/restore";
 import { restoredNote } from "../casa/LatestChanges";
 import { useTypeNames } from "../typesApi";
 import { detailLines, entityText, type AuditEntities } from "../casa/auditPhrases";
@@ -349,7 +349,7 @@ function AuditRow({
         )}
         {restorable && (
           <span className="mt-1 block">
-            <RipristinaValori seq={it.seq} />
+            <RestoreValues seq={it.seq} />
           </span>
         )}
       </span>

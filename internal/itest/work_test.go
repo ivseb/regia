@@ -211,9 +211,9 @@ func TestWorkManagement(t *testing.T) {
 	dev.do("PUT", "/api/v1/work/elements/"+s2["key"].(string)+"/assignee", map[string]any{"member_id": dev.member}, http.StatusOK)
 	boardMove(dev, map[string]any{"element": s2["id"], "column": colIdx("In corso")}, http.StatusOK)
 	b, _ = board(dev, "")
-	inCorso := b["columns"].([]any)[colIdx("In corso")].(map[string]any)
-	if inCorso["count"].(float64) != 2 || inCorso["over"] != true {
-		t.Fatalf("limite WIP: %v", inCorso)
+	inProgress := b["columns"].([]any)[colIdx("In corso")].(map[string]any)
+	if inProgress["count"].(float64) != 2 || inProgress["over"] != true {
+		t.Fatalf("limite WIP: %v", inProgress)
 	}
 	// Una story con task aperti non si chiude.
 	r = boardMove(dev, map[string]any{"element": s1["id"], "column": colIdx("Fatto")}, http.StatusUnprocessableEntity)

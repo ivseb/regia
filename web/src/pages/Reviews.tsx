@@ -29,7 +29,7 @@ import {
 } from "../condition";
 import { PageHeader } from "../shell";
 import { Comments } from "./Collaboration";
-import { ErrorNote, SectionTitle, StageGate, ago, date, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, StageGate, ago, date, Loading, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
@@ -1620,7 +1620,7 @@ function Prescriptions({
       reviewsApi.updatePrescription(reviewKey, p.id, { status }),
     onSuccess: (nv) => onDone(nv),
   });
-  const add = useInvioUnico({
+  const add = useSingleSubmission({
     mutationFn: () => reviewsApi.addPrescription(reviewKey, text, category),
     onSuccess: (nv) => {
       setText("");

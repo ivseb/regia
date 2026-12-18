@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
-import { CRITICALITY, ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { canWriteEA, eaApi, type AttrField, type GraphNode, type Relation, type RelationType } from "../../eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
@@ -428,7 +428,7 @@ export function NewDependency({ types, from, onDone }: { types: RelationType[]; 
   const [attrs, setAttrs] = useState<Record<string, unknown>>({});
   const rt = active.find((x) => x.key === type) ?? active[0];
   const nodes = (graph.data?.nodes ?? []).filter((n) => n.state_category !== "done");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => eaApi.createRelation(rt!.key, source, target, attrs),
     onSuccess: () => {
       setTarget("");
@@ -530,7 +530,7 @@ export function RelationTypes({ types, canWrite }: { types: RelationType[]; canW
     target: "application",
     attrs: true,
   });
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => {
       const std = types.find((x) => x.key === "calls_api")?.attrs_schema ?? undefined;
       return eaApi.createRelationType({

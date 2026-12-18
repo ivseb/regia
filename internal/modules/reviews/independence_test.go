@@ -2,7 +2,7 @@ package reviews
 
 import "testing"
 
-func TestIndipendenzaDellaValutazione(t *testing.T) {
+func TestAssessmentIndependence(t *testing.T) {
 	for _, mode := range []string{"team", "lead"} {
 		r := &reviewRow{Deciders: mode}
 		actor := perms{team: true, lead: true, conflict: true, independent: true}

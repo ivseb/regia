@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { CriticalFunctionLabel } from "./CriticalFunctionLabel";
-import { useNorme } from "./regulations";
+import { useRegulations } from "./regulations";
 import { useBlocker } from "@tanstack/react-router";
 import { useMutation, type DefaultError, type UseMutationOptions, type UseMutationResult } from "@tanstack/react-query";
-import { confermaUscita, firma, leggiBozza, scriviBozza } from "./formDraft";
+import { confirmExit, firma, readDraft, writeDraft } from "./formDraft";
 export { firma } from "./formDraft";
 import type { State } from "./api";
 import { critLabel, useCriticalityLabels } from "./criticality";
@@ -314,7 +314,7 @@ export function Criticality({
 }) {
   const t = useT();
   useCriticalityLabels();
-  const norme = useNorme();
+  const norme = useRegulations();
   return (
     <span
       className={`inline-flex items-center gap-1.5 ${wrap ? "flex-wrap [overflow-wrap:anywhere]" : "whitespace-nowrap"}`}
@@ -338,7 +338,7 @@ export function Criticality({
  * Restituisce `libera`: da chiamare subito dopo un salvataggio riuscito che porta altrove, prima
  * che la pagina si ridisegni senza modifiche.
  */
-export function useAvvisoUscita(dirty: boolean, onLeave?: () => void): () => void {
+export function useExitWarning(dirty: boolean, onLeave?: () => void): () => void {
   const stato = useRef({ dirty, liberato: false, onLeave });
   useEffect(() => {
     stato.current.dirty = dirty;
@@ -349,8 +349,7 @@ export function useAvvisoUscita(dirty: boolean, onLeave?: () => void): () => voi
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (!blocca() || current.pathname === next.pathname) return false;
-      if (!confermaUscita(next.pathname + JSON.stringify(next.search ?? {}), tr("interactions.nonSalvate")))
-        return true;
+      if (!confirmExit(next.pathname + JSON.stringify(next.search ?? {}), tr("interactions.nonSalvate"))) return true;
       stato.current.onLeave?.();
       return false;
     },
@@ -361,11 +360,11 @@ export function useAvvisoUscita(dirty: boolean, onLeave?: () => void): () => voi
   }, []);
 }
 
-type OpzioniBozza<T> = {
+type DraftOptions<T> = {
   /** Quando la bozza conta come modifica da salvare (avviso); se manca, quando è diversa da `saved`. */
-  modificato?: (draft: T, saved: T) => boolean;
+  modified?: (draft: T, saved: T) => boolean;
   /** false: niente avviso all'uscita (solo la bozza nella sessione). */
-  avvisa?: boolean;
+  notifies?: boolean;
 };
 
 /**
@@ -374,25 +373,25 @@ type OpzioniBozza<T> = {
  * si salva (`discard` dopo il salvataggio), si annulla o si esce confermando l'avviso. Se i dati
  * salvati cambiano mentre il modulo è aperto (salvataggio, un'altra persona), la bozza riparte da lì.
  */
-export function useBozzaModulo<T>(saved: T, chiave: string | null | undefined, opts: OpzioniBozza<T> = {}) {
+export function useModuleDraft<T>(saved: T, chiave: string | null | undefined, opts: DraftOptions<T> = {}) {
   const sig = firma(saved);
-  const [draft, setDraft] = useState<T>(() => leggiBozza<T>(chiave) ?? saved);
+  const [draft, setDraft] = useState<T>(() => readDraft<T>(chiave) ?? saved);
   const ultimo = useRef(sig);
   useEffect(() => {
     if (ultimo.current === sig) return;
     ultimo.current = sig;
     setDraft(saved);
-    scriviBozza(chiave, null);
+    writeDraft(chiave, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
-  const diverso = firma(draft) !== sig;
-  const dirty = opts.modificato ? opts.modificato(draft, saved) : diverso;
-  useEffect(() => scriviBozza(chiave, diverso ? draft : null), [draft, diverso, chiave]);
-  const libera = useAvvisoUscita(opts.avvisa !== false && dirty, () => scriviBozza(chiave, null));
+  const different = firma(draft) !== sig;
+  const dirty = opts.modified ? opts.modified(draft, saved) : different;
+  useEffect(() => writeDraft(chiave, different ? draft : null), [draft, different, chiave]);
+  const free = useExitWarning(opts.notifies !== false && dirty, () => writeDraft(chiave, null));
   const discard = () => {
-    libera();
+    free();
     setDraft(saved);
-    scriviBozza(chiave, null);
+    writeDraft(chiave, null);
   };
   return {
     draft,
@@ -409,7 +408,7 @@ export function useBozzaModulo<T>(saved: T, chiave: string | null | undefined, o
  * clic, Invio ripetuto) non parte. Il controllo è sincrono: `disabled={x.isPending}` arriva solo
  * quando la pagina si ridisegna, e il secondo clic di un doppio clic arriva prima.
  */
-export function useInvioUnico<TData = unknown, TError = DefaultError, TVariables = void, TContext = unknown>(
+export function useSingleSubmission<TData = unknown, TError = DefaultError, TVariables = void, TContext = unknown>(
   options: UseMutationOptions<TData, TError, TVariables, TContext>,
 ): UseMutationResult<TData, TError, TVariables, TContext> {
   const m = useMutation(options);

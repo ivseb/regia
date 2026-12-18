@@ -79,19 +79,19 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	return provision(ctx, tx, adminMemberID, starterProcess)
 }
 
-// ProvisionNuova è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
+// ProvisionNew è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
 // la richiesta, la descrizione del bisogno e l'unità richiedente (due controlli sul passaggio «Invia»).
 // Le organizzazioni esistenti restano come sono: il loro processo non cambia in silenzio.
-func ProvisionNuova(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	b, err := starterNuova()
+func ProvisionNew(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	b, err := newStarter()
 	if err != nil {
 		return err
 	}
 	return provision(ctx, tx, adminMemberID, b)
 }
 
-// starterNuova è il pacchetto di partenza con i due controlli sull'invio.
-func starterNuova() ([]byte, error) {
+// newStarter è il pacchetto di partenza con i due controlli sull'invio.
+func newStarter() ([]byte, error) {
 	var b map[string]any
 	if err := json.Unmarshal(starterProcess, &b); err != nil {
 		return nil, err

@@ -1,4 +1,4 @@
-import { DependencyPath as PercorsoOperativo } from "./Presidio";
+import { DependencyPath as OperationalPath } from "./Presidio";
 // Il percorso di un'applicazione (/devsecops/applications/$key): in cima che cosa gira in ogni ambiente e a che punto è
 // ogni ramo, con la sicurezza di oggi (InstallationsStatus.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
 // tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
@@ -7,14 +7,14 @@ import { reads } from "../../reads";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { pannelliApi, type DependencyPath, type Tappa } from "../../panelsApi";
+import { panelsApi, type DependencyPath, type Tappa } from "../../panelsApi";
 import { ErrorNote, Loading } from "../../ui";
 import { Cella } from "./Environments";
-import { FaiIntervento, dettaglioIntervento, titoloIntervento } from "./Interventions";
-import { Mono, Pannello, Sezione, giorno, quando } from "./parts";
-import { StatoApplicazione } from "./InstallationsStatus";
-import { Differenza, EsitoPipeline, nomeProvider } from "./Development";
-import { nomeAmbiente, serveEtichettaProduzione } from "../../environments";
+import { DoIntervention, interventionDetail, interventionTitle } from "./Interventions";
+import { Mono, Panel, Sezione, giorno, quando } from "./parts";
+import { ApplicationStatus } from "./InstallationsStatus";
+import { Difference, PipelineOutcome, nomeProvider } from "./Development";
+import { environmentName, needsProductionLabel } from "../../environments";
 
 const TIPO: Record<Tappa["kind"], () => string> = {
   branch: () => tr("panels.per.ramo"),
@@ -27,21 +27,21 @@ function UnaTappa({ t }: { t: Tappa }) {
   return (
     <li className="tappa" data-tono={t.tone} data-testid={`tappa-${t.name}`}>
       <span className="text-[13px] text-muted">
-        {t.production && !(t.kind === "environment" && !serveEtichettaProduzione(t.name, true))
+        {t.production && !(t.kind === "environment" && !needsProductionLabel(t.name, true))
           ? tr("panels.amb.produzione")
           : TIPO[t.kind]()}
       </span>
       <h3 className={t.kind === "branch" ? "font-mono" : ""}>
-        {t.kind === "environment" ? nomeAmbiente(t.name) : t.name}
+        {t.kind === "environment" ? environmentName(t.name) : t.name}
       </h3>
       {t.kind === "branch" ? (
         t.branch ? (
           <>
             <span>
-              <EsitoPipeline p={t.branch.pipeline} />
+              <PipelineOutcome p={t.branch.pipeline} />
             </span>
             <span className="text-[13.5px]">
-              <Differenza v={t.branch.vulns} />
+              <Difference v={t.branch.vulns} />
             </span>
             <span className="text-[13px] text-muted">
               {tr("panels.per.ultimo_lavoro", { quando: quando(t.branch.last_at) })}
@@ -117,20 +117,20 @@ function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
 export function PercorsoApplicazionePage({ application }: { application: string }) {
   const q = useQuery({
     queryKey: ["pannelli", "percorso", application],
-    queryFn: () => pannelliApi.percorsi(application),
+    queryFn: () => panelsApi.percorsi(application),
   });
   // Gli interventi sono le vulnerabilità viste per rimedio: li chiede solo chi le legge (lettura per modulo).
   const canVuln = reads(useMe().data?.active_tenant?.permissions ?? [], "vuln.read");
   const v = useQuery({
     queryKey: ["pannelli", "interventi", "app", application],
-    queryFn: () => pannelliApi.interventi({ application }),
+    queryFn: () => panelsApi.interventi({ application }),
     enabled: canVuln,
   });
   const items = q.data?.items ?? [];
   const interventi = (v.data?.items ?? []).filter((i) => i.state !== "nofix");
   const titolo = items.find((i) => i.application)?.application ?? application;
   return (
-    <Pannello
+    <Panel
       title={titolo}
       testid="percorso-applicazione"
       actions={
@@ -146,8 +146,8 @@ export function PercorsoApplicazionePage({ application }: { application: string 
           {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
         </p>
       )}
-      {q.data && items.length > 0 && <StatoApplicazione application={application} />}
-      {q.data && <PercorsoOperativo application={application} canVuln={canVuln} />}
+      {q.data && items.length > 0 && <ApplicationStatus application={application} />}
+      {q.data && <OperationalPath application={application} canVuln={canVuln} />}
       {interventi.length > 0 && (
         <Sezione title={tr("panels.vulnerabilita")}>
           <ul className="m-0 list-none p-0">
@@ -157,15 +157,15 @@ export function PercorsoApplicazionePage({ application }: { application: string 
                 className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_190px]"
               >
                 <span className="min-w-0">
-                  <b className="[overflow-wrap:anywhere]">{titoloIntervento(i)}</b>
+                  <b className="[overflow-wrap:anywhere]">{interventionTitle(i)}</b>
                   {items.length > 1 && <span className="block text-[13px] text-muted">{i.service}</span>}
                 </span>
                 <span className="min-w-0">
                   {tr(i.state === "decided" ? "panels.per.decise" : "panels.per.chiude", { count: i.count })}{" "}
-                  <span className="text-muted">{dettaglioIntervento(i)}</span>
+                  <span className="text-muted">{interventionDetail(i)}</span>
                 </span>
                 <span className="md:text-right">
-                  <FaiIntervento i={i} />
+                  <DoIntervention i={i} />
                 </span>
               </li>
             ))}
@@ -182,6 +182,6 @@ export function PercorsoApplicazionePage({ application }: { application: string 
           </div>
         </details>
       )}
-    </Pannello>
+    </Panel>
   );
 }

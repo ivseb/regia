@@ -6,7 +6,7 @@ import (
 )
 
 // Confronto tra due fatti: «estimate_max: <= {approved_budget}».
-func TestConditionRiferimentoAFatto(t *testing.T) {
+func TestConditionReferenceToDone(t *testing.T) {
 	f := Facts{}
 	f.Set("estimate_max", 80000.0)
 	f.Set("approved_budget", 100000.0)
@@ -56,7 +56,7 @@ func TestConditionRiferimentoAFatto(t *testing.T) {
 	}
 }
 
-func TestConditionRiferimentoErrori(t *testing.T) {
+func TestConditionReferenceErrors(t *testing.T) {
 	for _, src := range []string{"a: <= {", "a: <= {}", "a: {x", "a: x}", "a: <= {no spazi}", "a: <={a b}"} {
 		if _, err := ParseCondition(src); err == nil {
 			t.Errorf("%q: attesa un'errore di analisi", src)
@@ -64,7 +64,7 @@ func TestConditionRiferimentoErrori(t *testing.T) {
 	}
 }
 
-func TestConditionRiferimentoChiavi(t *testing.T) {
+func TestConditionReferenceKeys(t *testing.T) {
 	c := MustCondition("estimate_max: <= {approved_budget} cost: > {approved_budget}, {altro}")
 	if got := c.Keys(); !slices.Equal(got, []string{"estimate_max", "approved_budget", "cost", "altro"}) {
 		t.Errorf("Keys = %v", got)

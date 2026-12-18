@@ -4,7 +4,7 @@ import { useHistoryPage, useHistorySearch } from "../components/HistoryPages";
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
 // - DevsecopsConfigPage: /settings/devsecops.
 // I dati arrivano dalle pipeline (API di push e connettori): Regia non esegue scansioni.
-import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
+import { environmentName, needsProductionLabel } from "../environments";
 import { EntitySelect, Select } from "../select";
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -32,12 +32,12 @@ import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { loc } from "../i18n/format";
 import { crumbs } from "../crumbs";
-import { AvviaOperazione } from "./vulnerabilities/Operations";
+import { StartOperation } from "./vulnerabilities/Operations";
 import { EnvironmentsAndBranches } from "./vulnerabilities/EnvironmentsAndBranches";
-import { DoveGiraApplicazione, type CellNote } from "./devsecops/EnvironmentsMatrix";
-import { InstallazioniApplicazione, VersioniApplicazione } from "./devsecops/Installations";
-import { CosaPortaLaPromozione } from "./devsecops/Promotion";
-import { CollegaChange } from "./devsecops/FixRelease";
+import { WhereApplicationRuns, type CellNote } from "./devsecops/EnvironmentsMatrix";
+import { ApplicationInstallations, ApplicationVersions } from "./devsecops/Installations";
+import { WhatPromotionBrings } from "./devsecops/Promotion";
+import { LinkChange } from "./devsecops/FixRelease";
 
 // Fase 3: politica della pipeline e adozione guidata, caricate a parte.
 const PipelineSection = lazy(() => import("./PipelineAdherence").then((m) => ({ default: m.PipelineSection })));
@@ -316,7 +316,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
   if (panel.isPending) return <Loading className="m-0 text-muted" />;
   if (!p) return <ErrorNote error={panel.error} />;
   const isAsset = p.subject.type === "logical_asset";
-  const puoPianificare = perms.some((x) => ["*", "tenant.admin", "release.manage", "devsecops.admin"].includes(x));
+  const canPlan = perms.some((x) => ["*", "tenant.admin", "release.manage", "devsecops.admin"].includes(x));
   if (p.services.length === 0) {
     return (
       <div className="flex flex-col gap-3">
@@ -346,7 +346,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
           >
             {tr("panels.cru.vai_cruscotto")}
           </Link>
-          {puoPianificare && (
+          {canPlan && (
             <Link
               to="/releases"
               search={{ plan: true, asset: refKey }}
@@ -369,15 +369,12 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       )}
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
           l'asset logico raggruppa più applicazioni e la matrice filtra per applicazione: lì resta la tabella degli ambienti. */}
-      {!isAsset && <DoveGiraApplicazione application={refKey} note={deployNote(p.services)} />}
+      {!isAsset && <WhereApplicationRuns application={refKey} note={deployNote(p.services)} />}
       {!isAsset && (
-        <InstallazioniApplicazione
-          application={refKey}
-          services={p.services.map((s) => ({ id: s.id, name: s.name }))}
-        />
+        <ApplicationInstallations application={refKey} services={p.services.map((s) => ({ id: s.id, name: s.name }))} />
       )}
-      {!isAsset && <VersioniApplicazione application={refKey} manyServices={p.services.length > 1} />}
-      {!isAsset && <CosaPortaLaPromozione application={refKey} />}
+      {!isAsset && <ApplicationVersions application={refKey} manyServices={p.services.length > 1} />}
+      {!isAsset && <WhatPromotionBrings application={refKey} />}
       <ProductionTable panel={p} />
       {isAsset && <Environments services={p.services} envs={p.environments} />}
       {!isAsset && (
@@ -515,7 +512,7 @@ function ServiceName({ s, multiApp }: { s: ServiceRow; multiApp: boolean }) {
           {tr("governance.devsecops.ultimo_rilascio_giorni", { days: s.days_since_release ?? "" })}
         </span>
       ) : null}
-      {s.on_pipeline && <AvviaOperazione kind="rescan" service={s.id} compact />}
+      {s.on_pipeline && <StartOperation kind="rescan" service={s.id} compact />}
     </span>
   );
 }
@@ -672,7 +669,7 @@ function History({ id }: { id: string }) {
             >
               {r.version}
             </Link>
-            <span className={r.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
+            <span className={r.production ? "font-semibold" : "text-muted"}>{environmentName(r.environment)}</span>
             <span className="col-span-2 text-muted sm:col-span-1">
               {when(r.at)}
               {r.approved_by ? tr("governance.devsecops.approvato_da_2", { approved_by: r.approved_by }) : ""}
@@ -742,8 +739,8 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
               </th>
               {envs.map((e) => (
                 <th key={e.id} scope="col" className="border-b-2 border-rule px-3">
-                  {nomeAmbiente(e.name)}
-                  {serveEtichettaProduzione(e.name, e.production) && (
+                  {environmentName(e.name)}
+                  {needsProductionLabel(e.name, e.production) && (
                     <span className="ml-1 font-mono text-[10px] text-muted normal-case">
                       {tr("governance.devsecops.produzione_2")}
                     </span>
@@ -879,7 +876,7 @@ function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean;
             >
               {r.version}
             </Link>
-            <span className={r.production ? "" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
+            <span className={r.production ? "" : "text-muted"}>{environmentName(r.environment)}</span>
             <span className="text-muted tabular">{when(r.at)}</span>
             {r.approved_by && (
               <span className="text-muted">
@@ -887,7 +884,7 @@ function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean;
               </span>
             )}
             {/* Un rilascio senza change lo si collega qui, senza aprire la sua pagina (devsecops/release_void.go). */}
-            {!g.change && canSet && <CollegaChange releaseId={r.id} has={false} className="basis-full" />}
+            {!g.change && canSet && <LinkChange releaseId={r.id} has={false} className="basis-full" />}
           </li>
         ))}
       </ul>

@@ -19,7 +19,7 @@ type Ambiente struct {
 	IDRun      string `json:"id_esecuzione"` // identificativo dell'esecuzione, se la CI lo dà
 	// La pull request per cui gira l'esecuzione, se c'è: numero, titolo e ramo di destinazione.
 	NumeroPR     int    `json:"pull_request,omitempty"`
-	TitoloPR     string `json:"titolo,omitempty"`
+	PRTitle      string `json:"titolo,omitempty"`
 	Destinazione string `json:"destinazione,omitempty"`
 }
 
@@ -33,10 +33,10 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 	var a Ambiente
 	switch {
 	case env("GITEA_ACTIONS") == "true":
-		a = azioniGitHub(env)
+		a = githubActions(env)
 		a.Sistema, a.Provider = "gitea-actions", "gitea"
 	case env("GITHUB_ACTIONS") == "true":
-		a = azioniGitHub(env)
+		a = githubActions(env)
 		a.Sistema, a.Provider = "github-actions", "github"
 	case env("GITLAB_CI") != "":
 		a = Ambiente{Sistema: "gitlab-ci", Provider: "gitlab", Repository: env("CI_PROJECT_PATH"), RepoURL: env("CI_PROJECT_URL"),
@@ -101,7 +101,7 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 	return a
 }
 
-func azioniGitHub(env func(string) string) Ambiente {
+func githubActions(env func(string) string) Ambiente {
 	repo := env("GITHUB_REPOSITORY")
 	server := strings.TrimRight(env("GITHUB_SERVER_URL"), "/")
 	a := Ambiente{Repository: repo, Commit: env("GITHUB_SHA"), IDRun: env("GITHUB_RUN_ID")}
@@ -130,7 +130,7 @@ func (a *Ambiente) pr(numero, titolo, destinazione string) {
 	if err != nil || n <= 0 {
 		return
 	}
-	a.NumeroPR, a.TitoloPR, a.Destinazione = n, titolo, strings.TrimPrefix(destinazione, "refs/heads/")
+	a.NumeroPR, a.PRTitle, a.Destinazione = n, titolo, strings.TrimPrefix(destinazione, "refs/heads/")
 }
 
 // daGit è il ripiego fuori da ogni CI: legge ciò che git sa del repository locale.
@@ -159,8 +159,8 @@ func daGit(git gitFn) Ambiente {
 	return a
 }
 
-// versionePredefinita: il tag senza la v iniziale, altrimenti git-<primi 7 dello sha>.
-func (a Ambiente) versionePredefinita() string {
+// defaultVersion: il tag senza la v iniziale, altrimenti git-<primi 7 dello sha>.
+func (a Ambiente) defaultVersion() string {
 	if a.Tag != "" {
 		t := a.Tag
 		if len(t) > 1 && (t[0] == 'v' || t[0] == 'V') && t[1] >= '0' && t[1] <= '9' {
@@ -178,8 +178,8 @@ func (a Ambiente) versionePredefinita() string {
 	return ""
 }
 
-// servizioPredefinito: il nome del repository senza il proprietario.
-func (a Ambiente) servizioPredefinito() string {
+// defaultService: il nome del repository senza il proprietario.
+func (a Ambiente) defaultService() string {
 	if a.Repository == "" {
 		return ""
 	}
@@ -219,11 +219,11 @@ func dividiURLGit(raw string) (host, repo string) {
 		return "", ""
 	}
 	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
-	parti := strings.Split(path, "/")
-	if len(parti) < 2 {
+	parts := strings.Split(path, "/")
+	if len(parts) < 2 {
 		return host, ""
 	}
-	return host, strings.Join(parti[len(parti)-2:], "/")
+	return host, strings.Join(parts[len(parts)-2:], "/")
 }
 
 func hostDi(raw string) string { h, _ := dividiURLGit(raw); return h }

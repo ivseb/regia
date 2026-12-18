@@ -95,9 +95,9 @@ test.describe("Regressione per rischio", () => {
     });
     const mk = async (title: string, extra: Record<string, unknown>) =>
       (await call<{ key: string }>(req, "POST", "/api/v1/testing/cases", { space: "WEB", title, ...extra })).key;
-    K.cSconto = await mk("Totale con lo sconto", { verifies: [K.sconto] });
+    K.cDiscount = await mk("Totale con lo sconto", { verifies: [K.sconto] });
     K.cCarta = await mk("Pagamento con carta valida", { verifies: [K.carta] });
-    K.cPortale = await mk("Ordine dal portale", { application: "POR" });
+    K.cPortal = await mk("Ordine dal portale", { application: "POR" });
     CYCLE = (
       await call<{ id: string }>(req, "POST", "/api/v1/testing/cycles", {
         name: "Regressione 2.1",
@@ -120,7 +120,7 @@ test.describe("Regressione per rischio", () => {
     await expect(items).toHaveCount(3);
     await expect(box.getByText("3 casi proposti.")).toBeVisible();
     await expect(box.getByText("ordini-api: 1 commit dopo l'ultimo rilascio in produzione.")).toBeVisible();
-    await expect(items.nth(0)).toContainText(K.cSconto);
+    await expect(items.nth(0)).toContainText(K.cDiscount);
     await expect(items.nth(0)).toContainText(`Verifica ${K.sconto} «Sconto sul totale», cambiato in questa versione`);
     await expect(items.nth(1)).toContainText("Verifica lavoro che ha toccato file cambiati adesso: src/pay/carta.go");
     await expect(items.nth(2)).toContainText("Applicazione dipendente: Portale clienti");
@@ -129,7 +129,7 @@ test.describe("Regressione per rischio", () => {
     await items.nth(0).getByRole("checkbox").check();
     await items.nth(1).getByRole("checkbox").check();
     await box.getByRole("button", { name: "Aggiungi al ciclo (2)" }).click();
-    await expect(box.getByText(`Aggiunti al ciclo 2 casi: ${K.cSconto}, ${K.cCarta}.`)).toBeVisible();
+    await expect(box.getByText(`Aggiunti al ciclo 2 casi: ${K.cDiscount}, ${K.cCarta}.`)).toBeVisible();
     await expect(items).toHaveCount(1);
     await expect(
       page.getByRole("region", { name: "Casi pianificati" }).getByText("Pagamento con carta valida"),

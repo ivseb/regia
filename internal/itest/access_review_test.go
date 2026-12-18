@@ -110,7 +110,7 @@ func findItem(items []map[string]any, kind, subject, target string) map[string]a
 	return nil
 }
 
-func TestScadenzeAccessi(t *testing.T) {
+func TestAccessDeadlines(t *testing.T) {
 	e := newAccEnv(t)
 	gina := e.createMember("gina", "editor")
 	editor := e.roleID("editor")
@@ -190,7 +190,7 @@ func TestScadenzeAccessi(t *testing.T) {
 	gina.do("GET", "/api/v1/access-reviews/mine", nil, http.StatusForbidden)
 }
 
-func TestRevisioneAccessiRegia(t *testing.T) {
+func TestAccessReviewRegia(t *testing.T) {
 	e := newAccEnv(t)
 	ciso := e.createMember("ciso", "access_manager")
 	lead := e.createMember("lead", "editor")
@@ -362,7 +362,7 @@ func uploadCSV(u *user, path, csv, mode string, want int) map[string]any {
 	return out
 }
 
-func TestRevisioneAccessiApplicazioni(t *testing.T) {
+func TestAccessReviewApplications(t *testing.T) {
 	e := newAccEnv(t)
 	ciso := e.createMember("ciso", "access_manager")
 	lead := e.createMember("lead", "editor")

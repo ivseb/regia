@@ -15,7 +15,7 @@ export const GRUPPI_PROGETTO: { key: "avanzamento" | "piano" | "storia"; tabs: s
 export type Gruppo<T> = { key: string; tabs: T[] };
 
 /** I gruppi con le schede che il progetto ha davvero (nessun gruppo vuoto); null per i tipi che non si raggruppano. */
-export function raggruppa<T extends { key: string }>(type: string, tabs: T[]): Gruppo<T>[] | null {
+export function group_by<T extends { key: string }>(type: string, tabs: T[]): Gruppo<T>[] | null {
   if (type !== "project") return null;
   const known = new Set(GRUPPI_PROGETTO.flatMap((g) => g.tabs));
   const out = GRUPPI_PROGETTO.map((g) => ({
@@ -28,6 +28,6 @@ export function raggruppa<T extends { key: string }>(type: string, tabs: T[]): G
 }
 
 /** Il gruppo che contiene la scheda. */
-export function gruppoDi<T extends { key: string }>(groups: Gruppo<T>[], tab: string): Gruppo<T> | undefined {
+export function groupOf<T extends { key: string }>(groups: Gruppo<T>[], tab: string): Gruppo<T> | undefined {
   return groups.find((g) => g.tabs.some((x) => x.key === tab));
 }

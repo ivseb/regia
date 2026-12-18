@@ -19,10 +19,10 @@ import (
 // nuova, anche passando da una funzione d'appoggio come `s.audit(ctx, tx, "x.y", ...)`,
 // la trova qui senza dover aggiornare un elenco a mano.
 
-var reAzione = regexp.MustCompile(`^[a-z][a-z_0-9]*(\.[a-z_0-9]+)+$`)
+var reAction = regexp.MustCompile(`^[a-z][a-z_0-9]*(\.[a-z_0-9]+)+$`)
 
-// radiceRepo risale dalla cartella del test fino a go.mod.
-func radiceRepo(t *testing.T) string {
+// repoRoot risale dalla cartella del test fino a go.mod.
+func repoRoot(t *testing.T) string {
 	t.Helper()
 	d, err := os.Getwd()
 	if err != nil {
@@ -40,7 +40,7 @@ func radiceRepo(t *testing.T) string {
 	}
 }
 
-type scansione struct {
+type scan struct {
 	azioni   map[string]string // azione -> primo file in cui compare
 	prefissi map[string]string // prefisso dinamico («plan.claim.») -> file
 }
@@ -54,7 +54,7 @@ func strLit(e ast.Expr) (string, bool) {
 	return s, err == nil
 }
 
-func nomeChiamata(c *ast.CallExpr) string {
+func callName(c *ast.CallExpr) string {
 	switch f := c.Fun.(type) {
 	case *ast.Ident:
 		return f.Name
@@ -64,9 +64,9 @@ func nomeChiamata(c *ast.CallExpr) string {
 	return ""
 }
 
-// scandisciAzioni trova le azioni scritte nel codice: quelle di `audit.Event{Action: ...}` e
+// scanActions trova le azioni scritte nel codice: quelle di `audit.Event{Action: ...}` e
 // quelle passate alle funzioni d'appoggio che girano il parametro in `Action`.
-func scandisciAzioni(t *testing.T, root string) *scansione {
+func scanActions(t *testing.T, root string) *scan {
 	t.Helper()
 	fset := token.NewFileSet()
 	type file struct {
@@ -87,9 +87,9 @@ func scandisciAzioni(t *testing.T, root string) *scansione {
 			return nil
 		})
 	}
-	sc := &scansione{azioni: map[string]string{}, prefissi: map[string]string{}}
+	sc := &scan{azioni: map[string]string{}, prefissi: map[string]string{}}
 	registra := func(e ast.Expr, path string) {
-		if s, ok := strLit(e); ok && reAzione.MatchString(s) {
+		if s, ok := strLit(e); ok && reAction.MatchString(s) {
 			if _, dup := sc.azioni[s]; !dup {
 				sc.azioni[s] = path
 			}
@@ -189,7 +189,7 @@ func scandisciAzioni(t *testing.T, root string) *scansione {
 					if !ok {
 						return true
 					}
-					for i := range helpers[nomeChiamata(c)] {
+					for i := range helpers[callName(c)] {
 						if i < len(c.Args) {
 							if id, ok := c.Args[i].(*ast.Ident); ok {
 								if j, ok := params[id.Name]; ok && add(fd.Name.Name, j) {
@@ -206,7 +206,7 @@ func scandisciAzioni(t *testing.T, root string) *scansione {
 	for _, fl := range files {
 		ast.Inspect(fl.f, func(n ast.Node) bool {
 			if c, ok := n.(*ast.CallExpr); ok {
-				for i := range helpers[nomeChiamata(c)] {
+				for i := range helpers[callName(c)] {
 					if i < len(c.Args) {
 						registra(c.Args[i], fl.path)
 					}
@@ -218,7 +218,7 @@ func scandisciAzioni(t *testing.T, root string) *scansione {
 	return sc
 }
 
-func (s *scansione) ordinate() []string {
+func (s *scan) ordinate() []string {
 	out := make([]string, 0, len(s.azioni))
 	for a := range s.azioni {
 		out = append(out, a)
@@ -227,11 +227,11 @@ func (s *scansione) ordinate() []string {
 	return out
 }
 
-func TestScansioneElenco(t *testing.T) {
+func TestScanList(t *testing.T) {
 	if os.Getenv("ELENCA_AZIONI") == "" {
 		t.Skip("solo per elencare le azioni: ELENCA_AZIONI=1")
 	}
-	sc := scandisciAzioni(t, radiceRepo(t))
+	sc := scanActions(t, repoRoot(t))
 	for _, a := range sc.ordinate() {
 		t.Log(a, "  ", sc.azioni[a])
 	}

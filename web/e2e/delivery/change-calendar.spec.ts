@@ -25,10 +25,10 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
 
   // Un change vero, con la sua finestra nel mese corrente.
   const apps = await call<{ items: { code: string }[] }>(req, "GET", "/api/v1/architecture/applications");
-  const titoloChange = uniq("Aggiornamento del motore tariffe");
+  const changeTitle = uniq("Aggiornamento del motore tariffe");
   const finestra = new Date(today.getFullYear(), today.getMonth(), 15, 21, 0);
   await call<{ key: string }>(req, "POST", "/api/v1/changes", {
-    title: titoloChange,
+    title: changeTitle,
     class: "Normale",
     applications: [apps.items[0].code],
     window_start: finestra.toISOString(),
@@ -40,7 +40,7 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
   await expect(page.getByRole("heading", { name: "Calendario dei change", level: 1 })).toBeVisible();
   // La voce di menu porta qui, e il change sta nella griglia con il suo colore di classe.
   await expect(page.getByRole("link", { name: "Calendario dei change" }).first()).toBeVisible();
-  await expect(page.locator("div.grid-cols-7").getByText(titoloChange).first()).toBeVisible();
+  await expect(page.locator("div.grid-cols-7").getByText(changeTitle).first()).toBeVisible();
   const elenco = page
     .getByRole("region", { name: "Blocchi dei rilasci" })
     .or(page.locator("section").filter({ hasText: "Blocchi dei rilasci" }).last());

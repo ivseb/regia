@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { SEVERITIES, SEV_NAME, type Detail, type Sev } from "../../vulnApi";
-import { MANUAL_KINDS, rilieviApi, type ManualInfo, type ManualKind } from "../../findingsApi";
+import { MANUAL_KINDS, findingsApi, type ManualInfo, type ManualKind } from "../../findingsApi";
 import { Select } from "../../select";
 import { ErrorNote } from "../../ui";
 import { Dialog } from "../work-ui";
@@ -24,7 +24,7 @@ const KIND_NAME: Record<string, string> = {
 };
 
 /** Il pulsante che apre il dialogo; `onDone` riceve il rilievo appena registrato. */
-export function NuovoRilievo({ onDone }: { onDone: (d: Detail) => void }) {
+export function NewFinding({ onDone }: { onDone: (d: Detail) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -58,7 +58,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
   const [foundAt, setFoundAt] = useState("");
   const m = useMutation({
     mutationFn: () =>
-      rilieviApi.create({
+      findingsApi.create({
         application,
         kind,
         title: title.trim(),
@@ -221,7 +221,7 @@ export function RilievoInfo({ manual }: { manual: ManualInfo }) {
  * c'è per i rilievi degli scanner (il prossimo report li riscrive) né per quelli chiusi; lo offre il chiamante.
  * Un rilievo di test si sposta solo fra le applicazioni del test.
  */
-export function CorreggiRilievo({ x }: { x: Detail }) {
+export function FixFinding({ x }: { x: Detail }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -233,12 +233,12 @@ export function CorreggiRilievo({ x }: { x: Detail }) {
       >
         {tr("findings.correggi")}
       </button>
-      {open && <CorreggiDialog x={x} onClose={() => setOpen(false)} />}
+      {open && <FixDialog x={x} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
+function FixDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
   const qc = useQueryClient();
   const apps = useQuery({ queryKey: ["applications", ""], queryFn: () => api.applications("") });
   const testApps = x.manual?.test_applications ?? [];
@@ -249,7 +249,7 @@ function CorreggiDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
   const options = (apps.data?.items ?? []).filter((a) => !x.manual?.from_test || testApps.includes(a.id));
   const m = useMutation({
     mutationFn: () =>
-      rilieviApi.update(x.id, { title: title.trim(), severity, description: description.trim(), application }),
+      findingsApi.update(x.id, { title: title.trim(), severity, description: description.trim(), application }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["vuln"] });
       void qc.invalidateQueries({ queryKey: ["vuln-item", x.id] });

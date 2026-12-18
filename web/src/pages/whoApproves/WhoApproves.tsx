@@ -11,7 +11,7 @@ import { WaitingProposals } from "../WaitingProposals";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  chiApprovaApi,
+  whoApprovesApi,
   type Approver,
   type Area,
   type Choice,
@@ -27,10 +27,10 @@ import { moneyExact } from "../../money";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
-import { ErrorNote, Loading, useInvioUnico } from "../../ui";
-import { useBozza } from "../../casa/Draft";
+import { ErrorNote, Loading, useSingleSubmission } from "../../ui";
+import { useDraft } from "../../casa/Draft";
 import { LatestChanges } from "../../casa/LatestChanges";
-import { esitoRipristino, EsitoRipristino, type Esito } from "../../casa/restore";
+import { restoreOutcome, RestoreOutcome, type Esito } from "../../casa/restore";
 import { parseSteps, stepsText } from "../riskConfig/model";
 import type { FactInfo } from "../../api";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
@@ -48,7 +48,7 @@ import {
   boundsOf,
   changeText,
   cleanRules,
-  cosaDi,
+  whatOf,
   copyRules,
   euroInput,
   hasEmptyIf,
@@ -91,7 +91,7 @@ const money = (cents: number) => moneyExact(cents);
 export function WhoApproves({ process, stage, area, levels, onSaved, focus, canCreate }: Props) {
   const t = useT();
   const filter = { process, stage, area };
-  const list = useQuery({ queryKey: ["chi-approva", "list", filter], queryFn: () => chiApprovaApi.list(filter) });
+  const list = useQuery({ queryKey: ["chi-approva", "list", filter], queryFn: () => whoApprovesApi.list(filter) });
   useEffect(() => {
     if (focus && list.data) document.getElementById(`chi-approva-${focus}`)?.scrollIntoView({ block: "start" });
   }, [focus, list.data]);
@@ -106,7 +106,7 @@ export function WhoApproves({ process, stage, area, levels, onSaved, focus, canC
   return (
     <div className={`flex min-w-0 flex-col ${items.length >= 3 ? "gap-3" : "gap-8"}`} data-testid="chi-approva">
       <WaitingProposals kinds={kindsOfStage(stage)} />
-      {items.length >= 3 && <Indice ids={items.map((p) => p.id)} />}
+      {items.length >= 3 && <Index ids={items.map((p) => p.id)} />}
       {/* Da tre regole in su ognuna è una riga chiusa con il riassunto; si apre con un clic, dall'indice o da un'ancora. */}
       {items.map((p) => (
         <PolicyCard
@@ -123,7 +123,7 @@ export function WhoApproves({ process, stage, area, levels, onSaved, focus, canC
 }
 
 /** Con molte regole: l'indice dei soli titoli, come collegamenti in fila; il riassunto sta nelle righe chiuse sotto. */
-function Indice({ ids }: { ids: string[] }) {
+function Index({ ids }: { ids: string[] }) {
   const t = useT();
   return (
     <nav
@@ -134,15 +134,15 @@ function Indice({ ids }: { ids: string[] }) {
       <h2 className="m-0 text-[13px] font-semibold text-muted">{t("whoApproves.approva.indice.titolo")}</h2>
       <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-0 p-0 text-[13px]">
         {ids.map((id) => (
-          <IndiceRiga key={id} id={id} />
+          <RowIndex key={id} id={id} />
         ))}
       </ul>
     </nav>
   );
 }
 
-function IndiceRiga({ id }: { id: string }) {
-  const det = useQuery({ queryKey: ["chi-approva", "policy", id], queryFn: () => chiApprovaApi.get(id) });
+function RowIndex({ id }: { id: string }) {
+  const det = useQuery({ queryKey: ["chi-approva", "policy", id], queryFn: () => whoApprovesApi.get(id) });
   const p = det.data;
   if (!p)
     return (
@@ -154,7 +154,7 @@ function IndiceRiga({ id }: { id: string }) {
     <li className="min-w-0">
       <a
         href={`#chi-approva-${id}`}
-        onClick={() => apriRegola(id)}
+        onClick={() => openRule(id)}
         className="touch-44 inline-flex min-w-0 items-center font-semibold md:min-h-0 md:py-0.5"
       >
         {whereText(p, p.stage)}
@@ -164,7 +164,7 @@ function IndiceRiga({ id }: { id: string }) {
 }
 
 /** Chi approva in ordine, per i primi due casi della regola: nell'indice e nella riga chiusa della regola. */
-function Riassunto({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a: Approver) => string }) {
+function Summary({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a: Approver) => string }) {
   const t = useT();
   const line = (r: Rule) =>
     r.steps.length === 0
@@ -208,7 +208,7 @@ function Riassunto({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a
 
 /** Apre la regola chiusa con questo id (clic nell'indice anche quando l'ancora nell'indirizzo è già la sua). */
 const APRI_REGOLA = "chi-approva-apri";
-function apriRegola(id: string) {
+function openRule(id: string) {
   window.dispatchEvent(new CustomEvent<string>(APRI_REGOLA, { detail: id }));
 }
 
@@ -295,24 +295,24 @@ function PolicyCard({
     const daAncora = () => {
       if (window.location.hash === ancora) setAperta(true);
     };
-    const daIndice = (e: Event) => {
+    const fromIndex = (e: Event) => {
       if ((e as CustomEvent<string>).detail === id) setAperta(true);
     };
     window.addEventListener("hashchange", daAncora);
-    window.addEventListener(APRI_REGOLA, daIndice);
+    window.addEventListener(APRI_REGOLA, fromIndex);
     return () => {
       window.removeEventListener("hashchange", daAncora);
-      window.removeEventListener(APRI_REGOLA, daIndice);
+      window.removeEventListener(APRI_REGOLA, fromIndex);
     };
   }, [chiudibile, id, ancora]);
   const det = useQuery({
     queryKey: ["chi-approva", "policy", id],
-    queryFn: () => chiApprovaApi.get(id!),
+    queryFn: () => whoApprovesApi.get(id!),
     enabled: !!id,
   });
   const choices = useQuery({
     queryKey: ["chi-approva", "approvers"],
-    queryFn: chiApprovaApi.approvers,
+    queryFn: whoApprovesApi.approvers,
     staleTime: 60_000,
   });
   const p = det.data;
@@ -330,14 +330,14 @@ function PolicyCard({
         : emptyRules(),
     [p],
   );
-  const { draft, setDraft, dirty, discard } = useBozza<Rules>(
+  const { draft, setDraft, dirty, discard } = useDraft<Rules>(
     saved,
     id ? `chi-approva.${id}.v${p?.version ?? 0}` : `chi-approva.nuova.${stage}`,
   );
   const [published, setPublished] = useState(false);
   // «Torna a questa versione»: la versione da cui è partita la modifica in corso.
   const [restoredFrom, setRestoredFrom] = useState<number | null>(null);
-  const [esito, setEsito] = useState<Esito | null>(null);
+  const [esito, setOutcome] = useState<Esito | null>(null);
   const canEdit = creating ? !!canCreate : !!p?.can_edit;
   // Si legge come tabella di etichette; «Modifica» apre i selettori (una bozza aperta li tiene aperti).
   const [editing, setEditing] = useState(false);
@@ -346,12 +346,12 @@ function PolicyCard({
   // Il gruppo dei dettagli non è controllato da React: si apre da solo quando la regola entra in modifica per
   // scelta («Modifica», «Torna a questa versione», regola nuova), non per la bozza che si ricarica all'apertura
   // della pagina (per un attimo «dirty» è vero e li aprirebbe tutti).
-  const dettagliRef = useRef<HTMLDetailsElement>(null);
-  const aperturaVoluta = canEdit && (editing || creating);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const intendedOpening = canEdit && (editing || creating);
   useEffect(() => {
-    if (aperturaVoluta) setAperta(true);
-    if (aperturaVoluta && dettagliRef.current && !dettagliRef.current.open) dettagliRef.current.open = true;
-  }, [aperturaVoluta]);
+    if (intendedOpening) setAperta(true);
+    if (intendedOpening && detailsRef.current && !detailsRef.current.open) detailsRef.current.open = true;
+  }, [intendedOpening]);
   const kind = p?.thresholds ?? (stage === "@gate_override" ? "none" : "risk");
   // La condizione libera delle regole: a parole con i nomi dei dati del tipo (solo se la politica vale per un tipo).
   const factType = p?.fact_type || undefined;
@@ -399,18 +399,18 @@ function PolicyCard({
   const debounced = useDebounced(sig, 350);
   const preview = useQuery({
     queryKey: ["chi-approva", "preview", id, debounced],
-    queryFn: () => chiApprovaApi.preview(id!, JSON.parse(debounced) as Rules),
+    queryFn: () => whoApprovesApi.preview(id!, JSON.parse(debounced) as Rules),
     enabled: !!id && canEdit && (dirty || creating) && !incomplete,
     retry: false,
   });
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () =>
       creating
-        ? chiApprovaApi.create(stage!, clean)
-        : chiApprovaApi.save(id!, p!.version, clean, restoredFrom ?? undefined),
+        ? whoApprovesApi.create(stage!, clean)
+        : whoApprovesApi.save(id!, p!.version, clean, restoredFrom ?? undefined),
     onSuccess: (d) => {
       // Un solo punto che legge l'esito del salvataggio di un ripristino (casa/restore.tsx).
-      setEsito(restoredFrom !== null ? esitoRipristino(d, t("whoApproves.approva.pubblicato")) : null);
+      setOutcome(restoredFrom !== null ? restoreOutcome(d, t("whoApproves.approva.pubblicato")) : null);
       setRestoredFrom(null);
       // Quattro occhi: chi non amministra prepara la modifica (202), l'iter resta com'è finché non è approvata.
       if (isProposed(d)) {
@@ -474,7 +474,7 @@ function PolicyCard({
       >
         {titolo}
         <span className="flex min-w-0 flex-col gap-0.5 pl-3.5">
-          <Riassunto rules={saved.rules} fmt={fmt} nameOf={nameOf} />
+          <Summary rules={saved.rules} fmt={fmt} nameOf={nameOf} />
           {/* Al caricamento la bozza è vuota per un attimo («dirty» senza regole): non è una bozza vera. */}
           {dirty && draft.rules.length > 0 && (
             <span className="text-[12px] font-semibold text-flag">{t("whoApproves.approva.bozzaAperta")}</span>
@@ -504,10 +504,10 @@ function PolicyCard({
       </div>
       {p && p.open_requests > 0 && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t("whoApproves.approva.aperteOra", { count: p.open_requests, ...cosaDi(fmt, p.open_requests) })}
+          {t("whoApproves.approva.aperteOra", { count: p.open_requests, ...whatOf(fmt, p.open_requests) })}
         </p>
       )}
-      <OrganiAmbigui rules={edit ? draft.rules : saved.rules} ambiguous={p?.ambiguous ?? {}} />
+      <AmbiguousBodies rules={edit ? draft.rules : saved.rules} ambiguous={p?.ambiguous ?? {}} />
       <ThresholdTable
         rules={edit ? draft.rules : saved.rules}
         edit={edit}
@@ -525,7 +525,7 @@ function PolicyCard({
         onChange={setRules}
       />
       <details
-        ref={dettagliRef}
+        ref={detailsRef}
         className="min-w-0 border-t border-hair pt-1.5 text-[12.5px]"
         data-testid="chi-approva-dettagli"
       >
@@ -613,7 +613,7 @@ function PolicyCard({
       {!edit &&
         published &&
         (esito ? (
-          <EsitoRipristino esito={esito} />
+          <RestoreOutcome esito={esito} />
         ) : (
           <p role="status" className="m-0 text-[12.5px] text-ok">
             {t("whoApproves.approva.pubblicato")}
@@ -1419,7 +1419,7 @@ function History({
   const [open, setOpen] = useState(false);
   const h = useQuery({
     queryKey: ["chi-approva", "history", id],
-    queryFn: () => chiApprovaApi.history(id),
+    queryFn: () => whoApprovesApi.history(id),
     enabled: open,
   });
   const who = (n: string | null) => n ?? t("whoApproves.approva.qualcuno");
@@ -1533,7 +1533,7 @@ function Advanced({ rules, fmt, onChange }: { rules: Rule[]; fmt: Fmt; onChange:
 }
 
 /** Il tipo di organo con più organi: oggi decide il primo per nome; va scelto quello preciso. */
-function OrganiAmbigui({ rules, ambiguous }: { rules: Rule[]; ambiguous: Record<string, Choice[]> }) {
+function AmbiguousBodies({ rules, ambiguous }: { rules: Rule[]; ambiguous: Record<string, Choice[]> }) {
   const t = useT();
   const keys = new Set<string>();
   for (const r of rules)

@@ -16,7 +16,7 @@ import (
 // Le aree toccate fanno da deliverable della richiesta: chi può modificarle le mette in ordine di priorità, l'elenco
 // esce in quell'ordine con il posto di ognuna, e l'ordine passa alle parti del progetto che ne nascono. Chi non può
 // modificare le aree non le ordina; in portafoglio l'ordine è fermo come le aree, e chi amministra passa d'ufficio.
-func TestOrdineDelleAreeToccate(t *testing.T) {
+func TestTouchedAreasOrder(t *testing.T) {
 	e := newDpEnv(t, "aor")
 	d := needDB(t)
 	ctx := context.Background()
@@ -77,7 +77,7 @@ func TestOrdineDelleAreeToccate(t *testing.T) {
 	}
 	refused := func(what string, r rawResp, code string) {
 		t.Helper()
-		if r.status != http.StatusUnprocessableEntity || codiceErrore(r) != code {
+		if r.status != http.StatusUnprocessableEntity || errorCode(r) != code {
 			t.Fatalf("%s va rifiutato con %s: %d %s", what, code, r.status, r.body)
 		}
 	}
@@ -85,14 +85,14 @@ func TestOrdineDelleAreeToccate(t *testing.T) {
 	move(admin, id, "In messa a punto", "", http.StatusOK)
 
 	// --- Senza ordine: le aree escono com'erano, nessuna ha un posto ----------------------------------
-	crm, sito, app, intranet := area(admin, "CRM clienti"), area(membro, "Sito pubblico"), area(admin, "App mobile"), area(admin, "Intranet")
+	crm, site, app, intranet := area(admin, "CRM clienti"), area(membro, "Sito pubblico"), area(admin, "App mobile"), area(admin, "Intranet")
 	want("le aree senza ordine", listed(analysis(membro)), "CRM clienti=-, Sito pubblico=-, App mobile=-, Intranet=-")
 
 	// --- Chi non può modificare le aree non le ordina -------------------------------------------------
 	if an := analysis(lettore); an["can_edit"] != false {
 		t.Fatalf("chi legge soltanto non modifica le aree: %v", an["can_edit"])
 	}
-	if r := order(lettore, app, crm, sito, intranet); r.status != http.StatusForbidden {
+	if r := order(lettore, app, crm, site, intranet); r.status != http.StatusForbidden {
 		t.Fatalf("chi non può modificare le aree non le ordina: %d %s", r.status, r.body)
 	}
 	want("dopo il rifiuto nulla è cambiato", listed(analysis(membro)), "CRM clienti=-, Sito pubblico=-, App mobile=-, Intranet=-")
@@ -102,7 +102,7 @@ func TestOrdineDelleAreeToccate(t *testing.T) {
 	refused("un'area di un'altra richiesta", order(membro, app, "00000000-0000-0000-0000-000000000000"), "validation.architecture.depends_on_unknown")
 	refused("la stessa area due volte", order(membro, app, crm, app), "validation.duplicate")
 	// Intranet manca dall'elenco: resta in coda, dopo quelle indicate.
-	r := order(membro, app, crm, sito)
+	r := order(membro, app, crm, site)
 	if r.status != http.StatusOK {
 		t.Fatalf("chi modifica le aree le ordina: %d %s", r.status, r.body)
 	}
@@ -120,7 +120,7 @@ func TestOrdineDelleAreeToccate(t *testing.T) {
 		t.Fatalf("il riordino resta nella storia della richiesta: %s", acts)
 	}
 	// Un'area annullata non occupa un posto: i numeri restano senza buchi e lei va in fondo.
-	move(admin, sito, "Non necessario", "non serve", http.StatusOK)
+	move(admin, site, "Non necessario", "non serve", http.StatusOK)
 	want("dopo l'annullamento di un'area", listed(analysis(membro)), "App mobile=1, CRM clienti=2, Intranet=3, Sito pubblico=-")
 	// Un'area che nasce dopo prende l'ultimo posto.
 	portale := area(membro, "Portale fornitori")

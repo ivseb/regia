@@ -16,7 +16,7 @@ import (
 
 // Ratifica: la decisione presa dal comitato fuori seduta torna da ratificare solo se l'organo lo chiede, e solo
 // quelle prese da quando lo chiede; ratificata o no, la decisione resta, e restano attività, notifica e audit.
-func TestRatificaFuoriSeduta(t *testing.T) {
+func TestRatificationOutOfSession(t *testing.T) {
 	c := newComitatiEnv(t, "ratifica")
 	ctx := context.Background()
 	patch := func(on bool) {
@@ -103,7 +103,7 @@ func TestRatificaFuoriSeduta(t *testing.T) {
 
 // La ratifica passa dall'ordine del giorno: anche senza ordine del giorno automatico, comporre la seduta
 // iscrive le decisioni fuori seduta come punti «ratifica»; la decisione sul punto registra la ratifica.
-func TestRatificaInOrdineDelGiorno(t *testing.T) {
+func TestRatificationOnAgenda(t *testing.T) {
 	c := newComitatiEnv(t, "ratodg")
 	c.admin.do("PATCH", "/api/v1/governance/bodies/"+c.bodyID, map[string]any{"name": "Comitato investimenti", "kind": "investment_committee",
 		"chair_id": c.chair, "secretary_id": c.seg.member, "quorum": 1, "ratify_offsession": true,

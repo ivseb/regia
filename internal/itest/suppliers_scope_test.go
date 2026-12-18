@@ -35,7 +35,7 @@ import (
 // non chiude le critiche; le notifiche fuori perimetro non gli arrivano. La prova di fuga chiama
 // ogni API registrata nel server come fornitore: fuori dall'elenco consentito, tutte rispondono
 // «fuori perimetro» (404 perimeter.outside), comprese quelle che verranno aggiunte in futuro.
-func TestFornitoriPerimetro(t *testing.T) {
+func TestProvidersScope(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "forn-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

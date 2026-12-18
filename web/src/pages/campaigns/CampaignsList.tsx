@@ -6,9 +6,9 @@ import { PortfolioTabs } from "../portfolio-ui";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../select";
 import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
 import { campagnaApi } from "../../campagnaApi";
-import { BarraPlafond, StatoChip, intervallo } from "./campaign-ui";
+import { CeilingBar, StatusChip, intervallo } from "./campaign-ui";
 
 // Le campagne di demand: una per esercizio, con la fase corrente e quanto del plafond è già impegnato.
 
@@ -39,7 +39,7 @@ export function CampagnePage() {
       />
       <PortfolioTabs />
       <div className="flex flex-col gap-5 px-4 pt-5 pb-10 md:px-7">
-        {creating && <NuovaCampagna onDone={() => setCreating(false)} />}
+        {creating && <NewCampaign onDone={() => setCreating(false)} />}
         {q.isLoading && <Loading />}
         {q.error && <ErrorNote error={q.error} />}
         {q.data && q.data.items.length === 0 && !creating && (
@@ -71,7 +71,7 @@ export function CampagnePage() {
                     {t("campaign.richieste", { count: c.requests })}
                   </span>
                   <span>
-                    <StatoChip status={c.status} />
+                    <StatusChip status={c.status} />
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
@@ -89,7 +89,7 @@ export function CampagnePage() {
                     </span>
                   )}
                 </div>
-                <BarraPlafond envelope={c.envelope_cents} used={c.committed_cents} />
+                <CeilingBar envelope={c.envelope_cents} used={c.committed_cents} />
               </li>
             ))}
           </ul>
@@ -99,7 +99,7 @@ export function CampagnePage() {
   );
 }
 
-function NuovaCampagna({ onDone }: { onDone: () => void }) {
+function NewCampaign({ onDone }: { onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -110,7 +110,7 @@ function NuovaCampagna({ onDone }: { onDone: () => void }) {
   const [group, setGroup] = useState("");
   const [subgroup, setSubgroup] = useState("");
   const free = (years.data?.items ?? []).filter((y) => !y.campaign_id);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       campagnaApi.create({
         fiscal_year_id: year,

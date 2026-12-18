@@ -112,16 +112,16 @@ func changeViaText(via, ref string) string {
 			return "modello standard " + ref
 		}
 		return "modello standard"
-	case ChangeViaResponsabile:
+	case ChangeViaOwner:
 		if ref == "amministratore" {
 			return "amministratore d’ufficio"
 		}
 		return "responsabile dell'applicazione"
 	case ChangeViaCAB:
 		return "CAB"
-	case ChangeViaCABRistretto:
+	case ChangeViaRestrictedCAB:
 		return "CAB ristretto"
-	case ChangeViaEsterno:
+	case ChangeViaExternal:
 		return "sistema esterno"
 	}
 	return via

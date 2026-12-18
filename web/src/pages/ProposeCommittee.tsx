@@ -13,7 +13,7 @@ import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
 
 /** Le proposte della richiesta e se chi guarda può proporla: la stessa query per il riquadro e per «Altro». */
-export function useProposteComitato(detail: ElementDetail) {
+export function useCommitteeProposals(detail: ElementDetail) {
   const el = detail.element;
   const key = el.key || el.id;
   const eligible = el.type === "business_request" && el.state_category !== "done" && el.state_category !== "cancelled";
@@ -40,7 +40,7 @@ export function ProposeCommittee({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const { key, eligible, q } = useProposteComitato(detail);
+  const { key, eligible, q } = useCommitteeProposals(detail);
   const [bodyId, setBodyId] = useState("");
   const [ask, setAsk] = useState("");
   // «Ritira la proposta»: chiede conferma in pagina.

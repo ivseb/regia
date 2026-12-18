@@ -25,7 +25,7 @@ import (
 
 // La stessa CVE in più pacchetti dello stesso servizio conta una volta, ovunque allo stesso modo: ambienti, cruscotto,
 // confronto tra versioni, interventi e gate. L'elenco resta una riga per pacchetto.
-func TestVulnerabilitaContateUnaVolta(t *testing.T) {
+func TestVulnerabilitiesCountedOnce(t *testing.T) {
 	d := needDB(t)
 	slug := "conta-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	if _, err := tenant.Create(context.Background(), d, tenant.CreateInput{Slug: slug, Name: slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,

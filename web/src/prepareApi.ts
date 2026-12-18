@@ -76,7 +76,7 @@ export const prepareApi = {
 };
 
 /** Il riepilogo di un elenco (filtrato): applicazioni, pronte, passo che manca più spesso. */
-export function riepilogo(items: PrepApp[]): {
+export function recap(items: PrepApp[]): {
   total: number;
   ready: number;
   most: "" | PrepStepKey;
@@ -95,7 +95,7 @@ export function riepilogo(items: PrepApp[]): {
 }
 
 /** La pagina dell'integrazione dove si collega il repository: quella del servizio, se c'è. */
-export function paginaIntegrazione(
+export function integrationPage(
   kind: string,
 ): "/settings/integrations/github" | "/settings/integrations/gitea" | "/settings/integrations/gitlab" {
   if (kind === "gitea") return "/settings/integrations/gitea";

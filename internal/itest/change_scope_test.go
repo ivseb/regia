@@ -133,7 +133,7 @@ func TestChangeScopeVersionFromPipeline(t *testing.T) {
 	}
 }
 
-func TestChangeScopeImpronta(t *testing.T) {
+func TestChangeScopeFingerprint(t *testing.T) {
 	e := newChgEnv(t, "scopehash")
 	const key = "CHG-W-1"
 	e.admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "rules": []any{map[string]any{"kind": "change_approved", "enabled": true, "level": "block", "params": map[string]any{"phases": []string{}, "require_change": true}}}}, 200)

@@ -67,7 +67,7 @@ func (s *Server) projectSheetVars(ctx context.Context, tx pgx.Tx, actor engine.A
 		var b strings.Builder
 		b.WriteString("| ruolo | persona |\n|---|---|\n")
 		for _, x := range people {
-			fmt.Fprintf(&b, "| %s | %s |\n", schedaCella(x.Role), schedaCella(x.Who))
+			fmt.Fprintf(&b, "| %s | %s |\n", tabCell(x.Role), tabCell(x.Who))
 		}
 		vars["persone"] = b.String()
 	}
@@ -88,7 +88,7 @@ func (s *Server) projectSheetVars(ctx context.Context, tx pgx.Tx, actor engine.A
 		if it.End != nil {
 			date = isoToIT(*it.End)
 		}
-		fmt.Fprintf(&ms, "| %s | %s | %s |\n", schedaCella(it.Title), date, schedaCella(it.State))
+		fmt.Fprintf(&ms, "| %s | %s | %s |\n", tabCell(it.Title), date, tabCell(it.State))
 	}
 	vars["milestone"] = ms.String()
 
@@ -98,8 +98,8 @@ func (s *Server) projectSheetVars(ctx context.Context, tx pgx.Tx, actor engine.A
 	return vars, nil
 }
 
-// schedaCella rende sicuro un testo dentro una cella di tabella Markdown.
-func schedaCella(s string) string {
+// tabCell rende sicuro un testo dentro una cella di tabella Markdown.
+func tabCell(s string) string {
 	return strings.TrimSpace(strings.NewReplacer("|", "/", "\n", " ", "\r", " ").Replace(s))
 }
 

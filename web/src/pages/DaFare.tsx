@@ -12,15 +12,15 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { ApprovazioniFermeNote, useApprovazioniFerme } from "./StalledApprovals";
-import { useAvvio } from "./SetupStrip";
+import { StalledApprovalsNote, useStalledApprovals } from "./StalledApprovals";
+import { useSetup } from "./SetupStrip";
 import { Gruppo, useLargo } from "../tidy";
 import { ElementTitle, ErrorNote, Loading, ago, euro } from "../ui";
 import { useT } from "../i18n/react";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 import { fmtDate, fmtDateTime, fmtNumber } from "../i18n/format";
 import {
-  dafareApi,
+  todoApi,
   type Decision,
   type Todo,
   type TodoDecision,
@@ -32,7 +32,7 @@ import {
 } from "../todoApi";
 import { Describe } from "./Notifications";
 import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./TodoParts";
-import { ScadenzeBenefici } from "./Benefits";
+import { BenefitDeadlines } from "./Benefits";
 import { Focus } from "./Priority";
 import { MORE_SECTIONS, MoreSections, sectionItems, waitingFor } from "./TodoSections";
 import { ConditionsInput, emptyCondition } from "./committees/ConditionsInput";
@@ -44,8 +44,8 @@ import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
 import { accessApi } from "../accessApi";
-import { ChiSeiPerRegia } from "./TodoRole";
-import { ProgettiFermi, RigheSole } from "./TodoStalled";
+import { WhoYouAreForRegia } from "./TodoRole";
+import { StalledProjects, OnlyRows } from "./TodoStalled";
 import { proposalTitle } from "../fourEyesApi";
 import { BudgetInDecision } from "./BudgetInDecision";
 import { CrToDecide } from "./CrToDecide";
@@ -53,7 +53,7 @@ import type { Proposal } from "../fourEyesModel";
 
 export function DaFare() {
   const t = useT();
-  const todo = useQuery({ queryKey: ["todo"], queryFn: dafareApi.todo });
+  const todo = useQuery({ queryKey: ["todo"], queryFn: todoApi.todo });
   const data = todo.data;
   const total = data?.counts.total ?? 0;
   const active = useMe().data;
@@ -90,7 +90,7 @@ export function DaFare() {
         }
       />
       <div className="ux-todo flex flex-col gap-3 px-4 pb-12 md:gap-4 md:px-7">
-        <ChiSeiPerRegia todo={data} />
+        <WhoYouAreForRegia todo={data} />
         <CabInbox />
         <ErrorNote error={todo.error} />
         {todo.isPending && <Loading className="text-muted" />}
@@ -105,7 +105,7 @@ export function DaFare() {
                 {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo. */}
                 {withWork && todayItems.length > 0 && <Today items={todayItems} loading={false} />}
                 <Focus data={data} work={todayItems} />
-                {moduleOn(active, "demand") && <ScadenzeBenefici />}
+                {moduleOn(active, "demand") && <BenefitDeadlines />}
                 <Decisions items={data.decisions} onDone={setMsg} />
                 <MoreSections data={data} only={["requests", "meetings", "deadlines", "risks"]} onDone={setMsg} />
                 <TodoConditions items={data.conditions ?? []} />
@@ -114,7 +114,7 @@ export function DaFare() {
                 <Verifications items={data.verifications} />
                 <Impacts items={data.impacts} />
                 <MoreSections data={data} only={["projects"]} onDone={setMsg} />
-                <ProgettiFermi items={data.stalled ?? []} />
+                <StalledProjects items={data.stalled ?? []} />
                 <TimeAndReports weeks={data.time} reports={data.reports} />
                 <MoreSections
                   data={data}
@@ -142,8 +142,8 @@ export function DaFare() {
 function DaSapere({ data }: { data: Todo }) {
   const t = useT();
   const largo = useLargo();
-  const ferme = useApprovazioniFerme();
-  const avvio = useAvvio(useMe().data);
+  const ferme = useStalledApprovals();
+  const avvio = useSetup(useMe().data);
   const u = data.unowned_vulns;
   const righe = (data.quiet_windows ?? 0) > 0 || !!data.releases || !!data.to_decide;
   const n = [ferme > 0, !!u, (data.quiet_windows ?? 0) > 0, !!data.releases, !!data.to_decide, !!avvio].filter(
@@ -152,7 +152,7 @@ function DaSapere({ data }: { data: Todo }) {
   if (n === 0) return null;
   const corpo = (
     <div className="flex flex-col gap-3 text-[13px]">
-      <ApprovazioniFermeNote />
+      <StalledApprovalsNote />
       {u && (
         <p className="m-0" data-testid="vulnerabilita-senza-assegnatario">
           {t("todo.unowned.text", { count: u.open })}
@@ -167,7 +167,7 @@ function DaSapere({ data }: { data: Todo }) {
           </Link>
         </p>
       )}
-      {righe && <RigheSole data={data} />}
+      {righe && <OnlyRows data={data} />}
       {avvio && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-3" data-testid="avvio-striscia">
           <span>{t("settings.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
@@ -195,7 +195,7 @@ function DaSapere({ data }: { data: Todo }) {
       id="da-sapere"
       title={t("todo.mustKnow")}
       count={n}
-      riepilogo={
+      recap={
         u && u.critical > 0 ? (
           <span className="font-semibold text-danger">{t("todo.mustKnow.critiche", { count: u.critical })}</span>
         ) : undefined
@@ -422,7 +422,7 @@ function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
   if (c.application)
     rows.push([
       t("todo.ctx.application"),
-      [c.application, c.environment && nomeAmbiente(c.environment), c.version].filter(Boolean).join(" · "),
+      [c.application, c.environment && environmentName(c.environment), c.version].filter(Boolean).join(" · "),
     ]);
   if (c.requirement) rows.push([t("todo.ctx.requirement"), c.requirement]);
   if (c.reason) rows.push([t("todo.ctx.reason"), c.reason]);
@@ -494,7 +494,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
   const withConds = choice === "approved_with_conditions";
   const decide = useMutation({
     mutationFn: ({ decision, note }: { decision: Decision; note: string }) =>
-      dafareApi.decide(d.step_id, decision, note, decision === "approved_with_conditions" ? conds : undefined),
+      todoApi.decide(d.step_id, decision, note, decision === "approved_with_conditions" ? conds : undefined),
     onSuccess: (_r, v) => {
       onDone({
         text: t("todo.decision.done", {

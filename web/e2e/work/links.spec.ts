@@ -1,7 +1,7 @@
 // Collegamenti dalla scheda: da una story senza collegamenti si aggiunge «collegato a» e lo si toglie,
 // e si cambia l'epic a cui appartiene. In un'organizzazione creata apposta. Anche a 375 px.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, createTenant, expectNoHorizontalScroll, login, reteFerma, scegli } from "../fixtures";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login, networkStalled, scegli } from "../fixtures";
 
 let TENANT = "";
 let STORY = "";
@@ -40,7 +40,7 @@ test.describe("Collegamenti dalla scheda", () => {
       .filter({ has: page.locator("summary", { hasText: /Collegamenti/ }) })
       .first();
     await expect(sezione).toBeVisible();
-    await reteFerma(page, 3000);
+    await networkStalled(page, 3000);
     if (!(await sezione.evaluate((d) => (d as HTMLDetailsElement).open))) await sezione.locator("summary").click();
     return sezione;
   }

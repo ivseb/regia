@@ -25,7 +25,7 @@ import (
 // Il disaccordo sull'esito: chi ha chiesto la valutazione non è d'accordo e la valutazione sale al livello sopra
 // chi ha deciso, il responsabile del team, che conferma o cambia l'esito. Finché non decide la valutazione conta
 // come aperta. Se ha deciso il responsabile stesso, decide chi amministra l'organizzazione.
-func TestValutazioneDisaccordo(t *testing.T) {
+func TestAssessmentDisagreement(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("dis-"+time.Now().Format("150405.000"), ".", "")

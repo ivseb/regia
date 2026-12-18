@@ -301,9 +301,9 @@ func spdxEdges(doc []byte) (edges []depEdge, has bool) {
 	return edges, len(edges) > 0
 }
 
-// normComp normalizza un componente; senza purl se ne costruisce uno generico. Falso se non
+// regComp normalizza un componente; senza purl se ne costruisce uno generico. Falso se non
 // ha né purl né nome.
-func normComp(c comp) (comp, bool) {
+func regComp(c comp) (comp, bool) {
 	c.Name, c.Version, c.License, c.PURL = clip(c.Name, 300), clip(c.Version, 120), clip(c.License, 200), clip(c.PURL, 1000)
 	if c.PURL == "" {
 		if c.Name == "" {
@@ -322,7 +322,7 @@ func cleanComps(in []comp) []comp {
 	seen := map[string]int{}
 	out := make([]comp, 0, len(in))
 	for _, c := range in {
-		c, ok := normComp(c)
+		c, ok := regComp(c)
 		if !ok {
 			continue
 		}
@@ -408,7 +408,7 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Dagli identificativi del documento ai purl normalizzati: servono a scrivere le dipendenze.
 	refPURL := map[string]string{}
 	for _, c := range cs {
-		if n, ok := normComp(c); ok && c.Ref != "" {
+		if n, ok := regComp(c); ok && c.Ref != "" {
 			refPURL[c.Ref] = n.PURL
 		}
 	}

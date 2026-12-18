@@ -33,7 +33,7 @@ type Settings struct {
 // defaultSettings: la graduatoria esclude per impostazione predefinita la fase con significato «bozza».
 func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
 	return Settings{MandatoryFirst: true, EstimateBasis: "high", RankRoles: []string{"pmo"},
-		ExcludedPhases: []string{engine.PhaseNameByMeaning(ctx, tx, "business_request", engine.MeaningBozza, "Bozza")}}
+		ExcludedPhases: []string{engine.PhaseNameByMeaning(ctx, tx, "business_request", engine.MeaningDraft, "Bozza")}}
 }
 
 // GetSettings legge le impostazioni (i default se il tenant non le ha ancora salvate).

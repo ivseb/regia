@@ -5,17 +5,17 @@ import { lookup, tr } from "../i18n/core";
 import { RULE_NAMES, type GateConfig, type GatePolicy, type GateRule } from "../gateApi";
 import { phrase } from "../casa/groups";
 import { humanFact } from "./processEditor/model";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 import { loc } from "../i18n/format";
 
 // I nomi dei dati (chiave → nome) per scrivere le condizioni a parole. Li registra chi ha letto la
 // configurazione del gate (la pagina e la vista d'insieme) prima di disegnare le righe.
-let nomiDati: Record<string, string> = {};
-export function registraNomiDati(facts: GateConfig["facts"] | undefined): void {
+let dataNames: Record<string, string> = {};
+export function recordDataNames(facts: GateConfig["facts"] | undefined): void {
   const m: Record<string, string> = {};
   for (const list of Object.values(facts ?? {}))
     for (const f of list) if (!(f.key in m)) m[f.key] = f.name || humanFact(f.key);
-  nomiDati = m;
+  dataNames = m;
 }
 
 export const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
@@ -77,13 +77,13 @@ export function paramsText(params: Record<string, unknown> | undefined): string 
     .sort(([a], [b]) => ordine(a) - ordine(b))
     .map(
       ([k, v]) =>
-        `${lookup(`settings.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, nomiDati) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
+        `${lookup(`settings.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, dataNames) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
     )
     .join("; ");
 }
 
 /** Una condizione del gate in parole, con i nomi dei dati. */
-export const ruleWhen = (src: string): string => phrase(src, nomiDati);
+export const ruleWhen = (src: string): string => phrase(src, dataNames);
 
 /** Lo stato di una regola: «blocca», «avvisa» o «spenta». */
 export function ruleState(r: GateRule): string {
@@ -99,7 +99,7 @@ export const ruleName = (r: GateRule): string => (r.kind === "condition" && r.la
 /** Nome dell'ambiente come si legge: l'iniziale maiuscola, «Tutti gli altri» per il jolly. */
 export function envLabel(name: string): string {
   if (name === "*") return tr("settings.gate.tuttiGliAltri");
-  const n = nomeAmbiente(name);
+  const n = environmentName(name);
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 

@@ -9,7 +9,7 @@ import { useT } from "../i18n/react";
 const CAPS = ["plans", "plans_part", "single", "creates_project", "manages_documents", "edits_demand"] as const;
 
 /** Il «?»: apre e chiude una frase semplice sotto il titolo. */
-function Aiuto({ label, children }: { label: string; children: string }) {
+function Help({ label, children }: { label: string; children: string }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   return (
@@ -33,7 +33,7 @@ function Aiuto({ label, children }: { label: string; children: string }) {
   );
 }
 
-export function RuoloCapacita({
+export function RoleCapacity({
   role,
   roles,
   bodyKinds,
@@ -73,7 +73,7 @@ export function RuoloCapacita({
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0">
           {t("roles.titolo")}
-          <Aiuto label={t("roles.aiuto.apri")}>{t("roles.aiuto.testo")}</Aiuto>
+          <Help label={t("roles.aiuto.apri")}>{t("roles.aiuto.testo")}</Help>
         </legend>
         {CAPS.map((c) => (
           <label key={c} className="flex items-start gap-2">
@@ -96,7 +96,7 @@ export function RuoloCapacita({
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0">
           {t("roles.nomina.titolo")}
-          <Aiuto label={t("roles.aiuto.apri")}>{t("roles.nomina.aiuto")}</Aiuto>
+          <Help label={t("roles.aiuto.apri")}>{t("roles.nomina.aiuto")}</Help>
         </legend>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={by.includes("team_lead")} onChange={() => toggleBy("team_lead")} />

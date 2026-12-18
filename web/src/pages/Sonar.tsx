@@ -21,7 +21,7 @@ import {
   type SonarTestResult,
 } from "../sonarApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../ui";
 import { ConfirmButton, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { SonarGateTag } from "./SonarQuality";
 import { useT } from "../i18n/react";
@@ -299,7 +299,7 @@ function IntegrationForm({
   const [proxy, setProxy] = useState(c?.use_proxy ?? false);
   const [ca, setCA] = useState(c?.ca_certificate ?? "");
   const [active, setActive] = useState(it?.active ?? true);
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: async () => {
       const body: SonarIntegrationInput = {
         name,

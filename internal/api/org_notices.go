@@ -17,7 +17,7 @@ import (
 //	POST   /api/v1/org-notification-rules            crea {process, event, stage, when, recipients, email, message, enabled}
 //	PUT    /api/v1/org-notification-rules/{id}       sostituisce i campi (il processo resta)
 //	DELETE /api/v1/org-notification-rules/{id}       cancella
-func (s *Server) avvisiOrgRoutes(mux *http.ServeMux) {
+func (s *Server) noticesOrgRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/org-notification-rules", inTenant(s.listOrgRules))
 	mux.HandleFunc("POST /api/v1/org-notification-rules", inTenant(s.createOrgRule))
 	mux.HandleFunc("PUT /api/v1/org-notification-rules/{id}", inTenant(s.updateOrgRule))

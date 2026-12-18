@@ -34,7 +34,7 @@ func TestIndicatorStatus(t *testing.T) {
 	}
 }
 
-func TestPeriodi(t *testing.T) {
+func TestPeriods(t *testing.T) {
 	d := func(y int, m time.Month, day int) time.Time { return time.Date(y, m, day, 0, 0, 0, 0, time.UTC) }
 	today := d(2026, time.November, 14)
 	if p := periodOf("quarter", today); !p.Start.Equal(d(2026, 10, 1)) || !p.End.Equal(d(2027, 1, 1)) || !p.Last().Equal(d(2026, 12, 31)) {
@@ -60,7 +60,7 @@ func TestPeriodi(t *testing.T) {
 	}
 }
 
-func TestMisureRegistrabili(t *testing.T) {
+func TestRecordableMeasures(t *testing.T) {
 	s := New(nil)
 	if _, ok := s.MeasureByName("test_sicurezza_scaduti"); ok {
 		t.Fatal("la misura dei test di sicurezza non deve esserci prima che un altro modulo la registri")

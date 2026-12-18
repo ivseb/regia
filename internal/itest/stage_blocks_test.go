@@ -23,13 +23,13 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// blocchiEnv è l'ambiente delle richieste (newOndataEnv) con in più un richiedente del portale.
-type blocchiEnv struct {
+// blocksEnv è l'ambiente delle richieste (newOndataEnv) con in più un richiedente del portale.
+type blocksEnv struct {
 	*ondataEnv
 	req *user
 }
 
-func newBlocchiEnv(t *testing.T, prefix string) *blocchiEnv {
+func newBlocksEnv(t *testing.T, prefix string) *blocksEnv {
 	t.Helper()
 	d := needDB(t)
 	ctx := context.Background()
@@ -63,12 +63,12 @@ func newBlocchiEnv(t *testing.T, prefix string) *blocchiEnv {
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
 	l := func(n string) *user { return login(t, srv.URL, n+"@"+slug+".test", testPassword) }
-	return &blocchiEnv{ondataEnv: &ondataEnv{t: t, d: d, tenantID: ten.TenantID, ap: ap,
+	return &blocksEnv{ondataEnv: &ondataEnv{t: t, d: d, tenantID: ten.TenantID, ap: ap,
 		admin: l("admin"), dm: l("dm"), pmo: l("pmo"), sponsor: l("sponsor"), fin: l("fin"), cur: l("cur")}, req: l("req")}
 }
 
 // approved porta una richiesta in Pianificazione: stima, budget approvato, approvazione di sponsor e PMO.
-func (e *blocchiEnv) approved(title string) (key, id string) {
+func (e *blocksEnv) approved(title string) (key, id string) {
 	e.t.Helper()
 	key, id = e.request(title, 4_000_000)
 	budgetApprovato(e.t, id)
@@ -89,8 +89,8 @@ func params(m map[string]any) map[string]any {
 // obbligo, scadenza normativa, driver e unità sono bloccati per tutti (l'amministratore li cambia d'ufficio); il
 // rifiuto dice perché e che cosa fare. Dopo «Correggi la fase» in Prioritizzazione si cambiano di nuovo,
 // e la richiesta ripassa dall'approvazione. I ruoli restano modificabili.
-func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
-	e := newBlocchiEnv(t, "blocchidati")
+func TestStageBlocksRequestData(t *testing.T) {
+	e := newBlocksEnv(t, "blocchidati")
 	key, id := e.approved("Firma digitale")
 	patch := func(u *user, body map[string]any, want int) map[string]any {
 		return u.do("PATCH", "/api/v1/demand/requests/"+id, body, want)
@@ -153,8 +153,8 @@ func TestBlocchiFaseDatiDellaRichiesta(t *testing.T) {
 }
 
 // Il richiedente modifica la richiesta in Bozza; dopo l'invio non più, finché non gli viene rimandata.
-func TestBlocchiFaseRichiedente(t *testing.T) {
-	e := newBlocchiEnv(t, "blocchireq")
+func TestStageBlocksRequester(t *testing.T) {
+	e := newBlocksEnv(t, "blocchireq")
 	r := e.req.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Badge per i visitatori"}, http.StatusCreated)
 	id := r["id"].(string)
 	title := func(u *user, s string, want int) map[string]any {
@@ -174,8 +174,8 @@ func TestBlocchiFaseRichiedente(t *testing.T) {
 
 // Campi personalizzati: «modificabile fino a» dalla pagina dei campi; dopo la fase il campo è bloccato
 // per tutti, la scheda lo mostra bloccato con il motivo, «Correggi la fase» lo sblocca.
-func TestBlocchiFaseCampoPersonalizzato(t *testing.T) {
-	e := newBlocchiEnv(t, "blocchicampo")
+func TestStageBlocksCustomField(t *testing.T) {
+	e := newBlocksEnv(t, "blocchicampo")
 	e.admin.do("POST", "/api/v1/fields", map[string]any{"key": "fornitore_preferito", "name": "Fornitore preferito", "data_type": "string"}, http.StatusCreated)
 	// Una fase che non è nel percorso si rifiuta.
 	e.admin.do("PUT", "/api/v1/fields/fornitore_preferito/types/business_request", map[string]any{"editable_until": "Inesistente"}, http.StatusUnprocessableEntity)
@@ -238,8 +238,8 @@ func TestBlocchiFaseCampoPersonalizzato(t *testing.T) {
 
 // Un'organizzazione che esisteva prima dei blocchi non ne ha finché chi amministra il processo non
 // accetta la proposta; scartarla la toglie; un dato si blocca anche a mano.
-func TestBlocchiFaseOrganizzazioneEsistente(t *testing.T) {
-	e := newBlocchiEnv(t, "blocchiesist")
+func TestStageBlocksExistingOrganization(t *testing.T) {
+	e := newBlocksEnv(t, "blocchiesist")
 	// Come fa la migrazione 0181 per le organizzazioni esistenti.
 	e.tx(func(tx pgx.Tx) error {
 		_, err := tx.Exec(context.Background(), `insert into type_lock_settings (tenant_id, type_id, mode)
@@ -280,7 +280,7 @@ func TestBlocchiFaseOrganizzazioneEsistente(t *testing.T) {
 	e.dm.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"driver": "efficiency"}, http.StatusNoContent)
 
 	// Un'altra organizzazione scarta la proposta: niente blocchi, niente proposta.
-	o := newBlocchiEnv(t, "blocchiscarta")
+	o := newBlocksEnv(t, "blocchiscarta")
 	o.tx(func(tx pgx.Tx) error {
 		_, err := tx.Exec(context.Background(), `insert into type_lock_settings (tenant_id, type_id, mode)
 			select app_tenant(), id, 'proposed' from element_types where key = 'business_request'`)

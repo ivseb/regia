@@ -14,7 +14,7 @@ import {
 } from "../../vulnOperations";
 import { dataOra, day } from "./parts";
 
-function Installazione({ i, now, days }: { i: CVEInstall; now: number; days: number }) {
+function Installation({ i, now, days }: { i: CVEInstall; now: number; days: number }) {
   const state = coverage(i, now, days);
   return (
     <li className="grid min-w-0 gap-1 border-t border-hair py-2 [overflow-wrap:anywhere] md:grid-cols-3 md:gap-4">
@@ -47,7 +47,7 @@ function Installazione({ i, now, days }: { i: CVEInstall; now: number; days: num
   );
 }
 
-function Caso({ c, now }: { c: CriticalCase; now: number }) {
+function Case({ c, now }: { c: CriticalCase; now: number }) {
   const state = timing(c, now);
   return (
     <li className="grid min-w-0 gap-1 border-t border-hair py-2 [overflow-wrap:anywhere] md:grid-cols-3 md:gap-4">
@@ -184,7 +184,7 @@ export function OperationalCycle({ data, app }: { data: CVEOperations; app?: str
               </label>
               <ul className="m-0 list-none p-0">
                 {shown.slice(first, first + PAGE).map((i) => (
-                  <Installazione key={i.service_id + "|" + i.environment} i={i} now={now} days={data.scan_days} />
+                  <Installation key={i.service_id + "|" + i.environment} i={i} now={now} days={data.scan_days} />
                 ))}
               </ul>
             </>
@@ -212,7 +212,7 @@ export function OperationalCycle({ data, app }: { data: CVEOperations; app?: str
               <p className="m-0 text-muted">{tr("cveOps.proof", { days: data.scan_days })}</p>
               <ul className="m-0 list-none p-0">
                 {visible.slice(first, first + PAGE).map((c) => (
-                  <Caso key={c.id} c={c} now={now} />
+                  <Case key={c.id} c={c} now={now} />
                 ))}
               </ul>
             </>

@@ -4,14 +4,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { tr } from "../../i18n/core";
 import { fmtDate, fmtNumber } from "../../i18n/format";
-import { tetto, type Coppia } from "../../dashboard";
+import { ceiling, type Coppia } from "../../dashboard";
 
 export const CRITICA = "var(--g-critica)";
 export const ALTA = "var(--g-alta)";
 
-const giornoBreve = (iso: string) => fmtDate(iso, { day: "numeric", month: "short" });
+const shortDay = (iso: string) => fmtDate(iso, { day: "numeric", month: "short" });
 
-function useLarghezza() {
+function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -49,8 +49,8 @@ function Cornice({
     attivo: number | null;
   }) => ReactNode;
 }) {
-  const [ref, w] = useLarghezza();
-  const [attivo, setAttivo] = useState<number | null>(null);
+  const [ref, w] = useWidth();
+  const [attivo, setActive] = useState<number | null>(null);
   const n = points.length;
   const iw = Math.max(1, w - M.left - M.right);
   const ih = height - M.top - M.bottom;
@@ -59,13 +59,13 @@ function Cornice({
   const y = (v: number) => M.top + ih - (v / max) * ih;
   const muovi = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    setAttivo(Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - M.left) / passo))));
+    setActive(Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - M.left) / passo))));
   };
   const tasto = (e: KeyboardEvent) => {
     const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!d) return;
     e.preventDefault();
-    setAttivo((a) => Math.max(0, Math.min(n - 1, (a ?? n - 1) + d)));
+    setActive((a) => Math.max(0, Math.min(n - 1, (a ?? n - 1) + d)));
   };
   const etichette = w < 420 ? [0, n - 1] : [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1];
   const left = attivo === null ? 0 : x(attivo);
@@ -81,9 +81,9 @@ function Cornice({
           tabIndex={0}
           onPointerMove={muovi}
           onPointerDown={muovi}
-          onPointerLeave={() => setAttivo(null)}
+          onPointerLeave={() => setActive(null)}
           onKeyDown={tasto}
-          onBlur={() => setAttivo(null)}
+          onBlur={() => setActive(null)}
         >
           {[0, max / 2, max].map((v) => (
             <g key={v}>
@@ -95,7 +95,7 @@ function Cornice({
           ))}
           {etichette.map((i) => (
             <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>
-              {i === n - 1 ? tr("panels.oggi") : giornoBreve(points[i])}
+              {i === n - 1 ? tr("panels.oggi") : shortDay(points[i])}
             </text>
           ))}
           {attivo !== null && (
@@ -110,7 +110,7 @@ function Cornice({
           className="pointer-events-none absolute top-0 z-10 border border-rule bg-bg px-2.5 py-1.5 text-[13px] whitespace-nowrap"
           style={left > w / 2 ? { right: w - left + 10 } : { left: left + 10 }}
         >
-          <b className="block">{giornoBreve(points[attivo])}</b>
+          <b className="block">{shortDay(points[attivo])}</b>
           {dettaglio(attivo)}
         </div>
       )}
@@ -134,7 +134,7 @@ export function Linea({
   dettaglio: (i: number) => ReactNode;
   testid?: string;
 }) {
-  const max = tetto(Math.max(0, ...values.map((v) => v ?? 0)));
+  const max = ceiling(Math.max(0, ...values.map((v) => v ?? 0)));
   return (
     <Cornice points={points} max={max} height={190} label={label} dettaglio={dettaglio} testid={testid}>
       {({ x, y, attivo }) => {
@@ -193,7 +193,7 @@ export function Colonne({
   return (
     <Cornice
       points={points}
-      max={tetto(Math.max(0, ...values))}
+      max={ceiling(Math.max(0, ...values))}
       height={170}
       label={label}
       dettaglio={dettaglio}
@@ -221,7 +221,7 @@ export function Colonne({
 }
 
 /** Critiche e alte in una barra, sulla stessa scala delle altre righe. Il segno verticale è il totale al rilascio. */
-export function BarraGravi({ v, max, prima }: { v: Coppia; max: number; prima?: Coppia | null }) {
+export function SeverityBar({ v, max, prima }: { v: Coppia; max: number; prima?: Coppia | null }) {
   const pct = (n: number) => `${max > 0 ? (n / max) * 100 : 0}%`;
   return (
     <span aria-hidden="true" className="relative my-1 flex h-2.5 w-full max-w-[260px] gap-[2px]">

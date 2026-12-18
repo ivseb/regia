@@ -12,7 +12,7 @@ import (
 // Avviso ai partecipanti di una seduta: spostarla, cambiarne il luogo o
 // annullarla manda una notifica a chi è nelle presenze, al presidente e al segretario, tolto chi l'ha fatto.
 // Il tipo «meeting» si silenzia dalle preferenze come gli altri.
-func TestSedutaAvvisoAiPartecipanti(t *testing.T) {
+func TestSessionNoticeToParticipants(t *testing.T) {
 	c := newComitatiEnv(t, "sedav")
 	mt := c.seg.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": c.bodyID, "title": "Comitato di marzo",
 		"scheduled_at": "2027-03-02T15:00:00+01:00", "location": "Sala A"}, http.StatusCreated)

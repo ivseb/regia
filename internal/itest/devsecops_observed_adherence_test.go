@@ -28,7 +28,7 @@ import (
 // catalogo di partenza, quelli sconosciuti con il loro nome, l'esecuzione che li ha riportati,
 // analisi e SBOM) e propone una politica precompilata che si salva così com'è; salvata, il
 // servizio è aderente.
-func TestDevsecopsAderenzaOsservata(t *testing.T) {
+func TestDevsecopsObservedAdherence(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "ado-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

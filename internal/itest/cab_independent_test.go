@@ -63,7 +63,7 @@ func TestCABIndipendente(t *testing.T) {
 
 // Il CAB ristretto deve prima autorizzare. La ratifica di una decisione
 // fuori seduta e la revisione del CAB ordinario sono attività distinte.
-func TestCABEmergenzaRatifica(t *testing.T) {
+func TestCABEmergencyRatification(t *testing.T) {
 	e := newAvantiEnv(t, "cabratifica")
 	const root = "/api/v1/devsecops/cab"
 	body := map[string]any{"name": "CAB urgenze", "kind": "cab_emergency", "chair_id": e.ao.member, "quorum": 1, "ratify_offsession": true, "members": []any{map[string]any{"member_id": e.rm.member, "voting": false}}}

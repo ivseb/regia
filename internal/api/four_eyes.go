@@ -25,7 +25,7 @@ import (
 //
 // Le rotte che salvano una voce sensibile rispondono 202 con {proposed: true, proposal_id} se la
 // modifica non è stata applicata ma proposta.
-func (s *Server) quattroOcchiRoutes(mux *http.ServeMux) {
+func (s *Server) fourEyesRoutes(mux *http.ServeMux) {
 	s.registerSensitive()
 	const base = "/api/v1/config-proposals"
 	mux.HandleFunc("GET "+base, inTenant(s.listProposals))

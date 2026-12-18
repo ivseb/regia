@@ -25,7 +25,7 @@ import (
 // Procedura «Coinvolgi un team»: l'anteprima non scrive, la conferma scrive tipo di valutazione,
 // questionario, regola e nuova versione del processo; la regola scatta davvero sulla richiesta
 // (apre il parere e crea l'impatto per il team) e le richieste già avviate restano sulla loro versione.
-func TestCoinvolgiUnTeam(t *testing.T) {
+func TestInvolveATeam(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("coi-"+time.Now().Format("150405.000"), ".", "")

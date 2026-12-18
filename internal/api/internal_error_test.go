@@ -13,7 +13,7 @@ import (
 
 // Una richiesta abbandonata dal browser (cambio pagina) non è un errore interno: niente 500
 // e niente riga ERROR, anche quando il driver risponde con un errore qualsiasi.
-func TestInternalRichiestaAbbandonata(t *testing.T) {
+func TestInternalAbandonedRequest(t *testing.T) {
 	var buf bytes.Buffer
 	s := &Server{log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
 
@@ -44,7 +44,7 @@ func TestInternalRichiestaAbbandonata(t *testing.T) {
 }
 
 // Con la richiesta ancora viva, un errore vero resta un 500 registrato come ERROR.
-func TestInternalErroreVero(t *testing.T) {
+func TestInternalRealError(t *testing.T) {
 	var buf bytes.Buffer
 	s := &Server{log: slog.New(slog.NewTextHandler(&buf, nil))}
 	w := httptest.NewRecorder()

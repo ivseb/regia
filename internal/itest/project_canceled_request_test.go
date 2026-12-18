@@ -11,7 +11,7 @@ import (
 // Annullato il progetto, la richiesta non resta appesa: torna a chi governa la domanda nella fase «Progetto
 // annullato», da cui si chiude oppure si rimette in portafoglio. Rientrando in portafoglio nasce un progetto nuovo;
 // quello annullato resta tra i collegamenti della richiesta.
-func TestProgettoAnnullatoLaRichiestaTornaAlDemand(t *testing.T) {
+func TestCancelledProjectRequestReturnsToDemand(t *testing.T) {
 	e := newDpEnv(t, "pan")
 	admin, sponsor, estraneo := e.users["admin"], e.users["sponsor"], e.users["estraneo"]
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }

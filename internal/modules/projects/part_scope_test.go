@@ -4,7 +4,7 @@ import "testing"
 
 // Le milestone interne a una parte (sotto un work package, non contrattuali) le fissa chi segue la parte:
 // nate dopo la baseline non sono una variazione di perimetro. Quelle del progetto e quelle contrattuali sì.
-func TestMilestoneInterneFuoriDalPerimetro(t *testing.T) {
+func TestInternalMilestonesOutOfScope(t *testing.T) {
 	wp := "wp-1"
 	p := &Plan{Baseline: &BaselineHead{}, Items: []Item{
 		{ID: wp, Kind: TypeWorkPackage, InBaseline: true},

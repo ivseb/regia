@@ -4,17 +4,17 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { ritornoApi, ritornoKeys, type DemandSettings } from "../sendbackApi";
+import { returnApi, returnKeys, type DemandSettings } from "../sendbackApi";
 
 export function StalledRequest({ settings }: { settings: DemandSettings }) {
   const t = useT();
   const qc = useQueryClient();
   const [saved, setSaved] = useState(false);
   const save = useMutation({
-    mutationFn: (on: boolean) => ritornoApi.saveFreeze(on),
+    mutationFn: (on: boolean) => returnApi.saveFreeze(on),
     onSuccess: async () => {
       setSaved(true);
-      await qc.invalidateQueries({ queryKey: ritornoKeys.settings });
+      await qc.invalidateQueries({ queryKey: returnKeys.settings });
       await qc.invalidateQueries({ queryKey: ["element"] });
     },
   });

@@ -179,7 +179,7 @@ export type Domanda = {
 };
 
 /** Le domande che la persona può portare a termine, nella lingua corrente. */
-export function cosaFare(me: Me | undefined | null): Domanda[] {
+export function whatToDo(me: Me | undefined | null): Domanda[] {
   return DEFS.filter(
     (d) => (hasAnyPerm(me, d.perms) || (d.areas ?? []).some((a) => managesAny(me, a))) && pathVisible(me, d.to),
   ).map((d) => ({
@@ -195,7 +195,7 @@ export function cosaFare(me: Me | undefined | null): Domanda[] {
 
 /** Le domande che corrispondono a tutte le parole cercate (accenti e maiuscole ignorati): chi cerca «ferie» trova
  * «Sostituire chi è assente o se ne va», non solo la pagina delle persone. */
-export function cercaDomande(domande: Domanda[], query: string): Domanda[] {
+export function searchQuestions(domande: Domanda[], query: string): Domanda[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   return domande.filter((d) => {

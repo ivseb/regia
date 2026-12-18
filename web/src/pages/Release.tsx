@@ -9,13 +9,13 @@ import { ItemProof, ScopeSummary } from "./Scope";
 // manager (stesso indirizzo, id del piano), da dove arriva il rilascio (chi l'ha portato in
 // produzione, il link all'esecuzione e al change esterno, cosa è solo dichiarato dalla pipeline) e
 // permette al release manager di aggiungere e togliere elementi a mano, con il motivo.
-import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
+import { environmentName, needsProductionLabel } from "../environments";
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GateDelRilascio, useGateRilascio } from "./ReleaseGate";
+import { GateDelRilascio, useReleaseGate } from "./ReleaseGate";
 import { detailChecks, gateCoverage } from "../releaseGateChecks";
-import { grantorNames, rilasciApi, type ReleaseDetail, type ReleaseItem, type VersionScan } from "../releasesApi";
+import { grantorNames, releasesApi, type ReleaseDetail, type ReleaseItem, type VersionScan } from "../releasesApi";
 import { tr } from "../i18n/core";
 import { changeLabel, NOTE_GROUPS, notesFileName, releaseName, releaseNotesMarkdown } from "../releaseNotes";
 import { aiApi } from "../aiApi";
@@ -29,7 +29,7 @@ import { ReleaseWindow } from "./devsecops/ReleaseWindow";
 import { crumbs } from "../crumbs";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeRequestLink } from "./ChangeRequestLink";
-import { AnnullaRegistrazione, CollegaChange, RegistrazioneAnnullata } from "./devsecops/FixRelease";
+import { CancelEntry, LinkChange, EntryCancelled } from "./devsecops/FixRelease";
 import { ReleaseChangesSection } from "./ReleaseChanges";
 import { RelatedDiagrams } from "./ea/Proposal";
 import { useMe } from "../shell";
@@ -75,7 +75,7 @@ function CopyButton({ text, testId }: { text: string; testId?: string }) {
 
 export function ReleasePage({ id }: { id: string }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["release", id], queryFn: () => rilasciApi.release(id), retry: false });
+  const q = useQuery({ queryKey: ["release", id], queryFn: () => releasesApi.release(id), retry: false });
   const d = q.data;
   const me = useMe();
   const source = d?.release.change ?? d?.plan?.change;
@@ -146,7 +146,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
         />
       )}
       {/* Il change sbagliato si cambia anche a rilascio uscito (release_void.go). */}
-      {d.can_set_change && <CollegaChange releaseId={d.release.id} has current={r.change.number} />}
+      {d.can_set_change && <LinkChange releaseId={d.release.id} has current={r.change.number} />}
     </>
   );
 }
@@ -190,7 +190,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const cancel = useMutation({
-    mutationFn: () => rilasciApi.cancelPlan(p.id, reason.trim()),
+    mutationFn: () => releasesApi.cancelPlan(p.id, reason.trim()),
     onSuccess: (res) => {
       qc.setQueryData(["release", id], res);
       void qc.invalidateQueries({ queryKey: ["scope"] });
@@ -205,7 +205,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
         <span className={p.status === "cancelled" ? "text-muted line-through" : "font-semibold text-accent"}>
           {p.status === "cancelled" ? t("releases.manage.stato.cancelled") : t("releases.manage.stato.planned")}
         </span>
-        <span className={p.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(p.environment)}</span>
+        <span className={p.production ? "font-semibold" : "text-muted"}>{environmentName(p.environment)}</span>
         <span className="tabular">
           {p.planned_for
             ? t("releases.manage.previsto", { data: date(p.planned_for) })
@@ -233,7 +233,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
       )}
       {p.status === "planned" && (
         <p className="m-0 max-w-3xl text-[13px] text-muted">
-          {t("releases.manage.aggancio", { versione: p.version, ambiente: nomeAmbiente(p.environment) })}
+          {t("releases.manage.aggancio", { versione: p.version, ambiente: environmentName(p.environment) })}
         </p>
       )}
       {p.status === "cancelled" && (
@@ -306,7 +306,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
         <>
           <p className="m-0">
             {t("releases.pianificato.provenienza_a_mano", {
-              ambiente: nomeAmbiente(r.environment),
+              ambiente: environmentName(r.environment),
               data: fmtDateTime(r.at),
             })}
           </p>
@@ -315,7 +315,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
       ) : (
         <p className="m-0">
           {r.environment
-            ? t("releases.manage.provenienza.pipeline", { ambiente: nomeAmbiente(r.environment), data: date(r.at) })
+            ? t("releases.manage.provenienza.pipeline", { ambiente: environmentName(r.environment), data: date(r.at) })
             : t("environments.pubblicata.provenienza", { data: date(r.at) })}
           {r.received_by ? ` ${t("releases.manage.provenienza.inviato_da", { nome: r.received_by })}` : ""}
         </p>
@@ -353,7 +353,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
           {t(r.manual ? "releases.pianificato.senza_change_a_mano" : "releases.manage.provenienza.senza_change")}
         </p>
       )}
-      {!r.change && d.can_set_change && <CollegaChange releaseId={r.id} has={false} />}
+      {!r.change && d.can_set_change && <LinkChange releaseId={r.id} has={false} />}
       {d.plan && (
         <p className="m-0 text-muted">
           {t("releases.manage.provenienza.da_piano", {
@@ -369,7 +369,7 @@ function Provenance({ d }: { d: ReleaseDetail }) {
 /** «Bloccato dal gate: perché» e chi ha accettato di andare avanti: in alto, subito dopo il prossimo passo. */
 function GateBox({ d }: { d: ReleaseDetail }) {
   const items = detailChecks(d);
-  const index = useGateRilascio(items);
+  const index = useReleaseGate(items);
   return <GateDelRilascio coverage={gateCoverage(items, index)} summary />;
 }
 
@@ -392,7 +392,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   return (
     <>
       <ScopeSummary d={d} />
-      <RegistrazioneAnnullata d={d} />
+      <EntryCancelled d={d} />
       {d.arrived?.some((a) => !a.current && a.replaced_by) && (
         <section className="flex flex-col gap-1 border-l-4 border-flag bg-sel/30 p-3" data-testid="versione-sostituita">
           <strong>{t("testing.qa.now")}</strong>
@@ -401,7 +401,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
             .map((a) => (
               <span key={a.environment}>
                 {t("testing.qa.replaced", {
-                  env: nomeAmbiente(a.environment),
+                  env: environmentName(a.environment),
                   old: r.version,
                   version: a.replaced_by!,
                   date: a.replaced_at ? date(a.replaced_at) : "—",
@@ -415,7 +415,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
       <GateBox d={d} />
       <section className="flex flex-col gap-1.5" aria-label={t("releases.dettagli")}>
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]">
-          <span className={r.production ? "font-semibold" : "text-muted"}>{nomeAmbiente(r.environment)}</span>
+          <span className={r.production ? "font-semibold" : "text-muted"}>{environmentName(r.environment)}</span>
           <span className="tabular">{date(r.at)}</span>
           {r.application && <span className="text-muted">{r.application}</span>}
           {r.manual && (
@@ -436,7 +436,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
         </p>
       </section>
       <Provenance d={d} />
-      <AnnullaRegistrazione d={d} id={id} />
+      <CancelEntry d={d} id={id} />
       <VersionSecurity d={d} />
       <Arrived d={d} />
       <ReleaseChangesSection d={d} />
@@ -603,8 +603,8 @@ function Arrived({ d }: { d: ReleaseDetail }) {
             data-testid="ambiente-arrivato"
           >
             <span className={`min-w-[90px] ${a.production ? "font-semibold" : ""}`}>
-              {nomeAmbiente(a.environment)}
-              {serveEtichettaProduzione(a.environment, a.production) && (
+              {environmentName(a.environment)}
+              {needsProductionLabel(a.environment, a.production) && (
                 <span className="ml-2 border border-fg px-1 text-[11px] font-semibold">
                   {tr("release.sicurezza.arrivata.produzione")}
                 </span>
@@ -716,7 +716,7 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
   const optional = d.plan?.status === "planned" && !d.plan.frozen_at;
   const add = useMutation({
     mutationFn: () =>
-      rilasciApi.addItem(
+      releasesApi.addItem(
         d.plan && d.plan.status === "planned" ? d.plan.id : d.release.id,
         element,
         reason.trim() || (optional ? t("releases.scope.plan") : ""),
@@ -791,7 +791,7 @@ function ItemRow({ i, id, canManage, d }: { d: ReleaseDetail; i: ReleaseItem; id
   const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const remove = useMutation({
-    mutationFn: () => rilasciApi.removeItem(i.manual!.id, reason.trim()),
+    mutationFn: () => releasesApi.removeItem(i.manual!.id, reason.trim()),
     onSuccess: (res) => {
       qc.setQueryData(["release", id], res);
       void qc.invalidateQueries({ queryKey: ["scope"] });
@@ -875,7 +875,8 @@ function Notes({ d }: { d: ReleaseDetail }) {
   const t = useT();
   const md = releaseNotesMarkdown(
     d,
-    (k, p) => t(k as Parameters<typeof t>[0], p?.ambiente ? { ...p, ambiente: nomeAmbiente(String(p.ambiente)) } : p),
+    (k, p) =>
+      t(k as Parameters<typeof t>[0], p?.ambiente ? { ...p, ambiente: environmentName(String(p.ambiente)) } : p),
     date,
   );
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
@@ -884,7 +885,7 @@ function Notes({ d }: { d: ReleaseDetail }) {
   const [hint, setHint] = useState("");
   // Le note si leggono formattate; il Markdown (quello che si copia e si scarica) a richiesta.
   const [source, setSource] = useState(false);
-  const rewrite = useMutation({ mutationFn: () => rilasciApi.businessNotes(d.release.id, hint) });
+  const rewrite = useMutation({ mutationFn: () => releasesApi.businessNotes(d.release.id, hint) });
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t("releases.note.titolo")} data-testid="note-rilascio">
       <SectionTitle

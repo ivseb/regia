@@ -5,20 +5,20 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import {
-  EtichettaTerzeParti,
-  FiltroOrigine,
+  ThirdPartyLabel,
+  SourceFilter,
   envApi,
-  useOrigine,
-  type Installazione,
-  type InstallazioneInput,
-  nomeAmbiente,
+  useSource,
+  type Installation,
+  type InstallationInput,
+  environmentName,
 } from "../../environments";
 import { api } from "../../api";
 import { tr } from "../../i18n/core";
 import { Select } from "../../select";
 import { ErrorNote, Loading } from "../../ui";
 import { day } from "../vulnerabilities/parts";
-import { Dettagli, ESPOSIZIONI, esposizioneText, useRicarica } from "./Installations";
+import { Dettagli, ESPOSIZIONI, exposureText, useRicarica } from "./Installations";
 import { useDebounced } from "../../lib/useDebounced";
 
 export function InstallationsList() {
@@ -28,7 +28,7 @@ export function InstallationsList() {
   const [environment, setEnvironment] = useState("");
   const [exposure, setExposure] = useState("");
   const [retired, setRetired] = useState(false);
-  const { origine, setOrigine } = useOrigine();
+  const { origine, setSource } = useSource();
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams, staleTime: 60_000 });
   const filters = { q, team, environment, exposure, retired, origin: origine || undefined };
   const list = useQuery({
@@ -71,7 +71,7 @@ export function InstallationsList() {
             <option value="">{tr("environments.elenco.tutte_esposizioni")}</option>
             {ESPOSIZIONI.map((e) => (
               <option key={e} value={e || "none"}>
-                {esposizioneText(e)}
+                {exposureText(e)}
               </option>
             ))}
           </Select>
@@ -88,7 +88,7 @@ export function InstallationsList() {
             ))}
           </Select>
         </label>
-        <FiltroOrigine origine={origine} setOrigine={setOrigine} className="flex-[1_1_170px]" />
+        <SourceFilter origine={origine} setSource={setSource} className="flex-[1_1_170px]" />
         <label className="flex min-h-[36px] items-center gap-2 text-[13px]">
           <input type="checkbox" className="size-4" checked={retired} onChange={(e) => setRetired(e.target.checked)} />
           {tr("environments.elenco.anche_dismesse")}
@@ -149,11 +149,11 @@ export function InstallationsList() {
 
 const CELLA = "px-3 py-2 max-md:block max-md:px-0 max-md:py-0.5";
 
-function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
+function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
   const [editing, setEditing] = useState(false);
   const ricarica = useRicarica();
   const save = useMutation({
-    mutationFn: (x: InstallazioneInput) => envApi.updateInstallation(i.id, x),
+    mutationFn: (x: InstallationInput) => envApi.updateInstallation(i.id, x),
     onSuccess: () => {
       setEditing(false);
       ricarica();
@@ -181,7 +181,7 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
             ) : (
               <span className="font-semibold">{name}</span>
             )}
-            <EtichettaTerzeParti origin={i.application_origin} />
+            <ThirdPartyLabel origin={i.application_origin} />
           </span>
           {!i.application_ref ? (
             <span className="block text-[12px] text-muted">{tr("environments.elenco.senza_applicazione")}</span>
@@ -190,7 +190,7 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
           )}
         </td>
         <td className={CELLA}>
-          {nomeAmbiente(i.environment)}
+          {environmentName(i.environment)}
           {i.ignored && (
             <span
               className="ml-2 border border-hair px-1 text-[11px] whitespace-nowrap text-muted"
@@ -219,7 +219,7 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
         </td>
         <td className={`${CELLA} ${i.exposure === "internet" && !retired ? "font-semibold" : "text-muted"}`}>
           <span className="md:hidden">{tr("environments.installazioni.esposizione")}: </span>
-          {esposizioneText(i.exposure)}
+          {exposureText(i.exposure)}
         </td>
         {canManage && (
           <td className="py-1.5 pl-3 text-right max-md:block max-md:pt-2 max-md:pl-0 max-md:text-left">

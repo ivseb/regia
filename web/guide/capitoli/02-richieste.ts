@@ -417,7 +417,7 @@ film(F, async (s) => {
       const el = await call(dm, "GET", `/api/v1/elements/${reqId}`);
       await call(dm, "PATCH", `/api/v1/elements/${reqId}`, {
         version: el.element.version,
-        fields: { piano_rilascio: "https://intranet.example.com/releases/bonifici-istantanei" },
+        fields: { release_plan: "https://intranet.example.com/releases/bonifici-istantanei" },
       });
       // Budget approvato per la richiesta (nel processo di partenza serve prima dell'approvazione).
       const ov = await call(admin, "GET", "/api/v1/finance/overview");

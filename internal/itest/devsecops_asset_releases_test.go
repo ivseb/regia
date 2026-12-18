@@ -26,7 +26,7 @@ import (
 // Il rilascio di un asset: un solo change per più applicazioni, ciascuna con la sua versione (una per servizio, se ne
 // ha più d'uno); ciò che resta fuori è scritto; la pipeline aggancia ogni versione alla sua applicazione anche quando
 // due escono con lo stesso numero di versione; il pannello dice che cosa manca finché non è arrivato tutto.
-func TestRilascioAsset(t *testing.T) {
+func TestReleaseAsset(t *testing.T) {
 	d := needDB(t)
 	slug := "ras-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 	prov := []tenant.Provisioner{demand.Provision, architecture.Provision, work.Provision}

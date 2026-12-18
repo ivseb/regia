@@ -16,7 +16,7 @@ import (
 // solo chi ha inviato, non chi ha creato il budget (budgets.created_by): se il budget lo prepara uno e lo invia un altro,
 // il preparatore da sostituto decideva. Ora la finanza registra i «preparatori» del budget (approval.RegisterPreparers):
 // chi ha preparato il budget non lo decide, né direttamente né da sostituto; lo decide lo sponsor.
-func TestSostitutoNonDecideIlBudgetInviatoDaLui(t *testing.T) {
+func TestSubstituteCannotDecideOwnBudget(t *testing.T) {
 	e := newOndataEnv(t, "sostbud")
 	key, _ := e.request("Gestione documentale", 4_000_000)
 	fy := e.fin.do("POST", "/api/v1/finance/fiscal-years", map[string]any{"name": "2026", "start_date": "2026-01-01", "end_date": "2026-12-31"}, http.StatusCreated)["id"].(string)

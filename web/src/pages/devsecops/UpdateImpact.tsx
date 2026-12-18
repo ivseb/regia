@@ -20,8 +20,8 @@ function perGravita(s: TPSplit): string {
 export function UpdateImpact({ impact }: { impact?: TPImpact | null }) {
   if (!impact) return null;
   const chiuse = somma(impact.closes);
-  const nuove = somma(impact.adds);
-  const restano = somma(impact.remains);
+  const newF = somma(impact.adds);
+  const stay = somma(impact.remains);
   const elenco = perGravita(impact.closes);
   const quando = ago(impact.analyzed_at);
   return (
@@ -33,11 +33,11 @@ export function UpdateImpact({ impact }: { impact?: TPImpact | null }) {
               dettaglio: elenco ? tr("application.terzeparti.impatto.dettaglio", { elenco }) : "",
             })
           : tr("application.terzeparti.impatto.non_chiude")}{" "}
-        {nuove > 0
-          ? tr("application.terzeparti.impatto.compaiono", { count: nuove })
+        {newF > 0
+          ? tr("application.terzeparti.impatto.compaiono", { count: newF })
           : tr("application.terzeparti.impatto.nessuna_nuova")}
         {", "}
-        {tr("application.terzeparti.impatto.restano", { count: restano })}.
+        {tr("application.terzeparti.impatto.restano", { count: stay })}.
       </span>
       <span className="text-muted">
         {impact.target

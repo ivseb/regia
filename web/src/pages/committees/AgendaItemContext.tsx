@@ -108,7 +108,7 @@ export function roleName(c: Conflict, t: ReturnType<typeof useT>): string {
 }
 
 /** I punti della seduta che hanno un possibile conflitto d'interesse. */
-export function puntiConConflitto(items: AgendaItemMore[]): number {
+export function pointsWithConflict(items: AgendaItemMore[]): number {
   return items.filter((i) => (i.conflicts ?? []).length > 0).length;
 }
 
@@ -116,9 +116,9 @@ export function puntiConConflitto(items: AgendaItemMore[]): number {
  * con il conflitto su più punti l'avviso per esteso (titolo, suggerimento, «nessun blocco») sta una volta sola in
  * cima all'ordine del giorno; ogni punto ripete solo chi è coinvolto, in una riga. Con un punto solo resta com'era.
  */
-export function RiepilogoConflitti({ items }: { items: AgendaItemMore[] }) {
+export function ConflictsRecap({ items }: { items: AgendaItemMore[] }) {
   const t = useT();
-  const n = puntiConConflitto(items);
+  const n = pointsWithConflict(items);
   if (n < 2) return null;
   return (
     <div
@@ -133,7 +133,7 @@ export function RiepilogoConflitti({ items }: { items: AgendaItemMore[] }) {
 }
 
 /** L'avviso visibile a tutti i membri: chi del comitato ha un ruolo sulla richiesta e il suggerimento di astenersi. */
-export function AvvisoConflitto({ it, compact = false }: { it: AgendaItemMore; compact?: boolean }) {
+export function ConflictAlert({ it, compact = false }: { it: AgendaItemMore; compact?: boolean }) {
   const t = useT();
   const cs = it.conflicts ?? [];
   if (cs.length === 0) return null;

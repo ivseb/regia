@@ -2,7 +2,7 @@
 // catalogo delle azioni consentite, verifica e approvazione degli SHA, limiti, richieste e
 // cronologia. Le regole pure stanno in vulnOps.ts.
 import { call, q, queryString } from "./api";
-import type { ActionState, Limiti, OpAvailability, OpKind, OpStatus } from "./vulnOps";
+import type { ActionState, Limits, OpAvailability, OpKind, OpStatus } from "./vulnOps";
 
 export type OpItem = {
   id: string;
@@ -99,7 +99,7 @@ export type ActionView = {
   created_at: string;
   updated_at: string;
 };
-export type Settings = Limiti & { default: boolean };
+export type Settings = Limits & { default: boolean };
 export type Catalog = {
   items: ActionView[];
   settings: Settings;
@@ -141,7 +141,7 @@ export const opsApi = {
   approve: (id: string, sha: string, note: string) =>
     call<ActionView>("POST", `${O}/catalog/${q(id)}/approve`, { sha, note }),
   revoke: (id: string, sha: string) => call<ActionView>("POST", `${O}/catalog/${q(id)}/revoke`, { sha }),
-  saveSettings: (s: Limiti) => call<Settings>("PUT", `${O}/settings`, s),
+  saveSettings: (s: Limits) => call<Settings>("PUT", `${O}/settings`, s),
   availability: (r: RequestInput) => call<Availability>("GET", `${O}/availability${queryString(r)}`),
   list: (f: OpsFilters) => call<OpsList>("GET", `${O}/requests${queryString(f)}`),
   get: (id: string) => call<OpItem>("GET", `${O}/requests/${q(id)}`),

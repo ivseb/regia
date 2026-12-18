@@ -13,7 +13,7 @@ import (
 // «Pronto» di un caso di test vuol dire «pronto per essere eseguito»: non è una fase
 // finale, il caso resta modificabile e non porta «Chiusa il». «Obsoleto» invece chiude. La migrazione 0275
 // corregge le organizzazioni che avevano «Pronto» come fase finale.
-func TestCasoDiTestProntoNonEChiuso(t *testing.T) {
+func TestTestCaseReadyIsNotClosed(t *testing.T) {
 	e := newTMEnv(t, "pronto")
 	qa := e.qa
 	const base = "/api/v1/testing"

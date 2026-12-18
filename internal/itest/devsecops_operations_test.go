@@ -35,7 +35,7 @@ import (
 // simulato (attivo solo in sviluppo): idempotenza, limiti, produzione respinta, file cambiato,
 // credenziale assente, permessi (team, altro team, sicurezza, fornitore dentro e fuori dal
 // perimetro), stato dal CI, collegamento con il resoconto della correzione, registro.
-func TestDevsecopsOperazioni(t *testing.T) {
+func TestDevsecopsOperations(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "ops-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
@@ -383,7 +383,7 @@ func TestDevsecopsOperazioni(t *testing.T) {
 // Le operazioni con il motore GitHub, contro il finto GitHub: lo SHA del blob del workflow si
 // legge con la credenziale di lettura dell'integrazione, l'avvio (workflow_dispatch) usa solo
 // la credenziale di avvio, con il ramo del catalogo e gli input chiusi di Regia.
-func TestDevsecopsOperazioniGitHub(t *testing.T) {
+func TestDevsecopsGitHubOperations(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := "opsgh-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")

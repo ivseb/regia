@@ -16,7 +16,7 @@ function freshYear() {
   return y;
 }
 
-async function foto(page: Page, nome: string, el?: ReturnType<Page["locator"]>) {
+async function photo(page: Page, nome: string, el?: ReturnType<Page["locator"]>) {
   for (const [w, h] of [
     [1400, 900],
     [375, 800],
@@ -107,7 +107,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   const avviso = src.getByTestId("link-pending-exceeds");
   await expect(avviso).toContainText("oltre lo stanziamento");
   await expect(avviso).toContainText(/10\.?000/);
-  await foto(page, "avviso-in-approvazione", src);
+  await photo(page, "avviso-in-approvazione", src);
   await page.getByLabel(/^Importo/).fill("30000");
   await expect(src.getByTestId("link-pending-exceeds")).toHaveCount(0);
 
@@ -115,9 +115,9 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await page.goto(`/budget?period=${period.id}`);
   const riga = page.locator("tr[data-node]").filter({ hasText: repName });
   await expect(riga.getByTestId("node-pending")).toContainText(/in approvazione: .*40\.?000/);
-  const rigaArea = page.locator("tr[data-node]").filter({ hasText: "Area imp" }).first();
-  await expect(rigaArea.getByTestId("node-pending")).toContainText(/40\.?000/); // sale fino all'area
-  await foto(page, "albero-in-approvazione");
+  const areaRow = page.locator("tr[data-node]").filter({ hasText: "Area imp" }).first();
+  await expect(areaRow.getByTestId("node-pending")).toContainText(/40\.?000/); // sale fino all'area
+  await photo(page, "albero-in-approvazione");
 
   // Lo sponsor vede il riquadro «Importo approvato» nella scheda, sceglie 25.000 € e non può superare il presentato.
   await page.context().clearCookies();
@@ -134,7 +134,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await box.getByLabel("Importo approvato (facoltativo)").fill("25000");
   await box.getByRole("button", { name: "Imposta l'importo" }).click();
   await expect(box.getByTestId("importo-esito")).toContainText(/Si approverà .*25\.?000.* invece di .*40\.?000/);
-  await foto(page, "importo-approvato", box);
+  await photo(page, "importo-approvato", box);
 
   // Decide (via API, con l'importo già indicato): il budget si riduce e la finanza lo legge.
   const sp = (await apiAs(playwright, baseURL!, "sponsor")).req;
@@ -160,13 +160,13 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await page.goto(`/finance?tab=budget&request=${a.key}`);
   await page.getByRole("button", { name: a.key, exact: true }).click();
   await expect(page.getByTestId("budget-ridotto").first()).toContainText(/Presentato .*40\.?000.*approvato .*25\.?000/);
-  await foto(page, "budget-ridotto", page.getByTestId("budget-ridotto").first());
+  await photo(page, "budget-ridotto", page.getByTestId("budget-ridotto").first());
 
   // Nell'albero l'impegnato è 25.000 € e la nota «in approvazione» è sparita.
   await page.goto(`/budget?period=${period.id}`);
   const dopo = page.locator("tr[data-node]").filter({ hasText: repName });
   await expect(dopo).toContainText(/25\.?000/);
   await expect(dopo.getByTestId("node-pending")).toHaveCount(0);
-  await foto(page, "albero-dopo");
+  await photo(page, "albero-dopo");
   for (const r of [admin, fin, sp]) await r.dispose();
 });

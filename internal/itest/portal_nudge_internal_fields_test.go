@@ -26,7 +26,7 @@ import (
 
 // Portale, ritocchi: chi la segue senza l'amministratore, «Sollecita» al
 // massimo una volta al giorno, i campi interni che il richiedente non vede, il prossimo passo con le etichette del portale.
-func TestPortaleSollecitaECampiInterni(t *testing.T) {
+func TestPortalRemindersAndInternalFields(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prs-"+time.Now().Format("150405.000"), ".", "")
@@ -157,7 +157,7 @@ func TestPortaleSollecitaECampiInterni(t *testing.T) {
 
 // Quando una richiesta di approvazione si chiude (qui ritirata), gli avvisi «Aspetta la tua decisione» diventano letti
 // per tutti; l'avviso del ritiro resta da leggere.
-func TestAvvisoDiFirmaSiChiudeConLaRichiesta(t *testing.T) {
+func TestSignatureAlertClosesWithRequest(t *testing.T) {
 	e := newOndataEnv(t, "avvisofirma")
 	key, id := e.request("Portale fornitori", 4_000_000)
 	budgetApprovato(t, id)
@@ -187,7 +187,7 @@ func TestAvvisoDiFirmaSiChiudeConLaRichiesta(t *testing.T) {
 
 // Il selettore dell'organizzazione dà, per le altre organizzazioni della persona, solo un numero (le notifiche da
 // leggere sue) e nulla delle organizzazioni a cui non appartiene né delle notifiche di altri.
-func TestSelettoreOrganizzazioneConNumero(t *testing.T) {
+func TestOrganizationSelectorWithNumber(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	base := strings.ReplaceAll("sel-"+time.Now().Format("150405.000"), ".", "")

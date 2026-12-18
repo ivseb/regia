@@ -35,13 +35,13 @@ import (
 //   - La scadenza del progetto;
 //   - La richiesta segue il progetto (esecuzione, chiusura) e la Panoramica dice cosa non torna;
 //   - «Collega una richiesta» propone le richieste approvate senza progetto.
-type rettificheEnv struct {
+type correctionsEnv struct {
 	t     *testing.T
 	users map[string]*user
 	run   func(fn func(tx pgx.Tx) error) error
 }
 
-func TestProgettiRettifiche(t *testing.T) {
+func TestProjectsAmendments(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("prr-"+time.Now().Format("150405.000"), ".", "")
@@ -250,11 +250,11 @@ func TestProgettiRettifiche(t *testing.T) {
 		t.Fatalf("G27: scadenza tolta: %v", h)
 	}
 
-	rettificheRichieste(&rettificheEnv{t: t, users: u, run: run}, pk)
+	requestedCorrections(&correctionsEnv{t: t, users: u, run: run}, pk)
 }
 
-// rettificheRichieste: coerenza (la richiesta segue il progetto) e collegamento di una richiesta.
-func rettificheRichieste(e *rettificheEnv, otherProject string) {
+// requestedCorrections: coerenza (la richiesta segue il progetto) e collegamento di una richiesta.
+func requestedCorrections(e *correctionsEnv, otherProject string) {
 	t, u := e.t, e.users
 	admin := u["admin"]
 	ctx := context.Background()

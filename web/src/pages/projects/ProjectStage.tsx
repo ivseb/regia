@@ -6,7 +6,7 @@ import { type Phase } from "../../projectsApi";
 import { date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { currentPhase } from "./PhaseControls";
-import { PrenotaProssima } from "../agenda/ItemAgenda";
+import { BookNext } from "../agenda/ItemAgenda";
 import { daysSince } from "../../lib/dates";
 
 export function ProjectStage({
@@ -55,9 +55,7 @@ export function ProjectStage({
         </button>
       </p>
       {/* Il cancello aspetta un organo: la sua prossima finestra si prenota qui. */}
-      {shown.gate_status === "pending" && shown.gate_body && (
-        <PrenotaProssima refKey={refKey} organo={shown.gate_body} />
-      )}
+      {shown.gate_status === "pending" && shown.gate_body && <BookNext refKey={refKey} organo={shown.gate_body} />}
     </div>
   );
 }

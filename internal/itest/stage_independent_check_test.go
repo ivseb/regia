@@ -14,8 +14,8 @@ import (
 
 // La prima firma attesta il lavoro, la seconda lo verifica. Persone e ore
 // derivano dalla fase effettiva, anche per incarichi e deleghe sovrapposti.
-func TestVerificaIndipendenteFase(t *testing.T) {
-	e := newDafareEnv(t)
+func TestIndependentStageCheck(t *testing.T) {
+	e := newTodoEnv(t)
 	u, admin := e.users, e.users["admin"]
 	d, ctx := needDB(t), context.Background()
 	run := func(fn func(pgx.Tx) error) {

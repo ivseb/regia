@@ -138,7 +138,7 @@ func TestSectionAudience(t *testing.T) {
 	}
 }
 
-func TestFasceEValoriDiUscita(t *testing.T) {
+func TestBandsAndOutputValues(t *testing.T) {
 	m := map[string]string{"0": "Piccolo", "40": "Medio", "75": "Grande"}
 	for n, want := range map[float64]string{0: "Piccolo", 39.9: "Piccolo", 40: "Medio", 74: "Medio", 75: "Grande", 100: "Grande"} {
 		if got, ok := bandOf(m, n); !ok || got != want {

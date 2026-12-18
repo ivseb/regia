@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { portfolioApi, type SedutaItem, type SedutaPackage } from "../api";
+import { portfolioApi, type MeetingItem, type MeetingPackage } from "../api";
 import { fmtDate, fmtDateTime, fmtNumber } from "../i18n/format";
 import type { Key } from "../i18n/core";
 import { useT } from "../i18n/react";
@@ -10,7 +10,7 @@ import { OptionSelect } from "../select";
 import { ErrorNote } from "../ui";
 import { moneyExact } from "../money";
 import { Field } from "./budget/budget-ui";
-import { AvvisoConflitto, AgendaItemContext } from "./committees/AgendaItemContext";
+import { ConflictAlert, AgendaItemContext } from "./committees/AgendaItemContext";
 import type { AgendaItemMore } from "../committeesApi";
 import { Gruppo } from "../tidy";
 import "../control-room-print.css";
@@ -36,11 +36,11 @@ export function ControlRoomMeeting() {
   const id = picked || fallback;
   const pk = useQuery({
     queryKey: ["cabina", "seduta", id],
-    queryFn: () => portfolioApi.sedutaPackage(id),
+    queryFn: () => portfolioApi.sessionPackage(id),
     enabled: !!id,
   });
   const verbale = useMutation({
-    mutationFn: () => portfolioApi.generateVerbale(id),
+    mutationFn: () => portfolioApi.generateMinutes(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["cabina", "seduta", id] }),
   });
   const [printing, setPrinting] = useState(false);
@@ -58,7 +58,7 @@ export function ControlRoomMeeting() {
       <Gruppo
         id="portafoglio-pacchetto"
         title={t("work.cabina.pack.title")}
-        riepilogo={d ? `${d.title} · ${fmtDate(d.scheduled_at)}` : undefined}
+        recap={d ? `${d.title} · ${fmtDate(d.scheduled_at)}` : undefined}
       >
         <ErrorNote error={meetings.error ?? pk.error} />
         <div className="flex flex-wrap items-end gap-3">
@@ -116,7 +116,7 @@ export function ControlRoomMeeting() {
   );
 }
 
-function Reviews({ it }: { it: SedutaItem }) {
+function Reviews({ it }: { it: MeetingItem }) {
   const t = useT();
   if (it.reviews.length === 0) return <span className="text-muted">{t("work.cabina.pack.noReviews")}</span>;
   return (
@@ -131,12 +131,12 @@ function Reviews({ it }: { it: SedutaItem }) {
 }
 
 /** Il punto ha decisioni precedenti, un budget o un avviso di conflitto da mostrare sotto la riga. */
-function hasContext(it: SedutaItem): boolean {
+function hasContext(it: MeetingItem): boolean {
   const x = it as unknown as AgendaItemMore;
   return (x.prior_decisions?.length ?? 0) > 0 || !!x.budget || (x.conflicts?.length ?? 0) > 0;
 }
 
-function Agenda({ d }: { d: SedutaPackage }) {
+function Agenda({ d }: { d: MeetingPackage }) {
   const t = useT();
   return (
     <div className="overflow-x-auto">
@@ -212,7 +212,7 @@ function Agenda({ d }: { d: SedutaPackage }) {
                   <td />
                   <td colSpan={7} className="pb-3">
                     <div className="sticky left-0 -ml-9 flex max-w-[min(56rem,calc(100vw-2.5rem))] flex-col gap-2">
-                      <AvvisoConflitto it={it as unknown as AgendaItemMore} />
+                      <ConflictAlert it={it as unknown as AgendaItemMore} />
                       <AgendaItemContext it={it as unknown as AgendaItemMore} />
                     </div>
                   </td>
@@ -245,7 +245,7 @@ function Agenda({ d }: { d: SedutaPackage }) {
 }
 
 /** Il pacchetto da stampare sta in #print-root, fuori dall'app (print.css nasconde il resto). */
-function PrintPackage({ d, onDone }: { d: SedutaPackage; onDone: () => void }) {
+function PrintPackage({ d, onDone }: { d: MeetingPackage; onDone: () => void }) {
   const t = useT();
   const [root] = useState(() => {
     const el = document.createElement("div");

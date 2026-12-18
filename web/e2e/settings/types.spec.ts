@@ -2,7 +2,7 @@
 // da un modello in due passi, archiviazione e un caso a 375 px.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 test("tipi: rinomina con anteprima, il nome nuovo compare in ⌘K", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
@@ -102,7 +102,7 @@ test.describe("375 px", () => {
     await login(page, "admin");
     await page.goto("/settings/types");
     await expect(page.getByRole("heading", { name: "Tipi di elemento", level: 1 })).toBeVisible();
-    await reteFerma(page);
+    await networkStalled(page);
     await expectNoHorizontalScroll(page);
     await page.getByRole("button", { name: /^Bug/ }).first().click();
     const scheda = page.getByRole("complementary", { name: "Scheda del tipo" });

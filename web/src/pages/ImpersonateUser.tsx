@@ -4,8 +4,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Me } from "../api";
-import { dafareApi } from "../todoApi";
-import { closeSimula, openSimula, simulaApi, useSimulaOpen, type SimulaPerson } from "../impersonate";
+import { todoApi } from "../todoApi";
+import { closeSimulate, openSimulate, simulateApi, useSimulateOpen, type SimulatePerson } from "../impersonate";
 import { Avatar } from "../moduleIcon";
 import { Select } from "../select";
 import { ago, ErrorNote, Loading } from "../ui";
@@ -13,7 +13,7 @@ import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import type { Key } from "../i18n/core";
 import { bodyNameKey, profileNameKey } from "./TodoRole";
-import { useSpiega } from "../tidy";
+import { useExplain } from "../tidy";
 
 type Body = { name: string; role: "chair" | "secretary" | "member" };
 
@@ -42,7 +42,7 @@ function typeLabel(type: string): string {
 }
 
 /** Una riga di ciò che la persona è: i profili, o il tipo di accesso per chi non ne ha. */
-function summary(p: SimulaPerson): string {
+function summary(p: SimulatePerson): string {
   const names = profileNames(p.profiles, p.bodies);
   if (p.supplier) return tr("impersonate.summary.supplier", { supplier: p.supplier });
   return names.length > 0 ? names.join(", ") : typeLabel(p.member_type);
@@ -54,30 +54,30 @@ function restart() {
 }
 
 /** La finestra e la barra: montate una volta sola, sopra qualunque guscio (interno, portale, fornitore). */
-export function SimulaLayer({ me }: { me: Me }) {
-  const open = useSimulaOpen();
+export function SimulateLayer({ me }: { me: Me }) {
+  const open = useSimulateOpen();
   return (
     <>
-      {me.impersonated_by && <SimulaBar me={me} />}
-      {open && !me.impersonated_by?.read_only && <SimulaDialog preselect={open.member} />}
+      {me.impersonated_by && <SimulateBar me={me} />}
+      {open && !me.impersonated_by?.read_only && <SimulateDialog preselect={open.member} />}
     </>
   );
 }
 
-function SimulaBar({ me }: { me: Me }) {
+function SimulateBar({ me }: { me: Me }) {
   const t = useT();
   const by = me.impersonated_by!;
   // Chi è la persona per Regia: la stessa lettura di «Da fare» (un fornitore non la può fare: resta il tipo).
   const profilo = useQuery({
     queryKey: ["me", "profilo"],
-    queryFn: dafareApi.profile,
+    queryFn: todoApi.profile,
     enabled: !!me.active_tenant,
     staleTime: 5 * 60_000,
     retry: false,
   });
   const names = profileNames(profilo.data?.profiles ?? [], profilo.data?.bodies ?? []);
   const what = names.length > 0 ? names.slice(0, 3).join(", ") : typeLabel(me.active_tenant?.member_type ?? "standard");
-  const stop = useMutation({ mutationFn: simulaApi.stop, onSuccess: restart });
+  const stop = useMutation({ mutationFn: simulateApi.stop, onSuccess: restart });
   // La barra è fissa in basso: la pagina lascia lo spazio, così l'ultima riga non resta coperta.
   useEffect(() => {
     document.documentElement.dataset.simula = "on";
@@ -115,7 +115,7 @@ function SimulaBar({ me }: { me: Me }) {
             className="btn flex-1 justify-center py-1 md:flex-none"
             aria-haspopup="dialog"
             data-testid="simula-cambia"
-            onClick={() => openSimula()}
+            onClick={() => openSimulate()}
           >
             {t("impersonate.bar.change")}
           </button>
@@ -139,17 +139,17 @@ function SimulaBar({ me }: { me: Me }) {
   );
 }
 
-function SimulaDialog({ preselect }: { preselect?: string }) {
+function SimulateDialog({ preselect }: { preselect?: string }) {
   const t = useT();
-  const people = useQuery({ queryKey: ["simula", "people"], queryFn: simulaApi.people, staleTime: 30_000 });
+  const people = useQuery({ queryKey: ["simula", "people"], queryFn: simulateApi.people, staleTime: 30_000 });
   const [query, setQuery] = useState("");
   const [profile, setProfile] = useState("");
   const [picked, setPicked] = useState<string | undefined>(preselect);
-  const start = useMutation({ mutationFn: simulaApi.start, onSuccess: restart });
+  const start = useMutation({ mutationFn: simulateApi.start, onSuccess: restart });
   // La spiegazione sta dietro il «?» accanto al titolo, come nelle pagine (tidy.tsx).
-  const spiega = useSpiega("simula", t("impersonate.intro"), t("impersonate.title"));
+  const explain = useExplain("simula", t("impersonate.intro"), t("impersonate.title"));
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeSimula();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeSimulate();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -190,7 +190,7 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end justify-center bg-fg/30 md:items-center"
-      onMouseDown={(e) => e.target === e.currentTarget && closeSimula()}
+      onMouseDown={(e) => e.target === e.currentTarget && closeSimulate()}
     >
       <div
         role="dialog"
@@ -202,13 +202,13 @@ function SimulaDialog({ preselect }: { preselect?: string }) {
         <div className="flex items-baseline justify-between gap-3">
           <span className="flex items-center gap-2">
             <h2 className="m-0 text-[17px] font-bold">{t("impersonate.title")}</h2>
-            {spiega.bottone}
+            {explain.bottone}
           </span>
-          <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={closeSimula}>
+          <button type="button" className="text-[12px] text-muted underline hover:text-fg" onClick={closeSimulate}>
             {t("common.close")}
           </button>
         </div>
-        {spiega.testo}
+        {explain.testo}
         <div className="flex flex-wrap gap-2">
           <input
             type="search"
@@ -309,7 +309,7 @@ function PersonCard({
   p,
   start,
 }: {
-  p: SimulaPerson;
+  p: SimulatePerson;
   start: { mutate: (input: { member_id: string; read_only: boolean }) => void; isPending: boolean };
 }) {
   const t = useT();

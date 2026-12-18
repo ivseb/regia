@@ -146,7 +146,7 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 	}
 	if m, cat, err := s.eng.MeaningOfElement(ctx, tx, proj.ID); err != nil {
 		return nil, err
-	} else if m == engine.MeaningEsecuzione || m == engine.MeaningChiusura || cat == "done" {
+	} else if m == engine.MeaningExecution || m == engine.MeaningClosure || cat == "done" {
 		out.Started = true
 	}
 	rows, err := tx.Query(ctx, `

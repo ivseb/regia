@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { changeApi, type ChangeClass } from "../../changeApi";
 import { EntitySelect } from "../../select";
 import { useMe } from "../../shell";
-import { ErrorNote, useInvioUnico } from "../../ui";
+import { ErrorNote, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 
 const CLASSES: ChangeClass[] = ["Normale", "Standard", "Emergenza"];
@@ -20,7 +20,7 @@ export function useCanCreateChange(): boolean {
 }
 
 /** Pulsante che apre il riquadro; sul telefono è alto 44 px. */
-export function BottoneNuovoChange({ onClick }: { onClick: () => void }) {
+export function NewChangeButton({ onClick }: { onClick: () => void }) {
   const t = useT();
   return (
     <button type="button" className="btn touch-44" onClick={onClick} data-testid="nuovo-change">
@@ -42,7 +42,7 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
   const [end, setEnd] = useState("");
   const wrongOrder = !!start && !!end && new Date(end) <= new Date(start);
   const half = !!start !== !!end;
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       changeApi.create({
         title: title.trim(),

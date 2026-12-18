@@ -214,7 +214,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if out.Plan != nil {
 		planIDs = append(planIDs, out.Plan.ID)
 	}
-	byChange, byPlan, err := finestre(ctx, tx, numbers, planIDs)
+	byChange, byPlan, err := windows(ctx, tx, numbers, planIDs)
 	if err != nil {
 		return err
 	}

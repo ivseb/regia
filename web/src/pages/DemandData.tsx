@@ -7,13 +7,13 @@ import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../api";
 import { useMe } from "../shell";
 import { EditLink, readOnlyReason } from "../fields";
-import { SectionTitle, date, euro, euroRange, firma, useBozzaModulo } from "../ui";
+import { SectionTitle, date, euro, euroRange, firma, useModuleDraft } from "../ui";
 import { EntitySelect, Select } from "../select";
 import { useT } from "../i18n/react";
 import { driverName } from "./ElementSections";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "./Remedy";
 import type { ClearNeed, FieldLock } from "../blocksApi";
-import { BloccoErrore, LockNote, Lucchetto, NeedNote, PropostaBlocchiElemento } from "./Blocks";
+import { BlockError, LockNote, Lucchetto, NeedNote, ProposalBlocksElement } from "./Blocks";
 import { periodLabel, quarterLabel, quarterOptions } from "./quarters";
 
 const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
@@ -107,8 +107,8 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   // Il modulo aperto e ciò che si sta scrivendo restano cambiando scheda; uscendo dalla pagina
   // con modifiche si chiede conferma (useBozzaModulo).
   const saved: Bozza = { editing: false, ...(d ? fromDemand(d) : EMPTY) };
-  const bozza = useBozzaModulo<Bozza>(saved, `dati-domanda.${detail.element.id}`, {
-    modificato: (b, s) => b.editing && firma({ ...b, editing: false }) !== firma(s),
+  const bozza = useModuleDraft<Bozza>(saved, `dati-domanda.${detail.element.id}`, {
+    modified: (b, s) => b.editing && firma({ ...b, editing: false }) !== firma(s),
   });
   const { editing, ...f } = bozza.draft;
   const setF = (next: Form) => bozza.setDraft({ ...next, editing: true });
@@ -358,15 +358,15 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     },
     {
       id: "low",
-      lock: locks.stima_min,
-      need: needed.stima_min,
+      lock: locks.estimate_min,
+      need: needed.estimate_min,
       label: t("work.elementsections.minK"),
       control: (
         <input
           className="field tabular"
           inputMode="decimal"
           value={f.low}
-          disabled={!!locks.stima_min}
+          disabled={!!locks.estimate_min}
           onChange={set("low")}
         />
       ),
@@ -472,11 +472,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         </p>
       )}
       {detail.element.type === "business_request" && (
-        <PropostaBlocchiElemento
-          elementKey={refKey}
-          typeKey={detail.element.type}
-          typeName={detail.element.type_name}
-        />
+        <ProposalBlocksElement elementKey={refKey} typeKey={detail.element.type} typeName={detail.element.type_name} />
       )}
       {saved2 && !editing && (
         <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[13px]" data-testid="dati-salvati">
@@ -543,7 +539,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
             </button>
           </div>
           <div className="sm:col-span-3">
-            <BloccoErrore error={save.error} elementKey={refKey} />
+            <BlockError error={save.error} elementKey={refKey} />
           </div>
           {locked.length > 0 && (
             <fieldset

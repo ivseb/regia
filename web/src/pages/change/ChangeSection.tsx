@@ -13,7 +13,7 @@ import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../ch
 import { ChangeReleasePlans } from "./PlanFromChange";
 import { WindowAndPlan } from "./WindowAndPlan";
 import { ChangeApplications } from "./ChangeApplications";
-import { nomeAmbiente } from "../../environments";
+import { environmentName } from "../../environments";
 import { SupplierReports } from "../suppliers/Assignments";
 
 const OUTCOMES: ChangeOutcome[] = ["todo", "ok", "ko", "not_applicable"];
@@ -128,7 +128,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
               {c.releases.map((r, i) => (
                 <li key={i}>
-                  {r.service} {r.version} · {nomeAmbiente(r.environment)}
+                  {r.service} {r.version} · {environmentName(r.environment)}
                   {/* «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
                   {r.production && !/^(prod|production|produzione)$/i.test(r.environment)
                     ? ` · ${t("change.production")}`

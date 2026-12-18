@@ -19,7 +19,7 @@ function useRefresh() {
 }
 
 /** «Archivia il team», con conferma. */
-export function ArchiviaTeam({ id, name }: { id: string; name: string }) {
+export function ArchiveTeam({ id, name }: { id: string; name: string }) {
   const refresh = useRefresh();
   const [confirm, setConfirm] = useState(false);
   const m = useMutation({ mutationFn: () => archive(id, true), onSuccess: refresh });
@@ -46,7 +46,7 @@ export function ArchiviaTeam({ id, name }: { id: string; name: string }) {
 }
 
 /** I team archiviati, da ripristinare. Niente se non ce ne sono. */
-export function TeamArchiviati() {
+export function ArchivedTeams() {
   const refresh = useRefresh();
   const list = useQuery({
     queryKey: ["teams-archived"],

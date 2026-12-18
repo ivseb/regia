@@ -4,7 +4,7 @@
 // sua pagina di configurazione. Da telefono le fasi diventano un elenco verticale. Dati: mapApi.ts.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { mappaApi, type MapItem, type MapPhase, type MapProcess } from "../mapApi";
+import { mapApi, type MapItem, type MapPhase, type MapProcess } from "../mapApi";
 import { useMe, PageHeader } from "../shell";
 import { ErrorNote, Loading } from "../ui";
 import { describeCondition } from "./processEditor/model";
@@ -31,7 +31,7 @@ export function ProcessMapPage() {
   const perms = me.data?.active_tenant?.permissions ?? [];
   const canConfig = perms.includes("*") || perms.includes("process.admin");
   const admin = perms.includes("*") || perms.includes("tenant.admin");
-  const q = useQuery({ queryKey: ["mappa-processi"], queryFn: mappaApi.get });
+  const q = useQuery({ queryKey: ["mappa-processi"], queryFn: mapApi.get });
   return (
     <>
       <PageHeader

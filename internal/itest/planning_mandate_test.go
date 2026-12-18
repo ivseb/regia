@@ -26,7 +26,7 @@ import (
 )
 
 // Il mandato di pianificazione non permette di rimuovere i vincoli del modello.
-func TestGovernoResponsabilita(t *testing.T) {
+func TestGovernanceOwnership(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("mandati-"+time.Now().Format("150405.000"), ".", "")

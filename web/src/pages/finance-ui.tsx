@@ -9,7 +9,7 @@ import { useT } from "../i18n/react";
 // Pezzi comuni di budget e costi: importi, barra consumo/budget, curva S dell'earned value.
 
 /** Al posto di chiave e titolo, dove una voce conta nei totali ma è di un elemento riservato che chi guarda non vede. */
-export function VoceRiservata({ className = "" }: { className?: string }) {
+export function ConfidentialEntry({ className = "" }: { className?: string }) {
   const t = useT();
   return <span className={`text-muted ${className}`}>{t("projects.restricted")}</span>;
 }

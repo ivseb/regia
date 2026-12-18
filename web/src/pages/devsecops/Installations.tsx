@@ -8,19 +8,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   envApi,
   type ExposureBlock,
-  type Installazione,
-  type InstallazioneInput,
-  nomeAmbiente,
-  serveEtichettaProduzione,
+  type Installation,
+  type InstallationInput,
+  environmentName,
+  needsProductionLabel,
 } from "../../environments";
 import { tr } from "../../i18n/core";
-import { grantorNames, rilasciApi, type ReleaseRow } from "../../releasesApi";
+import { grantorNames, releasesApi, type ReleaseRow } from "../../releasesApi";
 import { Select } from "../../select";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { day } from "../vulnerabilities/parts";
 
 export const ESPOSIZIONI: ExposureBlock[] = ["", "internal", "internet"];
-export const esposizioneText = (e: ExposureBlock) =>
+export const exposureText = (e: ExposureBlock) =>
   e === "internet"
     ? tr("environments.installazioni.esposizione.internet")
     : e === "internal"
@@ -36,7 +36,7 @@ export function useRicarica() {
   };
 }
 
-export function InstallazioniApplicazione({
+export function ApplicationInstallations({
   application,
   services,
 }: {
@@ -83,11 +83,11 @@ export function InstallazioniApplicazione({
   );
 }
 
-function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: boolean; canManage: boolean }) {
+function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: boolean; canManage: boolean }) {
   const [mode, setMode] = useState<"" | "edit" | "retire">("");
   const ricarica = useRicarica();
   const save = useMutation({
-    mutationFn: (in_: InstallazioneInput) => envApi.updateInstallation(i.id, in_),
+    mutationFn: (in_: InstallationInput) => envApi.updateInstallation(i.id, in_),
     onSuccess: () => {
       setMode("");
       ricarica();
@@ -102,8 +102,8 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[14px]">
-            <span className={retired ? "text-muted" : "font-semibold"}>{nomeAmbiente(i.environment)}</span>
-            {serveEtichettaProduzione(i.environment, i.production) && (
+            <span className={retired ? "text-muted" : "font-semibold"}>{environmentName(i.environment)}</span>
+            {needsProductionLabel(i.environment, i.production) && (
               <span className="text-[12px] text-muted">{tr("environments.installazioni.produzione")}</span>
             )}
             {manyServices && <span className="break-all text-muted">{i.service}</span>}
@@ -140,7 +140,7 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
               )}
               {i.exposure && (
                 <span className={i.exposure === "internet" ? "font-semibold" : "text-muted"}>
-                  {esposizioneText(i.exposure)}
+                  {exposureText(i.exposure)}
                 </span>
               )}
               {i.change && (
@@ -185,7 +185,7 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
         <Dettagli i={i} pending={save.isPending} onSave={(x) => save.mutate(x)} onClose={() => setMode("")} />
       )}
       {mode === "retire" && (
-        <Dismetti
+        <Decommission
           pending={save.isPending}
           onSave={(reason) => save.mutate({ retired: true, reason })}
           onClose={() => setMode("")}
@@ -196,7 +196,7 @@ function Riga({ i, manyServices, canManage }: { i: Installazione; manyServices: 
   );
 }
 
-function Campi({
+function Fields({
   url,
   setUrl,
   exposure,
@@ -229,7 +229,7 @@ function Campi({
         <Select className="field" value={exposure} onChange={(e) => setExposure(e.target.value as ExposureBlock)}>
           {ESPOSIZIONI.map((e) => (
             <option key={e} value={e}>
-              {esposizioneText(e)}
+              {exposureText(e)}
             </option>
           ))}
         </Select>
@@ -249,9 +249,9 @@ export function Dettagli({
   onSave,
   onClose,
 }: {
-  i: Installazione;
+  i: Installation;
   pending: boolean;
-  onSave: (x: InstallazioneInput) => void;
+  onSave: (x: InstallationInput) => void;
   onClose: () => void;
 }) {
   const [url, setUrl] = useState(i.url ?? "");
@@ -265,7 +265,7 @@ export function Dettagli({
         onSave({ url: url.trim(), exposure, note: note.trim() });
       }}
     >
-      <Campi {...{ url, setUrl, exposure, setExposure, note, setNote }} />
+      <Fields {...{ url, setUrl, exposure, setExposure, note, setNote }} />
       <button className="btn btn-primary" disabled={pending}>
         {tr("environments.installazioni.salva")}
       </button>
@@ -276,7 +276,7 @@ export function Dettagli({
   );
 }
 
-function Dismetti({
+function Decommission({
   pending,
   onSave,
   onClose,
@@ -389,7 +389,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
           onChange={(e) => setVersion(e.target.value)}
         />
       </label>
-      <Campi {...{ url, setUrl, exposure, setExposure, note, setNote }} />
+      <Fields {...{ url, setUrl, exposure, setExposure, note, setNote }} />
       <button className="btn btn-primary" disabled={create.isPending}>
         {tr("environments.installazioni.salva")}
       </button>
@@ -421,10 +421,10 @@ function versioni(rows: ReleaseRow[]): Versione[] {
 
 const MAX_VERSIONI = 8;
 
-export function VersioniApplicazione({ application, manyServices }: { application: string; manyServices: boolean }) {
+export function ApplicationVersions({ application, manyServices }: { application: string; manyServices: boolean }) {
   const q = useQuery({
     queryKey: ["devsecops", "versioni", application],
-    queryFn: () => rilasciApi.list({ application }),
+    queryFn: () => releasesApi.list({ application }),
   });
   if (q.isPending) return <Loading className="m-0 text-muted" rows={2} />;
   if (!q.data) return <ErrorNote error={q.error} />;

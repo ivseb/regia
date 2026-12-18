@@ -7,14 +7,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { EntitySelect, Select } from "../select";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
+import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../ui";
 import { grcApi, EFFECTIVENESS } from "../grcApi";
 import { auditApi, type EngControl, type EngagementDetail, type Severity } from "../auditApi";
 import { ControlLink, FindingList, RequestList, SampleBlock, useRefreshAudit } from "./AuditPanels";
 import { tr } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { GrcTabs } from "./portfolio-ui";
-import { ModificaIncarico } from "./AuditEdit";
+import { EditAssignment } from "./AuditEdit";
 import { Markdown } from "../markdown";
 
 function Stat({
@@ -58,7 +58,7 @@ function NewEngagement({ onDone, onCancel }: { onDone: (id: string) => void; onC
   const [controls, setControls] = useState<string[]>([]);
   const [apps, setApps] = useState<string[]>([]);
   const [note, setNote] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => auditApi.create({ title, framework, period_from: from, period_to: to, note, controls, apps }),
     onSuccess: (e) => {
       refresh();
@@ -161,7 +161,7 @@ function ControlWork({ eng, c }: { eng: EngagementDetail; c: EngControl }) {
       refresh();
     },
   });
-  const finding = useInvioUnico({
+  const finding = useSingleSubmission({
     mutationFn: () =>
       auditApi.openFinding(eng.id, { control: c.key, severity: fSev, title: fTitle, description: fDesc }),
     onSuccess: () => {
@@ -513,7 +513,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
               </div>
               <ErrorNote error={closeEng.error} />
               {editingEng && h.current.status === "open" && (
-                <ModificaIncarico eng={h.current} onClose={() => setEditingEng(false)} />
+                <EditAssignment eng={h.current} onClose={() => setEditingEng(false)} />
               )}
               {/* Un incarico chiuso non si riapre: le conclusioni non si riscrivono. */}
               {h.current.status === "closed" && h.can_audit && (

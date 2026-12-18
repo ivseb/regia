@@ -65,9 +65,9 @@ func (b gateBody) input() devsecops.GateInput {
 		Request: b.Request, Version: b.Version, Commit: b.Commit, Digest: b.Digest}
 }
 
-// inputProva è la domanda di una simulazione: come input, più l'istante da simulare (vuoto = adesso) e il change
+// testInput è la domanda di una simulazione: come input, più l'istante da simulare (vuoto = adesso) e il change
 // dell'ultimo deploy della stessa versione quando nessuno lo indica.
-func (b gateBody) inputProva() (devsecops.GateInput, error) {
+func (b gateBody) testInput() (devsecops.GateInput, error) {
 	in := b.input()
 	in.Prova = true
 	if strings.TrimSpace(b.At) != "" {
@@ -122,7 +122,7 @@ func (s *Server) gatePreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		input, err := in.inputProva()
+		input, err := in.testInput()
 		if err != nil {
 			return nil, err
 		}
@@ -231,7 +231,7 @@ func (s *Server) gateRequestOverride(w http.ResponseWriter, r *http.Request, p *
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		if in.Decision == "" && in.Prova != nil {
-			input, err := in.Prova.inputProva()
+			input, err := in.Prova.testInput()
 			if err != nil {
 				return nil, err
 			}

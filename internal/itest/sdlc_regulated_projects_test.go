@@ -27,7 +27,7 @@ import (
 
 // Progetti nel modello regolato: valutazioni aperte, campo calcolato, documenti richiesti, parere di
 // conformità una volta sola per progetto e solo con la funzione critica.
-func TestSdlcRegolatoProgetti(t *testing.T) {
+func TestSdlcRegulatedProjects(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sdlcp-"+time.Now().Format("150405.000"), ".", "")

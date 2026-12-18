@@ -23,11 +23,11 @@ import (
 // Chi conta: membri attivi (non fornitori) con un ruolo dell'organizzazione che dà il permesso, di
 // persona o con un gruppo, e i responsabili di un'area intera (auth.AreaPermission). Un ruolo con
 // «*» non conta: è l'amministratore. Le implicazioni (rbac.Expand) valgono come al login.
-func (s *Server) chiFaCosaRoutes(mux *http.ServeMux) {
+func (s *Server) whoDoesWhatRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/admin/responsibilities", adminOnly(s.responsibilities))
 	mux.HandleFunc("POST /api/v1/admin/responsibilities", adminOnly(s.responsibilities))
 	mux.HandleFunc("GET /api/v1/admin/who-does-what", adminOnly(s.chiFaCosa))
-	mux.HandleFunc("GET /api/v1/who-can", can(rbac.ElementRead, s.chiPuo))
+	mux.HandleFunc("GET /api/v1/who-can", can(rbac.ElementRead, s.whoCan))
 }
 
 // Le persone, i ruoli e i responsabili di progetto sono letti dal modulo.
@@ -143,12 +143,12 @@ func (s *Server) chiFaCosa(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
-// chiPuoMax: quanti nomi dire a chi chiede (chi fa l'azione, chi concede il ruolo).
-const chiPuoMax = 5
+// whoCanMax: quanti nomi dire a chi chiede (chi fa l'azione, chi concede il ruolo).
+const whoCanMax = 5
 
-// chiPuo risponde a chi si trova davanti un'azione che non può fare: chi la fa oggi (al massimo cinque
+// whoCan risponde a chi si trova davanti un'azione che non può fare: chi la fa oggi (al massimo cinque
 // nomi, escluso chi chiede), con quali ruoli, e chi concede il ruolo (gli amministratori).
-func (s *Server) chiPuo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) whoCan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	perm := r.URL.Query().Get("perm")
 	if perm == "" || !rbac.Assignable(perm) || perm == rbac.TenantAdmin {
 		writeProblem(w, r, http.StatusBadRequest, "validation.chi_puo.perm", "permesso sconosciuto")
@@ -176,7 +176,7 @@ func (s *Server) chiPuo(w http.ResponseWriter, r *http.Request, p *auth.Principa
 			}
 			if d.Covers(h.Perms) {
 				total++
-				if len(holders) < chiPuoMax {
+				if len(holders) < whoCanMax {
 					holders = append(holders, h.Name)
 				}
 			}

@@ -3,7 +3,7 @@
 // non compaiono parole italiane tipiche dell'interfaccia.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, login, newRequest, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 test.use({ locale: "en-US" });
 
@@ -12,7 +12,7 @@ test.use({ locale: "en-US" });
 const ITALIANO =
   /\b(Annulla|Aggiungi|Elimina|Nessun[aoi]?|Settimana|Filtri|Assegnat[aoi]|Scadenza|Torna|Avanti|Indietro|Conferma|Allegat[oi]|Commenti)\b/;
 
-async function senzaItaliano(page: Page, dove: string) {
+async function withoutItalian(page: Page, dove: string) {
   const testo = await page.locator("main").first().innerText();
   const trovato = ITALIANO.exec(testo);
   expect(trovato, `${dove}: parola italiana «${trovato?.[0]}»`).toBeNull();
@@ -26,8 +26,8 @@ test("dettaglio di una richiesta in inglese", async ({ page, playwright, baseURL
   await page.goto(`/requests/${rq.key}`);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: /Inventory of company phones/ }).first()).toBeVisible();
-  await reteFerma(page);
-  await senzaItaliano(page, "dettaglio richiesta");
+  await networkStalled(page);
+  await withoutItalian(page, "dettaglio richiesta");
 });
 
 test("board, backlog e timesheet in inglese", async ({ page }) => {
@@ -35,8 +35,8 @@ test("board, backlog e timesheet in inglese", async ({ page }) => {
   for (const path of ["/delivery/board", "/delivery/backlog", "/time", "/time/report"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await reteFerma(page);
-    await senzaItaliano(page, path);
+    await networkStalled(page);
+    await withoutItalian(page, path);
   }
 });
 
@@ -45,8 +45,8 @@ test("cruscotto e richieste in inglese", async ({ page }) => {
   for (const path of ["/dashboard", "/requests"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await reteFerma(page);
-    await senzaItaliano(page, path);
+    await networkStalled(page);
+    await withoutItalian(page, path);
   }
 });
 
@@ -55,7 +55,7 @@ test("portale del richiedente in inglese", async ({ page }) => {
   for (const path of ["/portal", "/portal/new"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await reteFerma(page);
-    await senzaItaliano(page, path);
+    await networkStalled(page);
+    await withoutItalian(page, path);
   }
 });

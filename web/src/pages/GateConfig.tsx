@@ -36,14 +36,14 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { BozzaBar, useBozza } from "../casa/Draft";
+import { DraftBar, useDraft } from "../casa/Draft";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { diffFields, diffList, type Change } from "../casa/differences";
 import { LatestChanges } from "../casa/LatestChanges";
 import { Markdown } from "../markdown";
 import { GateOverview } from "./GateOverview";
-import { StoricoVersioni } from "./GateVersions";
-import { nomeAmbiente, serveEtichettaProduzione } from "../environments";
+import { VersionHistory } from "./GateVersions";
+import { environmentName, needsProductionLabel } from "../environments";
 import {
   MODES,
   appsTouched,
@@ -52,7 +52,7 @@ import {
   isProductionEnv,
   modeName,
   paramsText,
-  registraNomiDati,
+  recordDataNames,
   ruleWhen,
 } from "./gateConfigModel";
 import { useDebounced } from "../lib/useDebounced";
@@ -95,7 +95,7 @@ export function GateConfigPageForm({ embedded = false }: { embedded?: boolean })
   const t = useT();
   const cfg = useQuery({ queryKey: ["gate-config"], queryFn: gateApi.config });
   const c = cfg.data;
-  registraNomiDati(c?.facts);
+  recordDataNames(c?.facts);
   return (
     <>
       {!embedded && <PageHeader path={t("settings.path.devsecops")} title={t("settings.gate.gateDiRilascio")} />}
@@ -161,7 +161,7 @@ function Environments({ cfg }: { cfg: GateConfig }) {
             >
               {envLabel(n)}
               <span className="ml-1.5 text-[11px] text-muted">
-                {isProductionEnv(cfg, n) && n !== "*" && serveEtichettaProduzione(n, true)
+                {isProductionEnv(cfg, n) && n !== "*" && needsProductionLabel(n, true)
                   ? `${t("settings.gatevers.produzione")} · `
                   : ""}
                 {p ? modeName(p.mode).toLowerCase() : t("settings.gate.newLower")}
@@ -251,7 +251,7 @@ function PolicyEditor({
     [saved, env, cfg.default_rules, isProd],
   );
   // Bozza dell'ambiente: «Cosa cambia» e pubblicazione con il componente comune.
-  const bozza = useBozza<GatePolicy>(initial, `gate.${env}`);
+  const bozza = useDraft<GatePolicy>(initial, `gate.${env}`);
   const draft = bozza.draft;
   const setDraft = bozza.setDraft;
   const dirty = bozza.dirty;
@@ -297,7 +297,7 @@ function PolicyEditor({
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" disabled={!edit}>
           <legend className="label mb-1 p-0">
             {t("settings.gate.whatGateDoes", {
-              env: env === "*" ? t("settings.gate.tuttiGliAltri2") : nomeAmbiente(env),
+              env: env === "*" ? t("settings.gate.tuttiGliAltri2") : environmentName(env),
             })}
           </legend>
           {MODES.map((m) => (
@@ -404,7 +404,7 @@ function PolicyEditor({
 
         {edit && (
           <>
-            <BozzaBar
+            <DraftBar
               changes={gateChanges(initial, draft, !saved)}
               pending={save.isPending}
               error={save.error}
@@ -442,7 +442,8 @@ function PolicyEditor({
                   className="btn btn-danger"
                   disabled={del.isPending}
                   onClick={() => {
-                    if (window.confirm(t("settings.gate.confirmRemoveRules", { env: nomeAmbiente(env) }))) del.mutate();
+                    if (window.confirm(t("settings.gate.confirmRemoveRules", { env: environmentName(env) })))
+                      del.mutate();
                   }}
                 >
                   {t("settings.gate.togliLeRegole")}
@@ -455,7 +456,7 @@ function PolicyEditor({
         {/* «Versioni delle regole» sta in fondo alla pagina, accanto a «Ultime modifiche qui». */}
         {slot &&
           createPortal(
-            <StoricoVersioni
+            <VersionHistory
               env={env}
               canRestore={edit}
               onRestore={(v) => {
@@ -492,7 +493,7 @@ function gateChanges(before: GatePolicy, after: GatePolicy, isNew: boolean): Cha
     ...diffFields([
       {
         label: tr("settings.gate.whatGateDoes", {
-          env: after.environment === "*" ? tr("settings.gate.tuttiGliAltri2") : nomeAmbiente(after.environment),
+          env: after.environment === "*" ? tr("settings.gate.tuttiGliAltri2") : environmentName(after.environment),
         }),
         before: before.mode,
         after: after.mode,
@@ -580,7 +581,7 @@ function RuleEditor({
           className="m-0 pl-6 text-[12.5px] text-muted [overflow-wrap:anywhere]"
           data-testid={`gate-regola-sintesi-${rule.kind}`}
         >
-          {regolaSintesi(rule)}
+          {ruleSummary(rule)}
         </p>
       )}
       {open && <p className="m-0 pl-6 text-[12.5px] text-muted">{RULE_HELP[rule.kind]}</p>}
@@ -825,7 +826,7 @@ function RuleEditor({
 }
 
 /** La riga chiusa di una regola, a parole: «vale solo quando…» per le regole con condizione, altrimenti i suoi parametri. */
-function regolaSintesi(rule: GateRule): string {
+function ruleSummary(rule: GateRule): string {
   const p = rule.params ?? {};
   if (rule.kind === "acceptance" || rule.kind === "security_test" || rule.kind === "condition") {
     const when = asStr(p.when).trim();

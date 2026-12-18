@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-func TestProfiloCVEPilota(t *testing.T) {
+func TestCVEProfilePilot(t *testing.T) {
 	e := newSGEnv(t, "pilotacve")
 	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
 	usr := func(name, role string) *user { return e.member(name, tenant.MemberInput{Roles: []string{role}}) }

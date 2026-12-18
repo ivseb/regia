@@ -17,11 +17,11 @@ import (
 
 // Vie dell'autorizzazione di un change.
 const (
-	ChangeViaStandard     = "standard"       // modello standard approvato dal CAB
-	ChangeViaResponsabile = "owner"          // responsabile dell'applicazione
-	ChangeViaCAB          = "cab"            // CAB in seduta
-	ChangeViaCABRistretto = "restricted_cab" // CAB ristretto, per le emergenze
-	ChangeViaEsterno      = "external"       // sistema esterno (connettore ITSM)
+	ChangeViaStandard      = "standard"       // modello standard approvato dal CAB
+	ChangeViaOwner         = "owner"          // responsabile dell'applicazione
+	ChangeViaCAB           = "cab"            // CAB in seduta
+	ChangeViaRestrictedCAB = "restricted_cab" // CAB ristretto, per le emergenze
+	ChangeViaExternal      = "external"       // sistema esterno (connettore ITSM)
 )
 
 // ChangeAuth è lo stato di autorizzazione di un change dell'anagrafica.
@@ -75,7 +75,7 @@ func ChangeAuthorizationByElement(ctx context.Context, tx pgx.Tx, elementID stri
 // Idempotente: una seconda chiamata con la stessa via e lo stesso riferimento non cambia nulla.
 func SetChangeAuthorized(ctx context.Context, tx pgx.Tx, actor engine.Actor, changeID, via, ref string) error {
 	switch via {
-	case ChangeViaStandard, ChangeViaResponsabile, ChangeViaCAB, ChangeViaCABRistretto, ChangeViaEsterno:
+	case ChangeViaStandard, ChangeViaOwner, ChangeViaCAB, ChangeViaRestrictedCAB, ChangeViaExternal:
 	default:
 		return engine.InvalidValue("authorized_via", "via di autorizzazione sconosciuta: %s", via)
 	}
@@ -109,13 +109,13 @@ func changeViaLabel(via string) string {
 	switch via {
 	case ChangeViaStandard:
 		return "modello standard"
-	case ChangeViaResponsabile:
+	case ChangeViaOwner:
 		return "responsabile dell'applicazione"
 	case ChangeViaCAB:
 		return "CAB"
-	case ChangeViaCABRistretto:
+	case ChangeViaRestrictedCAB:
 		return "CAB ristretto"
-	case ChangeViaEsterno:
+	case ChangeViaExternal:
 		return "sistema esterno"
 	}
 	return via

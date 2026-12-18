@@ -29,7 +29,7 @@ import (
 // versione congelata, RTO richiesto ereditato dalle capability, incoerenze lungo le dipendenze e
 // i fornitori, piani, test con evidenza GRC e rilievi che diventano lavoro, fatti, configurazione
 // versionata, permessi.
-func TestContinuita(t *testing.T) {
+func TestContinuity(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	eng := engine.New()

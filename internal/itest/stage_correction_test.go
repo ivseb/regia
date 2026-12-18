@@ -23,7 +23,7 @@ import (
 // «Correggi la fase»: chi amministra i processi (o il demand manager) riporta una richiesta finita per
 // errore in una fase finale (qui «Ritirata») in una fase già attraversata, con motivazione. Solo all'indietro, il processo
 // non cambia (nessuna versione nuova), restano storia e audit dedicato, e il richiedente riceve l'avviso.
-func TestCorreggiFase(t *testing.T) {
+func TestFixStage(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("cor-"+time.Now().Format("150405.000"), ".", "")

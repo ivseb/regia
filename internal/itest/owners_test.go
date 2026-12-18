@@ -123,7 +123,7 @@ func canEditByKey(items any, key string) (bool, bool) {
 	return false, false
 }
 
-func TestResponsabiliProcessi(t *testing.T) {
+func TestProcessOwners(t *testing.T) {
 	e := newRespEnv(t, viewers("uno", "due", "tre", "nessuno", "pa:process_admin"))
 	adm := e.adm
 	proc := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
@@ -144,7 +144,7 @@ func TestResponsabiliProcessi(t *testing.T) {
 	post(adm, map[string]any{"area": "processes", "kind": "review_type", "key": "x", "member_id": e.ids["uno"]}, http.StatusUnprocessableEntity)
 	post(adm, map[string]any{"area": "processes", "kind": "process", "key": "demand_standard"}, http.StatusUnprocessableEntity)
 	post(adm, map[string]any{"area": "processes", "kind": "process", "key": "demand_standard", "member_id": e.ids["uno"], "group_id": e.ids["due"]}, http.StatusUnprocessableEntity)
-	unoOwner := e.assign("processes", "process", "demand_standard", map[string]any{"member_id": e.ids["uno"]})
+	oneOwner := e.assign("processes", "process", "demand_standard", map[string]any{"member_id": e.ids["uno"]})
 	post(adm, map[string]any{"area": "processes", "kind": "process", "key": "demand_standard", "member_id": e.ids["uno"]}, http.StatusUnprocessableEntity)
 
 	// Responsabile di un solo processo: lo modifica e lo pubblica, gli altri li vede ma non li apre.
@@ -212,7 +212,7 @@ func TestResponsabiliProcessi(t *testing.T) {
 	e.revoke(gOwner)
 	due.do("GET", "/api/v1/processes/altro_processo", nil, http.StatusForbidden)
 	due.do("GET", "/api/v1/processes", nil, http.StatusForbidden)
-	e.revoke(unoOwner)
+	e.revoke(oneOwner)
 	uno.do("PATCH", "/api/v1/processes/demand_standard", map[string]any{"description": "dopo la revoca"}, http.StatusForbidden)
 	var audits int
 	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where action in ('config_owner.assign', 'config_owner.revoke')`).Scan(&audits); err != nil || audits < 4 {
@@ -238,7 +238,7 @@ func TestResponsabiliProcessi(t *testing.T) {
 	}
 }
 
-func TestResponsabiliValutazioni(t *testing.T) {
+func TestAssessmentOwners(t *testing.T) {
 	e := newRespEnv(t, viewers("lead1", "lead2", "altro", "pa:process_admin"))
 	adm := e.adm
 	g1, g2 := e.group("Team uno", "lead1"), e.group("Team due", "lead2")
@@ -312,7 +312,7 @@ func TestResponsabiliValutazioni(t *testing.T) {
 	altro.do("PATCH", "/api/v1/review-config/types/"+ty2, map[string]any{"description": "dopo la revoca"}, http.StatusForbidden)
 }
 
-func TestResponsabiliRequisitiDevsecops(t *testing.T) {
+func TestDevsecopsRequirementOwners(t *testing.T) {
 	e := newRespEnv(t, viewers("cat", "dso", "nessuno", "pa:process_admin"))
 	adm := e.adm
 	cfg := adm.do("GET", "/api/v1/requirement-config", nil, http.StatusOK)

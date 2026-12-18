@@ -7,7 +7,7 @@ import {
   call,
   expectNoHorizontalScroll,
   login,
-  apriGruppo,
+  openGroup,
   memberId,
   newRequest,
   scegli,
@@ -16,7 +16,7 @@ import {
 
 const SHOTS = "test-results/schermate/voltaria-f";
 
-async function foto(page: Page, nome: string, el?: ReturnType<Page["locator"]>) {
+async function photo(page: Page, nome: string, el?: ReturnType<Page["locator"]>) {
   for (const [w, h] of [
     [1400, 900],
     [375, 800],
@@ -139,11 +139,11 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   await login(page, "admin");
   // Il pacchetto della seduta (Cabina di regia) porta lo stesso contesto sotto la riga del punto.
   await page.goto("/control-room");
-  await apriGruppo(page, "Pacchetto della seduta");
+  await openGroup(page, "Pacchetto della seduta");
   await scegli(page.getByRole("combobox", { name: "Seduta" }), new RegExp(titolo));
   await expect(page.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
   await expect(page.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
-  await foto(page, "cabina-pacchetto", page.locator("[data-cabina-agenda]"));
+  await photo(page, "cabina-pacchetto", page.locator("[data-cabina-agenda]"));
   await page.goto(`/governance/meetings/${meeting.id}`);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(key, { exact: true }) });
   // il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
@@ -160,13 +160,13 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   // lo sponsor siede nel comitato.
   await expect(punto.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
   await expect(punto.getByTestId("avviso-conflitto")).toContainText("astenersi");
-  await foto(page, "seduta-punto", punto);
+  await photo(page, "seduta-punto", punto);
 
   // La decisione chiede conferma, senza bloccare.
   await punto.getByRole("button", { name: "Approva", exact: true }).click();
   const conferma = punto.getByTestId("conferma-conflitto");
   await expect(conferma).toContainText("Marta Ferri (sponsor)");
-  await foto(page, "seduta-conferma-conflitto", conferma);
+  await photo(page, "seduta-conferma-conflitto", conferma);
   await conferma.getByRole("button", { name: "Torna indietro" }).click();
   await expect(conferma).toHaveCount(0);
   await punto.getByRole("button", { name: "Approva", exact: true }).click();
@@ -177,7 +177,7 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   await page.getByRole("button", { name: "Approva il verbale" }).click();
   const cv = page.getByTestId("conferma-verbale");
   await expect(cv).toContainText("Dopo l'approvazione il verbale non si modifica più");
-  await foto(page, "seduta-conferma-verbale", cv);
+  await photo(page, "seduta-conferma-verbale", cv);
   await cv.getByRole("button", { name: "Torna al verbale" }).click();
   await expect(cv).toHaveCount(0);
   await page.getByRole("button", { name: "Approva il verbale" }).click();
@@ -206,11 +206,11 @@ test("registro di audit: esporta in CSV e mostra i tipi in italiano; nuovo spazi
   await expect(
     page.getByText(/^(Pagina|Persona|Budget|Seduta|Richiesta|Organizzazione|Elemento) · /).first(),
   ).toBeVisible();
-  await foto(page, "audit");
+  await photo(page, "audit");
 
   await page.goto("/documents");
   await page.getByRole("button", { name: /Nuovo spazio/ }).click();
   await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Progetti 2026");
   await expect(page.getByPlaceholder(/P26/).or(page.locator("input.font-mono").first())).toHaveValue(/.*/);
-  await foto(page, "documenti-nuovo-spazio");
+  await photo(page, "documenti-nuovo-spazio");
 });

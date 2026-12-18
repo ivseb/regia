@@ -25,7 +25,7 @@ function moduleName(key: string): string {
   return lookup(`whoDoesWhat.module.${key || "common"}`) ?? key;
 }
 
-export function ChiFaCosaTab() {
+export function WhoDoesWhatTab() {
   const t = useT();
   const q = useCoverage();
   const [query, setQuery] = useState("");
@@ -133,7 +133,7 @@ export function ChiFaCosaTab() {
 }
 
 /** Le azioni di un solo modulo: per la pagina dei moduli, appena acceso. Niente se sono tutte coperte. */
-export function ModuloCompiti({ module }: { module: string }) {
+export function TasksModule({ module }: { module: string }) {
   const t = useT();
   const q = useCoverage();
   const items = (q.data?.items ?? []).filter((d) => d.module === module && d.enabled);

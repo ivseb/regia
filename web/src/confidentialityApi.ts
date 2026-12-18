@@ -22,7 +22,7 @@ export type Confidentiality = {
 
 export type ConfidentialityInput = { on: boolean; members?: string[]; groups?: string[] };
 
-export const riservatezzaApi = {
+export const confidentialityApi = {
   set: (id: string, body: ConfidentialityInput) =>
     call<Confidentiality>("PUT", `/elements/${encodeURIComponent(id)}/confidential`, body),
 };

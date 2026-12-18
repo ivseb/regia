@@ -11,7 +11,7 @@ import (
 
 // Quasi vittorie dell'area lavoro: responsabile persona e comandi in blocco sulle richieste,
 // portale con unità del profilo, più bozze dello stesso tipo e richieste simili.
-func TestRichiesteResponsabileEBlocco(t *testing.T) {
+func TestRequestsOwnerAndBlock(t *testing.T) {
 	e := newSGEnv(t, "resp")
 	dmU := e.member("demandmanager", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
 	viewer := e.member("viewer", tenant.MemberInput{Roles: []string{"viewer"}})
@@ -77,7 +77,7 @@ func TestRichiesteResponsabileEBlocco(t *testing.T) {
 	}
 }
 
-func TestPortaleUnitaBozzaSimili(t *testing.T) {
+func TestPortalUnitsDraftSimilar(t *testing.T) {
 	e := newSGEnv(t, "portale")
 	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
 	dmU := e.member("demandmanager", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})

@@ -5,23 +5,16 @@ import { useState } from "react";
 import { useEnterTenant } from "../useEnterTenant";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Definition } from "../api";
-import {
-  PROVA_KINDS,
-  provaApi,
-  type ProvaChange,
-  type ProvaItem,
-  type ProvaKind,
-  type ProvaState,
-} from "../sandboxApi";
+import { PROVA_KINDS, sandboxApi, type TestChange, type TestItem, type TestKind, type TestState } from "../sandboxApi";
 import { diffList, show, type Change } from "../casa/differences";
 import { PageHeader } from "../shell";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
 export function ProvaPage() {
   const t = useT();
-  const state = useQuery({ queryKey: ["sandbox"], queryFn: provaApi.state });
+  const state = useQuery({ queryKey: ["sandbox"], queryFn: sandboxApi.state });
   return (
     <>
       <PageHeader path={t("settings.prova.path")} title={t("settings.prova.title")} aiuto={t("settings.prova.intro")} />
@@ -59,8 +52,8 @@ function Create({ canManage }: { canManage: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [sample, setSample] = useState(false);
-  const create = useInvioUnico({
-    mutationFn: () => provaApi.create(sample),
+  const create = useSingleSubmission({
+    mutationFn: () => sandboxApi.create(sample),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sandbox"] });
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -91,14 +84,14 @@ function Create({ canManage }: { canManage: boolean }) {
   );
 }
 
-function Linked({ s }: { s: ProvaState }) {
+function Linked({ s }: { s: TestState }) {
   const t = useT();
   const qc = useQueryClient();
   const enter = useEnterTenant();
   const [confirm, setConfirm] = useState(false);
-  const inProva = s.role === "sandbox";
+  const inTest = s.role === "sandbox";
   const recreate = useMutation({
-    mutationFn: provaApi.recreate,
+    mutationFn: sandboxApi.recreate,
     onSuccess: () => {
       setConfirm(false);
       qc.invalidateQueries({ queryKey: ["sandbox"] });
@@ -112,10 +105,10 @@ function Linked({ s }: { s: ProvaState }) {
         data-testid="prova-collegata"
       >
         <h2 className="m-0 text-[16px] font-bold">
-          {inProva ? t("settings.prova.linked.inProva") : t("settings.prova.linked.title")}
+          {inTest ? t("settings.prova.linked.inProva") : t("settings.prova.linked.title")}
         </h2>
         <p className="m-0">
-          {inProva
+          {inTest
             ? t("settings.prova.linked.principale", { name: s.linked?.name ?? "" })
             : t("settings.prova.linked.prova", { name: s.linked?.name ?? "" })}
         </p>
@@ -130,7 +123,7 @@ function Linked({ s }: { s: ProvaState }) {
               disabled={enter.isPending}
               onClick={() => enter.mutate(s.linked!.tenant_id)}
             >
-              {inProva ? t("settings.prova.linked.tornaPrincipale") : t("settings.prova.linked.entra")}
+              {inTest ? t("settings.prova.linked.tornaPrincipale") : t("settings.prova.linked.entra")}
             </button>
           )}
           {s.can_manage && !confirm && (
@@ -159,7 +152,7 @@ function Linked({ s }: { s: ProvaState }) {
         )}
         <ErrorNote error={enter.error ?? recreate.error} />
       </section>
-      {s.can_manage && <Promote inProva={inProva} />}
+      {s.can_manage && <Promote inTest={inTest} />}
       {s.can_manage && <History />}
     </>
   );
@@ -168,20 +161,20 @@ function Linked({ s }: { s: ProvaState }) {
 // ---------------------------------------------------------------------
 // Promuovi
 
-function Promote({ inProva }: { inProva: boolean }) {
+function Promote({ inTest }: { inTest: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const diff = useQuery({ queryKey: ["sandbox", "diff"], queryFn: provaApi.diff });
+  const diff = useQuery({ queryKey: ["sandbox", "diff"], queryFn: sandboxApi.diff });
   const [off, setOff] = useState<Set<string>>(new Set());
   const [touched, setTouched] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const items = diff.data?.items ?? [];
-  const id = (i: ProvaItem) => `${i.kind}/${i.key}`;
+  const id = (i: TestItem) => `${i.kind}/${i.key}`;
   // Preselezionati gli oggetti senza conflitto; chi ha toccato le caselle decide da sé.
-  const checked = (i: ProvaItem) => (touched ? !off.has(id(i)) : !i.conflict);
+  const checked = (i: TestItem) => (touched ? !off.has(id(i)) : !i.conflict);
   const picked = items.filter(checked);
   const promote = useMutation({
-    mutationFn: () => provaApi.promote(picked.map((i) => ({ kind: i.kind, key: i.key }))),
+    mutationFn: () => sandboxApi.promote(picked.map((i) => ({ kind: i.kind, key: i.key }))),
     onSuccess: (r) => {
       setDone(r.promoted.length);
       setTouched(false);
@@ -191,7 +184,7 @@ function Promote({ inProva }: { inProva: boolean }) {
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "sandbox" });
     },
   });
-  const toggle = (i: ProvaItem) => {
+  const toggle = (i: TestItem) => {
     const next = new Set(touched ? off : items.filter((x) => !checked(x)).map(id));
     if (next.has(id(i))) next.delete(id(i));
     else next.add(id(i));
@@ -206,7 +199,7 @@ function Promote({ inProva }: { inProva: boolean }) {
     >
       <SectionTitle>{t("settings.prova.promuovi.title")}</SectionTitle>
       <p className="m-0 text-[13px] text-muted">
-        {inProva ? t("settings.prova.promuovi.dallaProva") : t("settings.prova.promuovi.dalPrincipale")}
+        {inTest ? t("settings.prova.promuovi.dallaProva") : t("settings.prova.promuovi.dalPrincipale")}
       </p>
       {diff.isPending && <Loading />}
       <ErrorNote error={diff.error} />
@@ -257,7 +250,7 @@ const short = (v: unknown) => {
   return s.length > SHORT ? `${s.slice(0, SHORT)}…` : s;
 };
 
-function ItemRow({ item, on, onToggle }: { item: ProvaItem; on: boolean; onToggle: () => void }) {
+function ItemRow({ item, on, onToggle }: { item: TestItem; on: boolean; onToggle: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const defChanges = item.before_def || item.after_def ? diffDefinitions(item.before_def, item.after_def, t) : [];
@@ -357,7 +350,7 @@ const ATTRS = new Set([
   "lock_mode",
 ]);
 
-function ChangeLine({ c }: { c: ProvaChange }) {
+function ChangeLine({ c }: { c: TestChange }) {
   const t = useT();
   const lab = (a: string) => (ATTRS.has(a) ? t(`settings.prova.attr.${a}` as Key) : a);
   let label = lab(c.attr);
@@ -479,7 +472,7 @@ function diffDefinitions(
 
 function History() {
   const t = useT();
-  const h = useQuery({ queryKey: ["sandbox", "history"], queryFn: provaApi.history });
+  const h = useQuery({ queryKey: ["sandbox", "history"], queryFn: sandboxApi.history });
   const rows = h.data?.items ?? [];
   return (
     <section className="flex flex-col" aria-label={t("settings.prova.storico.title")}>
@@ -504,4 +497,4 @@ function History() {
   );
 }
 
-export type { ProvaKind };
+export type { TestKind };

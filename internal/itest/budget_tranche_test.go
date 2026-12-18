@@ -159,7 +159,7 @@ func TestBudgetATranche(t *testing.T) {
 	if b := obj(obj(admin.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"])["budget"]); b["unlocked_cents"] != nil {
 		t.Fatalf("spenta, la panoramica non parla di sbloccato: %v", b)
 	}
-	e.riapplica()
+	e.reapply()
 	if st := admin.do("GET", settings, nil, http.StatusOK); st["budget_tranches"] != false {
 		t.Fatalf("riapplicare il modello non riaccende il budget a tranche: %v", st["budget_tranches"])
 	}
@@ -168,7 +168,7 @@ func TestBudgetATranche(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin.do("PUT", settings, map[string]any{"tolerance_days": 12, "budget_tranches": false}, http.StatusOK)
-	e.riapplica()
+	e.reapply()
 	if st := admin.do("GET", settings, nil, http.StatusOK); st["budget_tranches"] != true || st["tolerance_days"] != float64(12) {
 		t.Fatalf("mai scelta, il modello accende il budget a tranche: %v", st)
 	}

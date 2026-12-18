@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
 
 /** Un giorno feriale tra il 10 e il 13 del mese dopo (mai festivo), come AAAA-MM-GG. */
-function giornoFeriale(): string {
+function weekday(): string {
   const oggi = new Date();
   for (let g = 10; g <= 13; g++) {
     const d = new Date(Date.UTC(oggi.getFullYear(), oggi.getMonth() + 1, g));
@@ -21,7 +21,7 @@ test("creo un calendario con patrono e chiusura, lo vedo nell'anteprima e lo ass
 }) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   const nome = uniq("Sede di prova");
-  const patrono = giornoFeriale();
+  const patrono = weekday();
   const chiusura = new Date(patrono);
   chiusura.setUTCDate(chiusura.getUTCDate() + 1);
   const giorno = Number(patrono.slice(8));

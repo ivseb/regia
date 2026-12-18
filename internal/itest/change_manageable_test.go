@@ -17,7 +17,7 @@ import (
 
 // Ciò che si vedeva e non si poteva gestire: applicazioni del change, change di un rilascio già uscito,
 // registrazione a mano annullata. Ogni comando risponde a chi lo può usare e a nessun altro.
-func TestChangeGestibili(t *testing.T) {
+func TestChangeManageable(t *testing.T) {
 	e := newAvantiEnv(t, "chgest")
 	ctx := context.Background()
 
@@ -81,7 +81,7 @@ func TestChangeGestibili(t *testing.T) {
 		if err != nil || ca == nil {
 			t.Fatalf("change del piano: %+v %v", ca, err)
 		}
-		return devsecops.SetChangeAuthorized(ctx, tx, engine.Actor{MemberID: e.admin.member}, ca.ID, devsecops.ChangeViaResponsabile, "")
+		return devsecops.SetChangeAuthorized(ctx, tx, engine.Actor{MemberID: e.admin.member}, ca.ID, devsecops.ChangeViaOwner, "")
 	})
 	d := e.rm.do("POST", "/api/v1/devsecops/release-plans/"+planID+"/declare", map[string]any{"reason": "Installata dal fornitore",
 		"at": time.Now().UTC().Add(-30 * time.Minute).Format(time.RFC3339)}, http.StatusCreated)

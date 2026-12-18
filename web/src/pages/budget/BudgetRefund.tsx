@@ -6,22 +6,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, Loading } from "../../ui";
 import { moneyExact, moneyShort } from "../../money";
 import { useT } from "../../i18n/react";
-import { ritornoApi, ritornoKeys } from "../../sendbackApi";
+import { returnApi, returnKeys } from "../../sendbackApi";
 
 export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: ritornoKeys.preview(refKey),
-    queryFn: () => ritornoApi.closePreview(refKey),
+    queryKey: returnKeys.preview(refKey),
+    queryFn: () => returnApi.closePreview(refKey),
     gcTime: 0,
   });
   const [reason, setReason] = useState("");
   const close = useMutation({
-    mutationFn: () => ritornoApi.close(refKey, reason.trim()),
+    mutationFn: () => returnApi.close(refKey, reason.trim()),
     onSuccess: () => {
       for (const k of [
-        ritornoKeys.project(refKey),
+        returnKeys.project(refKey),
         ["project-overview", refKey],
         ["project-plan", refKey],
         ["projects"],

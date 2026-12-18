@@ -90,7 +90,7 @@ func (c *comitatiEnv) heldMeeting(t *testing.T, when string) string {
 
 // Con due comitati investimenti la politica che indica il tipo è ambigua; si sceglie l'organo preciso
 // e l'approvazione va a quello. Una politica con il solo tipo continua a funzionare.
-func TestComitatiOrganoPreciso(t *testing.T) {
+func TestCommitteesPreciseBody(t *testing.T) {
 	c := newComitatiEnv(t, "g9")
 	const base = "/api/v1/approval-policies"
 	var gate map[string]any
@@ -130,8 +130,8 @@ func TestComitatiOrganoPreciso(t *testing.T) {
 		t.Fatalf("approvatori: %v", ch["bodies"])
 	}
 	// Compatibilità: la politica con il tipo funziona ancora (il primo per nome), ma non si salva così.
-	_, ambKey := c.toApproval("Portale fornitori", 300)
-	if got := c.obj(c.steps(ambKey)[2])["approver"]; got != "Comitato investimenti" {
+	_, envKey := c.toApproval("Portale fornitori", 300)
+	if got := c.obj(c.steps(envKey)[2])["approver"]; got != "Comitato investimenti" {
 		t.Fatalf("approvatore con il tipo ambiguo: %v", got)
 	}
 	rules := c.obj(det["rules"])
@@ -166,7 +166,7 @@ func TestComitatiOrganoPreciso(t *testing.T) {
 }
 
 // La seduta si sposta tenendo ordine del giorno e presenze; si annulla solo con la motivazione.
-func TestComitatiSeduta(t *testing.T) {
+func TestCommitteesMeeting(t *testing.T) {
 	c := newComitatiEnv(t, "g10")
 	id, key := c.toApproval("Nuovo CRM", 300)
 	c.toCommittee(key)
@@ -208,7 +208,7 @@ func TestComitatiSeduta(t *testing.T) {
 
 // Prima del verbale la decisione si corregge (il passo si riapre e la richiesta torna indietro);
 // dopo, il presidente la rettifica con un atto nuovo, senza toccare il verbale.
-func TestComitatiCorrezioneDecisione(t *testing.T) {
+func TestCommitteesDecisionFix(t *testing.T) {
 	c := newComitatiEnv(t, "g11")
 	id, key := c.toApproval("Data platform", 300)
 	c.toCommittee(key)
@@ -288,7 +288,7 @@ func TestComitatiCorrezioneDecisione(t *testing.T) {
 }
 
 // Le condizioni sono voci con responsabile e scadenza, arrivano in «Da fare» e si segnano come soddisfatte.
-func TestComitatiCondizioni(t *testing.T) {
+func TestCommitteesConditions(t *testing.T) {
 	c := newComitatiEnv(t, "g12")
 	_, key := c.toApproval("App mobile", 300)
 	sp := c.steps(key)

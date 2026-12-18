@@ -2,12 +2,12 @@
 // della persona (ruoli del tenant, ruoli sugli oggetti anche tramite i gruppi, team) e per ognuno c'è
 // il prossimo passo; da lì parte anche la visita guidata.
 import { test, expect } from "@playwright/test";
-import { apriChiSei, expectNoHorizontalScroll, login } from "../fixtures";
+import { openWhoYouAre, expectNoHorizontalScroll, login } from "../fixtures";
 
 test("il demand manager si riconosce dal gruppo e parte dalle richieste", async ({ page }) => {
   await login(page, "dm");
   await page.goto("/todo");
-  const box = await apriChiSei(page);
+  const box = await openWhoYouAre(page);
   await expect(box.getByRole("heading", { level: 2 })).toHaveText(/^Per Regia sei: Demand manager/);
   const row = box.locator('[data-profile="demand_manager"]');
   await expect(row).toContainText("prepara la decisione");
@@ -18,7 +18,7 @@ test("il demand manager si riconosce dal gruppo e parte dalle richieste", async 
 test("ogni persona vede i propri profili", async ({ page }) => {
   await login(page, "lead");
   await page.goto("/todo");
-  await apriChiSei(page);
+  await openWhoYouAre(page);
   await expect(page.getByTestId("chi-sei").getByRole("heading", { level: 2 })).toHaveText(
     "Per Regia sei: Project manager e Team Web",
   ); // PM di PRJ-1 nella demo (dev-demo-project.sh)
@@ -30,13 +30,13 @@ test("ogni persona vede i propri profili", async ({ page }) => {
   await page.context().clearCookies();
   await login(page, "sponsor");
   await page.goto("/todo");
-  await apriChiSei(page);
+  await openWhoYouAre(page);
   await expect(page.getByTestId("chi-sei").locator('[data-profile="decider"]')).toContainText("Sponsor.");
 
   await page.context().clearCookies();
   await login(page, "sicurezza");
   await page.goto("/todo");
-  await apriChiSei(page);
+  await openWhoYouAre(page);
   await expect(
     page
       .getByTestId("chi-sei")
@@ -70,7 +70,7 @@ test("un Lettore richiedente di una richiesta altrui non è invitato ad aprirne 
   });
   await login(page, "sponsor");
   await page.goto("/todo");
-  const box = await apriChiSei(page);
+  const box = await openWhoYouAre(page);
   await expect(box.locator('[data-profile="decider"]')).toBeVisible();
   await expect(box.locator('[data-profile="requester"]')).toHaveCount(0);
   await expect(box.getByRole("link", { name: "Nuova richiesta" })).toHaveCount(0);

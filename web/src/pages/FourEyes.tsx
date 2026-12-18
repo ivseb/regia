@@ -13,7 +13,7 @@ import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 import { ChangeList } from "../casa/Draft";
 import { ConfirmButton } from "./adminUi";
-import { kindName, proposalTitle, proposalChanges, quattroOcchiApi, statusKey, type Proposal } from "../fourEyesApi";
+import { kindName, proposalTitle, proposalChanges, fourEyesApi, statusKey, type Proposal } from "../fourEyesApi";
 
 const TABS = ["todo", "mine", "decided"] as const;
 type Tab = (typeof TABS)[number];
@@ -54,7 +54,7 @@ export function ModifichePage() {
   const list = useQuery({
     queryKey: ["config-proposals", "list", tab],
     queryFn: () =>
-      quattroOcchiApi.list(
+      fourEyesApi.list(
         tab === "todo" ? { todo: true } : tab === "mine" ? { status: "pending", mine: true } : { status: "all" },
       ),
   });
@@ -128,7 +128,7 @@ export function ModificaPage() {
   const t = useT();
   const { id } = useParams({ strict: false }) as { id: string };
   const refresh = useRefresh();
-  const q = useQuery({ queryKey: ["config-proposals", "one", id], queryFn: () => quattroOcchiApi.get(id) });
+  const q = useQuery({ queryKey: ["config-proposals", "one", id], queryFn: () => fourEyesApi.get(id) });
   const p = q.data;
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
@@ -138,7 +138,7 @@ export function ModificaPage() {
     void q.refetch();
   };
   const approve = useMutation({
-    mutationFn: () => quattroOcchiApi.approve(id),
+    mutationFn: () => fourEyesApi.approve(id),
     onSuccess: () => {
       setDone(t("settings.quattroOcchi.done.approved"));
       after();
@@ -147,14 +147,14 @@ export function ModificaPage() {
     onError: after,
   });
   const reject = useMutation({
-    mutationFn: () => quattroOcchiApi.reject(id, note.trim()),
+    mutationFn: () => fourEyesApi.reject(id, note.trim()),
     onSuccess: () => {
       setRejecting(false);
       setNote("");
       after();
     },
   });
-  const withdraw = useMutation({ mutationFn: () => quattroOcchiApi.withdraw(id), onSuccess: after });
+  const withdraw = useMutation({ mutationFn: () => fourEyesApi.withdraw(id), onSuccess: after });
   const changes = p ? proposalChanges(p.sensitive_kind, p.changes ?? []) : [];
   const pending = p?.status === "pending";
   return (
@@ -308,13 +308,13 @@ export function ModificaPage() {
 function SensitiveSettingsPanel({ isAdmin }: { isAdmin: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["config-sensitive"], queryFn: quattroOcchiApi.sensitive });
+  const q = useQuery({ queryKey: ["config-sensitive"], queryFn: fourEyesApi.sensitive });
   const [draft, setDraft] = useState<string[] | null>(null);
   const [saved, setSaved] = useState(false);
   const items = q.data?.items ?? [];
   const current = draft ?? items.filter((i) => i.enabled).map((i) => i.kind);
   const save = useMutation({
-    mutationFn: (kinds: string[]) => quattroOcchiApi.saveSensitive(kinds),
+    mutationFn: (kinds: string[]) => fourEyesApi.saveSensitive(kinds),
     onSuccess: (r) => {
       qc.setQueryData(["config-sensitive"], r);
       setDraft(null);

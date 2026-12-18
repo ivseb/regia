@@ -45,7 +45,7 @@ function useCreateFromObserved(obs: ObservedPipelines) {
 }
 
 /** In testa alla pagina senza politica: a cosa serve e i tre passi. */
-export function AderenzaGuida({ obs }: { obs: ObservedPipelines | null | undefined }) {
+export function AdherenceGuide({ obs }: { obs: ObservedPipelines | null | undefined }) {
   return (
     <section
       className="flex max-w-3xl flex-col gap-3 border-l-[3px] border-accent bg-sel/40 px-4 py-3"
@@ -59,7 +59,7 @@ export function AderenzaGuida({ obs }: { obs: ObservedPipelines | null | undefin
         <li>{tr("adherence.guida.passo2")}</li>
         <li>{tr("adherence.guida.passo3")}</li>
       </ol>
-      {obs && <CreaPolitica obs={obs} configured={false} />}
+      {obs && <CreatePolicy obs={obs} configured={false} />}
       <p className="m-0 text-[12.5px] text-muted" data-testid="aderenza-rimando-pipeline">
         {tr("context.pipeline.aderenza_rimando")}
       </p>
@@ -67,7 +67,7 @@ export function AderenzaGuida({ obs }: { obs: ObservedPipelines | null | undefin
   );
 }
 
-function CreaPolitica({ obs, configured }: { obs: ObservedPipelines; configured: boolean }) {
+function CreatePolicy({ obs, configured }: { obs: ObservedPipelines; configured: boolean }) {
   const create = useCreateFromObserved(obs);
   if (obs.services.length === 0) return null;
   if (!obs.can_configure)
@@ -134,7 +134,7 @@ function ServiceName({ s }: { s: ObservedService }) {
   );
 }
 
-function UltimaEsecuzione({ s }: { s: ObservedService }) {
+function LastRun({ s }: { s: ObservedService }) {
   if (!s.last_run) return <span className="text-muted">{tr("adherence.matrice.mai_eseguita")}</span>;
   const failed = s.last_run.verdict === "failed";
   return (
@@ -181,7 +181,7 @@ function Matrice({ obs }: { obs: ObservedPipelines }) {
                   </td>
                 ))}
                 <td className="py-2 pl-3 text-[12.5px] whitespace-nowrap">
-                  <UltimaEsecuzione s={s} />
+                  <LastRun s={s} />
                 </td>
               </tr>
             ))}
@@ -210,7 +210,7 @@ function Matrice({ obs }: { obs: ObservedPipelines }) {
                 </span>
               )}
               <span className="text-[12.5px]">
-                <UltimaEsecuzione s={s} />
+                <LastRun s={s} />
               </span>
             </li>
           );
@@ -264,7 +264,7 @@ function ObservedPill({ c }: { c: ObservedCheck }) {
 }
 
 /** Ogni controllo riportato da un servizio, per famiglia, con analisi, SBOM e ultimo rilascio. */
-function DettaglioServizio({ s }: { s: ObservedService }) {
+function ServiceDetail({ s }: { s: ObservedService }) {
   const fams = [...new Set(s.checks.map((c) => c.family || "other"))];
   const order = ["build", "test", "quality", "vuln", "sbom", "deploy", "updates", "other"];
   fams.sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -347,20 +347,20 @@ type Gruppo = {
   name: string;
   family: string;
   known: boolean;
-  varianti: number;
+  variants: number;
   services: number;
   block: number;
 };
 
 /** I nomi dei job riuniti: le varianti («e2e (1/4)», «e2e (2/4)») fanno una voce sola. */
-export function gruppiDiControlli(controls: ObservedControl[]): Gruppo[] {
+export function controlGroups(controls: ObservedControl[]): Gruppo[] {
   const by = new Map<string, Gruppo>();
   for (const c of controls) {
     const name = c.known ? c.name : c.group || c.name;
     const key = `${c.known ? "k" : "u"}:${name.toLowerCase()}`;
     const g = by.get(key);
     if (g) {
-      g.varianti += 1;
+      g.variants += 1;
       g.services = Math.max(g.services, c.services);
       g.block += c.block;
     } else
@@ -369,7 +369,7 @@ export function gruppiDiControlli(controls: ObservedControl[]): Gruppo[] {
         name,
         family: c.family || "other",
         known: c.known,
-        varianti: 1,
+        variants: 1,
         services: c.services,
         block: c.block,
       });
@@ -377,8 +377,8 @@ export function gruppiDiControlli(controls: ObservedControl[]): Gruppo[] {
   return [...by.values()];
 }
 
-function TuttiINomi({ obs }: { obs: ObservedPipelines }) {
-  const gruppi = gruppiDiControlli(obs.controls);
+function AllNames({ obs }: { obs: ObservedPipelines }) {
+  const gruppi = controlGroups(obs.controls);
   if (gruppi.length === 0) return null;
   const order = [...(obs.families ?? []), "other"];
   return (
@@ -403,7 +403,7 @@ function TuttiINomi({ obs }: { obs: ObservedPipelines }) {
                     <span className="font-semibold">{g.name}</span>{" "}
                     <span className="text-muted">
                       {tr("adherence.osservata.servizi_n", { count: g.services })}
-                      {g.varianti > 1 ? ` · ${tr("adherence.nomi.varianti", { count: g.varianti })}` : ""}
+                      {g.variants > 1 ? ` · ${tr("adherence.nomi.varianti", { count: g.variants })}` : ""}
                       {g.block > 0 ? ` · ${tr("adherence.osservata.bloccante_n", { count: g.block })}` : ""}
                       {g.known ? ` · ${tr("adherence.nomi.del_catalogo")}` : ""}
                     </span>
@@ -446,16 +446,16 @@ export function ObservedSection({ obs, configured }: { obs: ObservedPipelines; c
       )}
       {configured && (
         <div className="max-w-3xl border-l-2 border-rule pl-3">
-          <CreaPolitica obs={obs} configured />
+          <CreatePolicy obs={obs} configured />
         </div>
       )}
       {obs.services.length > 0 && (
         <div className="flex flex-col">
           <span className="label pb-1">{tr("adherence.dettaglio.titolo")}</span>
           {pager.items.map((s) => (
-            <DettaglioServizio key={s.id} s={s} />
+            <ServiceDetail key={s.id} s={s} />
           ))}
-          <TuttiINomi obs={obs} />
+          <AllNames obs={obs} />
         </div>
       )}
       {obs.silent > 0 && (

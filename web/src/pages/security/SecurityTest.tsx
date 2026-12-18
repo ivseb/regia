@@ -25,20 +25,20 @@ import {
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 const METHODS = ["pentest", "audit", "manual", "evidence"] as const;
 
-export function TestSicurezzaPage({ refKey }: { refKey: string }) {
+export function TestSecurityPage({ refKey }: { refKey: string }) {
   const t = useT();
   const v = useQuery({ queryKey: ["sectest", refKey], queryFn: () => sectestApi.get(refKey) });
   return (
     <div>
       <PageHeader path={t("security.path")} title={v.data ? `${v.data.key} · ${v.data.title}` : t("security.title")} />
       <div className="px-4 pb-8 md:px-7">
-        <TestSicurezzaBody refKey={refKey} />
+        <TestSecurityBody refKey={refKey} />
       </div>
     </div>
   );
 }
 
-export function TestSicurezzaBody({ refKey, embedded = false }: { refKey: string; embedded?: boolean }) {
+export function TestSecurityBody({ refKey, embedded = false }: { refKey: string; embedded?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const me = useMe();
@@ -353,7 +353,7 @@ function Checklist({ d, onDone }: { d: TestView; onDone: () => void }) {
               </button>
             )}
             {editable && editing === i.ordinal && (
-              <VoceEditor d={d} i={i} onClose={() => setEditing(null)} onDone={onDone} />
+              <EntryEditor d={d} i={i} onClose={() => setEditing(null)} onDone={onDone} />
             )}
           </li>
         ))}
@@ -381,7 +381,7 @@ function Checklist({ d, onDone }: { d: TestView; onDone: () => void }) {
 }
 
 /** Responsabile e scadenza di una voce della preparazione, e «Togli la voce» con la conferma in pagina. */
-function VoceEditor({
+function EntryEditor({
   d,
   i,
   onClose,

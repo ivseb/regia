@@ -24,7 +24,7 @@ import (
 // richiesta ritirata lo offre a chi amministra i processi, che lo abilita da lì (nuova versione e
 // spostamento delle richieste ferme in quella fase). Se la versione in vigore lo ha già e la richiesta
 // è rimasta su una vecchia, l'abilitazione sposta soltanto. I processi nuovi lo hanno dal pacchetto di partenza.
-func TestRiprendiRichiestaRitirata(t *testing.T) {
+func TestResumeWithdrawnRequest(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("rip-"+time.Now().Format("150405.000"), ".", "")
@@ -55,7 +55,7 @@ func TestRiprendiRichiestaRitirata(t *testing.T) {
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 	const proc = "/api/v1/processes/demand_standard"
 	versions := func() int { return len(list(admin.do("GET", proc, nil, http.StatusOK)["versions"])) }
-	fromRitirata := func(tr any) bool {
+	fromWithdrawn := func(tr any) bool {
 		for _, f := range list(obj(tr)["from"]) {
 			if f == "Ritirata" {
 				return true
@@ -69,7 +69,7 @@ func TestRiprendiRichiestaRitirata(t *testing.T) {
 		var trs []any
 		has := false
 		for _, tr := range list(def["transitions"]) {
-			if fromRitirata(tr) {
+			if fromWithdrawn(tr) {
 				has = true
 				if !withResume {
 					continue

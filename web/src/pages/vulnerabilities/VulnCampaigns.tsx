@@ -20,12 +20,12 @@ import {
   type CampaignTarget,
   type Recipe,
 } from "../../vulnCampaignApi";
-import { PreparaCorrezione } from "./Operations";
-import { STRADE, giorniAllaScadenza, ordinaBersagli, percentuale, dataOraLocale } from "../../vulnCampaign";
+import { PrepareFix } from "./Operations";
+import { STRADE, daysToDeadline, sortTargets, percentuale, dataOraLocale } from "../../vulnCampaign";
 import { SevBadge, day, dataOra } from "./parts";
-import { VerdettoBadge } from "./Fixes";
+import { VerdictBadge } from "./Fixes";
 import { Markdown } from "../../markdown";
-import { ModificaCampagna, RicetteElenco } from "./ManageableCampaigns";
+import { EditCampaign, RecipeList } from "./ManageableCampaigns";
 
 export const STATO_BERSAGLIO: Record<string, string> = {
   get late() {
@@ -123,7 +123,7 @@ function useRicarica() {
 }
 
 /** Lo stato di un bersaglio: un quadratino e la parola; se è in ritardo, anche a che punto è. */
-export function StatoBadge({ t }: { t: Pick<CampaignTarget, "state" | "phase"> }) {
+export function StatusBadge({ t }: { t: Pick<CampaignTarget, "state" | "phase"> }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 whitespace-nowrap" data-stato={t.state}>
       <span aria-hidden="true" className={`inline-block size-2.5 ${STATO_MARK[t.state] ?? "bg-hair"}`} />
@@ -172,7 +172,7 @@ function OreResidue({ due }: { due: string }) {
 function Scadenza({ c }: { c: CampaignItem }) {
   if (c.status === "closed")
     return <span className="text-muted">{tr("vulnerabilities.cmp.chiusa_il", { day: day(c.closed_at) })}</span>;
-  const d = giorniAllaScadenza(c.due_at);
+  const d = daysToDeadline(c.due_at);
   if (d == null) return <span className="text-muted">—</span>;
   return (
     <span className="tabular">
@@ -195,7 +195,7 @@ function Scadenza({ c }: { c: CampaignItem }) {
 }
 
 /** I numeri che contano di una campagna, in una riga. */
-function Conteggi({ c }: { c: CampaignItem }) {
+function Counts({ c }: { c: CampaignItem }) {
   const parts = ["late", "todo", "waiting_upstream", "in_progress", "ready"]
     .filter((s) => (c.summary.counts[s] ?? 0) > 0)
     .map((s) => `${c.summary.counts[s]} ${STATO_BERSAGLIO[s].toLowerCase()}`);
@@ -244,7 +244,7 @@ function CampaignLine({
         </div>
         <div className="min-w-0 text-[12.5px]">
           <Avanzamento c={c} />
-          <Conteggi c={c} />
+          <Counts c={c} />
         </div>
         <div className="min-w-0 text-[12.5px]">
           <span className="text-muted">{tr("vulnerabilities.cmp.responsabile")}</span> {c.owner ?? "—"}
@@ -267,7 +267,7 @@ function CampaignLine({
 }
 
 /** La ricetta a parole: cosa portare a quale versione, e come. */
-function RicettaTesto({ r }: { r: Recipe }) {
+function RecipeText({ r }: { r: Recipe }) {
   return (
     <div className="flex flex-col gap-1 text-[13px]" data-testid="ricetta">
       <span>
@@ -314,7 +314,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
         </span>
       </td>
       <td className="px-2 py-2">
-        <StatoBadge t={t} />
+        <StatusBadge t={t} />
         {t.due_at && (
           <span className="block text-[12.5px] text-muted">{tr("cveOps.sla", { day: dataOra(t.due_at) })}</span>
         )}
@@ -336,7 +336,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
               >
                 {t.fix.code}
               </Link>
-              <VerdettoBadge v={t.fix.verdict} />
+              <VerdictBadge v={t.fix.verdict} />
               {t.fix.pending && <span className="font-semibold text-flag">{tr("vulnerabilities.cmp.da_firmare")}</span>}
             </span>
             {t.fix.worse && (
@@ -348,7 +348,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
         ) : t.can_act && t.finding_id && (t.phase === "todo" || t.state === "todo") ? (
           // Operazioni (passo 4): la preparazione si avvia bersaglio per bersaglio; il server la
           // rende idempotente e applica limiti, perimetro e approvazione del workflow.
-          <PreparaCorrezione origin={t.application_origin} finding={t.finding_id} compact />
+          <PrepareFix origin={t.application_origin} finding={t.finding_id} compact />
         ) : (
           <span className="text-muted">—</span>
         )}
@@ -370,7 +370,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
   const [closing, setClosing] = useState(false);
   const [editing, setEditing] = useState(false);
   const d = q.data;
-  const targets = d ? ordinaBersagli(d.targets) : [];
+  const targets = d ? sortTargets(d.targets) : [];
   const th = "border-b-2 border-rule px-2 font-semibold first:pl-0";
   return (
     <div
@@ -422,7 +422,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
             <section className="flex min-w-0 flex-col gap-1.5" aria-label={tr("vulnerabilities.cmp.ricetta.titolo")}>
               <span className="label text-muted">{tr("vulnerabilities.cmp.ricetta.titolo")}</span>
               {d.recipe ? (
-                <RicettaTesto r={d.recipe} />
+                <RecipeText r={d.recipe} />
               ) : (
                 <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.cmp.ricetta.nessuna")}</p>
               )}
@@ -535,7 +535,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
             </dl>
           </details>
           {editing && (
-            <ModificaCampagna
+            <EditCampaign
               d={d}
               onClose={() => setEditing(false)}
               onDone={(m) => {
@@ -645,7 +645,7 @@ export function VulnCampaigns({ openCmp, onOpen }: { openCmp: string; onOpen: (c
         </span>
       </div>
       <ErrorNote error={list.error} />
-      <RicetteElenco onDone={setMsg} />
+      <RecipeList onDone={setMsg} />
       {msg && (
         <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">
           {msg}{" "}
@@ -690,7 +690,7 @@ export function VulnCampaigns({ openCmp, onOpen }: { openCmp: string; onOpen: (c
 // Dalla vista per CVE: le campagne della CVE e «Apri una campagna»
 
 /** Le campagne di una CVE, nel suo dettaglio, e il pulsante per aprirne una (chi fa sicurezza). */
-export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
+export function CVECampaigns({ d }: { d: CVEDetail }) {
   const history = useHistoryPage(d.cve);
   const q = useQuery({
     queryKey: ["vuln-campaigns", "cve", d.cve, history.params],

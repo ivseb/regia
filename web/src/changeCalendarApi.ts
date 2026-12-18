@@ -71,7 +71,7 @@ export type ChangeCalendar = {
 
 export type BlackoutInput = { from: string; to: string; label: string; environments: string[] };
 
-export const calendarioChangeApi = {
+export const changeCalendarApi = {
   calendar: (from: string, to: string) => call<ChangeCalendar>("GET", `/changes/calendar?from=${from}&to=${to}`),
   createBlackout: (b: BlackoutInput) => call<CalBlackout>("POST", "/change-blackouts", b),
   updateBlackout: (id: string, b: BlackoutInput) => call<CalBlackout>("PUT", `/change-blackouts/${id}`, b),

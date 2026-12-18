@@ -166,7 +166,7 @@ func (s *Service) Review(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		if !cur.MayConfirm {
 			return nil, engine.ErrForbidden
 		}
-		err = devsecops.SetChangeAuthorized(ctx, tx, a, id, devsecops.ChangeViaResponsabile, "amministratore")
+		err = devsecops.SetChangeAuthorized(ctx, tx, a, id, devsecops.ChangeViaOwner, "amministratore")
 	} else {
 		if !cur.MayReset {
 			return nil, engine.ErrForbidden

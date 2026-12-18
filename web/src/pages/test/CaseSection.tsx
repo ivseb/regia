@@ -10,7 +10,7 @@ import { useT } from "../../i18n/react";
 import { cleanSteps, folderPathOf, testingApi, type CaseUpdate, type CaseView, type Step } from "../../testingApi";
 import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
 import { Markdown } from "../../markdown";
-import { nomeAmbiente } from "../../environments";
+import { environmentName } from "../../environments";
 
 const EMPTY: Step = { action: "", expected: "", data: "" };
 
@@ -530,7 +530,7 @@ function CaseRuns({ v }: { v: CaseView }) {
                 r.cycle,
                 r.variant,
                 r.version && t("testing.cycle.versionShort", { v: r.version }),
-                r.environment && nomeAmbiente(r.environment),
+                r.environment && environmentName(r.environment),
                 r.tester,
               ]
                 .filter(Boolean)

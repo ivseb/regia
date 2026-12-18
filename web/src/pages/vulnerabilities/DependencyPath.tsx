@@ -3,7 +3,7 @@
 // c'è e lo si scrive, con quello che servirebbe. Niente deduzioni.
 import { tr } from "../../i18n/core";
 import type { DepPath } from "../../vulnApi";
-import { ambitoDelPacchetto } from "../../vulnRemedies";
+import { packageScope } from "../../vulnRemedies";
 
 const MOTIVO: Record<string, () => string> = {
   no_sbom: () => tr("remedies.percorso.no_sbom"),
@@ -13,7 +13,7 @@ const MOTIVO: Record<string, () => string> = {
 
 export function DependencyPath({ path }: { path: DepPath | null | undefined }) {
   if (!path) return null;
-  const ambito = ambitoDelPacchetto(path.scope);
+  const ambito = packageScope(path.scope);
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-[12.5px]" data-testid="percorso" data-percorso={path.kind}>
       <span className="label text-muted">{tr("remedies.percorso.titolo")}</span>

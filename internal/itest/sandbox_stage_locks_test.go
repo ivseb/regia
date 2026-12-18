@@ -24,15 +24,15 @@ import (
 // dei dati della richiesta (type_data_locks) e il modo dei predefiniti (type_lock_settings); il confronto
 // li mostra dato per dato; la promozione del tipo li porta nel principale, non solo il «modificabile fino
 // a» dei campi personalizzati.
-// provaLocksEnv: un'organizzazione con il modulo della domanda, l'amministratore e le letture dei blocchi.
-type provaLocksEnv struct {
+// sandboxLocksEnv: un'organizzazione con il modulo della domanda, l'amministratore e le letture dei blocchi.
+type sandboxLocksEnv struct {
 	tenantID string
 	adm      *user
 	locks    func(tenantID string) map[string]string
 	mode     func(tenantID string) string
 }
 
-func newProvaLocksEnv(t *testing.T, prefix string) *provaLocksEnv {
+func newTestLocksEnv(t *testing.T, prefix string) *sandboxLocksEnv {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000"), ".", "")
@@ -74,11 +74,11 @@ func newProvaLocksEnv(t *testing.T, prefix string) *provaLocksEnv {
 			and t.key = 'business_request' where s.tenant_id = $1`, tenantID).Scan(&m)
 		return m
 	}
-	return &provaLocksEnv{tenantID: cr.TenantID, adm: adm, locks: locks, mode: mode}
+	return &sandboxLocksEnv{tenantID: cr.TenantID, adm: adm, locks: locks, mode: mode}
 }
 
-func TestProvaBlocchiDeiDati(t *testing.T) {
-	pe := newProvaLocksEnv(t, "provab")
+func TestDataBlocksSandbox(t *testing.T) {
+	pe := newTestLocksEnv(t, "provab")
 	adm, locks, mode := pe.adm, pe.locks, pe.mode
 	cr := struct{ TenantID string }{pe.tenantID}
 	list := func(v any) []any { l, _ := v.([]any); return l }
@@ -151,8 +151,8 @@ func TestProvaBlocchiDeiDati(t *testing.T) {
 
 // Un'organizzazione senza configurazione dei blocchi usa i predefiniti del modulo: il confronto parte da
 // quelli (non da «sempre modificabile») e mostra solo il dato cambiato nella prova e il modo.
-func TestProvaBlocchiPredefiniti(t *testing.T) {
-	pe := newProvaLocksEnv(t, "provad")
+func TestDefaultBlocksSandbox(t *testing.T) {
+	pe := newTestLocksEnv(t, "provad")
 	adm := pe.adm
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }

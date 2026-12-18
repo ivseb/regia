@@ -16,8 +16,8 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// riapplica applica di nuovo il modello «Dal demand al progetto» all'organizzazione di prova.
-func (e *dpEnv) riapplica() {
+// reapply applica di nuovo il modello «Dal demand al progetto» all'organizzazione di prova.
+func (e *dpEnv) reapply() {
 	e.t.Helper()
 	ctx := context.Background()
 	if err := tenant.Apply(ctx, needDB(e.t), e.slug, func(tx pgx.Tx, adminID string) error {
@@ -31,7 +31,7 @@ func (e *dpEnv) riapplica() {
 // Dopo l'ingresso in portafoglio la richiesta si cambia solo nel budget, se l'organizzazione ha scelto così (il
 // modello «Dal demand al progetto» accende la scelta): contenuto e aree toccate sono rifiutati con il loro codice,
 // il budget e la stima delle aree che ci sono restano, chi amministra passa d'ufficio. Spenta la scelta, tutto come prima.
-func TestRichiestaFermaInPortafoglio(t *testing.T) {
+func TestRequestStalledInPortfolio(t *testing.T) {
 	e := newDpEnv(t, "rfp")
 	d := needDB(t)
 	ctx := context.Background()
@@ -115,7 +115,7 @@ func TestRichiestaFermaInPortafoglio(t *testing.T) {
 	// --- In portafoglio: contenuto e aree toccate fermi -----------------------------------------------
 	refused := func(what string, r rawResp) {
 		t.Helper()
-		if r.status != http.StatusUnprocessableEntity || codiceErrore(r) != frozen {
+		if r.status != http.StatusUnprocessableEntity || errorCode(r) != frozen {
 			t.Fatalf("%s in portafoglio va rifiutata con %s: %d %s", what, frozen, r.status, r.body)
 		}
 	}
@@ -170,7 +170,7 @@ func TestRichiestaFermaInPortafoglio(t *testing.T) {
 		t.Fatal("con la scelta spenta la richiesta non è ferma")
 	}
 	// Riapplicare il modello non riaccende ciò che l'organizzazione ha spento.
-	e.riapplica()
+	e.reapply()
 	if st := admin.do("GET", "/api/v1/demand/settings", nil, http.StatusOK); st["freeze_after_portfolio"] != false {
 		t.Fatalf("riapplicando il modello la scelta spenta resta spenta: %v", st)
 	}

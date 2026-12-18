@@ -149,7 +149,7 @@ export type DependencyPath = {
   phase_correction: PcPhaseCorrection | null;
 };
 
-export const percorsoApi = {
+export const pathApi = {
   get: (ref: string) => call<DependencyPath>("GET", `/elements/${q(ref)}/path`),
   correctPhase: (ref: string, to: string, reason: string) =>
     call<{ key: string; state: string }>("POST", `/elements/${q(ref)}/correct-phase`, { to, reason }),

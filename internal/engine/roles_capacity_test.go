@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestRoleCapsHasEPredefiniti(t *testing.T) {
+func TestRoleCapsHasAndDefaults(t *testing.T) {
 	pm := DefaultRoleCaps["project_manager"]
 	for _, c := range []string{CapPlans, CapSingle, CapCreatesProject, CapManagesDocuments} {
 		if !pm.Has(c) {

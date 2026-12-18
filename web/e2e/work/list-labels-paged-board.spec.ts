@@ -3,7 +3,7 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
 
-async function spazioConElementi(playwright: Parameters<typeof apiAs>[0], baseURL: string, n: number) {
+async function spaceWithElements(playwright: Parameters<typeof apiAs>[0], baseURL: string, n: number) {
   const { req } = await apiAs(playwright, baseURL, "admin");
   const team = uniq("Team etichette");
   await call(req, "POST", "/api/v1/teams", { name: team });
@@ -29,7 +29,7 @@ async function spazioConElementi(playwright: Parameters<typeof apiAs>[0], baseUR
 }
 
 test("etichette sulle card e board paginata con «Mostra altre»", async ({ page, playwright, baseURL }) => {
-  const { req, space, ids } = await spazioConElementi(playwright, baseURL!, 60);
+  const { req, space, ids } = await spaceWithElements(playwright, baseURL!, 60);
   const tag = uniq("urgente").replace(/\s+/g, "-");
   await call(req, "POST", "/api/v1/work/bulk", {
     ids: ids.slice(0, 2),
@@ -65,7 +65,7 @@ test("etichette sulle card e board paginata con «Mostra altre»", async ({ page
 });
 
 test("etichette nel backlog, nelle richieste e in «Il mio lavoro» a 375 px", async ({ page, playwright, baseURL }) => {
-  const { req, space, ids } = await spazioConElementi(playwright, baseURL!, 3);
+  const { req, space, ids } = await spaceWithElements(playwright, baseURL!, 3);
   const a = uniq("alfa").replace(/\s+/g, "-");
   await call(req, "POST", "/api/v1/work/bulk", {
     ids,
@@ -112,7 +112,7 @@ test("etichette: colonna selezionabile e «+N» nella tabella, intestazione di f
   playwright,
   baseURL,
 }) => {
-  const { req, ids } = await spazioConElementi(playwright, baseURL!, 1);
+  const { req, ids } = await spaceWithElements(playwright, baseURL!, 1);
   const a = uniq("beta").replace(/\s+/g, "-");
   await call(req, "POST", "/api/v1/work/bulk", { ids, commands: [{ kind: "labels", add: [a, "u", "d", "t", "q"] }] });
   const r = await newRequest(req, uniq("Richiesta etichettata"));

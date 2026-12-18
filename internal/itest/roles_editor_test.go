@@ -27,7 +27,7 @@ import (
 // Editor dei ruoli nella scheda: chi può cambiare quale ruolo,
 // sostituzione e rimozione, il PM tramite SetManager, le richieste riservate, il progetto creato
 // dalla richiesta con il PM scelto e «Prendi in carico» che assegna anche il Responsabile.
-type ruoliEnv struct {
+type rolesEnv struct {
 	t     *testing.T
 	ten   tenant.Created
 	slug  string
@@ -36,7 +36,7 @@ type ruoliEnv struct {
 }
 
 // extra: altri moduli da attivare (con i loro ruoli), per esempio rischi e conformità.
-func newRuoliEnv(t *testing.T, prefix string, extra ...tenant.Provisioner) *ruoliEnv {
+func newRolesEnv(t *testing.T, prefix string, extra ...tenant.Provisioner) *rolesEnv {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000"), ".", "")
@@ -71,7 +71,7 @@ func newRuoliEnv(t *testing.T, prefix string, extra ...tenant.Provisioner) *ruol
 	})
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	e := &ruoliEnv{t: t, ten: ten, slug: slug, srv: srv, users: map[string]*user{}}
+	e := &rolesEnv{t: t, ten: ten, slug: slug, srv: srv, users: map[string]*user{}}
 	for _, n := range []string{"admin", "sponsor", "dm", "pmo", "pm", "altro", "editor"} {
 		e.users[n] = login(t, srv.URL, n+"@"+slug+".test", testPassword)
 	}
@@ -107,7 +107,7 @@ func slotOf(roles map[string]any, role string) map[string]any {
 	return nil
 }
 
-func (e *ruoliEnv) auditCount(action, entityID string) int {
+func (e *rolesEnv) auditCount(action, entityID string) int {
 	e.t.Helper()
 	var n int
 	if err := needDB(e.t).Owner.QueryRow(context.Background(), `select count(*) from audit_log where tenant_id = $1 and action = $2 and entity_id::text = $3`,
@@ -117,8 +117,8 @@ func (e *ruoliEnv) auditCount(action, entityID string) int {
 	return n
 }
 
-func TestRuoliEditorRichiesta(t *testing.T) {
-	e := newRuoliEnv(t, "ruo")
+func TestRolesEditorRequest(t *testing.T) {
+	e := newRolesEnv(t, "ruo")
 	u := e.users
 	br := u["admin"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo portale fornitori", "sponsor_id": u["sponsor"].member}, http.StatusCreated)
 	key, id := br["key"].(string), br["id"].(string)
@@ -195,8 +195,8 @@ func TestRuoliEditorRichiesta(t *testing.T) {
 	}
 }
 
-func TestRuoliEditorRiservata(t *testing.T) {
-	e := newRuoliEnv(t, "ruor")
+func TestRolesEditorConfidential(t *testing.T) {
+	e := newRolesEnv(t, "ruor")
 	u := e.users
 	br := u["admin"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Acquisizione riservata", "sponsor_id": u["sponsor"].member}, http.StatusCreated)
 	key, id := br["key"].(string), br["id"].(string)
@@ -221,8 +221,8 @@ func TestRuoliEditorRiservata(t *testing.T) {
 	}
 }
 
-func TestRuoliEditorProgetto(t *testing.T) {
-	e := newRuoliEnv(t, "ruop")
+func TestRolesEditorProject(t *testing.T) {
+	e := newRolesEnv(t, "ruop")
 	u := e.users
 	pr := u["admin"].do("POST", "/api/v1/projects", map[string]any{"title": "Migrazione del data center"}, http.StatusCreated)
 	key, id := pr["key"].(string), pr["id"].(string)
@@ -272,8 +272,8 @@ func TestRuoliEditorProgetto(t *testing.T) {
 	}
 }
 
-func TestRuoliProgettoDaRichiesta(t *testing.T) {
-	e := newRuoliEnv(t, "ruoc")
+func TestProjectRolesFromRequest(t *testing.T) {
+	e := newRolesEnv(t, "ruoc")
 	u := e.users
 	admin := u["admin"]
 	// La nascita automatica è spenta: il progetto si crea con «Crea il progetto».
@@ -344,8 +344,8 @@ func TestRuoliProgettoDaRichiesta(t *testing.T) {
 // Un tipo che non prevede ruoli: quelli di sistema (la story ha l'assegnatario) non ne offrono, quelli
 // creati dall'organizzazione offrono tutti gli altri, anche dopo averne assegnato uno. Prima il menu non si
 // apriva mai, nemmeno a chi amministra.
-func TestRuoliEditorTipoSenzaRuoli(t *testing.T) {
-	e := newRuoliEnv(t, "ruot")
+func TestRolesEditorTypeWithoutRoles(t *testing.T) {
+	e := newRolesEnv(t, "ruot")
 	admin := e.users["admin"]
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web"}, http.StatusCreated)
 	st := admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Senza ruoli"}, http.StatusCreated)

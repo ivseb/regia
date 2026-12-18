@@ -37,10 +37,10 @@ func cmdDev(ctx context.Context, args []string) error {
 		return cmdDevServiceNow(ctx, args[1:])
 	}
 	if len(args) > 0 && args[0] == "chiavi-precedenti" { // chiavi di prima della numerazione per tipo: dev_keys.go
-		return cmdDevChiaviPrecedenti(ctx, args[1:])
+		return cmdDevPreviousKeys(ctx, args[1:])
 	}
 	if len(args) > 0 && args[0] == "scenari" { // gli scenari DevSecOps d'esempio: dev_scenarios.go
-		return cmdDevScenari(ctx, args[1:])
+		return cmdDevScenarios(ctx, args[1:])
 	}
 	if len(args) == 0 || args[0] != "fake-github" {
 		return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +

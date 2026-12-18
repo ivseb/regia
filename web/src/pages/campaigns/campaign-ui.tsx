@@ -3,16 +3,16 @@ import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { moneyShort } from "../../money";
 import { date } from "../../ui";
-import type { CampagnaFase, CampagnaStato, Scadenza } from "../../campagnaApi";
+import type { CampaignStage, CampaignStatus, Scadenza } from "../../campagnaApi";
 
-const STATI: Record<CampagnaStato, Key> = {
+const STATI: Record<CampaignStatus, Key> = {
   draft: "campaign.stato.draft",
   open: "campaign.stato.open",
   closed: "campaign.stato.closed",
 };
 
 /** Lo stato della campagna come etichetta (il colore non è l'unico segno: c'è sempre il testo). */
-export function StatoChip({ status }: { status: CampagnaStato }) {
+export function StatusChip({ status }: { status: CampaignStatus }) {
   const t = useT();
   const tone =
     status === "open"
@@ -28,7 +28,7 @@ export function StatoChip({ status }: { status: CampagnaStato }) {
 }
 
 /** Quanto del plafond è impegnato: la barra e le due cifre. Oltre il plafond la barra diventa rossa e lo dice il testo. */
-export function BarraPlafond({ envelope, used }: { envelope: number | null; used: number }) {
+export function CeilingBar({ envelope, used }: { envelope: number | null; used: number }) {
   const t = useT();
   if (envelope == null) {
     return (
@@ -54,7 +54,7 @@ export function BarraPlafond({ envelope, used }: { envelope: number | null; used
 }
 
 /** «dal 1 ott al 31 ott», o solo la data che c'è. */
-export function intervallo(t: ReturnType<typeof useT>, f: Pick<CampagnaFase, "starts_on" | "ends_on">): string {
+export function intervallo(t: ReturnType<typeof useT>, f: Pick<CampaignStage, "starts_on" | "ends_on">): string {
   if (f.starts_on && f.ends_on) return t("campaign.fase.dal", { from: date(f.starts_on), to: date(f.ends_on) });
   if (f.starts_on) return t("campaign.fase.daSolo", { from: date(f.starts_on) });
   if (f.ends_on) return t("campaign.fase.fino", { to: date(f.ends_on) });
@@ -62,7 +62,7 @@ export function intervallo(t: ReturnType<typeof useT>, f: Pick<CampagnaFase, "st
 }
 
 /** Lo stato di una scadenza, in parole: «Superata da 3 giorni, 2 richieste incomplete». */
-export function statoScadenza(t: ReturnType<typeof useT>, s: Scadenza): string {
+export function deadlineStatus(t: ReturnType<typeof useT>, s: Scadenza): string {
   if (s.status === "late") return t("campaign.scad.late", { days: s.days_late, count: s.incomplete });
   if (s.status === "met") return t("campaign.scad.met");
   return s.incomplete > 0

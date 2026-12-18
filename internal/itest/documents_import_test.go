@@ -25,7 +25,7 @@ import (
 // Importando uno zip le cartelle con un numero si ordinano come numeri (PRJ-4 prima di
 // PRJ-10), il file che porta il nome della cartella (o index/README) ne è la pagina e il titolo di una cartella senza
 // pagina conserva i trattini del nome.
-func TestImportZipOrdineNaturaleECartelle(t *testing.T) {
+func TestImportZipNaturalOrderAndFolders(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("kbi-"+time.Now().Format("150405.000"), ".", "")

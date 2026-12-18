@@ -10,7 +10,7 @@ import (
 // Scheda dell'elemento e regole (accordatura 2, A): una richiesta con l'approvazione in attesa è in sola lettura
 // (titolo, campi, dati della domanda, valutazione) finché non si ritira la richiesta di approvazione; un elemento chiuso
 // non si modifica nemmeno dalla modifica in blocco. Lo spostamento di fase resta un passaggio.
-func TestSchedaSolaLettura(t *testing.T) {
+func TestReadOnlyTab(t *testing.T) {
 	e := newOndataEnv(t, "sola-lettura")
 
 	// --- In approvazione.

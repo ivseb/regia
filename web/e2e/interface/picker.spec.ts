@@ -2,7 +2,7 @@
 // multipla a chip, voce «io» e recenti, liste statiche con e senza ricerca, pannello a tutto schermo a 375 px.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 // Nome fisso: le persone si creano una volta sola anche se più processi eseguono il file (409 = già create).
 const TAG = "Selettore-prova";
@@ -11,9 +11,13 @@ const nome = (i: number) => `Zeta ${TAG} ${String(i).padStart(3, "0")}`;
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
-  const gia = await call<{ items: unknown[] }>(req, "GET", `/api/v1/members?q=${encodeURIComponent(TAG)}&limit=200`);
+  const already = await call<{ items: unknown[] }>(
+    req,
+    "GET",
+    `/api/v1/members?q=${encodeURIComponent(TAG)}&limit=200`,
+  );
   // 110 persone, dieci richieste per volta.
-  for (let a = 1; a <= N && gia.items.length < N; a += 10) {
+  for (let a = 1; a <= N && already.items.length < N; a += 10) {
     await Promise.all(
       Array.from({ length: 10 }, (_, k) => a + k)
         .filter((i) => i <= N)
@@ -36,7 +40,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
 });
 
 /** Richieste al server per l'elenco delle persone, da quando si chiama. */
-function spiaMembri(page: Page) {
+function memberIndicator(page: Page) {
   const urls: string[] = [];
   page.on("request", (r) => {
     const u = new URL(r.url());
@@ -49,11 +53,11 @@ test("persona tra molte: niente richieste finché non si apre, ricerca sul serve
   page,
 }) => {
   await login(page, "dm");
-  const urls = spiaMembri(page);
+  const urls = memberIndicator(page);
   await page.goto("/requests/new");
   const sponsor = page.getByLabel("Sponsor");
   await expect(sponsor).toBeVisible();
-  await reteFerma(page);
+  await networkStalled(page);
   expect(urls.filter((u) => u.includes("limit=20"))).toEqual([]); // nessun elenco prima dell'apertura
 
   const risposta = page.waitForResponse((r) => r.url().includes("/api/v1/members?q=&limit=20"));
@@ -86,11 +90,11 @@ test("persona tra molte: niente richieste finché non si apre, ricerca sul serve
   const primo = await attivo();
   expect(primo).toMatch(/-o0$/);
   await page.keyboard.press("ArrowDown");
-  const secondo = await attivo();
-  expect(secondo).not.toBe(primo);
+  const secondItem = await attivo();
+  expect(secondItem).not.toBe(primo);
   await page.keyboard.press("End");
   const ultimo = await attivo();
-  expect(ultimo).not.toBe(secondo);
+  expect(ultimo).not.toBe(secondItem);
   await page.keyboard.press("Home");
   expect(await attivo()).toBe(primo);
   await page.keyboard.press("Escape");
@@ -207,9 +211,9 @@ test.describe("telefono", () => {
     const sponsor = page.getByLabel("Sponsor");
     await sponsor.scrollIntoViewIfNeeded();
     await sponsor.tap();
-    const pannello = page.getByRole("dialog");
-    await expect(pannello).toBeVisible();
-    const b = (await pannello.boundingBox())!;
+    const panel = page.getByRole("dialog");
+    await expect(panel).toBeVisible();
+    const b = (await panel.boundingBox())!;
     expect(b.x).toBe(0);
     expect(b.y).toBe(0);
     expect(b.width).toBe(375);
@@ -224,13 +228,13 @@ test.describe("telefono", () => {
     await expectNoHorizontalScroll(page);
     await cerca.fill(nome(61));
     await page.getByRole("option", { name: nome(61) }).tap();
-    await expect(pannello).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
     await expect(sponsor).toContainText(nome(61));
     await expectNoHorizontalScroll(page);
     // «Chiudi» esce senza scegliere.
     await sponsor.tap();
     await page.getByRole("button", { name: "Chiudi" }).tap();
-    await expect(pannello).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
     await expect(sponsor).toContainText(nome(61));
   });
 });

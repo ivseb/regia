@@ -6,13 +6,13 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../api";
-import { contestoApi, type AppContext, type ContextRepo } from "../contextApi";
+import { contextApi, type AppContext, type ContextRepo } from "../contextApi";
 import { useMe } from "../shell";
 import { moduleOn } from "../modules";
 import { Criticality, SectionTitle, ago, date } from "../ui";
 import { tr } from "../i18n/core";
 import { dataText } from "./ApplicationData";
-import { nomeAmbiente } from "../environments";
+import { environmentName } from "../environments";
 
 type App = NonNullable<ElementDetail["application"]>;
 
@@ -21,7 +21,7 @@ export function ApplicationContext({ app }: { app: App }) {
   const dso = moduleOn(me, "devsecops");
   const q = useQuery({
     queryKey: ["app-context", app.key || app.id],
-    queryFn: () => contestoApi.context(app.key || app.id),
+    queryFn: () => contextApi.context(app.key || app.id),
     enabled: dso,
     retry: false,
   });
@@ -101,7 +101,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
           ? tr("context.app.rilascio_valore", {
               servizio: r.service,
               versione: r.version,
-              ambiente: nomeAmbiente(r.environment),
+              ambiente: environmentName(r.environment),
               quando: date(r.at),
             })
           : `${r.service} ${r.version} · ${tr("environments.pubblicata.breve")} · ${date(r.at)}`}
@@ -121,7 +121,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             {tr("context.app.produzione_valore", {
               servizio: p.service,
               versione: p.version,
-              ambiente: nomeAmbiente(p.environment),
+              ambiente: environmentName(p.environment),
               quando: ago(p.since),
             })}
           </span>

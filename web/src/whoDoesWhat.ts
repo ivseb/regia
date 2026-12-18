@@ -26,19 +26,19 @@ export type Coverage = {
 /** Chi può fare un'azione (GET /who-can): al massimo cinque nomi, i ruoli che la danno, chi concede il ruolo. */
 export type WhoCan = { perm: string; roles: string[]; holders: string[]; more: number; grantors: string[] };
 
-export const chiFaCosaApi = {
+export const whoDoesWhatApi = {
   coverage: () => call<Coverage>("GET", "/admin/who-does-what"),
   whoCan: (perm: string) => call<WhoCan>("GET", `/who-can?perm=${encodeURIComponent(perm)}`),
 };
 
 export function useCoverage(enabled = true) {
-  return useQuery({ queryKey: ["chi-fa-cosa"], queryFn: chiFaCosaApi.coverage, enabled });
+  return useQuery({ queryKey: ["chi-fa-cosa"], queryFn: whoDoesWhatApi.coverage, enabled });
 }
 
 export function useWhoCan(perm: string, enabled = true) {
   return useQuery({
     queryKey: ["chi-puo", perm],
-    queryFn: () => chiFaCosaApi.whoCan(perm),
+    queryFn: () => whoDoesWhatApi.whoCan(perm),
     enabled,
     staleTime: 300_000,
   });

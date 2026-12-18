@@ -188,7 +188,7 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 	// (quella di un processo vecchio e quella del nuovo) hanno esiti diversi: vale il primo che è una fase del
 	// processo corrente del tipo.
 	target := "Pianificazione"
-	if st, found := engine.StateByMeaning(t.States, engine.MeaningApprovata); found {
+	if st, found := engine.StateByMeaning(t.States, engine.MeaningApproved); found {
 		target = st.Name
 	}
 	for _, a := range approveStates {

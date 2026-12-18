@@ -18,8 +18,8 @@ func (s *Server) riskEntityRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/ict/entities", inTenant(s.createEntity))
 	mux.HandleFunc("PATCH /api/v1/ict/entities/{id}", inTenant(s.updateEntity))
 	mux.HandleFunc("DELETE /api/v1/ict/entities/{id}", inTenant(s.deleteEntity))
-	mux.HandleFunc("GET /api/v1/regulations", inTenant(s.getNorme))
-	mux.HandleFunc("PUT /api/v1/regulations", inTenant(s.putNorme))
+	mux.HandleFunc("GET /api/v1/regulations", inTenant(s.getRegulations))
+	mux.HandleFunc("PUT /api/v1/regulations", inTenant(s.putRegulations))
 	mux.HandleFunc("GET /api/v1/regulatory-notifications/{id}/template", inTenant(s.notificationTemplate))
 	mux.HandleFunc("POST /api/v1/incidents/{ref}/voluntary-notifications", inTenant(s.createVoluntaryNotification))
 }
@@ -80,13 +80,13 @@ func (s *Server) createVoluntaryNotification(w http.ResponseWriter, r *http.Requ
 }
 
 // Norme a cui è soggetta l'organizzazione (internal/modules/risk/regulations.go).
-func (s *Server) getNorme(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) getRegulations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.Norme, error) {
 		return s.risk.Norme(r.Context(), tx, actorOf(r, p))
 	})
 }
 
-func (s *Server) putNorme(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) putRegulations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Dora bool `json:"dora"`
 	}
@@ -94,6 +94,6 @@ func (s *Server) putNorme(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		return
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.Norme, error) {
-		return s.risk.SetNorme(r.Context(), tx, actorOf(r, p), in.Dora)
+		return s.risk.RegulationSet(r.Context(), tx, actorOf(r, p), in.Dora)
 	})
 }

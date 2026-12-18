@@ -8,7 +8,7 @@ import { useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 
-export function ElencoVerifichePartenza() {
+export function StartChecksList() {
   const t = useT();
   const qc = useQueryClient();
   const perms = useMe().data?.active_tenant?.permissions ?? [];

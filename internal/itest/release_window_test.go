@@ -9,7 +9,7 @@ import (
 
 // Un rilascio pianificato ha una finestra (data e ora di inizio e fine) che si legge nell'elenco, nel dettaglio e
 // nel calendario; fine prima dell'inizio è rifiutata; la modifica la cambia e la toglie (devsecops/release_window.go).
-func TestRilascioPianificatoFinestra(t *testing.T) {
+func TestPlannedReleaseWindow(t *testing.T) {
 	e := newAvantiEnv(t, "rpwin")
 	body := map[string]any{"version": "9.1.0", "application": "SIN", "planned_for": "2026-12-17",
 		"window_start": "2026-12-17T19:00:00Z", "window_end": "2026-12-17T22:00:00Z"}

@@ -6,19 +6,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../select";
 import { ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
-import { ritornoApi, ritornoKeys } from "../sendbackApi";
+import { returnApi, returnKeys } from "../sendbackApi";
 import { StalledRequest } from "./StalledRequest";
 
 export function SendbackSettings() {
   const t = useT();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ritornoKeys.settings, queryFn: ritornoApi.settings });
+  const q = useQuery({ queryKey: returnKeys.settings, queryFn: returnApi.settings });
   const [value, setValue] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: (phase: string) => ritornoApi.saveSettings(phase),
+    mutationFn: (phase: string) => returnApi.saveSettings(phase),
     onSuccess: async () => {
       setValue(null);
-      await qc.invalidateQueries({ queryKey: ritornoKeys.settings });
+      await qc.invalidateQueries({ queryKey: returnKeys.settings });
       await qc.invalidateQueries({ queryKey: ["ritorno-progetto"] });
     },
   });

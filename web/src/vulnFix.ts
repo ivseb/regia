@@ -3,12 +3,12 @@
 // controlli del correttore e la tabella della politica compilata tutta.
 // Niente import: le prove (web/test/vulnFix.test.ts) le usano così come sono.
 
-export type Livello = "green" | "yellow" | "red";
+export type Level = "green" | "yellow" | "red";
 
 const RANK: Record<string, number> = { green: 0, yellow: 1, red: 2 };
 
 /** Il peso di un livello: verde 0, giallo 1, rosso 2; un livello sconosciuto o vuoto vale -1. */
-export function pesoLivello(l: string | null | undefined): number {
+export function levelWeight(l: string | null | undefined): number {
   return RANK[l ?? ""] ?? -1;
 }
 
@@ -22,7 +22,7 @@ export type Firma =
  * A che punto è la firma di una correzione: respinta, da firmare (con le firme raccolte e
  * quelle che servono), firmata (il livello firmato copre il verdetto) o non serve (verde).
  */
-export function statoFirma(f: {
+export function signatureStatus(f: {
   approval: string;
   verdict: string;
   approved_level: string;
@@ -34,7 +34,7 @@ export function statoFirma(f: {
     const needed = Math.max(1, f.approvals_needed || 1);
     return { kind: "pending", done: Math.min(Math.max(0, f.approvals || 0), needed), needed };
   }
-  if (pesoLivello(f.verdict) > 0 && pesoLivello(f.approved_level) >= pesoLivello(f.verdict)) return { kind: "signed" };
+  if (levelWeight(f.verdict) > 0 && levelWeight(f.approved_level) >= levelWeight(f.verdict)) return { kind: "signed" };
   return { kind: "none" };
 }
 
@@ -42,7 +42,7 @@ export function statoFirma(f: {
  * I motivi del verdetto divisi in due: quelli che pesano (rossi poi gialli, nell'ordine del
  * server) e quelli solo informativi (verdi). Un livello sconosciuto vale come informativo.
  */
-export function motiviInOrdine<T extends { level: string }>(
+export function reasonsInOrder<T extends { level: string }>(
   reasons: T[] | null | undefined,
 ): { pesano: T[]; informativi: T[] } {
   const xs = reasons ?? [];
@@ -84,7 +84,7 @@ export function peggiorato(c: Controllo): boolean {
 }
 
 /** Le caselle vuote o non valide della tabella strada × criticità (come «strada/criticità»). */
-export function caselleMancanti(
+export function missingBoxes(
   matrix: Record<string, Record<string, string>> | null | undefined,
   classes: string[],
   crits: string[],
@@ -92,7 +92,7 @@ export function caselleMancanti(
   const out: string[] = [];
   for (const c of classes) {
     for (const k of crits) {
-      if (pesoLivello(matrix?.[c]?.[k]) < 0) out.push(`${c}/${k}`);
+      if (levelWeight(matrix?.[c]?.[k]) < 0) out.push(`${c}/${k}`);
     }
   }
   return out;

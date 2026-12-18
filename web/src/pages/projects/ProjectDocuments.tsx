@@ -9,10 +9,10 @@ import { kb } from "../../knowledgeApi";
 import { projectsApi } from "../../projectsApi";
 import { EmptyState } from "../../emptyState";
 import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { DocumentPlanTab } from "./DocumentPlanTab";
-import { pianodocApi } from "../../docplanApi";
+import { plandocApi } from "../../docplanApi";
 
 export function ProjectDocuments({ refKey }: { refKey: string }) {
   const t = useT();
@@ -29,13 +29,13 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   // che il piano non conosce. La query è quella della scheda del piano, che sta sopra.
   const plan = useQuery({
     queryKey: ["pianodoc", "project", refKey],
-    queryFn: () => pianodocApi.forProject(refKey),
+    queryFn: () => plandocApi.forProject(refKey),
     retry: false,
   });
   const inPlan = new Set((plan.data?.items ?? []).map((x) => x.page_key).filter(Boolean));
   const items = (docs.data?.items ?? []).filter((d) => !inPlan.has(d.key));
 
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: (key: string) => projectsApi.documentationSheet(refKey, key),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["kb", "documents", refKey] });

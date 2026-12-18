@@ -3,7 +3,7 @@
 // pipeline hanno riportato, con il link all'esecuzione. Dove l'elenco dei workflow non si legge lo
 // dice, con il motivo.
 import { useQuery } from "@tanstack/react-query";
-import { contestoApi, type ObservedCheck, type ServicePipelines, type WorkflowView } from "../contextApi";
+import { contextApi, type ObservedCheck, type ServicePipelines, type WorkflowView } from "../contextApi";
 import { tr } from "../i18n/core";
 import { ErrorNote, Loading, SectionTitle, ago } from "../ui";
 
@@ -15,7 +15,7 @@ const OUTCOME_TONE: Record<string, string> = {
 };
 
 export function ServicePipelinesSection({ refKey }: { refKey: string }) {
-  const q = useQuery({ queryKey: ["dso-pipelines", refKey], queryFn: () => contestoApi.pipelines(refKey) });
+  const q = useQuery({ queryKey: ["dso-pipelines", refKey], queryFn: () => contextApi.pipelines(refKey) });
   if (q.isPending) return <Loading className="m-0 text-muted" />;
   if (!q.data) return <ErrorNote error={q.error} />;
   const services = q.data.services;

@@ -28,7 +28,7 @@ import (
 // regola sui fatti, la conferma una persona con la nota (e solo allora cambia lo stato
 // ufficiale); le evidenze automatiche si rinnovano senza duplicarsi; la mappatura guidata
 // suggerisce e associa in blocco senza togliere ciò che c'è già.
-func TestGRCControlliVivi(t *testing.T) {
+func TestGRCLiveControls(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("vivi-"+time.Now().Format("150405.000"), ".", "")

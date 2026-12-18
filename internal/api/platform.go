@@ -29,7 +29,7 @@ var currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
 // usato dal comando «regia tenant create» e dall'interfaccia.
 func Provisioners() []tenant.Provisioner {
 	out := make([]tenant.Provisioner, 0, 10)
-	for _, p := range avvioProvisioners() {
+	for _, p := range setupProvisioners() {
 		out = append(out, p)
 	}
 	// Indicatori: il pacchetto di partenza.

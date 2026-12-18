@@ -9,7 +9,7 @@ import (
 
 // Opzioni di collegamento di un budget di progetto a un nodo: percorso, disponibile, quanto ne usa il budget,
 // visibilità per area (RLS) e nodo collegato non visibile.
-func TestBudgetOpzioniCollegamento(t *testing.T) {
+func TestBudgetLinkOptions(t *testing.T) {
 	e := newBudgetEnv(t, "bopz")
 	period, ids := e.baseTree()
 	cat := e.categories()["CONS"]

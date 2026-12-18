@@ -322,7 +322,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 			if !errors.Is(err, engine.ErrNotFound) {
 				return nil, err
 			}
-		} else if st, ok := engine.StateByMeaning(t.States, engine.MeaningApprovazione); ok {
+		} else if st, ok := engine.StateByMeaning(t.States, engine.MeaningApproval); ok {
 			target = st.Name
 		}
 		if target == "" {

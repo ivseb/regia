@@ -80,8 +80,8 @@ func newCondEnv(t *testing.T, prefix string) *condEnv {
 	return e
 }
 
-// campoDelProgetto crea un campo di testo sul tipo progetto.
-func (e *condEnv) campoDelProgetto(key, name string) {
+// projectField crea un campo di testo sul tipo progetto.
+func (e *condEnv) projectField(key, name string) {
 	e.t.Helper()
 	e.admin.do("POST", "/api/v1/fields", map[string]any{"key": key, "name": name, "data_type": "string"}, http.StatusCreated)
 	e.admin.do("PUT", "/api/v1/fields/"+key+"/types/project", map[string]any{}, http.StatusOK)
@@ -99,10 +99,10 @@ func (e *condEnv) progetto(title string, fields map[string]any) (key, id string)
 
 // Cancello di fase: «se dimensione: grande approva anche la DA». La politica si scrive dall'API (la stessa
 // dell'interfaccia) e un progetto grande chiede due passi, uno piccolo uno solo.
-func TestApprovazioneConCondizioneLibera(t *testing.T) {
+func TestApprovalWithFreeCondition(t *testing.T) {
 	e := newCondEnv(t, "cond")
 	ctx := context.Background()
-	e.campoDelProgetto("dimensione", "Dimensione")
+	e.projectField("dimensione", "Dimensione")
 
 	var gateID string
 	for _, it := range e.admin.do("GET", "/api/v1/approval-policies?area=project_gate", nil, http.StatusOK)["items"].([]any) {
@@ -182,10 +182,10 @@ func TestApprovazioneConCondizioneLibera(t *testing.T) {
 
 // Le regole del work package vedono i campi del progetto padre («progetto.metodologia»): un progetto
 // correttivo non apre le valutazioni di uno grande. L'editor propone gli stessi fatti.
-func TestRegolaWorkPackageConFattiDelProgetto(t *testing.T) {
+func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 	e := newCondEnv(t, "wpf")
 	ctx := context.Background()
-	e.campoDelProgetto("metodologia", "Metodologia")
+	e.projectField("metodologia", "Metodologia")
 	if err := tenant.Apply(ctx, e.d, e.slug, func(tx pgx.Tx, adminID string) error {
 		_, err := api.ApplyModel(ctx, tx, adminID, api.LeanModelKey)
 		return err

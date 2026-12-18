@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "../fixtures";
 
-async function foto(page: Page, nome: string) {
+async function photo(page: Page, nome: string) {
   for (const [w, h, tag] of [
     [1440, 1000, "1440"],
     [375, 900, "375"],
@@ -33,7 +33,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
     options: [{ name: "Piccola" }, { name: "Grande" }],
   });
   await call(req, "PUT", `/api/v1/fields/${campo}/types/project`, {});
-  const attuale = await call<{ rows: Record<string, unknown>[] }>(req, "GET", "/api/v1/projects/document-plan");
+  const current = await call<{ rows: Record<string, unknown>[] }>(req, "GET", "/api/v1/projects/document-plan");
   const riga = {
     key: `piano_${sfx}`,
     name: `Piano di collaudo ${sfx}`,
@@ -44,7 +44,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
     source: "Procedura di prova",
   };
   await call(req, "PUT", "/api/v1/projects/document-plan", {
-    rows: [...attuale.rows, riga],
+    rows: [...current.rows, riga],
     settings: { space_key: key, gate_mode: "warn" },
   });
 
@@ -53,17 +53,17 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   const cfg = page.getByTestId("pianodoc-config");
   await expect(page.getByRole("heading", { name: "Piano documentale", level: 1 })).toBeVisible();
   // una riga per documento in tabella; si apre per cambiarlo, e «Serve quando» si sceglie da tendine.
-  const riga_ui = cfg.getByTestId("pianodoc-row").filter({ hasText: `Piano di collaudo ${sfx}` });
-  await expect(riga_ui).toHaveCount(1);
-  await expect(riga_ui).toContainText("Taglia");
+  const ui_row = cfg.getByTestId("pianodoc-row").filter({ hasText: `Piano di collaudo ${sfx}` });
+  await expect(ui_row).toHaveCount(1);
+  await expect(ui_row).toContainText("Taglia");
   const groups = cfg.getByRole("group", { name: "Quando serve il documento" });
   await groups.getByRole("button", { name: /^Archiviati/ }).click();
-  await expect(riga_ui).toHaveCount(0);
+  await expect(ui_row).toHaveCount(0);
   await groups.getByRole("button", { name: /^Condizionali/ }).click();
-  await expect(riga_ui).toHaveCount(1);
+  await expect(ui_row).toHaveCount(1);
   await groups.getByRole("button", { name: /^Tutti/ }).click();
-  await foto(page, "piano-config");
-  await riga_ui.getByRole("button", { name: /^Modifica/ }).click();
+  await photo(page, "piano-config");
+  await ui_row.getByRole("button", { name: /^Modifica/ }).click();
   const editor = cfg.getByTestId("pianodoc-editor");
   await expect(editor.getByLabel("Nome del documento")).toHaveValue(`Piano di collaudo ${sfx}`);
   await expect(editor.getByTestId("pianodoc-condizione")).toBeVisible();
@@ -74,7 +74,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await expect(page.getByRole("status").filter({ hasText: /Salvato: il piano è alla versione/ })).toBeVisible();
   await page.getByTestId("pianodoc-storico").getByText("Versioni precedenti").click();
   await expect(page.getByTestId("pianodoc-storico").getByText("in vigore")).toBeVisible();
-  await foto(page, "piano-config-versioni");
+  await photo(page, "piano-config-versioni");
 
   const p = await call<{ key: string; id: string }>(req, "POST", "/api/v1/projects", {
     title: uniq("Portale ordini"),
@@ -97,7 +97,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await expect(piano.getByTestId("piano-documento")).toHaveCount(1);
   await expect(piano.getByText(`Piano di collaudo ${sfx}`)).toBeVisible();
   await expect(piano.getByText("senza approvatore")).toBeVisible();
-  await foto(page, "piano-scheda");
+  await photo(page, "piano-scheda");
   // il titolo si legge come un collegamento; «Stampa» c'è solo quando il documento ha un testo; «Sollecita» avvisa l'autore.
   await expect(piano.getByRole("link", { name: `Piano di collaudo ${sfx}` })).toHaveClass(/underline/);
   await expect(piano.getByRole("link", { name: "Stampa" })).toHaveCount(0);
@@ -147,7 +147,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await expect(page.getByTestId("fascicolo")).toContainText(`Piano di collaudo ${sfx}`);
   await expect(page.getByTestId("fascicolo-documento")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Stampa o PDF" })).toBeVisible();
-  await foto(page, "piano-fascicolo");
+  await photo(page, "piano-fascicolo");
   for (const ext of ["PDF", "DOCX"]) {
     const name = "Scarica " + ext;
     await page.getByRole("button", { name }).click();
@@ -181,5 +181,5 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await form.getByRole("checkbox", { name: "Cancello" }).check();
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(mod.getByText(`Ciclo ${sfx}`)).toBeVisible();
-  await foto(page, "piano-modelli");
+  await photo(page, "piano-modelli");
 });

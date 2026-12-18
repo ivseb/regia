@@ -9,8 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { PageHeader, useMe } from "../shell";
 import { reads, type ModuleRead } from "../reads";
-import { useNorme } from "../regulations";
-import { ErrorNote, SectionTitle, date, Loading, useInvioUnico } from "../ui";
+import { useRegulations } from "../regulations";
+import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../ui";
 import {
   riskApi,
   type Cell,
@@ -41,7 +41,7 @@ import { GrcTabs, subTabClass } from "./portfolio-ui";
 import { CreateAssistant } from "./CreateAssistant";
 import { ServiceNowProposals } from "./ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../servicenowApi";
-import { roleKeys, ruoliApi } from "../rolesApi";
+import { roleKeys, rolesApi } from "../rolesApi";
 import { WhoCanDoIt } from "./WhoCanDoIt";
 
 const RiskConfig = lazy(() => import("./RiskConfig"));
@@ -58,7 +58,7 @@ const TAB_READ: Partial<Record<RiskTab, { perm: ModuleRead; name: Key }>> = {
 
 export function RisksPage({ tab: asked }: { tab: RiskTab }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const norme = useNorme();
+  const norme = useRegulations();
   // Il cruscotto è di chi legge almeno un registro: agli altri la pagina si apre sui loro rischi.
   const dashboard = reads(perms, "risk.read") || reads(perms, "incident.read") || reads(perms, "provider.read");
   const tab: RiskTab = asked === "dashboard" && !dashboard ? "risks" : asked;
@@ -718,7 +718,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
  * comitato rischi sul rischio (la regola del processo lo assegna alla creazione) e il titolare, se c'è.
  */
 function RiskReported({ refKey, onAgain, onClose }: { refKey: string; onAgain: () => void; onClose: () => void }) {
-  const roles = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => ruoliApi.roles(refKey), retry: false });
+  const roles = useQuery({ queryKey: roleKeys.of(refKey), queryFn: () => rolesApi.roles(refKey), retry: false });
   const slots = (roles.data?.roles ?? []).filter(
     (s) => (s.key === "risk_committee" || s.key === "risk_owner") && s.holders.length > 0,
   );
@@ -763,7 +763,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
   // Chiave del rischio appena segnalato da chi non lo amministra: al posto del modulo, la conferma.
   const [reported, setReported] = useState("");
   const m = cfg.data?.matrices.find((x) => x.key === matrix) ?? cfg.data?.matrices[0];
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       riskApi.createRisk({
         title,
@@ -935,7 +935,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
 // Fornitori ICT e registro delle informazioni
 
 function ProvidersTab({ canEdit }: { canEdit: boolean }) {
-  const norme = useNorme();
+  const norme = useRegulations();
   const [search, setSearch] = useState("");
   const [critical, setCritical] = useState(false);
   const provs = useQuery({
@@ -1138,7 +1138,7 @@ function NewProvider({ onDone }: { onDone: () => void }) {
     app: "",
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       riskApi.createProvider({
         name: f.name,
@@ -1316,7 +1316,7 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
 }
 
 function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNProposal | null }) {
-  const norme = useNorme();
+  const norme = useRegulations();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const apps = useQuery({ queryKey: ["applications"], queryFn: () => api.applications() });
@@ -1324,7 +1324,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
   const [desc, setDesc] = useState(proposal?.description ?? "");
   const [detected, setDetected] = useState(() => toLocalInput(proposal?.detected_at ?? new Date().toISOString()));
   const [picked, setPicked] = useState<string[]>(proposal?.impacted ?? []);
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => {
       const body = { title, description: desc, detected_at: fromLocalInput(detected), impacted: picked };
       // Da una proposta di ServiceNow: crea l'incidente di Regia e lo collega al record.
@@ -1407,7 +1407,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
               />
               {a.name}
               {a.supports_critical_function && (
-                <span className="text-[10.5px] font-semibold text-flag">{norme.etichettaCritica()}</span>
+                <span className="text-[10.5px] font-semibold text-flag">{norme.criticalLabel()}</span>
               )}
             </label>
           ))}

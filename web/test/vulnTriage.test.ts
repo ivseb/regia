@@ -5,15 +5,15 @@ import assert from "node:assert/strict";
 import {
   MIN_PERCENTO,
   ambito,
-  corpoDichiarazione,
+  declarationBody,
   durata,
-  epssPercento,
-  faseInCorso,
-  giorniAlla,
-  legendaFasi,
-  mancaNelModulo,
-  piuGiorni,
-  segmentiFasi,
+  epssPercent,
+  stageInProgress,
+  daysTo,
+  stageLegend,
+  missingInModule,
+  moreDays,
+  stageSegments,
   type Fasi,
 } from "../src/vulnTriage.ts";
 
@@ -24,7 +24,7 @@ const fasi = (t: number, f: number, a: number, r: number, current = "done"): Fas
   release_hours: r,
   current,
 });
-const somma = (xs: { percento: number }[]) => Math.round(xs.reduce((s, x) => s + x.percento, 0) * 10) / 10;
+const somma = (xs: { percent: number }[]) => Math.round(xs.reduce((s, x) => s + x.percent, 0) * 10) / 10;
 
 test("durate: meno di un'ora, ore fino a 48, poi giorni", () => {
   assert.deepEqual(durata(null), { unit: "none" });
@@ -41,50 +41,50 @@ test("durate: meno di un'ora, ore fino a 48, poi giorni", () => {
 });
 
 test("barra: le fasi a zero non occupano spazio, la somma fa 100", () => {
-  assert.deepEqual(segmentiFasi(fasi(0, 0, 0, 0)), []);
-  const una = segmentiFasi(fasi(10, 0, 0, 0, "triage"));
-  assert.deepEqual(una, [{ fase: "triage", ore: 10, percento: 100, inCorso: true }]);
-  const due = segmentiFasi(fasi(24, 0, 0, 72));
+  assert.deepEqual(stageSegments(fasi(0, 0, 0, 0)), []);
+  const una = stageSegments(fasi(10, 0, 0, 0, "triage"));
+  assert.deepEqual(una, [{ fase: "triage", ore: 10, percent: 100, inProgress: true }]);
+  const due = stageSegments(fasi(24, 0, 0, 72));
   assert.deepEqual(
-    due.map((s) => [s.fase, s.percento]),
+    due.map((s) => [s.fase, s.percent]),
     [
       ["triage", 25],
       ["release", 75],
     ],
   );
-  assert.ok(due.every((s) => !s.inCorso));
-  const tre = segmentiFasi(fasi(1, 1, 1, 0, "approval"));
+  assert.ok(due.every((s) => !s.inProgress));
+  const tre = stageSegments(fasi(1, 1, 1, 0, "approval"));
   assert.equal(somma(tre), 100);
   assert.deepEqual(
-    tre.map((s) => s.inCorso),
+    tre.map((s) => s.inProgress),
     [false, false, true],
   );
 });
 
 test("barra: una fase breve resta visibile con la larghezza minima", () => {
-  const s = segmentiFasi(fasi(0.5, 200, 0, 0, "fix"));
+  const s = stageSegments(fasi(0.5, 200, 0, 0, "fix"));
   assert.equal(s[0].fase, "triage");
-  assert.equal(s[0].percento, MIN_PERCENTO);
-  assert.equal(s[1].percento, 100 - MIN_PERCENTO);
-  assert.equal(somma(segmentiFasi(fasi(0.2, 0.3, 100, 300))), 100);
+  assert.equal(s[0].percent, MIN_PERCENTO);
+  assert.equal(s[1].percent, 100 - MIN_PERCENTO);
+  assert.equal(somma(stageSegments(fasi(0.2, 0.3, 100, 300))), 100);
   // Valori negativi o assenti contano zero.
   assert.deepEqual(
-    segmentiFasi(fasi(-4, 8, 0, 0)).map((x) => x.fase),
+    stageSegments(fasi(-4, 8, 0, 0)).map((x) => x.fase),
     ["fix"],
   );
 });
 
 test("fase in corso e legenda: l'eccezione e la chiusura non sono fasi", () => {
-  assert.equal(faseInCorso("fix"), "fix");
-  assert.equal(faseInCorso("exception"), null);
-  assert.equal(faseInCorso("done"), null);
-  assert.equal(faseInCorso(undefined), null);
+  assert.equal(stageInProgress("fix"), "fix");
+  assert.equal(stageInProgress("exception"), null);
+  assert.equal(stageInProgress("done"), null);
+  assert.equal(stageInProgress(undefined), null);
   // Appena presa in carico: la correzione è in corso anche con zero ore.
-  assert.deepEqual(legendaFasi(fasi(30, 0, 0, 0, "fix")), [
-    { fase: "triage", ore: 30, inCorso: false },
-    { fase: "fix", ore: 0, inCorso: true },
+  assert.deepEqual(stageLegend(fasi(30, 0, 0, 0, "fix")), [
+    { fase: "triage", ore: 30, inProgress: false },
+    { fase: "fix", ore: 0, inProgress: true },
   ]);
-  assert.deepEqual(legendaFasi(fasi(0, 0, 0, 0, "done")), []);
+  assert.deepEqual(stageLegend(fasi(0, 0, 0, 0, "done")), []);
 });
 
 test("ambito: tutte le applicazioni o una, con o senza pacchetto", () => {
@@ -103,25 +103,25 @@ test("ambito: tutte le applicazioni o una, con o senza pacchetto", () => {
 });
 
 test("EPSS in percentuale: intera da 10%, al decimo sotto, minimo 0,1", () => {
-  assert.equal(epssPercento(null), null);
-  assert.equal(epssPercento(1.2), null);
-  assert.equal(epssPercento(-0.1), null);
-  assert.deepEqual(epssPercento(0.9), { n: 90, meno: false });
-  assert.deepEqual(epssPercento(0.1234), { n: 12, meno: false });
-  assert.deepEqual(epssPercento(0.0123), { n: 1.2, meno: false });
-  assert.deepEqual(epssPercento(0), { n: 0, meno: false });
-  assert.deepEqual(epssPercento(0.00004), { n: 0.1, meno: true });
+  assert.equal(epssPercent(null), null);
+  assert.equal(epssPercent(1.2), null);
+  assert.equal(epssPercent(-0.1), null);
+  assert.deepEqual(epssPercent(0.9), { n: 90, less: false });
+  assert.deepEqual(epssPercent(0.1234), { n: 12, less: false });
+  assert.deepEqual(epssPercent(0.0123), { n: 1.2, less: false });
+  assert.deepEqual(epssPercent(0), { n: 0, less: false });
+  assert.deepEqual(epssPercent(0.00004), { n: 0.1, less: true });
 });
 
 test("date: giorno locale e giorni alla scadenza troncati", () => {
   const now = new Date(2026, 11, 3, 23, 30);
-  assert.equal(piuGiorni(0, now), "2026-12-03");
-  assert.equal(piuGiorni(1, now), "2026-12-04");
-  assert.equal(piuGiorni(29, now), "2027-01-01");
-  assert.equal(giorniAlla(null, now), null);
-  assert.equal(giorniAlla("non è una data", now), null);
-  assert.equal(giorniAlla(new Date(now.getTime() + 2.5 * 86_400_000).toISOString(), now), 2);
-  assert.equal(giorniAlla(new Date(now.getTime() - 1.5 * 86_400_000).toISOString(), now), -1);
+  assert.equal(moreDays(0, now), "2026-12-03");
+  assert.equal(moreDays(1, now), "2026-12-04");
+  assert.equal(moreDays(29, now), "2027-01-01");
+  assert.equal(daysTo(null, now), null);
+  assert.equal(daysTo("non è una data", now), null);
+  assert.equal(daysTo(new Date(now.getTime() + 2.5 * 86_400_000).toISOString(), now), 2);
+  assert.equal(daysTo(new Date(now.getTime() - 1.5 * 86_400_000).toISOString(), now), -1);
 });
 
 test("modulo di triage: cosa manca e il corpo della richiesta", () => {
@@ -131,24 +131,28 @@ test("modulo di triage: cosa manca e il corpo della richiesta", () => {
     scope: "app-1",
     justification: "component_not_present",
     note: "Non lo usiamo",
-    until: piuGiorni(180, now),
+    until: moreDays(180, now),
   };
-  assert.deepEqual(mancaNelModulo(ok, 366, now), []);
-  assert.deepEqual(mancaNelModulo({ ...ok, status: "", scope: "", note: "  " }, 366, now), ["status", "scope", "note"]);
-  assert.deepEqual(mancaNelModulo({ ...ok, justification: "" }, 366, now), ["justification"]);
-  assert.deepEqual(mancaNelModulo({ ...ok, status: "affected", justification: "" }, 366, now), []);
-  assert.deepEqual(mancaNelModulo({ ...ok, until: piuGiorni(0, now) }, 366, now), ["until"]);
-  assert.deepEqual(mancaNelModulo({ ...ok, until: piuGiorni(367, now) }, 366, now), ["until"]);
-  assert.deepEqual(mancaNelModulo({ ...ok, until: "3/12/2027" }, 366, now), ["until"]);
+  assert.deepEqual(missingInModule(ok, 366, now), []);
+  assert.deepEqual(missingInModule({ ...ok, status: "", scope: "", note: "  " }, 366, now), [
+    "status",
+    "scope",
+    "note",
+  ]);
+  assert.deepEqual(missingInModule({ ...ok, justification: "" }, 366, now), ["justification"]);
+  assert.deepEqual(missingInModule({ ...ok, status: "affected", justification: "" }, 366, now), []);
+  assert.deepEqual(missingInModule({ ...ok, until: moreDays(0, now) }, 366, now), ["until"]);
+  assert.deepEqual(missingInModule({ ...ok, until: moreDays(367, now) }, 366, now), ["until"]);
+  assert.deepEqual(missingInModule({ ...ok, until: "3/12/2027" }, 366, now), ["until"]);
 
-  assert.deepEqual(corpoDichiarazione("CVE-2026-1", "", { ...ok, scope: "*" }), {
+  assert.deepEqual(declarationBody("CVE-2026-1", "", { ...ok, scope: "*" }), {
     cve: "CVE-2026-1",
     status: "not_affected",
     justification: "component_not_present",
     note: "Non lo usiamo",
     until: ok.until,
   });
-  assert.deepEqual(corpoDichiarazione("CVE-2026-1", "lodash", { ...ok, status: "affected", note: " sì " }), {
+  assert.deepEqual(declarationBody("CVE-2026-1", "lodash", { ...ok, status: "affected", note: " sì " }), {
     cve: "CVE-2026-1",
     package: "lodash",
     application: "app-1",

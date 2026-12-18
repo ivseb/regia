@@ -12,14 +12,14 @@ test.use({ locale: "en-US" });
 const ITALIANO =
   /\b(Salva|Elimina|Archivia|Aggiungi|Cerca|Chiudi|Descrizione|Facoltativo|Facoltativa|Obbligatorio|Obbligatoria|Scegli|Duplica|Importa|Esporta|Nessuno|Nessun|Persone|Ruoli sugli oggetti|Sicurezza(?! operativa)|Avanzato|Anteprima|Crea il|Modifica|Passaggi|Regole|Proprietà|Gruppi)\b/;
 
-async function paginaInInglese(page: Page, path: string, titolo: string | RegExp) {
+async function englishPage(page: Page, path: string, titolo: string | RegExp) {
   await login(page, "admin");
   await page.goto(path);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: titolo, level: 1 })).toBeVisible();
 }
 
-async function senzaItaliano(page: Page) {
+async function withoutItalian(page: Page) {
   const testo = await page.getByRole("main").innerText();
   const m = ITALIANO.exec(testo);
   const trovata = m?.[0] ?? null;
@@ -30,14 +30,14 @@ async function senzaItaliano(page: Page) {
 }
 
 test("processi: elenco ed editor in inglese", async ({ page }) => {
-  await paginaInInglese(page, "/processes", "Processes");
+  await englishPage(page, "/processes", "Processes");
   await expect(page.getByRole("button", { name: "New process" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Priority" })).toBeVisible();
   await page.getByRole("button", { name: "New process" }).click();
   await expect(page.getByRole("region", { name: "New process" })).toBeVisible();
   await expect(page.getByText("From scratch")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create and open the editor" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 
   // L'editor visuale di un processo esistente: uno preciso del nucleo (il ciclo di vita dell'applicazione),
   // non il primo dell'elenco, che cambia con i moduli e porta nomi di fasi e passaggi che sono dati.
@@ -49,11 +49,11 @@ test("processi: elenco ed editor in inglese", async ({ page }) => {
   await expect(page.getByRole("complementary", { name: "Properties of the selected item" })).toBeVisible();
   await expect(page.getByText("Select a stage or a transition to edit it.")).toBeVisible();
   await expect(page.getByText("Issues", { exact: true }).first()).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 });
 
 test("campi personalizzati in inglese", async ({ page }) => {
-  await paginaInInglese(page, "/settings/fields", "Custom fields");
+  await englishPage(page, "/settings/fields", "Custom fields");
   await expect(page.getByRole("button", { name: "New field" })).toBeVisible();
   await expect(page.getByPlaceholder("Search by name, key, or alias")).toBeVisible();
   await page.getByRole("button", { name: "New field" }).click();
@@ -61,75 +61,75 @@ test("campi personalizzati in inglese", async ({ page }) => {
   await expect(page.getByText("Data type")).toBeVisible();
   await expect(page.getByText("Choose the type: each entry has an example.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create the field" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 });
 
 test("tipi di elemento in inglese", async ({ page }) => {
-  await paginaInInglese(page, "/settings/types", /Types|Item types/);
+  await englishPage(page, "/settings/types", /Types|Item types/);
   await expect(page.getByRole("button", { name: "New type" })).toBeVisible();
   await expect(page.getByText("Every type has a name, an icon, and a color")).toBeVisible();
   await page.getByRole("button", { name: "New type" }).click();
   await expect(page.getByText("Where do you start?")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 });
 
 test("persone e accessi: schede e ruoli in inglese", async ({ page }) => {
-  await paginaInInglese(page, "/settings/people", "People and access");
+  await englishPage(page, "/settings/people", "People and access");
   await expect(page.getByRole("tab", { name: "Members" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Roles on items" })).toBeVisible();
   await page.getByRole("tab", { name: "Roles", exact: true }).click();
   await expect(page.getByRole("button", { name: "New role" })).toBeVisible();
   await expect(page.getByText("System roles can't be edited")).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
   await page.getByRole("tab", { name: "Security" }).click();
   await expect(page.getByRole("heading", { name: "Two-factor authentication (MFA)" })).toBeVisible();
   await expect(page.getByText("Required for administrators")).toBeVisible();
 });
 
 test("moduli, registro di audit e webhook in inglese", async ({ page }) => {
-  await paginaInInglese(page, "/settings/modules", "Modules");
+  await englishPage(page, "/settings/modules", "Modules");
   await expect(page.getByText("Choose which parts of Regia your organization uses.")).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 
   await page.goto("/settings/audit");
   await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Verify the chain" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 
   await page.goto("/settings/webhooks");
   await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "New webhook" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 });
 
 test("gestione dei test in inglese: configurazione, piano e cicli", async ({ page }) => {
-  await paginaInInglese(page, "/settings/test", "Test management");
+  await englishPage(page, "/settings/test", "Test management");
   await expect(page.getByRole("region", { name: "Test tool" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Automated tests from JUnit" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 
   await page.goto("/test");
   await expect(page.getByRole("heading", { name: "Test plan", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "New case" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 
   await page.goto("/test/cycles");
   await expect(page.getByRole("heading", { name: "Test cycles", level: 1 })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 });
 
 test("revisione degli accessi in inglese", async ({ page }) => {
-  await paginaInInglese(page, "/settings/access-reviews", "Access review");
+  await englishPage(page, "/settings/access-reviews", "Access review");
   await expect(page.getByRole("link", { name: "Application access" })).toBeVisible();
   await page.getByRole("button", { name: "New campaign" }).click();
   await expect(page.getByText("Roles granted to people")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create draft" })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
   await page.goto("/settings/access-reviews?tab=applications");
   await expect(page.getByText("Accounts", { exact: true }).first()).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
   await page.goto("/access-reviews");
   await expect(page.getByRole("heading", { name: "My access reviews", level: 1 })).toBeVisible();
-  await senzaItaliano(page);
+  await withoutItalian(page);
 });

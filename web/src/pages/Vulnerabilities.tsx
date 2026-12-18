@@ -29,28 +29,28 @@ import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
 import { crumbs } from "../crumbs";
 import { DevsecopsTabs } from "./portfolio-ui";
-import { Due, SEV_MARK, Segni, SevBadge, day, testoEpss } from "./vulnerabilities/parts";
-import { BarraFasi } from "./vulnerabilities/Stages";
-import { derogheApi } from "../waiversApi";
+import { Due, SEV_MARK, Segni, SevBadge, day, epssText } from "./vulnerabilities/parts";
+import { StageBar } from "./vulnerabilities/Stages";
+import { waiversApi } from "../waiversApi";
 import { PerCVE, type CVEStage } from "./vulnerabilities/PerCVE";
 import { StatementsRegistry } from "./vulnerabilities/Triage";
-import { Fixes, CorrezioniDellaVulnerabilita, type FixStage } from "./vulnerabilities/Fixes";
-import { Operations, PreparaCorrezione } from "./vulnerabilities/Operations";
+import { Fixes, VulnerabilityFixes, type FixStage } from "./vulnerabilities/Fixes";
+import { Operations, PrepareFix } from "./vulnerabilities/Operations";
 import { Advisory } from "./vulnerabilities/Advisory";
 import { DependencyPath } from "./vulnerabilities/DependencyPath";
-import { accorpaStessaCVE, altroveRaggruppato } from "../vulnRemedies";
+import { mergeSameCVE, elsewhereGrouped } from "../vulnRemedies";
 import { VulnCampaigns } from "./vulnerabilities/VulnCampaigns";
 import type { CVEFilters } from "../vulnApi";
 import {
   ALL_ENVS,
-  AmbienteScelto,
-  EtichettaTerzeParti,
-  FiltroOrigine,
-  useAmbiente,
-  useOrigine,
-  nomeAmbiente,
+  ChosenEnvironment,
+  ThirdPartyLabel,
+  SourceFilter,
+  useEnvironment,
+  useSource,
+  environmentName,
 } from "../environments";
-import { CorreggiRilievo, NuovoRilievo, RilievoInfo } from "./vulnerabilities/ManualFinding";
+import { FixFinding, NewFinding, RilievoInfo } from "./vulnerabilities/ManualFinding";
 import { AssignDialog } from "./devsecops/Assign";
 import { WhoCanDoIt } from "./WhoCanDoIt";
 
@@ -172,7 +172,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 {x.epss != null && (
                   <span title={tr("vulnerabilities.epss.title")}>
                     <span className="label mr-1.5 text-muted">{tr("vulnerabilities.epss.etichetta")}</span>
-                    {testoEpss(x.epss)}
+                    {epssText(x.epss)}
                   </span>
                 )}
               </div>
@@ -190,7 +190,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {x.manual ? (
               <>
                 <RilievoInfo manual={x.manual} />
-                {canSecure && !CHIUSE.includes(x.stage) && <CorreggiRilievo x={x} />}
+                {canSecure && !CHIUSE.includes(x.stage) && <FixFinding x={x} />}
               </>
             ) : (
               <>
@@ -198,7 +198,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 <DependencyPath path={x.path} />
               </>
             )}
-            {x.phases && <BarraFasi p={x.phases} />}
+            {x.phases && <StageBar p={x.phases} />}
             {x.aliases.length > 0 && (
               <span className="text-[12.5px] text-muted">
                 {tr("governance.vulnerabilities.anche")} <span className="font-mono">{x.aliases.join(", ")}</span>
@@ -237,14 +237,14 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 ))}
               </div>
             )}
-            {x.fixes && <CorrezioniDellaVulnerabilita fixes={x.fixes} />}
-            <PreparaCorrezione origin={x.application_origin} finding={id} />
+            {x.fixes && <VulnerabilityFixes fixes={x.fixes} />}
+            <PrepareFix origin={x.application_origin} finding={id} />
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">
                   {tr("governance.vulnerabilities.stessa_vulnerabilita_altrove")}
                 </span>
-                {altroveRaggruppato(x.others).map((o) => (
+                {elsewhereGrouped(x.others).map((o) => (
                   <span key={o.nome} className="text-[12.5px]">
                     {o.nome} <span className="text-muted">· {o.packages.join(", ")}</span>
                   </span>
@@ -337,7 +337,7 @@ const EXC_STATUS: Record<string, string> = {
  * il pacchetto della vulnerabilità. Si mostra il primo (con la versione verso cui porta, se nota),
  * gli altri come numero; il segno sta sotto il pacchetto e non allarga la riga sul telefono.
  */
-function PrAperta({ updates }: { updates?: Item["updates"] }) {
+function OpenPR({ updates }: { updates?: Item["updates"] }) {
   if (!updates || updates.length === 0) return null;
   const u = updates[0];
   const testo = u.to
@@ -371,7 +371,7 @@ function PrAperta({ updates }: { updates?: Item["updates"] }) {
 }
 
 /** Dove gira: gli ambienti con la versione del servizio che contiene la vulnerabilità. */
-function DoveGira({ where }: { where?: Item["where"] }) {
+function WhereItRuns({ where }: { where?: Item["where"] }) {
   if (!where) return null;
   if (where.length === 0)
     return (
@@ -385,7 +385,7 @@ function DoveGira({ where }: { where?: Item["where"] }) {
       {where.map((w, i) => (
         <span key={w.environment}>
           {i > 0 && " · "}
-          <span className={w.production ? "font-semibold" : ""}>{nomeAmbiente(w.environment)}</span>{" "}
+          <span className={w.production ? "font-semibold" : ""}>{environmentName(w.environment)}</span>{" "}
           <span className="font-mono tabular">{w.version}</span>
         </span>
       ))}
@@ -398,7 +398,7 @@ function DoveGira({ where }: { where?: Item["where"] }) {
  * (risolte, o chiuse da sole perché la versione in produzione non le ha più) che girano ancora
  * lì: una nota discreta lo dice. Con tutti gli ambienti vale per qualunque posto in cui gira.
  */
-function NotaAmbiente({ it, env }: { it: Item; env: string }) {
+function EnvironmentNote({ it, env }: { it: Item; env: string }) {
   if (!env) return null;
   const auto = it.stage === "closed" && it.closed_reason === "auto";
   if (!auto && it.stage !== "resolved") return null;
@@ -410,8 +410,8 @@ function NotaAmbiente({ it, env }: { it: Item; env: string }) {
       </span>
     );
   }
-  const qui = it.where?.find((w) => w.environment.toLowerCase() === env.toLowerCase());
-  if (!qui || qui.production) return null;
+  const here = it.where?.find((w) => w.environment.toLowerCase() === env.toLowerCase());
+  if (!here || here.production) return null;
   return (
     <span className="block text-[11.5px] text-muted" data-testid="corretta-in-produzione">
       {auto ? tr("environments.vuln.riga.corretta_in_prod") : tr("environments.vuln.riga.risolta_qui_gira")}
@@ -489,7 +489,7 @@ function Row({
             </span>
           )}
           <Segni kev={it.kev} epss={it.epss} statement={it.statement} statementStatus={it.statement_status} />
-          <PrAperta updates={it.updates} />
+          <OpenPR updates={it.updates} />
         </div>
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           {it.application_key ? (
@@ -502,7 +502,7 @@ function Row({
               >
                 {it.application}
               </Link>{" "}
-              <EtichettaTerzeParti origin={it.application_origin} />
+              <ThirdPartyLabel origin={it.application_origin} />
               <span className="block text-muted">
                 {tr("governance.vulnerabilities.servizio", { servizio: it.service ?? "—" })}
                 {it.criticality && (
@@ -518,8 +518,8 @@ function Row({
               {it.service ?? "—"} {tr("governance.vulnerabilities.senza_applicazione")}
             </span>
           )}
-          <DoveGira where={it.where} />
-          <NotaAmbiente it={it} env={env} />
+          <WhereItRuns where={it.where} />
+          <EnvironmentNote it={it} env={env} />
         </div>
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
@@ -1013,7 +1013,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vuln"] }),
   });
   const stepDone = useMutation({
-    mutationFn: (id: string) => derogheApi.stepDone(id, ""),
+    mutationFn: (id: string) => waiversApi.stepDone(id, ""),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vuln"] }),
   });
   const items = q.data?.items ?? [];
@@ -1319,15 +1319,15 @@ export function VulnerabilitiesPage() {
   };
   const [fixStage, setFixStage] = useState<FixStage>("open");
   // L'ambiente guardato: ricordato per la sessione, «*» (tutti) in partenza; «Azzera i filtri» non lo tocca.
-  const { env, setEnv, envs } = useAmbiente();
+  const { env, setEnv, envs } = useEnvironment();
   const envProd = envs.find((e) => e.name.toLowerCase() === env.toLowerCase())?.production ?? false;
   // Si guardano in partenza le applicazioni sviluppate da noi; il software di terze parti (migliaia di
   // voci) le sommergerebbe. Aperta su un'applicazione precisa (q nell'indirizzo): tutte.
   const {
     origine,
-    setOrigine,
-    predefinito: origineBase,
-  } = useOrigine({ chiave: "regia.vulnerabilita.origine", predefinito: "internal", soloPagina: !!search.q });
+    setSource,
+    fallback: baseSource,
+  } = useSource({ chiave: "regia.vulnerabilita.origine", fallback: "internal", soloPagina: !!search.q });
   const [team, setTeam] = useState("");
   const [app, setApp] = useState("");
   const [sevs, setSevs] = useState<string[]>([]);
@@ -1375,12 +1375,12 @@ export function VulnerabilitiesPage() {
   );
   const items = list.data?.items ?? [];
   // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
-  const righe = useMemo(() => accorpaStessaCVE(items), [items]);
-  const toggleGruppo = (ids: string[]) =>
+  const righe = useMemo(() => mergeSameCVE(items), [items]);
+  const toggleGroup = (ids: string[]) =>
     setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
-  const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== origineBase);
-  const conFiltri = view === "list" || view === "cve";
+  const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== baseSource);
+  const withFilters = view === "list" || view === "cve";
   // Con una CVE aperta il titolo è il suo codice, non quello dello strumento di ricerca.
   // Chi vede solo le sue non ha un «elenco completo»: il titolo è quello della pagina.
   const titolo = !canRead
@@ -1409,7 +1409,7 @@ export function VulnerabilitiesPage() {
             </Link>
             {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
             {view === "list" && d?.can_secure && (
-              <NuovoRilievo onDone={(r) => setMsg(tr("findings.registrato", { code: r.cve }))} />
+              <NewFinding onDone={(r) => setMsg(tr("findings.registrato", { code: r.cve }))} />
             )}
           </div>
         )}
@@ -1440,7 +1440,7 @@ export function VulnerabilitiesPage() {
         )}
         <ErrorNote error={dash.error} />
 
-        {conFiltri && (
+        {withFilters && (
           <>
             {/* Sul telefono i filtri stanno dietro un pulsante. */}
             <button
@@ -1482,7 +1482,7 @@ export function VulnerabilitiesPage() {
                     ))}
                   </Select>
                 </label>
-                <FiltroOrigine origine={origine} setOrigine={setOrigine} />
+                <SourceFilter origine={origine} setSource={setSource} />
                 <label className="flex flex-col gap-1">
                   <span className="label text-muted">{tr("governance.risks.cerca")}</span>
                   <input
@@ -1546,7 +1546,7 @@ export function VulnerabilitiesPage() {
                       setTyped("");
                       setMine(false);
                       setKev(false);
-                      setOrigine(origineBase);
+                      setSource(baseSource);
                     }}
                   >
                     {tr("governance.vulnerabilities.azzera_i_filtri")}
@@ -1555,7 +1555,7 @@ export function VulnerabilitiesPage() {
               </div>
               {view === "list" && (
                 <div className="flex flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
-                  <AmbienteScelto env={env} setEnv={setEnv} envs={envs} />
+                  <ChosenEnvironment env={env} setEnv={setEnv} envs={envs} />
                   <p className="m-0 text-[12.5px] text-muted" data-testid="numeri-di" aria-live="polite">
                     {env === ALL_ENVS
                       ? tr("environments.vuln.numeri_di_tutti")
@@ -1700,7 +1700,7 @@ export function VulnerabilitiesPage() {
                   altri={altri}
                   soon={soon}
                   selected={[it, ...altri].every((x) => sel.includes(x.id))}
-                  onSelect={() => toggleGruppo([it, ...altri].map((x) => x.id))}
+                  onSelect={() => toggleGroup([it, ...altri].map((x) => x.id))}
                   canAct={!!d?.can_act}
                   canSecure={!!d?.can_secure}
                   narrow={narrow}

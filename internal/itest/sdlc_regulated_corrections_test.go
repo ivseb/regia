@@ -28,7 +28,7 @@ import (
 
 // Correzioni del modello regolato trovate con i dati della demo: spazio dei documenti creato dal modello, documenti a
 // una firma, ruoli dei documenti riempiti quando arrivano, correttivo deciso dopo la nascita con la sua sicurezza.
-func TestSdlcRegolatoCorrezioni(t *testing.T) {
+func TestSdlcRegulatedFixes(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sdlcc-"+time.Now().Format("150405.000"), ".", "")

@@ -22,20 +22,20 @@ import (
 // Non rivela nulla delle organizzazioni di cui la persona non è membro: si guardano solo quelle di
 // p.Tenants, con la persona come membro (riservatezza compresa).
 func (s *Server) orgDoveRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/me/where", session(s.doveEsiste))
+	mux.HandleFunc("GET /api/v1/me/where", session(s.whereExists))
 }
 
-var chiaveElementoRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,30}-\d{1,9}$`)
+var elementKeyRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,30}-\d{1,9}$`)
 
 type doveOrg struct {
 	TenantID string `json:"tenant_id"`
 	Name     string `json:"name"`
 }
 
-func (s *Server) doveEsiste(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+func (s *Server) whereExists(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	key := strings.TrimSpace(r.URL.Query().Get("key"))
 	out := []doveOrg{}
-	if !chiaveElementoRe.MatchString(key) {
+	if !elementKeyRe.MatchString(key) {
 		writeJSON(w, http.StatusOK, map[string]any{"items": out})
 		return
 	}

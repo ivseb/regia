@@ -8,7 +8,7 @@ import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, sce
 const SEARCH_FROM = 6;
 
 /** Porta il catalogo del richiedente ad almeno `n` voci (create e pubblicate dall'amministratore). */
-async function catalogoDa(playwright: Parameters<typeof apiAs>[0], baseURL: string, n: number): Promise<void> {
+async function catalogFrom(playwright: Parameters<typeof apiAs>[0], baseURL: string, n: number): Promise<void> {
   const admin = await apiAs(playwright, baseURL, "admin");
   const rich = await apiAs(playwright, baseURL, "richiedente");
   try {
@@ -34,8 +34,8 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   const sfx = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e3).toString(36)}`;
   const typeKey = `accesso_${sfx}`;
   const typeName = `Accesso ${sfx}`;
-  const sistemaKey = `sistema_${sfx}`;
-  const motivoKey = `motivo_${sfx}`;
+  const systemKey = `sistema_${sfx}`;
+  const reasonKey = `motivo_${sfx}`;
   const admin = await apiAs(playwright, baseURL!, "admin");
   await call(admin.req, "POST", "/api/v1/types", {
     key: typeKey,
@@ -44,17 +44,17 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
     module: "strategy",
   });
   await call(admin.req, "POST", "/api/v1/fields", {
-    key: sistemaKey,
+    key: systemKey,
     name: "Sistema richiesto",
     data_type: "enum",
     options: [{ name: "ERP" }, { name: "CRM" }],
   });
   await call(admin.req, "POST", "/api/v1/fields", {
-    key: motivoKey,
+    key: reasonKey,
     name: "Motivo della richiesta",
     data_type: "string",
   });
-  for (const f of [sistemaKey, motivoKey]) await call(admin.req, "PUT", `/api/v1/fields/${f}/types/${typeKey}`, {});
+  for (const f of [systemKey, reasonKey]) await call(admin.req, "PUT", `/api/v1/fields/${f}/types/${typeKey}`, {});
   const lead = await memberId(admin.req, "Marta Ferri");
   const teamName = uniq("Accessi");
   await call(admin.req, "POST", "/api/v1/teams", { name: teamName, lead_id: lead });
@@ -88,12 +88,12 @@ test("catalogo: voce «Accesso a un sistema» con due passi e campo condizionale
   await page.getByRole("checkbox", { name: "Motivo della richiesta: obbligatorio" }).check();
   await page.getByRole("button", { name: "Dettagli di Motivo della richiesta" }).click();
   await page.getByRole("button", { name: "Scrivi come testo" }).click();
-  await page.getByRole("textbox", { name: "Mostra il campo come testo" }).fill(`${sistemaKey}: ERP`);
+  await page.getByRole("textbox", { name: "Mostra il campo come testo" }).fill(`${systemKey}: ERP`);
   // Instradamento: se ERP, il ruolo di demand manager al referente del team, con priorità ed etichetta.
   await page.getByRole("button", { name: "Aggiungi una regola" }).click();
   const rule = page.getByRole("listitem", { name: "Regola 1" });
   await rule.getByRole("button", { name: "Scrivi come testo" }).click();
-  await rule.getByRole("textbox", { name: "Se come testo" }).fill(`${sistemaKey}: ERP`);
+  await rule.getByRole("textbox", { name: "Se come testo" }).fill(`${systemKey}: ERP`);
   await scegli(rule.getByRole("combobox", { name: "Allora assegna il ruolo" }), /Demand manager/);
   await scegli(rule.getByRole("combobox", { name: "A", exact: true }), teamName);
   await scegli(rule.getByRole("combobox", { name: "Priorità iniziale" }), "Alta");
@@ -207,7 +207,7 @@ test("catalogo: la ricerca compare da 6 voci in su e con poche voci non c'è", a
     await expect(catalog).toBeVisible();
     await expect(search).toHaveCount(0);
   }
-  await catalogoDa(playwright, baseURL!, SEARCH_FROM);
+  await catalogFrom(playwright, baseURL!, SEARCH_FROM);
   await page.goto("/portal");
   await expect(search).toBeVisible();
 });
@@ -217,7 +217,7 @@ test("catalogo a 375 px: carte, ricerca, editor a schede senza scorrimento orizz
   playwright,
   baseURL,
 }) => {
-  await catalogoDa(playwright, baseURL!, SEARCH_FROM);
+  await catalogFrom(playwright, baseURL!, SEARCH_FROM);
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "richiedente");
   await page.goto("/portal");

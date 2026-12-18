@@ -5,18 +5,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, SectionTitle } from "../ui";
 import { useT } from "../i18n/react";
 import { useMe } from "../shell";
-import { gestibileApi, type LabelUse } from "../manageableApi";
+import { manageableApi, type LabelUse } from "../manageableApi";
 
 export function LabelsConfig() {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const admin = perms.includes("*") || perms.includes("tenant.admin");
   if (!admin) return null;
-  return <Elenco />;
+  return <List />;
 }
 
-function Elenco() {
+function List() {
   const t = useT();
-  const q = useQuery({ queryKey: ["labels-admin"], queryFn: gestibileApi.labelList });
+  const q = useQuery({ queryKey: ["labels-admin"], queryFn: manageableApi.labelList });
   const items = q.data?.items ?? [];
   // Senza etichette non c'è niente da gestire: la sezione non compare.
   if (items.length === 0 && !q.error) return null;
@@ -48,8 +48,8 @@ function Riga({ l }: { l: LabelUse }) {
     void qc.invalidateQueries({ queryKey: ["labels-admin"] });
     for (const k of ["labels", "work", "search", "element"]) void qc.invalidateQueries({ queryKey: [k] });
   };
-  const rename = useMutation({ mutationFn: () => gestibileApi.renameLabel(l.id, name), onSuccess: done });
-  const remove = useMutation({ mutationFn: () => gestibileApi.deleteLabel(l.id), onSuccess: done });
+  const rename = useMutation({ mutationFn: () => manageableApi.renameLabel(l.id, name), onSuccess: done });
+  const remove = useMutation({ mutationFn: () => manageableApi.deleteLabel(l.id), onSuccess: done });
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

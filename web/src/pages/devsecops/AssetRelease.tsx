@@ -5,12 +5,12 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { rilasciApi, type AssetReleaseForm, type AssetReleaseRow } from "../../releasesApi";
+import { releasesApi, type AssetReleaseForm, type AssetReleaseRow } from "../../releasesApi";
 import { ErrorNote, Loading } from "../../ui";
 import { EntitySelect, Select } from "../../select";
 import { Mono } from "./parts";
 import { ChangeField } from "./ChangeField";
-import { nomeAmbiente } from "../../environments";
+import { environmentName } from "../../environments";
 
 const campo = "flex min-w-0 flex-col gap-1";
 const chiave = (r: AssetReleaseRow) => r.service_id || r.application_id;
@@ -27,12 +27,12 @@ export function FormAsset({
   id?: string;
   onClose: () => void;
 }) {
-  const [scelto, setScelto] = useState(asset ?? "");
+  const [chosen, setChosenOne] = useState(asset ?? "");
   const [env, setEnv] = useState("");
   const q = useQuery({
-    queryKey: ["releases", "asset-form", id ?? scelto, env],
-    queryFn: () => rilasciApi.assetForm(id ? { id } : { asset: scelto, environment: env }),
-    enabled: !!(id || scelto),
+    queryKey: ["releases", "asset-form", id ?? chosen, env],
+    queryFn: () => releasesApi.assetForm(id ? { id } : { asset: chosen, environment: env }),
+    enabled: !!(id || chosen),
     gcTime: 0,
   });
   const f = q.data;
@@ -47,9 +47,9 @@ export function FormAsset({
               kind="element"
               types={["logical_asset"]}
               memory="rilascio-asset"
-              value={scelto}
-              onChange={setScelto}
-              hints={f ? { [scelto]: f.asset.title } : undefined}
+              value={chosen}
+              onChange={setChosenOne}
+              hints={f ? { [chosen]: f.asset.title } : undefined}
               placeholder={tr("panels.ril.asset.cerca")}
             />
           </label>
@@ -72,7 +72,7 @@ export function FormAsset({
       <ErrorNote error={q.error} />
       {q.isLoading && <Loading rows={3} />}
       {f && f.rows.length === 0 && <p className="m-0 text-muted">{tr("panels.ril.asset.vuoto")}</p>}
-      {f && f.rows.length > 0 && <Voci key={`${f.id}|${f.asset.key}|${f.environment}`} f={f} onClose={onClose} />}
+      {f && f.rows.length > 0 && <Entries key={`${f.id}|${f.asset.key}|${f.environment}`} f={f} onClose={onClose} />}
       {!(f && f.rows.length > 0) && (
         <button type="button" className="btn self-start" onClick={onClose}>
           {tr("selectors.annulla")}
@@ -82,16 +82,16 @@ export function FormAsset({
   );
 }
 
-function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
+function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const nuovo = !f.id;
   // Di partenza escono quelle con una versione pronta; se non ce n'è nessuna, tutte, e si scrivono le versioni.
   const qualcuna = f.rows.some((r) => !r.shared && r.proposed);
-  const [esce, setEsce] = useState<Record<string, boolean>>(() =>
+  const [exits, setExit] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(f.rows.map((r) => [chiave(r), nuovo ? !r.shared && (!!r.proposed || !qualcuna) : !!r.status])),
   );
-  const [versioni, setVersioni] = useState<Record<string, string>>(() =>
+  const [versioni, setVersions] = useState<Record<string, string>>(() =>
     Object.fromEntries(f.rows.map((r) => [chiave(r), r.version || r.proposed])),
   );
   const [change, setChange] = useState("");
@@ -99,12 +99,12 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
   // In modifica il change si cambia finché nessuna voce è uscita (assetplans.go, changeAssetRelease).
   const [cambia, setCambia] = useState(false);
   const [day, setDay] = useState(f.planned_for ?? "");
-  const dentro = f.rows.filter((r) => r.status === "released" || esce[chiave(r)]);
-  const fuori = f.rows.length - dentro.length;
-  const senza = dentro.filter((r) => r.status !== "released" && !versioni[chiave(r)]?.trim());
+  const inside = f.rows.filter((r) => r.status === "released" || exits[chiave(r)]);
+  const fuori = f.rows.length - inside.length;
+  const senza = inside.filter((r) => r.status !== "released" && !versioni[chiave(r)]?.trim());
   const salva = useMutation({
     mutationFn: () => {
-      const items = dentro
+      const items = inside
         .filter((r) => r.status !== "released")
         .map((r) => ({
           application: r.application_id,
@@ -112,7 +112,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
           version: versioni[chiave(r)]!.trim(),
         }));
       return nuovo
-        ? rilasciApi.planAsset({
+        ? releasesApi.planAsset({
             asset: f.asset.key,
             environment: f.environment,
             change: change.trim() || undefined,
@@ -120,7 +120,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
             planned_for: day || undefined,
             items,
           })
-        : rilasciApi.updateAsset(f.id, {
+        : releasesApi.updateAsset(f.id, {
             planned_for: day || undefined,
             items,
             reason: tr("panels.ril.asset.tolta"),
@@ -136,7 +136,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
     void navigate({ to: "/releases", search: { rilascio } });
   };
   const pronto =
-    dentro.length > 0 &&
+    inside.length > 0 &&
     senza.length === 0 &&
     (!nuovo || !!change.trim() || !!request) &&
     (nuovo || !cambia || !!change.trim() || !!request);
@@ -170,7 +170,8 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
         ) : (
           <div className="flex min-w-0 flex-col gap-1.5 self-end pb-2">
             <p className="m-0">
-              <b>{f.asset.title}</b>, {tr("panels.ril.change")} <Mono>{f.change}</Mono>, {nomeAmbiente(f.environment)}
+              <b>{f.asset.title}</b>, {tr("panels.ril.change")} <Mono>{f.change}</Mono>,{" "}
+              {environmentName(f.environment)}
             </p>
             {f.request && (
               <p className="m-0 text-[13px] text-muted">
@@ -248,8 +249,8 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
         <tbody>
           {f.rows.map((r) => {
             const k = chiave(r);
-            const arrivata = r.status === "released";
-            const si = arrivata || !!esce[k];
+            const arrived = r.status === "released";
+            const si = arrived || !!exits[k];
             return (
               <tr key={k} data-testid="voce-asset">
                 <td className="intera">
@@ -257,9 +258,9 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                     <input
                       type="checkbox"
                       checked={si}
-                      disabled={arrivata}
+                      disabled={arrived}
                       aria-label={tr("panels.ril.asset.esce_di", { name: nome(r) })}
-                      onChange={(e) => setEsce((x) => ({ ...x, [k]: e.target.checked }))}
+                      onChange={(e) => setExit((x) => ({ ...x, [k]: e.target.checked }))}
                     />
                     <span className="min-w-0">
                       <b className={si ? "" : "font-normal text-muted"}>{nome(r)}</b>
@@ -281,7 +282,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                   )}
                 </td>
                 <td data-l={tr("panels.ril.asset.col.versione")}>
-                  {arrivata ? (
+                  {arrived ? (
                     <div>
                       <Mono>{r.version}</Mono>
                       <span className="block text-[13px] text-ok">{tr("panels.ril.asset.arrivata")}</span>
@@ -292,7 +293,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                       maxLength={200}
                       value={versioni[k] ?? ""}
                       aria-label={tr("panels.ril.asset.versione_di", { name: nome(r) })}
-                      onChange={(e) => setVersioni((x) => ({ ...x, [k]: e.target.value }))}
+                      onChange={(e) => setVersions((x) => ({ ...x, [k]: e.target.value }))}
                     />
                   ) : (
                     <span className="text-muted">{tr("panels.ril.asset.resta_fuori")}</span>
@@ -305,7 +306,7 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
       </table>
       <p className="m-0" aria-live="polite" data-testid="conto-asset">
         <b>
-          {tr("panels.ril.asset.escono", { count: dentro.length })}, {tr("panels.ril.asset.fuori", { count: fuori })}.
+          {tr("panels.ril.asset.escono", { count: inside.length })}, {tr("panels.ril.asset.fuori", { count: fuori })}.
         </b>
         {senza.length > 0 && (
           <span className="block text-flag">
@@ -322,14 +323,14 @@ function Voci({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
         </button>
       </div>
       <ErrorNote error={salva.error} />
-      {!nuovo && <AnnullaRilascio id={f.id} onDone={() => fatto()} />}
+      {!nuovo && <CancelRelease id={f.id} onDone={() => fatto()} />}
     </form>
   );
 }
 
-function AnnullaRilascio({ id, onDone }: { id: string; onDone: () => void }) {
+function CancelRelease({ id, onDone }: { id: string; onDone: () => void }) {
   const [reason, setReason] = useState("");
-  const m = useMutation({ mutationFn: () => rilasciApi.cancelAsset(id, reason.trim()), onSuccess: onDone });
+  const m = useMutation({ mutationFn: () => releasesApi.cancelAsset(id, reason.trim()), onSuccess: onDone });
   return (
     <details className="border-t border-hair pt-3">
       <summary className="cursor-pointer text-muted">{tr("panels.ril.asset.annulla")}</summary>

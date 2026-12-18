@@ -28,7 +28,7 @@ const setApprovedAmount = (stepId: string, cents: number | null) =>
   );
 
 /** «Importo approvato»: chi chiude la catena può approvare meno del presentato, prima di decidere. */
-function ImportoApprovato({ stepId, review }: { stepId: string; review: BudgetReview }) {
+function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetReview }) {
   const t = useT();
   const qc = useQueryClient();
   const presented = review.budget.total_cents;
@@ -192,7 +192,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
             <p className="m-0 text-muted">{t("budgetDecision.note", { note: q.data.budget.note })}</p>
           )}
           {q.data.can_set_amount && (
-            <ImportoApprovato
+            <ApprovedAmount
               key={`${stepId}-${q.data.budget.approved_target_cents ?? "x"}`}
               stepId={stepId}
               review={q.data}

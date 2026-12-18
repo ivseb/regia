@@ -711,7 +711,7 @@ export const api = {
     call<{ process: ProcessInfo; problems: Problem[] }>("POST", `/processes/${q(ref)}/publish`, o),
   previewPublish: (ref: string, o: PublishOptions) =>
     call<PublishPreview>("POST", `/processes/${q(ref)}/publish/preview`, o),
-  setVigore: (ref: string, n: number, body: { effective_from?: string; effective_to?: string }) =>
+  setInForce: (ref: string, n: number, body: { effective_from?: string; effective_to?: string }) =>
     call<ProcessInfo>("PATCH", `/processes/${q(ref)}/versions/${n}/effective`, body),
   guides: (ref: string) => call<{ items: Guide[] }>("GET", `/processes/${q(ref)}/guides`),
   addGuide: (ref: string, g: GuideInput) => call<Guide>("POST", `/processes/${q(ref)}/guides`, g),
@@ -1045,13 +1045,13 @@ export type Ranking = {
 };
 
 // Cabina di portafoglio: graduatoria, plafond, capacità dei team, roadmap e scenari in una chiamata.
-export type CabinaRow = {
+export type ControlRoomRow = {
   sponsor: string;
   unit: string;
   risk: ("late" | "unplanned" | "no_estimate" | "no_score")[];
   efforts: { team_id: string; days: number; weeks: number[] }[];
 };
-export type CabinaPlafond = {
+export type ControlRoomCeiling = {
   id: string;
   name: string;
   envelope_cents: number;
@@ -1060,7 +1060,7 @@ export type CabinaPlafond = {
   linked: boolean;
   basis: "envelope" | "residual";
 };
-export type CabinaTeam = { id: string; name: string; capacity: number[]; base: number[] };
+export type ControlRoomTeam = { id: string; name: string; capacity: number[]; base: number[] };
 export type SavedSimulation = {
   request: string;
   offset: number;
@@ -1087,14 +1087,14 @@ export type Cabina = {
   actual?: Record<string, string>;
   ranking: Ranking;
   budget_origin: "allocation" | "fiscal_year" | "plafond" | "simulation" | "manual" | "none";
-  plafond: CabinaPlafond | null;
-  rows: Record<string, CabinaRow>;
+  plafond: ControlRoomCeiling | null;
+  rows: Record<string, ControlRoomRow>;
   windows: Record<string, RequestWindow>;
   weeks: string[];
-  teams: CabinaTeam[];
+  teams: ControlRoomTeam[];
   scenarios: PortfolioScenario[];
 };
-export type SedutaItem = {
+export type MeetingItem = {
   ordinal: number;
   element_id: string;
   key: string;
@@ -1115,7 +1115,7 @@ export type SedutaItem = {
   }[];
   requirements: { total: number; verified: number };
 };
-export type SedutaPackage = {
+export type MeetingPackage = {
   id: string;
   title: string;
   body: string;
@@ -1123,10 +1123,10 @@ export type SedutaPackage = {
   status: string;
   location: string;
   can_manage: boolean;
-  items: SedutaItem[];
+  items: MeetingItem[];
   total_cents: number;
 };
-export type VerbaleResult = { key: string; title: string; space: string; created: boolean; linked: number };
+export type MinutesResult = { key: string; title: string; space: string; created: boolean; linked: number };
 
 export type RankScope = {
   unit_id: string;
@@ -1361,9 +1361,9 @@ export const portfolioApi = {
     item_keys: string[];
   }) => call<PortfolioScenario>("POST", "/portfolio/scenarios", s),
   deleteScenario: (id: string) => call<void>("DELETE", `/portfolio/scenarios/${q(id)}`),
-  sedutaPackage: (id: string) => call<SedutaPackage>("GET", `/portfolio/meetings/${q(id)}/pack`),
-  generateVerbale: (id: string, space?: string) =>
-    call<VerbaleResult>("POST", `/portfolio/meetings/${q(id)}/minutes`, { space: space ?? "" }),
+  sessionPackage: (id: string) => call<MeetingPackage>("GET", `/portfolio/meetings/${q(id)}/pack`),
+  generateMinutes: (id: string, space?: string) =>
+    call<MinutesResult>("POST", `/portfolio/meetings/${q(id)}/minutes`, { space: space ?? "" }),
   rankingCsvUrl: (budgetCents?: number | null, unit?: string, period?: string) =>
     `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period })}`,
   move: (ref: string, position: number | null, reason: string) =>

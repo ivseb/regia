@@ -30,7 +30,7 @@ import (
 // sola) con una cella su ogni work package; la matrice del progetto ha le colonne dei work package; un
 // requisito di work package sta sul progetto con la cella sul work package. Un catalogo inesistente
 // non si pubblica nel modello.
-func TestRequisitiSuProgetto(t *testing.T) {
+func TestRequirementsOnProject(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("rpr-"+time.Now().Format("150405.000"), ".", "")
@@ -102,7 +102,7 @@ func TestRequisitiSuProgetto(t *testing.T) {
 		return admin.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": title, "delivery_mode": "agile",
 			"application_id": apps[app], "estimate_effort_days": 5}, http.StatusCreated)
 	}
-	crm, sito := wp("CRM", "CRM"), wp("Sito", "SITO")
+	crm, site := wp("CRM", "CRM"), wp("Sito", "SITO")
 
 	opened := admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "parere_compliance_progetto"}, http.StatusCreated)
 	rk, rid := obj(opened["review"])["key"].(string), obj(opened["element"])["id"].(string)
@@ -135,7 +135,7 @@ func TestRequisitiSuProgetto(t *testing.T) {
 		t.Fatalf("la matrice del progetto ha le colonne dei work package: %v", m["columns"])
 	}
 	// Il requisito di progetto ha una cella su ogni work package; uno manuale sul work package ha la sua.
-	cov := admin.do("GET", "/api/v1/elements/"+sito["key"].(string)+"/requirements", nil, http.StatusOK)
+	cov := admin.do("GET", "/api/v1/elements/"+site["key"].(string)+"/requirements", nil, http.StatusOK)
 	if len(list(cov["rows"])) != 2 {
 		t.Fatalf("requisiti del work package Sito: %v", cov["rows"])
 	}
@@ -146,7 +146,7 @@ func TestRequisitiSuProgetto(t *testing.T) {
 	if n := len(list(admin.do("GET", "/api/v1/elements/"+crm["key"].(string)+"/requirements", nil, http.StatusOK)["rows"])); n != 3 {
 		t.Fatalf("requisiti del work package CRM: %d", n)
 	}
-	if n := len(list(admin.do("GET", "/api/v1/elements/"+sito["key"].(string)+"/requirements", nil, http.StatusOK)["rows"])); n != 2 {
+	if n := len(list(admin.do("GET", "/api/v1/elements/"+site["key"].(string)+"/requirements", nil, http.StatusOK)["rows"])); n != 2 {
 		t.Fatalf("il requisito del CRM non deve comparire sul Sito: %d", n)
 	}
 

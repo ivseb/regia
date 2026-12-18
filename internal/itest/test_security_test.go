@@ -30,7 +30,7 @@ import (
 // di preparazione che blocca l'avvio, i rilievi in blocco con i requisiti che smentiscono, la verifica in blocco dei
 // requisiti coperti (con anteprima, rilievi che respingono, separazione dei compiti, un audit solo), le azioni in blocco
 // accetta e realizzato, la regola «Test di sicurezza fatto» del gate e le scadenze secondo la criticità.
-func TestTestSicurezza(t *testing.T) {
+func TestSecurityTest(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("sec-"+time.Now().Format("150405.000"), ".", "")

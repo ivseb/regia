@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "../fixtures";
-import { reteFerma } from "../fixtures";
+import { networkStalled } from "../fixtures";
 
 // axe-core (come triage.spec.ts): la CSP dell'app blocca lo script iniettato, quindi qui la si ignora.
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -133,14 +133,14 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(tempo).toContainText(/Aspetta la firma di chi fa sicurezza.* \(0 di 1\)/);
   await expect(det.getByRole("region", { name: "Vulnerabilità che corregge" })).toContainText(cve);
   // I dettagli tecnici sono chiusi: la libreria e la strada si vedono solo aprendoli.
-  const tecnici = det.getByTestId("dettagli-tecnici");
-  await expect(tecnici.getByText("tramite body-parser")).toBeHidden();
-  await tecnici.getByText("Dettagli tecnici").click();
-  await expect(tecnici.getByText("tramite body-parser")).toBeVisible();
-  await expect(tecnici).toContainText("forzata (override)");
-  await expect(tecnici).toContainText("120 prima, 120 dopo");
+  const technical = det.getByTestId("dettagli-tecnici");
+  await expect(technical.getByText("tramite body-parser")).toBeHidden();
+  await technical.getByText("Dettagli tecnici").click();
+  await expect(technical.getByText("tramite body-parser")).toBeVisible();
+  await expect(technical).toContainText("forzata (override)");
+  await expect(technical).toContainText("120 prima, 120 dopo");
 
-  await reteFerma(page);
+  await networkStalled(page);
   expect(
     await axeSerious(page, '[data-testid="dettaglio-correzione"]'),
     "accessibilità del dettaglio della correzione",
@@ -148,9 +148,9 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
 
   // --- Respingere chiede una nota; firmare no.
   await det.getByRole("button", { name: "Respingi", exact: true }).click();
-  const respingi = page.getByRole("dialog", { name: `Respingi ${fx.code}` });
-  await expect(respingi.getByRole("button", { name: "Respingi", exact: true })).toBeDisabled();
-  await respingi.getByRole("button", { name: "Annulla" }).click();
+  const reject = page.getByRole("dialog", { name: `Respingi ${fx.code}` });
+  await expect(reject.getByRole("button", { name: "Respingi", exact: true })).toBeDisabled();
+  await reject.getByRole("button", { name: "Annulla" }).click();
   await det.getByRole("button", { name: "Firma", exact: true }).click();
   const firma = page.getByRole("dialog", { name: `Firma ${fx.code}` });
   await firma

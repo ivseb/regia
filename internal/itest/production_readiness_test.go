@@ -62,7 +62,7 @@ func scratchPool(t *testing.T, url string) *pgxpool.Pool {
 	return p
 }
 
-func TestMigrazioniFuoriTransazione(t *testing.T) {
+func TestMigrationsOutsideTransaction(t *testing.T) {
 	ctx := context.Background()
 	pool := scratchPool(t, scratchDB(t, "mig"))
 	fsys := fstest.MapFS{
@@ -304,7 +304,7 @@ func TestBackupRestore(t *testing.T) {
 }
 
 // Postgres esterno (DATABASE_URL): stesso server, database nuovo come destinazione.
-func TestBackupRestoreEsterno(t *testing.T) {
+func TestExternalBackupRestore(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	before := fingerprint(t, d.Owner)
@@ -340,7 +340,7 @@ func TestBackupRestoreEsterno(t *testing.T) {
 	}
 }
 
-func TestBackupAutomatico(t *testing.T) {
+func TestAutomaticBackup(t *testing.T) {
 	ctx := context.Background()
 	url := scratchDB(t, "auto")
 	pool := scratchPool(t, url)

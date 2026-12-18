@@ -12,7 +12,7 @@ import (
 
 // «Quattro occhi» (docs/sviluppo/quattro-occhi.md): un responsabile prepara una modifica sensibile,
 // un secondo responsabile (o l'amministratore) la approva; chi l'ha preparata non può.
-func TestQuattroOcchi(t *testing.T) {
+func TestFourEyes(t *testing.T) {
 	e := newRespEnv(t, map[string]tenant.MemberInput{
 		"prima": {Roles: []string{"viewer"}}, "seconda": {Roles: []string{"viewer"}}, "estraneo": {Roles: []string{"viewer"}},
 	})

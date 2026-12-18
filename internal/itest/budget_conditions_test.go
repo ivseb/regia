@@ -31,7 +31,7 @@ func gateOf(t *testing.T, u *user, key, to, gate string) map[string]any {
 // Il budget entra nelle condizioni dei processi. Nel processo di partenza la richiesta non chiede
 // l'approvazione con un budget non ancora approvato; l'avvio dell'esecuzione chiede conferma; la
 // Sintesi avvisa «budget non approvato»; chi amministra il processo cambia o toglie il controllo.
-func TestBudgetNelleCondizioni(t *testing.T) {
+func TestBudgetInConditions(t *testing.T) {
 	e := newOndataEnv(t, "budgetcond")
 	catenaSeparata(t, e) // qui la richiesta ha la sua approvazione dopo quella del budget
 	key, id := e.request("Gestione documentale", 4_000_000)
@@ -153,7 +153,7 @@ func TestBudgetNelleCondizioni(t *testing.T) {
 
 // Gli avvisi di blocco dicono dove si rimedia; gli errori di approvazione usano i nomi, non le
 // chiavi; «Chi approva» avvisa dei ruoli che le richieste aperte non hanno.
-func TestRimedioDeiControlli(t *testing.T) {
+func TestControlsRemediation(t *testing.T) {
 	e := newOndataEnv(t, "rimedio")
 	ctx := context.Background()
 	// Una richiesta in Valutazione senza stima e una in Prioritizzazione senza sponsor.

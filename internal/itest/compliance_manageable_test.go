@@ -28,7 +28,7 @@ import (
 // logico con lo stesso permesso con cui lo si crea, il collegamento di un problema a un lavoro che si
 // toglie solo con il permesso di scrittura, le notifiche normative che si correggono e si rimettono
 // da fare solo da chi gestisce gli incidenti (e solo su una notifica che c'è).
-func TestConformitaGestibile(t *testing.T) {
+func TestComplianceManageable(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("gest-"+time.Now().Format("150405.000"), ".", "")

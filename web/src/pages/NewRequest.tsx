@@ -6,7 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type NewRequest as NewRequestBody } from "../api";
 import { PageHeader, useMe } from "../shell";
-import { DRIVERS, ErrorNote, mainPath, useInvioUnico } from "../ui";
+import { DRIVERS, ErrorNote, mainPath, useSingleSubmission } from "../ui";
 import { fieldsApi } from "../fieldsApi";
 import { useTypeNames } from "../typesApi";
 import { CustomFieldsForm, defaultsOf, formFacts, payloadOf } from "../fields";
@@ -84,7 +84,7 @@ export function NewRequest() {
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => {
       const body: NewRequestBody = { title: f.title, description: f.description, is_mandatory: f.is_mandatory };
       if (f.sponsor_id) body.sponsor_id = f.sponsor_id;

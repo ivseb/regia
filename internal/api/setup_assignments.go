@@ -38,7 +38,7 @@ func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			if n != 1 {
 				return nil, staleGuide()
 			}
-			if err = avvioAudit(ctx, tx, r, p, "avvio.step.incarico", map[string]any{"owner": in.Owner, "state": in.State, "revision": in.Revision}); err != nil {
+			if err = setupAudit(ctx, tx, r, p, "avvio.step.incarico", map[string]any{"owner": in.Owner, "state": in.State, "revision": in.Revision}); err != nil {
 				return nil, err
 			}
 		}

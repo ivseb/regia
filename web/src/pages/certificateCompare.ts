@@ -1,12 +1,12 @@
 import type { Certification } from "../releasesApi";
 
 /** La condivisione deve riaprire proprio ciò che si sta leggendo. */
-export function percorsoCertificato(path: string, version?: number) {
+export function certificatePath(path: string, version?: number) {
   return version == null ? path : path + "?version=" + version;
 }
 
 type Sample = Pick<Certification, "releases" | "test_totals" | "approvals">;
-export function confrontoCertificato(before: Sample, after: Sample) {
+export function certificateComparison(before: Sample, after: Sample) {
   const different = (a: Sample, b: Sample) => {
     const ids = new Set(b.releases.map((r) => r.id));
     return a.releases.filter((r) => !ids.has(r.id));

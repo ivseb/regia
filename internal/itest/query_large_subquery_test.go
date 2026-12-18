@@ -19,7 +19,7 @@ import (
 // (tetto alto), con la scelta automatica (2000) e con la sottoquery sempre annidata (0), anche
 // negati, annidati e sul genitore; un richiedente del portale (senza element.read) non scopre,
 // attraverso la sottoquery annidata, elementi o collegamenti che non vede.
-func TestQuerySottoqueryGrande(t *testing.T) {
+func TestQueryLargeSubquery(t *testing.T) {
 	e := newOndata2(t, "qbig")
 	newReq := func(u *user, title string) (string, string) {
 		r := u.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "description": "Richiesta per le sottoquery grandi."}, http.StatusCreated)
@@ -35,16 +35,16 @@ func TestQuerySottoqueryGrande(t *testing.T) {
 	// «Massa riservata» dell'amministratore, figlie di H e che dipendono da H: il richiedente
 	// vede le prime (sono sue) e non le seconde. X (dell'amministratore) è figlia di una massa
 	// visibile, Y (del richiedente) di una riservata.
-	const visibili, riservate = 2100, 30
+	const visibleOnes, confidentialF = 2100, 30
 	if err := e.d.InTenant(e.ctx, e.tid, db.TenantOpts{}, func(tx pgx.Tx) error {
 		ins := `insert into elements (tenant_id, id, space_id, type_id, number, title, state_id, reporter_id, parent_id, created_by, updated_by)
 			select app_tenant(), gen_random_uuid(), t.space_id, t.type_id,
 			       (select max(number) from elements where space_id = t.space_id) + g, $2 || ' ' || g, t.state_id, $3::uuid, $1::uuid, $3::uuid, $3::uuid
 			from elements t, generate_series(1, $4::int) g where t.id = $1::uuid`
-		if _, err := tx.Exec(e.ctx, ins, pID, "Massa visibile", e.cur.member, visibili); err != nil {
+		if _, err := tx.Exec(e.ctx, ins, pID, "Massa visibile", e.cur.member, visibleOnes); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(e.ctx, ins, hID, "Massa riservata", e.admin.member, riservate); err != nil {
+		if _, err := tx.Exec(e.ctx, ins, hID, "Massa riservata", e.admin.member, confidentialF); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(e.ctx, `update spaces s set next_number = (select max(number) + 1 from elements where space_id = s.id)
@@ -104,7 +104,7 @@ func TestQuerySottoqueryGrande(t *testing.T) {
 		{u: e.ed, chi: "editor", q: `genitore: (massa)`, want: set(xKey, yKey)},
 		{u: e.ed, chi: "editor", q: `tipo: business_request -collegata: (massa) -genitore: presente`, want: set(zKey)},
 		{u: e.ed, chi: "editor", q: `collegata: (genitore: ` + pKey + `, ` + hKey + `)`, want: set(pKey, hKey)},
-		{u: e.ed, chi: "editor", q: `collegata: (collegata: (massa))`, count: visibili + riservate},
+		{u: e.ed, chi: "editor", q: `collegata: (collegata: (massa))`, count: visibleOnes + confidentialF},
 		// Il richiedente: la sottoquery trova solo le 2.100 masse sue (sempre oltre il tetto),
 		// e i collegamenti verso le masse riservate non contano.
 		{u: e.cur, chi: "richiedente", q: `collegata: (massa)`, want: set(pKey)},
@@ -112,7 +112,7 @@ func TestQuerySottoqueryGrande(t *testing.T) {
 		{u: e.cur, chi: "richiedente", q: `genitore: (massa)`, want: set()},
 		{u: e.cur, chi: "richiedente", q: `tipo: business_request -collegata: (massa) -genitore: presente`, want: set(hKey)},
 		{u: e.cur, chi: "richiedente", q: `collegata: (genitore: ` + pKey + `, ` + hKey + `)`, want: set(pKey)},
-		{u: e.cur, chi: "richiedente", q: `collegata: (collegata: (massa))`, count: visibili},
+		{u: e.cur, chi: "richiedente", q: `collegata: (collegata: (massa))`, count: visibleOnes},
 	}
 	old := engine.SubqueryMaxIDs
 	defer func() { engine.SubqueryMaxIDs = old }()

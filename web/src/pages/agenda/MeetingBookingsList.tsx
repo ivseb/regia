@@ -4,11 +4,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle, useInvioUnico } from "../../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { useT } from "../../i18n/react";
 import { agendaApi, AGENDA_KEYS, type Booking } from "../../agendaApi";
 import { Chip } from "../TodoParts";
-import { AllegatiPrenotazione, ScadenzaEsito, dayOf } from "./parts";
+import { BookingAttachments, DeadlineOutcome, dayOf } from "./parts";
 
 export function MeetingBookingsList({ meetingId }: { meetingId: string }) {
   const t = useT();
@@ -67,7 +67,7 @@ function Riga({ b }: { b: Booking }) {
         )}
       </div>
       {b.note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px]">{b.note}</p>}
-      <AllegatiPrenotazione files={b.attachments} />
+      <BookingAttachments files={b.attachments} />
       {b.promised_at && (
         <p
           className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13.5px]"
@@ -78,7 +78,7 @@ function Riga({ b }: { b: Booking }) {
               ? t("agenda.esito.consegnatoDa", { body: b.body })
               : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
           </span>
-          <ScadenzaEsito
+          <DeadlineOutcome
             date={b.promised_at}
             late={b.late}
             delivered={!!b.delivered_at}
@@ -87,7 +87,7 @@ function Riga({ b }: { b: Booking }) {
         </p>
       )}
       {b.outcome_note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px] text-muted">{b.outcome_note}</p>}
-      {b.status === "held" && b.delivered_at == null && b.can_promise && <Promessa b={b} />}
+      {b.status === "held" && b.delivered_at == null && b.can_promise && <Promise b={b} />}
       {b.status === "held" && !b.promised_at && !b.can_promise && (
         <Chip>{t("agenda.esito.nonPromesso", { body: b.body })}</Chip>
       )}
@@ -96,21 +96,21 @@ function Riga({ b }: { b: Booking }) {
 }
 
 /** Chi presiede o verbalizza: la data promessa e la consegna dell'esito. */
-function Promessa({ b }: { b: Booking }) {
+function Promise({ b }: { b: Booking }) {
   const t = useT();
   const qc = useQueryClient();
   const [date, setDate] = useState(b.promised_at ?? b.proposed_promise ?? "");
   const [note, setNote] = useState("");
-  const [esito, setEsito] = useState("");
-  const [apri, setApri] = useState(false);
+  const [esito, setOutcome] = useState("");
+  const [apri, setOpenAction] = useState(false);
   const refresh = () => {
     for (const k of AGENDA_KEYS) qc.invalidateQueries({ queryKey: k });
   };
-  const promise = useInvioUnico({
+  const promise = useSingleSubmission({
     mutationFn: () => agendaApi.promise(b.meeting_id, b.id, { promised_at: date, note }),
     onSuccess: refresh,
   });
-  const deliver = useInvioUnico({
+  const deliver = useSingleSubmission({
     mutationFn: () => agendaApi.deliver(b.meeting_id, b.id, { note: esito }),
     onSuccess: refresh,
   });
@@ -171,7 +171,7 @@ function Promessa({ b }: { b: Booking }) {
               className="field min-h-20"
               maxLength={4000}
               value={esito}
-              onChange={(e) => setEsito(e.target.value)}
+              onChange={(e) => setOutcome(e.target.value)}
               placeholder={t("agenda.seduta.esitoEsempio")}
             />
           </label>
@@ -179,7 +179,7 @@ function Promessa({ b }: { b: Booking }) {
             <button className="btn btn-primary touch-44" disabled={deliver.isPending}>
               {t("agenda.seduta.consegna")}
             </button>
-            <button type="button" className="btn touch-44" onClick={() => setApri(false)}>
+            <button type="button" className="btn touch-44" onClick={() => setOpenAction(false)}>
               {t("agenda.indietro")}
             </button>
           </div>
@@ -189,7 +189,7 @@ function Promessa({ b }: { b: Booking }) {
         <button
           type="button"
           className="btn touch-44 self-start"
-          onClick={() => setApri(true)}
+          onClick={() => setOpenAction(true)}
           data-testid="apri-consegna"
         >
           {t("agenda.seduta.consegnaApri")}

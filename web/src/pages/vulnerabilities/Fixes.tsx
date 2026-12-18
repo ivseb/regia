@@ -23,7 +23,7 @@ import {
   type FixStep,
   type Verdict,
 } from "../../vulnApi";
-import { controlli, copertura, motiviInOrdine, peggiorato, statoFirma } from "../../vulnFix";
+import { controlli, copertura, reasonsInOrder, peggiorato, signatureStatus } from "../../vulnFix";
 import { Due, SevBadge, day, num } from "./parts";
 import { Markdown } from "../../markdown";
 
@@ -160,7 +160,7 @@ function useRicarica() {
 }
 
 /** Il verdetto: un quadratino colorato e la parola (il colore non basta da solo). */
-export function VerdettoBadge({ v }: { v: string }) {
+export function VerdictBadge({ v }: { v: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold" data-verdetto={v}>
       <span aria-hidden="true" className={`inline-block size-2.5 ${VERDICT_MARK[v] ?? "bg-hair"}`} />
@@ -170,8 +170,8 @@ export function VerdettoBadge({ v }: { v: string }) {
 }
 
 /** A che punto è la firma, a parole: «da firmare da chi fa sicurezza (0 di 1)», «firmata», «respinta», «non serve». */
-export function FirmaTesto({ f }: { f: FixItem }) {
-  const s = statoFirma(f);
+export function SignatureText({ f }: { f: FixItem }) {
+  const s = signatureStatus(f);
   if (s.kind === "pending")
     return (
       <span className="font-semibold text-flag">
@@ -237,7 +237,7 @@ function FixLine({
             className="flex cursor-pointer flex-wrap items-baseline gap-x-2 border-0 bg-transparent p-0 text-left text-fg"
           >
             <span className="font-mono text-[13px] font-semibold text-accent">{f.code}</span>
-            <VerdettoBadge v={f.verdict} />
+            <VerdictBadge v={f.verdict} />
           </button>
           <span className="block text-[12.5px] text-muted">
             {STRATEGY[f.strategy] ?? tr("vulnerabilities.fx.strada.none")}
@@ -262,7 +262,7 @@ function FixLine({
           </span>
         </div>
         <div className="text-[12.5px] md:text-right">
-          <FirmaTesto f={f} />
+          <SignatureText f={f} />
           <span className="block text-muted">{ago(f.updated_at)}</span>
         </div>
       </div>
@@ -295,7 +295,7 @@ function Riga({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** «Dettagli tecnici», chiusi: librerie con la strada, controlli prima e dopo, prove, copertura, codice, override. */
-function DettagliTecnici({ d }: { d: FixDetail }) {
+function TechnicalDetails({ d }: { d: FixDetail }) {
   const cs = controlli(d.checks);
   const cov = copertura(d.coverage_before, d.coverage_after);
   const th = "border-b-2 border-rule px-2 font-semibold first:pl-0";
@@ -497,7 +497,7 @@ export function LineaDelTempo({ steps }: { steps: FixStep[] }) {
 }
 
 /** Una correzione sulla pagina di una CVE: codice, esito, chi deve firmare e la sua linea del tempo. */
-export function CorrezioneDellaCVE({ f }: { f: FixItem }) {
+export function CVEFix({ f }: { f: FixItem }) {
   const q = useQuery({ queryKey: ["vuln", "fix", f.id], queryFn: () => vulnApi.fix(f.id) });
   return (
     <li className="flex flex-col gap-1.5 border-b border-hair py-2" data-testid="correzione-della-cve">
@@ -510,9 +510,9 @@ export function CorrezioneDellaCVE({ f }: { f: FixItem }) {
           {f.code}
         </Link>
         <span className="font-medium">{f.service}</span>
-        <VerdettoBadge v={f.verdict} />
+        <VerdictBadge v={f.verdict} />
         <span className="text-muted">· {FIX_STATUS[f.status] ?? f.status} ·</span>
-        <FirmaTesto f={f} />
+        <SignatureText f={f} />
       </span>
       <ErrorNote error={q.error} />
       {q.data && <LineaDelTempo steps={q.data.timeline} />}
@@ -524,7 +524,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
   const q = useQuery({ queryKey: ["vuln", "fix", id], queryFn: () => vulnApi.fix(id) });
   const [dialog, setDialog] = useState<null | "approved" | "rejected" | "withdraw">(null);
   const d = q.data;
-  const motivi = motiviInOrdine(d?.reasons);
+  const motivi = reasonsInOrder(d?.reasons);
   return (
     <div
       className="flex flex-col gap-5 border-t border-hair bg-sel/40 px-3 py-3 md:px-4"
@@ -539,9 +539,9 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
             <section className="flex min-w-0 flex-col gap-2" aria-label={tr("vulnerabilities.fx.verdetto.titolo")}>
               <span className="label text-muted">{tr("vulnerabilities.fx.verdetto.titolo")}</span>
               <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]">
-                <VerdettoBadge v={d.verdict} />
+                <VerdictBadge v={d.verdict} />
                 <span>{STRATEGY[d.strategy] ?? tr("vulnerabilities.fx.strada.none")}</span>
-                <FirmaTesto f={d} />
+                <SignatureText f={d} />
               </span>
               {motivi.pesano.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -663,7 +663,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
             </p>
           )}
 
-          <DettagliTecnici d={d} />
+          <TechnicalDetails d={d} />
           {(dialog === "approved" || dialog === "rejected") && (
             <DecisionDialog
               d={d}
@@ -709,7 +709,7 @@ function DecisionDialog({
     mutationFn: () => vulnApi.decideFix(d.id, decision, note.trim()),
     onSuccess: (r) => {
       ricarica();
-      const s = statoFirma(r);
+      const s = signatureStatus(r);
       onDone(
         reject
           ? tr("vulnerabilities.fx.esito.respinta", { code: r.code })
@@ -1001,7 +1001,7 @@ export function Fixes({
 }
 
 /** Le correzioni di una vulnerabilità, nel suo dettaglio: ognuna apre la vista «Correzioni». */
-export function CorrezioniDellaVulnerabilita({ fixes }: { fixes: FixItem[] }) {
+export function VulnerabilityFixes({ fixes }: { fixes: FixItem[] }) {
   if (fixes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1" data-testid="correzioni-vulnerabilita">
@@ -1015,9 +1015,9 @@ export function CorrezioniDellaVulnerabilita({ fixes }: { fixes: FixItem[] }) {
           >
             {f.code}
           </Link>
-          <VerdettoBadge v={f.verdict} />
+          <VerdictBadge v={f.verdict} />
           <span className="text-muted">· {FIX_STATUS[f.status] ?? f.status} ·</span>
-          <FirmaTesto f={f} />
+          <SignatureText f={f} />
         </span>
       ))}
     </div>

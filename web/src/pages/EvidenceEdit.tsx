@@ -10,7 +10,7 @@ import { ScopeTargetSelect } from "./ComplianceSections";
 
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 
-export function ModificaEvidenza({ e, refKey, onClose }: { e: EvidenceView; refKey: string; onClose: () => void }) {
+export function EditEvidence({ e, refKey, onClose }: { e: EvidenceView; refKey: string; onClose: () => void }) {
   const qc = useQueryClient();
   const expired = e.status === "expired";
   const [title, setTitle] = useState(e.title);

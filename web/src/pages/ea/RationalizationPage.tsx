@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { CatalogId } from "../../catalogId";
-import { Criticality, ErrorNote, SectionTitle, date, useInvioUnico } from "../../ui";
+import { Criticality, ErrorNote, SectionTitle, date, useSingleSubmission } from "../../ui";
 import { TIME, canWriteEA, eaApi, type RatApp, type Settings, type Technology, type TimeRating } from "../../eaApi";
 import { EaPage } from "./tabs";
 import { Starter } from "./Starter";
@@ -402,7 +402,7 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
   const [f, setF] = useState(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const done = () => qc.invalidateQueries({ queryKey: ["ea"] });
-  const save = useInvioUnico({
+  const save = useSingleSubmission({
     mutationFn: () => (editing ? eaApi.updateTechnology(editing, f) : eaApi.createTechnology(f)),
     onSuccess: () => {
       setF(empty);

@@ -27,7 +27,7 @@ import (
 
 // Automazioni (docs/sviluppo/automazioni.md): regole su cambio di campo, a tempo e periodiche,
 // con le azioni nuove, l'idempotenza, il tetto per giro e niente cicli.
-func TestAutomazioni(t *testing.T) {
+func TestAutomations(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("auto-"+time.Now().Format("150405.000"), ".", "")

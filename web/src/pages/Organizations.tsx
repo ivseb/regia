@@ -9,7 +9,7 @@ import { organizationsApi, type NewOrgResult, type OrgRow } from "../organizatio
 import { Select } from "../select";
 import { PageHeader, useMe } from "../shell";
 import { ConfirmButton } from "./adminUi";
-import { ErrorNote, Loading, SectionTitle, date, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../ui";
 import { useT, useLang } from "../i18n/react";
 import { LANGUAGES, isLang } from "../i18n/languages";
 import { PlatformOAuthSection } from "./ConnectedApps";
@@ -220,7 +220,7 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
   const [language, setLanguage] = useState<"it" | "en">(isLang(ui) ? ui : "it");
   const [currency, setCurrency] = useState("EUR");
   const [adminEmail, setAdminEmail] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () =>
       organizationsApi.create({
         name,

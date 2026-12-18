@@ -80,7 +80,7 @@ func newTMEnvWith(t *testing.T, prefix string, almSvc *almconn.Service) *tmEnv {
 
 // Gestione dei test, piano dei test con cartelle, casi con passi versionati,
 // copertura su story ed epic, permessi.
-func TestGestioneTestPiano(t *testing.T) {
+func TestTestManagementPlan(t *testing.T) {
 	e := newTMEnv(t, "tm1")
 	const base = "/api/v1/testing"
 	admin, qa, viewer := e.admin, e.qa, e.viewer
@@ -215,7 +215,7 @@ func TestGestioneTestPiano(t *testing.T) {
 // Gestione dei test, ciclo su applicazione, versione, ambiente e change; esecuzione
 // passo per passo; bug dal passo che diventa difetto del change; certificazione e gate leggono
 // il ciclo nativo come un test set di ALM.
-func TestGestioneTestCicli(t *testing.T) {
+func TestTestManagementCycles(t *testing.T) {
 	e := newTMEnv(t, "tm2")
 	const base = "/api/v1/testing"
 	admin, qa, tester, viewer := e.admin, e.qa, e.tester, e.viewer
@@ -448,7 +448,7 @@ const junitXML = `<?xml version="1.0" encoding="UTF-8"?>
 // Gestione dei test, risultati JUnit dalla pipeline (casi automatici creati per
 // identificativo, ciclo automatico, file rimandato senza doppioni) e strumento dei test per
 // organizzazione e applicazione, che decide cosa contano certificazione e gate.
-func TestGestioneTestJUnitEStrumento(t *testing.T) {
+func TestTestManagementJUnitAndTool(t *testing.T) {
 	e := newTMEnv(t, "tm3")
 	const base = "/api/v1/testing"
 	admin, qa, viewer := e.admin, e.qa, e.viewer
@@ -538,7 +538,7 @@ func TestGestioneTestJUnitEStrumento(t *testing.T) {
 // persone da abbinare, cartelle e casi con i passi dal Test Plan, test set importati con gli
 // esiti, esecuzioni con i passi, difetti (gli aperti come bug), allegati come link; rieseguire
 // non duplica; annullare toglie tutto.
-func TestGestioneTestMigrazioneALM(t *testing.T) {
+func TestTestManagementALMMigration(t *testing.T) {
 	d := needDB(t)
 	fake := fakealm.New()
 	fake.AddAPIKey("regia-client", "segreto-api-key-di-prova")
@@ -699,7 +699,7 @@ func TestGestioneTestMigrazioneALM(t *testing.T) {
 	}
 }
 
-func TestGestioneTestVarianti(t *testing.T) {
+func TestTestManagementVariants(t *testing.T) {
 	e := newTMEnv(t, "tmvarianti")
 	qa, tester := e.qa, e.tester
 	const base = "/api/v1/testing"

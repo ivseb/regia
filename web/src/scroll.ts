@@ -3,10 +3,10 @@
 // scorso fino alla barra delle schede si ritrovava in cima senza vedere la scheda aperta. Sulla stessa
 // pagina (stesso percorso) lo scorrimento resta dov'è; cambiando pagina si parte dall'alto, e con
 // «indietro» si torna alla posizione di prima (ripristino dello scorrimento del router).
-let percorsoPrecedente: string | null = null;
-export function scorrimentoDaGestire({ location }: { location: { pathname: string; hash?: string } }): boolean {
-  const stessaPagina = percorsoPrecedente === location.pathname;
-  percorsoPrecedente = location.pathname;
+let previousPath: string | null = null;
+export function scrollingToHandle({ location }: { location: { pathname: string; hash?: string } }): boolean {
+  const samePage = previousPath === location.pathname;
+  previousPath = location.pathname;
   // Un'ancora (#sezione) sulla stessa pagina deve ancora portare alla sezione.
-  return !stessaPagina || !!location.hash;
+  return !samePage || !!location.hash;
 }

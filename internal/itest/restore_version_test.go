@@ -28,7 +28,7 @@ func eventi(t *testing.T, u *user, area, action string) []map[string]any {
 	return out
 }
 
-func TestTornaVersioneProcesso(t *testing.T) {
+func TestProcessVersionRollback(t *testing.T) {
 	e := newRespEnv(t, viewers("uno", "nessuno"))
 	adm, uno, nessuno := e.adm, e.as("uno"), e.as("nessuno")
 	e.assign("processes", "process", "demand_standard", map[string]any{"member_id": e.ids["uno"]})
@@ -110,7 +110,7 @@ func TestTornaVersioneProcesso(t *testing.T) {
 	}
 }
 
-func TestTornaVersionePolitica(t *testing.T) {
+func TestPolicyVersionRollback(t *testing.T) {
 	e := newRespEnv(t, viewers("nessuno"))
 	adm := e.adm
 	const base = "/api/v1/approval-policies"
@@ -160,7 +160,7 @@ func TestTornaVersionePolitica(t *testing.T) {
 	e.as("nessuno").do("PUT", base+"/"+id, map[string]any{"version": 4, "rules": old, "restored_from_version": 1}, http.StatusForbidden)
 }
 
-func TestRipristinaValori(t *testing.T) {
+func TestRestoreValues(t *testing.T) {
 	e := newRespEnv(t, viewers("nessuno", "dso:devsecops_admin", "rm:risk_manager"))
 	adm, nessuno, dso, rm := e.adm, e.as("nessuno"), e.as("dso"), e.as("rm")
 	restore := func(seq int64, dry bool) string {

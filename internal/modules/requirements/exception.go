@@ -491,7 +491,7 @@ func (s *Service) assignClass(ctx context.Context, tx pgx.Tx, st *Settings, risk
 	if st.level(riskKey) == nil {
 		return nil, nil // il livello non valido lo segnala la validazione
 	}
-	return deadlines.Assign(ctx, tx, deadlines.Case{Tipo: deadlines.TipoRequisito, LivelloRischio: riskKey, Rinnovo: renewal})
+	return deadlines.Assign(ctx, tx, deadlines.Case{Tipo: deadlines.RequirementKind, LivelloRischio: riskKey, Rinnovo: renewal})
 }
 
 func classMaxDays(st *Settings, c *deadlines.Class) int {
@@ -758,7 +758,7 @@ func (s *Service) exceptionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 	f.Set("risk_score", x.RiskScore)
 	f.Set("due_date", x.ExpiresOn)
 	f.Set("days_to_due", int(x.ExpiresOn.Sub(s.today()).Hours()/24))
-	denied, err := deadlines.RatificaNegata(ctx, tx, el.ID)
+	denied, err := deadlines.RatificationDenied(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
@@ -816,7 +816,7 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 		if err != nil {
 			return "", err
 		}
-		cs := deadlines.Case{Tipo: deadlines.TipoRequisito, LivelloRischio: x.RiskLevel, Rinnovo: x.RenewalCount}
+		cs := deadlines.Case{Tipo: deadlines.RequirementKind, LivelloRischio: x.RiskLevel, Rinnovo: x.RenewalCount}
 		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectException, PolicyException, "Deroga", approval.Facts{Risk: &score, Extra: cs.Extra(class)})
 		if err != nil {
 			return "", err

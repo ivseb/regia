@@ -6,15 +6,15 @@ import {
   gruppi,
   perChange,
   perGravita,
-  perIntervallo,
-  rispettoASettimana,
+  byInterval,
+  weeklyCompliance,
   somma,
-  tetto,
-  type Arrivo,
-  type InstallazioneOggi,
+  ceiling,
+  type Arrival,
+  type InstallationToday,
 } from "../src/dashboard.ts";
 
-const x = (o: Partial<InstallazioneOggi> & { c?: number; h?: number; mai?: boolean }): InstallazioneOggi =>
+const x = (o: Partial<InstallationToday> & { c?: number; h?: number; mai?: boolean }): InstallationToday =>
   ({
     service_id: o.service ?? "s",
     service: "s",
@@ -34,7 +34,7 @@ const x = (o: Partial<InstallazioneOggi> & { c?: number; h?: number; mai?: boole
     series: [null, [1, 2]],
     week: { known: false, critical: 0, high: 0, blocking: false, stale: false },
     ...o,
-  }) as InstallazioneOggi;
+  }) as InstallationToday;
 
 test("senza ambiente vale la produzione; un filtro si può ignorare", () => {
   const items = [
@@ -60,8 +60,8 @@ test("senza ambiente vale la produzione; un filtro si può ignorare", () => {
 
 test("mai analizzata non è zero", () => {
   const items = [x({ service: "a", c: 2, h: 3 }), x({ service: "b", mai: true, series: [null, null] })];
-  assert.deepEqual(somma(items), { critical: 2, high: 3, n: 2, analizzate: 1 });
-  assert.deepEqual(andamento(items, 2), [null, { critical: 1, high: 2, analizzate: 1 }]);
+  assert.deepEqual(somma(items), { critical: 2, high: 3, n: 2, analyzed: 1 });
+  assert.deepEqual(andamento(items, 2), [null, { critical: 1, high: 2, analyzed: 1 }]);
   assert.equal(filtra(items, { only: "analysis" })[0].service, "b");
   assert.deepEqual(
     [x({ service: "pulita" }), x({ service: "ignota", mai: true }), x({ service: "grave", c: 1 })]
@@ -73,11 +73,11 @@ test("mai analizzata non è zero", () => {
 
 test("la settimana si confronta solo su ciò che era già analizzato", () => {
   const week = { known: true, critical: 5, high: 0, blocking: false, stale: false };
-  assert.deepEqual(rispettoASettimana([x({ c: 3, week }), x({ service: "nuovo", c: 100 })], "critical"), {
+  assert.deepEqual(weeklyCompliance([x({ c: 3, week }), x({ service: "nuovo", c: 100 })], "critical"), {
     diff: -2,
     su: 1,
   });
-  assert.equal(rispettoASettimana([x({ c: 3 })], "critical"), null);
+  assert.equal(weeklyCompliance([x({ c: 3 })], "critical"), null);
 });
 
 test("gruppi, change e intervalli", () => {
@@ -108,22 +108,22 @@ test("gruppi, change e intervalli", () => {
       release_id: service_id + at,
       environment: "prod",
       version: "1",
-    }) as Arrivo;
-  const arrivi = [
+    }) as Arrival;
+  const arrivals = [
     r("a", "CHG-1", "2026-01-03T00:00:00Z"),
     r("b", "CHG-1", "2026-01-02T12:00:00Z"),
     r("c", "", "2026-01-02T00:00:00Z"),
   ];
   assert.deepEqual(
-    perChange(arrivi).map((u) => u.items.length),
+    perChange(arrivals).map((u) => u.items.length),
     [2, 1],
   );
   assert.deepEqual(
-    perIntervallo(arrivi, ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"]),
+    byInterval(arrivals, ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"]),
     [0, 1, 2],
   );
 });
 
 test("l'asse si ferma su un numero facile", () => {
-  assert.deepEqual([0, 3, 7, 12, 38, 147, 1611].map(tetto), [4, 4, 10, 20, 40, 200, 2000]);
+  assert.deepEqual([0, 3, 7, 12, 38, 147, 1611].map(ceiling), [4, 4, 10, 20, 40, 200, 2000]);
 });

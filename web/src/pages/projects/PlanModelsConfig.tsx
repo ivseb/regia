@@ -7,7 +7,7 @@ import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { projectsApi } from "../../projectsApi";
-import { pianodocApi, type PlanTemplate } from "../../docplanApi";
+import { plandocApi, type PlanTemplate } from "../../docplanApi";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { humanFact } from "../processEditor/model";
@@ -45,7 +45,7 @@ export function keyFromName(name: string, taken: string[]): string {
 }
 
 /** «Dimensione del progetto è Grande»: la condizione di una fase in parole. */
-function useQuando(): (when: string) => string {
+function useWhen(): (when: string) => string {
   const t = useT();
   const facts = useTypeFacts("project");
   const names = Object.fromEntries(facts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
@@ -75,9 +75,9 @@ export function ModelliPianoPage() {
 
 function Templates() {
   const t = useT();
-  const list = useQuery({ queryKey: ["pianodoc", "templates"], queryFn: pianodocApi.templates });
+  const list = useQuery({ queryKey: ["pianodoc", "templates"], queryFn: plandocApi.templates });
   const settings = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
-  const quando = useQuando();
+  const quando = useWhen();
   const [edit, setEdit] = useState<PlanTemplate | null>(null);
   const [formId, setFormId] = useState(0);
   const open = (x: PlanTemplate) => {
@@ -193,7 +193,7 @@ function TemplateForm({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const quando = useQuando();
+  const quando = useWhen();
   const [tpl, setTpl] = useState(value);
   // La fase di cui si sta scrivendo la condizione.
   const [cond, setCond] = useState<number | null>(null);
@@ -201,7 +201,7 @@ function TemplateForm({
   const [keyTouched, setKeyTouched] = useState(!isNew || value.key !== "");
   const save = useMutation({
     mutationFn: () =>
-      pianodocApi.saveTemplate({
+      plandocApi.saveTemplate({
         ...tpl,
         key: tpl.key || keyFromName(tpl.name, taken),
         phases: tpl.phases.filter((p) => p.name.trim()),

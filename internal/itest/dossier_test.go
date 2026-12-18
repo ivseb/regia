@@ -25,7 +25,7 @@ import (
 // Il dossier: una domanda legata a un dato della richiesta si precompila dal dato, scrive il dato se è
 // vuoto, e se il dato cambia dopo la conclusione la valutazione si segna «da rivedere» (non quella che
 // ha scritto il dato); la conferma vuole una nota. Il modello rifiuta un dato inesistente.
-func TestDossierValutazioni(t *testing.T) {
+func TestAssessmentsDossier(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("dos-"+time.Now().Format("150405.000"), ".", "")

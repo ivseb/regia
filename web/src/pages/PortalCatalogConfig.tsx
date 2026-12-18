@@ -5,11 +5,11 @@ import { OwnerLine } from "./OwnersUi";
 import { EntitySelect, Select } from "../select";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CampoNuovo } from "./PortalNewField";
+import { NewField } from "./PortalNewField";
 import { SendbackSettings } from "./SendbackSettings";
 import { PageHeader } from "../shell";
 import { LatestChanges } from "../casa/LatestChanges";
-import { ErrorNote, Loading, SectionTitle, useInvioUnico } from "../ui";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../ui";
 import {
   catalogApi,
   type CatalogConfig,
@@ -110,7 +110,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
   const order = useMutation({ mutationFn: (keys: string[]) => catalogApi.reorder(keys), onSuccess: refresh });
   const [name, setName] = useState("");
   const [type, setType] = useState("");
-  const create = useInvioUnico({
+  const create = useSingleSubmission({
     mutationFn: () => catalogApi.create({ label: name, type: type || cfg.types[0]?.key }),
     onSuccess: async (e) => {
       setName("");
@@ -782,7 +782,7 @@ function StepsSection({
                 </p>
               )}
               {creating === si ? (
-                <CampoNuovo
+                <NewField
                   entryType={entry.type}
                   typeName={typeName}
                   onCancel={() => setCreating(null)}

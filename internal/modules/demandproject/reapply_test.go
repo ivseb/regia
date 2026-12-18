@@ -9,7 +9,7 @@ import (
 
 // Un'organizzazione che ha applicato la prima stesura del modello lo riapplica: dal disegno non si salta più
 // all'esecuzione, il messaggio del cancello è quello nuovo, e una seconda riapplicazione non cambia nulla.
-func TestRiapplicaProgetto(t *testing.T) {
+func TestReapplyProject(t *testing.T) {
 	w := &engine.Workflow{
 		Initial: phaseDesign,
 		Phases: []engine.Phase{{Name: phaseDesign, Category: "todo"}, {Name: "In pianificazione", Category: "todo"},
@@ -37,7 +37,7 @@ func TestRiapplicaProgetto(t *testing.T) {
 }
 
 // Il cancello «il progetto è partito» si aggiunge una volta sola al passaggio dal portafoglio all'esecuzione.
-func TestRichiestaSegueIlProgetto(t *testing.T) {
+func TestRequestFollowsProject(t *testing.T) {
 	w := &engine.Workflow{Transitions: []engine.Transition{
 		{From: []string{phasePortfolio}, To: phaseRunning},
 		{From: []string{phasePortfolio}, To: "Sospesa"},
@@ -54,7 +54,7 @@ func TestRichiestaSegueIlProgetto(t *testing.T) {
 }
 
 // Il controllo della stima nel tempo sta sul passaggio che chiede la verifica del budget, e riapplicando non si ripete.
-func TestStimaNelTempoPrimaDelBudget(t *testing.T) {
+func TestEstimateOverTimeBeforeBudget(t *testing.T) {
 	w := &engine.Workflow{Transitions: []engine.Transition{
 		{From: []string{phaseTuning}, To: phaseBudget, Label: "Chiedi la verifica del budget"},
 		{From: []string{phaseTuning}, To: phaseBudget, System: true},
@@ -72,7 +72,7 @@ func TestStimaNelTempoPrimaDelBudget(t *testing.T) {
 }
 
 // Anche la chiusura segue il progetto: il controllo sta sul passaggio a mano dall'esecuzione alla chiusura.
-func TestRichiestaSiChiudeColProgetto(t *testing.T) {
+func TestRequestClosesWithProject(t *testing.T) {
 	w := &engine.Workflow{Transitions: []engine.Transition{
 		{From: []string{phaseRunning}, To: phaseClosed, Label: "Chiudi"},
 		{From: []string{phaseRunning}, To: phaseClosed, System: true},
@@ -90,7 +90,7 @@ func TestRichiestaSiChiudeColProgetto(t *testing.T) {
 }
 
 // Il progetto parte quando ogni area ha accettato la sua parte: il controllo sta sul passaggio all'esecuzione.
-func TestProgettoParteConLeParti(t *testing.T) {
+func TestProjectStartsWithParties(t *testing.T) {
 	w := &engine.Workflow{Transitions: []engine.Transition{
 		{From: []string{"In pianificazione"}, To: "In esecuzione", Gates: []string{"costo_nel_budget"}},
 		{From: []string{"Disegno"}, To: "In pianificazione"},
@@ -109,7 +109,7 @@ func TestProgettoParteConLeParti(t *testing.T) {
 
 // La dimensione del progetto si indica prima di lasciare il disegno: il controllo sta sul passaggio a mano verso la
 // pianificazione e porta al campo. Riapplicando non si ripete, e chi lo ha staccato dal passaggio non se lo ritrova.
-func TestDimensionePrimaDellaPianificazione(t *testing.T) {
+func TestSizingBeforePlanning(t *testing.T) {
 	w := &engine.Workflow{Transitions: []engine.Transition{
 		{From: []string{phaseDesign}, To: "In pianificazione", Gates: []string{"coordinatore"}},
 		{From: []string{"In pianificazione"}, To: "In esecuzione"},

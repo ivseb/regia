@@ -38,10 +38,10 @@ test("progetto avviato per errore: conferma dell'avvio, correzione da «Altro»,
   const preview = box.getByTestId("correggi-fase-anteprima");
   await expect(preview).toContainText(`${prj.key} torna in «In pianificazione».`);
   await expect(preview).toContainText("Il lavoro fatto nel frattempo resta");
-  const riporta = box.getByRole("button", { name: "Riporta in «In pianificazione»" });
-  await expect(riporta).toBeDisabled();
+  const reports = box.getByRole("button", { name: "Riporta in «In pianificazione»" });
+  await expect(reports).toBeDisabled();
   await box.getByLabel("Perché la correggi?").fill("Avviato prima che il budget fosse approvato");
-  await riporta.click();
+  await reports.click();
   await expect(page.getByTestId("correggi-fase-fatto")).toContainText("«In pianificazione»");
   await expect(page.getByText("Stato del progetto: In pianificazione")).toBeVisible();
   const d = await call<{ element: { state: string } }>(req, "GET", `/api/v1/elements/${prj.key}`);

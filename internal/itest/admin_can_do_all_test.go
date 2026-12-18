@@ -34,7 +34,7 @@ import (
 //   - l'amministratore, che non è nel team, compila la valutazione d'ufficio, la manda in esame e ne
 //     decide l'esito (con la motivazione): storia, audit e avviso al team lo dicono;
 //   - per l'altra valutazione scavalca il cancello del progetto con la motivazione.
-func TestAmministratoreValutazioniECancello(t *testing.T) {
+func TestAdminAssessmentsAndGate(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
 	slug := strings.ReplaceAll("admv-"+time.Now().Format("150405.000"), ".", "")

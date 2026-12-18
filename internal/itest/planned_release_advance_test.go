@@ -56,7 +56,7 @@ func (e *avantiEnv) audits(action string) int {
 }
 
 // Punto 2: un rilascio pianificato si modifica sul posto (versione, data, change), con il registro.
-func TestRilascioPianificatoModifica(t *testing.T) {
+func TestPlannedReleaseEdit(t *testing.T) {
 	e := newAvantiEnv(t, "rpmod")
 	p := e.rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": "MyRelease", "application": "SIN", "planned_for": "2026-12-17"}, http.StatusCreated)
 	plan := chgObj(p["plan"])
@@ -101,7 +101,7 @@ func TestRilascioPianificatoModifica(t *testing.T) {
 }
 
 // Punto 3: dalla scheda del change il release manager pianifica il rilascio, con le applicazioni del change proposte.
-func TestRilascioPianificatoDalChange(t *testing.T) {
+func TestPlannedReleaseFromChange(t *testing.T) {
 	e := newAvantiEnv(t, "rpchg")
 	chg := e.rm.do("POST", "/api/v1/changes", map[string]any{"title": "Nuovo calcolo della franchigia", "class": "Normale", "applications": []string{"SIN"}}, http.StatusCreated)
 	number := chg["number"].(string)
@@ -141,7 +141,7 @@ func TestRilascioPianificatoDalChange(t *testing.T) {
 
 // Punto 4: la registrazione a mano passa dal gate di produzione. Rosso: rifiutata con i motivi; verde: il
 // rilascio entra con lo stesso ingest, si aggancia al piano e resta «dichiarato a mano». Il lettore riceve 403.
-func TestRilascioRegistratoAMano(t *testing.T) {
+func TestReleaseRecordedManually(t *testing.T) {
 	e := newAvantiEnv(t, "rpman")
 	ctx := context.Background()
 	e.admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "override_enabled": true, "override_hours": 24,
@@ -184,7 +184,7 @@ func TestRilascioRegistratoAMano(t *testing.T) {
 		if err != nil || ca == nil {
 			t.Fatalf("change del piano: %+v %v", ca, err)
 		}
-		return devsecops.SetChangeAuthorized(ctx, tx, engine.Actor{MemberID: e.admin.member}, ca.ID, devsecops.ChangeViaResponsabile, "")
+		return devsecops.SetChangeAuthorized(ctx, tx, engine.Actor{MemberID: e.admin.member}, ca.ID, devsecops.ChangeViaOwner, "")
 	})
 	d := e.rm.do("POST", path, body, http.StatusCreated)
 	rel := chgObj(d["release"])
@@ -256,7 +256,7 @@ func TestRilascioRegistratoAMano(t *testing.T) {
 
 // Il change nato dal rilascio pianificato ha dei ruoli (chi pianifica ne è
 // responsabile, l'applicazione è collegata), si può compilare (finestra e piano) e dice chi può farlo.
-func TestRilascioPianificatoChangeNato(t *testing.T) {
+func TestPlannedReleaseChangeCreated(t *testing.T) {
 	e := newAvantiEnv(t, "rpnato")
 	p := e.rm.do("POST", "/api/v1/devsecops/release-plans", map[string]any{"version": "5.0.0", "application": "SIN", "change": "CHG-NATO-1", "planned_for": "2026-12-17"}, http.StatusCreated)
 	number := chgObj(chgObj(p["plan"])["change"])["number"].(string)
