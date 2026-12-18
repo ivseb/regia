@@ -128,7 +128,9 @@ def run_changes(ctx):
             body["fields"]["modello_standard"] = "Rinnovo certificati TLS"
         made = api.call("POST", "/changes", body)
         ctx.remember("change", c["title"], made)
-        ctx.changes[c["local"]] = {"id": eid(made), "key": ekey(made)}
+        # La risposta è la vista del change: il suo «id» è del change, non dell'elemento dei passaggi.
+        element = ctx.get(f"/elements/{ekey(made)}").get("element") or {}
+        ctx.changes[c["local"]] = {"id": element.get("id", ""), "key": ekey(made)}
         say(f"  creato {ekey(made)} · {c['title']}")
     link_requests(ctx)
     for c in CHANGES:
@@ -151,8 +153,8 @@ def link_requests(ctx):
     pairs = [("portal_24", "claims_portal"), ("claims_db", "fraud")]
     for change, request in pairs:
         ch, rq = ctx.changes.get(change), ctx.requests.get(request)
-        if ch and rq and ch.get("id") and rq.get("key"):
-            ctx.api.call("PATCH", f"/devsecops/changes/{ch['id']}", {"request": rq["key"]}, soft=True)
+        if ch and rq and ch.get("key") and rq.get("key"):
+            ctx.api.call("PATCH", f"/devsecops/changes/{ch['key']}", {"request": rq["key"]}, soft=True)
 
 
 def cab_meetings(ctx, cab):

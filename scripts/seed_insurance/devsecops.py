@@ -115,7 +115,7 @@ def run_exceptions(ctx):
         if not ids and not api.offline:
             api.note(f"nessun finding {severity} su {key}: eccezione saltata")
             continue
-        body = {"ids": ids, "reason": reason, "compensating": compensating, "until": day(days), "kind": "eccezione"}
+        body = {"ids": ids, "reason": reason, "compensating": compensating, "until": day(days), "kind": "exception"}
         made, err = api.attempt("POST", "/devsecops/vuln/exceptions", body)
         if err is not None and "no_policy" in err.code:
             api.call("PUT", "/devsecops/vuln/config/exception-policy", {
