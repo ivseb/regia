@@ -401,3 +401,25 @@
   align-items: center;
   justify-content: space-between;
 }
+.ds-evidence {
+  max-height: 26rem;
+  overflow: auto;
+  padding-inline-end: 8px;
+}
+.ds-evidence > div + div {
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.ds-guide {
+  padding: 16px;
+  gap: 14px;
+  font-size: 14px;
+}
+.ds-guide button {
+  white-space: normal;
+  text-align: start;
+  max-width: 100%;
+}
+.ds-guide .ds-inset {
+  padding-inline: 12px;
+}

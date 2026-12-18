@@ -30,11 +30,20 @@ In **Partecipanti** cerca la persona e scegli cosa potrà fare. Puoi cambiare il
 
 ## Cosa trova il contesto aziendale
 
-Regia individua i temi nell’obiettivo, nelle fonti selezionate e nelle decisioni confermate. Cerca applicazioni, capability, dipendenze e passaggi pertinenti della documentazione accessibile a te. Apri **Mostra le fonti e gli estratti** per verificare i risultati. La ricerca iniziale non contatta il modello. Se autorizzi il confronto, l’analisi resta personale. Se cambiano le fonti o le autorizzazioni, aggiorna i riscontri e rileggili.
+L’**analisi personale con contesto automatico** parte dall’obiettivo, dalle fonti selezionate e dalle schede confermate. Regia cerca nei moduli attivi con i tuoi permessi. Apri **Mostra le fonti e gli estratti** per controllare i risultati prima dell’invio al modello. La ricerca iniziale non richiede una chiamata al modello.
 
-Per il codice un amministratore può scegliere un repository GitHub già collegato e abilitato per Discovery. Regia cerca nei percorsi pertinenti e propone fino a tre estratti della stessa revisione. Puoi anche indicare un file preciso nella ricerca manuale. Un esito parziale o senza riscontri non esclude altri impatti. Controlla sempre gli estratti prima di inviarli.
+- In Architettura e Documenti cerca applicazioni, capability, dipendenze ed estratti della documentazione.
+- Nello storico cerca elementi pertinenti come Demand, progetti, requisiti, attività, incidenti, rischi, test e change. Per le applicazioni trovate può aggiungere ultimo rilascio, versioni in produzione e CVE aperte.
+- Delle altre Discovery attive a cui partecipi considera l’obiettivo e la Vision confermata. Le interviste di quegli spazi restano escluse, anche quando chi esegue l’analisi è amministratore.
+- Per il codice serve un amministratore, DevSecOps attivo e un repository GitHub già collegato e autorizzato in **Configurazione Discovery**. In automatico Regia privilegia i collegamenti confermati alle applicazioni, poi i nomi pertinenti. Se ne hai autorizzato uno solo, lo considera direttamente. Puoi scegliere un repository, cercare un percorso preciso o escludere il codice.
 
-Per preparare la prossima intervista scegli **Aggiorna Vision, impatti e prossime domande**. Puoi anche autorizzare l’analisi della singola fonte al salvataggio. Verifica le ipotesi e le contraddizioni con gli interessati. Per aggiornare la Vision del gruppo parti dalle sole fonti condivise, rivedi la bozza e conferma la versione.
+La ricerca automatica interroga al massimo tre repository. Per ciascuno legge fino a otto file sul ramo principale, segue fino a due passaggi tra riferimenti e propone fino a tre estratti con revisione e numero di riga. Sono indizi per l’analisi. Un risultato vuoto non esclude un impatto. Se cambiano le fonti, il codice o i permessi, aggiorna i riscontri e rileggili.
+
+### Guidami
+
+Apri **Guidami** in una Discovery. Il pannello suggerisce il prossimo passo in base al materiale raccolto. Puoi scrivere «Apri la Vision» per cambiare vista senza chiamare il modello. Autorizza l’invio per la chat e chiedi «Quali domande fare al responsabile dei sinistri?». Verifica le fonti citate. La chat usa fino a 20 fonti comuni recenti. Le note private vanno selezionate nell’analisi personale della pagina.
+
+Con **Usa il mio messaggio come nota privata** apri il modulo già compilato. Per la **bozza del gruppo** Regia esegue un’analisi separata con obiettivo, schede confermate e fonti comuni. La chat, il codice e i riscontri personali restano esclusi. Rileggi, modifica e salva la bozza. Conferma e passaggio a Demand restano decisioni umane. Chiudendo la chat locale perdi i messaggi della sessione.
 
 L’assistente è facoltativo. Se è indisponibile, controlla il consenso in **Configurazione Discovery**, l’attivazione dell’AI per l’organizzazione, la funzione **Bozze** e il budget. Per sospendere solo i suggerimenti di Discovery usa le impostazioni del modulo. Disattivare **Bozze** sospende anche la generazione dei BR e delle altre bozze aziendali. Se Regia segnala un problema di fatturazione, verifica il credito presso il fornitore. Puoi continuare a lavorare manualmente.
 

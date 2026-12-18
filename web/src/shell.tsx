@@ -1,3 +1,4 @@
+import { AssistantScope } from "./assistantScope";
 import { sessionQuery } from "./session";
 import { Select } from "./select";
 import { AltraOrganizzazione, useDaFareAltrove } from "./altreOrganizzazioni";
@@ -141,6 +142,12 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const aiStatus = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, enabled: !!me.active_tenant && !cveOnly(me), staleTime: 60_000, refetchInterval: (q) => q.state.data?.intake_running ? 4000 : false });
   const aiReady = !cveOnly(me) && !!me.active_tenant && !!aiStatus.data?.enabled && !!aiStatus.data?.ready;
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [scope, register] = useState("");
+  const [host, mount] = useState<HTMLDivElement | null>(null);
+  const closeLocalAssistant = useCallback(() => setAssistantOpen(false), []);
+  const localAssistant = useMemo(() => aiReady ? {
+    register, host, open: () => setAssistantOpen(true), close: closeLocalAssistant,
+  } : null, [aiReady, host, closeLocalAssistant]);
   useEffect(() => setAssistantOpen(false), [me.active_tenant?.tenant_id]);
   // Tastiera e «+ Crea» (replica/usabilita.md, proposta 10): pannello «?», dialogo di creazione e avvisi brevi.
   const navigate = useNavigate();
@@ -429,7 +436,9 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <ProvaBar />
             {!cveOnly(me) && <AvvioStrip me={me} />}
             {/* C30: cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
-            <PageEnter key={me.active_tenant.tenant_id} path={path}>{children}</PageEnter>
+            <AssistantScope.Provider value={localAssistant}>
+              <PageEnter key={me.active_tenant.tenant_id} path={path}>{children}</PageEnter>
+            </AssistantScope.Provider>
           </>
         ) : (
           cveOnly(me) ? <Navigate to="/devsecops/vulnerabilita" replace /> :
@@ -456,7 +465,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       )}
       {aiReady && assistantOpen && (
         <Suspense fallback={null}>
-          <AssistantPanel me={me} onClose={() => setAssistantOpen(false)} />
+          <AssistantPanel key={scope} mount={scope ? mount : undefined} me={me} onClose={() => setAssistantOpen(false)} />
         </Suspense>
       )}
       {me.active_tenant && (helpOpen || creating) && (

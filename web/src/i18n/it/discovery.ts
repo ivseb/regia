@@ -1,26 +1,59 @@
 import type { Source } from "../types";
 export default {
+  "discovery.partialWork": "Mostro una selezione dei risultati. Puoi restringere la ricerca.",
+  "discovery.repoAuto": "Automatico · repository pertinenti",
+  "discovery.vulnerability": "Vulnerabilità aperta",
+  "discovery.production": "In produzione",
+  "discovery.release": "Ultimo rilascio",
+  "discovery.viaCode": "Riferimento in",
+  "discovery.codeMatches": "Estratti di codice",
+  "discovery.otherMatches": "Altri riscontri",
+  "discovery.documentMatches": "Documenti",
+  "discovery.catalogMatches": "Applicazioni",
+  "discovery.prepareGroup": "Prepara bozza del gruppo",
+  "discovery.groupExplain":
+    "Creo una nuova bozza dalle sole fonti comuni, senza questa chat o i riscontri personali. Potrai rivederla prima di salvarla.",
+  "discovery.sharedScope":
+    "Fino a 20 fonti del gruppo. Per includere note riservate, selezionale nell’analisi personale della pagina.",
+  "discovery.asNote": "Usa il mio messaggio come nota privata",
+  "discovery.goTo": "Apri",
+  "discovery.sendChat": "Invia",
+  "discovery.chatConsent":
+    "Autorizzo per questa chat l’invio al modello di messaggi, obiettivo, schede confermate, fonti del gruppo e riscontri accessibili, incluso l’eventuale codice.",
+  "discovery.chatExample": "Ad esempio, apri la Vision o prepara le domande per IT",
+  "discovery.chatPrompt": "Cosa facciamo insieme?",
+  "discovery.initiativeGuide": "Prepara un BR con requisiti e criteri di accettazione.",
+  "discovery.interviewGuide": "Quali domande fare alla prossima intervista e a chi?",
+  "discovery.visionGuide": "Prepara una Vision con benefici, perimetro e punti da chiarire.",
+  "discovery.startGuide": "Aggiungi il primo verbale o prepara le domande partendo dall’obiettivo.",
+  "discovery.suggestedStep": "Prossimo passo suggerito",
+  "discovery.chatPrivacy":
+    "Chat personale. Alla chiusura i messaggi spariscono. Le modifiche richiedono la tua conferma.",
+  "discovery.guide": "Guidami",
+  "discovery.generalChat": "Passa alla chat generale e chiudi questa sessione",
   "discovery.synthesis": "Aggiorna Vision, impatti e prossime domande",
-  "discovery.autoSave": "Al salvataggio autorizzo l’AI a proporre una Vision, gli impatti e le prossime domande usando questa fonte, l’obiettivo e le schede confermate.",
-  "discovery.contextHelp": "Regia cerca riscontri nelle applicazioni e nei documenti che puoi leggere. Sono possibili collegamenti da verificare. Scegli tu se inviarli all’AI.",
+  "discovery.autoSave":
+    "Al salvataggio autorizzo l’AI a confrontare questa fonte con obiettivo, schede confermate, riscontri aziendali ed eventuale codice autorizzato per suggerirmi in privato Vision, impatti e domande.",
+  "discovery.contextHelp":
+    "Regia cerca automaticamente nei moduli attivi e nelle altre Discovery a cui partecipi. Controlla cosa verrà inviato al modello.",
   "discovery.topics": "Argomenti individuati",
   "discovery.manualSearch": "Cerca manualmente",
   "discovery.sourceOnly": "Per preparare una bozza condivisibile, ripeti l’analisi con le sole fonti del gruppo.",
   "discovery.groupRun": "Prepara con le sole fonti condivise",
-  "discovery.checkEvidence": "Confronta anche questi riscontri nell’analisi personale",
   "discovery.autoCode": "Approfondisci nel codice",
   "discovery.noRepo": "Nessun repository autorizzato per questo profilo. L’analisi non include il codice.",
   "discovery.codeOff": "Escludi codice",
   "discovery.codePartial": "Copertura parziale. Alcuni file non sono disponibili.",
   "discovery.codeFailed": "Repository non leggibile. Verifica il collegamento GitHub e le autorizzazioni.",
-  "discovery.noCode": "Nessun percorso pertinente tra i file consultabili.",
+  "discovery.noCode": "Nessun estratto pertinente. Puoi scegliere un repository diverso o cercare un file.",
   "discovery.relatedBusy": "Cerco riscontri accessibili…",
   "discovery.evidenceHelp": "Mostra le fonti e gli estratti",
   "discovery.refresh": "Aggiorna riscontri",
   "discovery.reasonOrg": "L’AI è disattivata per l’organizzazione.",
   "discovery.reasonLocal": "I suggerimenti sono disattivati nelle impostazioni di Discovery.",
   "discovery.reasonModel": "Serve un modello configurato per le bozze.",
-  "discovery.reasonBilling": "Il fornitore AI ha sospeso le chiamate per un problema di credito o fatturazione. Verifica il conto del fornitore.",
+  "discovery.reasonBilling":
+    "Il fornitore AI ha sospeso le chiamate per un problema di credito o fatturazione. Verifica il conto del fornitore.",
   "discovery.reasonBudget": "Il budget AI dell’organizzazione è esaurito.",
   "discovery.reasonDrafts": "La funzione AI Bozze è disattivata.",
   "discovery.configureAI": "Controlla le impostazioni AI",
@@ -28,9 +61,12 @@ export default {
   "discovery.goalOnly": "Puoi partire dal solo obiettivo. Aggiungi un’intervista per ottenere risposte più precise.",
   "discovery.wasVision": "Vision precedente",
   "discovery.updatePrompt": "Ci sono nuove fonti da confrontare con la Vision confermata.",
-  "discovery.infoPersonal": "Analisi personale. Le fonti riservate e i riscontri aziendali restano fuori dalle bozze del gruppo.",
-  "discovery.codeHelp": "Regia seleziona fino a tre estratti sul ramo principale, in base ai percorsi pertinenti. Verifica gli estratti prima dell’invio.",
-  "discovery.autoSent": "Autorizzo l’invio al modello di fonti selezionate, obiettivo, schede confermate e riscontri indicati, compreso l’eventuale codice.",
+  "discovery.infoPersonal":
+    "I riscontri aziendali entrano solo nell’analisi personale. Per creare una bozza del gruppo scegli le sole fonti condivise.",
+  "discovery.codeHelp":
+    "Fino a tre repository GitHub autorizzati. Regia verifica percorsi, riferimenti e contenuti sul ramo principale. Gli estratti sono parziali.",
+  "discovery.autoSent":
+    "Autorizzo l’invio al modello di fonti selezionate, obiettivo, schede confermate e riscontri indicati, compreso l’eventuale codice.",
   "discovery.name": "Discovery",
   "discovery.intro": "Raccogli le evidenze, chiarisci le decisioni e prepara le iniziative.",
   "discovery.new": "Nuova Discovery",
@@ -44,7 +80,8 @@ export default {
     "Gli amministratori possono sempre creare. Gli invitati vedono solo le Discovery condivise con loro.",
   "discovery.configAI": "Abilita suggerimenti AI usando la funzione Bozze e il budget dell’organizzazione",
   "discovery.repos": "Repository GitHub ammessi, uno per riga (organizzazione/repository)",
-  "discovery.repoHelp": "Gli amministratori possono cercare per percorso e consultare estratti sul ramo principale dei repository GitHub collegati.",
+  "discovery.repoHelp":
+    "Gli amministratori possono cercare per percorso e consultare estratti sul ramo principale dei repository GitHub collegati.",
   "discovery.emergency": "Accesso amministrativo motivato",
   "discovery.why": "Motivazione per il registro di audit",
   "discovery.override": "Accedi per 15 minuti",
@@ -109,7 +146,8 @@ export default {
   "discovery.visionHint":
     "Descrivi obiettivi, benefici attesi, perimetro ed esclusioni. Ogni salvataggio conserva la versione precedente.",
   "discovery.questionHint": "Prepara le interviste, raccogli le risposte e registra le decisioni.",
-  "discovery.analysisHint": "Confronta situazione attuale e desiderata. Documenta vincoli, impatti, rischi e fattibilità.",
+  "discovery.analysisHint":
+    "Confronta situazione attuale e desiderata. Documenta vincoli, impatti, rischi e fattibilità.",
   "discovery.candidateHint":
     "Separa le iniziative che possono essere approvate indipendentemente. Ogni proposta ha il proprio BR e piano preliminare.",
   "discovery.newCandidate": "Nuova iniziativa",
@@ -137,10 +175,10 @@ export default {
   "discovery.ai": "Assistente AI",
   "discovery.ask": "Chiedi alle fonti",
   "discovery.interviewAI": "Prepara l’intervista",
-  "discovery.aiHint": "Seleziona le fonti. I suggerimenti restano personali finché decidi cosa condividere.",
-  "discovery.personal": "Analisi personale, include fonti riservate se selezionate",
+  "discovery.aiHint": "Bozza per il gruppo. Uso solo obiettivo, schede confermate e fonti condivise.",
+  "discovery.personal": "Analisi personale con contesto automatico",
   "discovery.consent":
-    "Autorizzo l’invio al modello configurato delle fonti selezionate, dell’obiettivo e delle decisioni confermate.",
+    "Autorizzo l’invio al modello configurato delle fonti selezionate, dell’obiettivo e delle schede confermate.",
   "discovery.run": "Analizza",
   "discovery.askText": "Domanda, interlocutore o perimetro dell’iniziativa",
   "discovery.busy": "Elaborazione AI in corso",
@@ -168,7 +206,8 @@ export default {
   "discovery.send": "Prepara i Demand",
   "discovery.publicHint":
     "Controlla il testo che uscirà dalla Discovery. Creerai bozze nel modulo Demand oppure aggiornerai la stessa richiesta modificabile. L’invio seguirà il processo ordinario.",
-  "discovery.publishOk": "Autorizzo la pubblicazione dei soli contenuti mostrati, con la visibilità della destinazione.",
+  "discovery.publishOk":
+    "Autorizzo la pubblicazione dei soli contenuti mostrati, con la visibilità della destinazione.",
   "discovery.protect": "Crea le nuove richieste come riservate",
   "discovery.protectHint":
     "Le nuove richieste riservate saranno visibili anche a referenti, amministratori e auditor. Le richieste esistenti mantengono le proprie autorizzazioni.",
@@ -209,7 +248,8 @@ export default {
   "discovery.noApp": "Nessuna applicazione selezionata",
   "discovery.reviewAI": "Proposta AI da verificare",
   "discovery.closeResult": "Chiudi suggerimento",
-  "discovery.accessNote": "L’accesso amministrativo motivato consente di consultare anche le fonti personali per 15 minuti.",
+  "discovery.accessNote":
+    "L’accesso amministrativo motivato consente di consultare anche le fonti personali per 15 minuti.",
   "discovery.scope": "Riepilogo delle fonti",
   "discovery.confirmation": "Rivedi il contenuto prima di condividerlo con il gruppo.",
   "discovery.previous": "Precedenti",

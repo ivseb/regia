@@ -34,12 +34,22 @@ function useHistory(d: Desk, id: string, open: boolean) {
       ),
   });
 }
-export function SourceForm({ d, source, close }: { d: Desk; source?: Source; close: () => void }) {
+export function SourceForm({
+  d,
+  source,
+  close,
+  seed = "",
+}: {
+  seed?: string;
+  d: Desk;
+  source?: Source;
+  close: () => void;
+}) {
   const t = useD();
   const [analyse, setAnalyse] = useState(false);
-  const [title, setTitle] = useState(source?.title ?? ""),
-    [body, setBody] = useState(source?.body ?? "");
-  const [kind, setKind] = useState<Source["kind"]>(source?.kind ?? "interview"),
+  const [title, setTitle] = useState(source?.title ?? seed.slice(0, 90)),
+    [body, setBody] = useState(source?.body ?? seed);
+  const [kind, setKind] = useState<Source["kind"]>(source?.kind ?? (seed ? "note" : "interview")),
     [shared, share] = useState(source ? !source.private : false);
   const [msg, message] = useState(""),
     [loading, load] = useState(false);

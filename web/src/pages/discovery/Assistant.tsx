@@ -1,4 +1,4 @@
-import { AIUnavailable, CompanyEvidence } from "./CompanyEvidence";
+import { AIUnavailable, CompanyEvidence, useEvidence } from "./CompanyEvidence";
 import { createPortal } from "react-dom";
 import { Select } from "../../select";
 import { useEffect, useRef, useState } from "react";
@@ -7,35 +7,13 @@ import { ErrorNote } from "../../ui";
 import { key, send, useD, type Desk, type Kind, type Label, type Proposal } from "./model";
 import type { Draft } from "./Records";
 
-type Mode = "synthesis" | "ask" | "interview" | "vision" | "analysis" | "candidate";
+import { runAnalysis, type Answer, type Mode } from "./analysis";
 type ContextMode = "architecture" | "knowledge" | "repository";
 type Evidence = {
   matches?: { key: string; app: string; code: string; capability: string; via?: string }[];
   hits?: { key: string; title: string; excerpt: { t: string }[] }[];
   file?: string;
   commit?: string;
-};
-type Output = {
-  title: string;
-  summary: string;
-  citations: number[];
-  facts?: string[];
-  gaps?: string[];
-  questions?: string[];
-  criteria?: string;
-  requirements?: string[];
-  impacts?: string;
-  tasks?: string[];
-  estimate?: string;
-};
-type Answer = {
-  labels: string[];
-  result: Output;
-  personal: boolean;
-  partial?: boolean;
-  remaining?: number;
-  tokens: number;
-  cost: number;
 };
 type Props = {
   launch?: string;
@@ -52,15 +30,15 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
     v = d.view;
   const initial = launch && v.ai ? v.sources.find((f) => key(f) === launch) : undefined;
   const [job] = useState(initial);
-  const [evidence, attach] = useState({ snapshot: "", repo: "" });
+
   const [action, choose] = useState<Mode>(job || mode === "ask" ? "synthesis" : mode),
-    [personal, privacy] = useState(!d.edit || !!job?.private),
+    [personal, privacy] = useState(true),
     [selected, select] = useState<string[]>(
       job
         ? [key(job)]
         : v.sources
             .filter((f) => !f.private)
-            .slice(0, 5)
+            .slice(0, 20)
             .map(key),
     ),
     [text, set] = useState("");
@@ -83,14 +61,24 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
     [ctx, context] = useState<ContextMode>("architecture");
   const [match, found] = useState<Evidence>(),
     [useMatch, include] = useState(false);
+  const automatic = personal && !useMatch;
+  const evidence = useEvidence(d, selected, automatic);
+  const pendingContext = automatic && !evidence.ready;
+  const started = useRef(false);
+  const previous = useRef("");
   useEffect(() => {
-    if (!job) return;
+    if (previous.current && previous.current !== evidence.snapshot) reset();
+    previous.current = evidence.snapshot ?? "";
+  }, [evidence.snapshot]);
+  useEffect(() => {
+    if (!job || started.current || pendingContext || !ok || !automatic) return;
     const timer = setTimeout(() => {
+      started.current = true;
       consume();
       void analyse(false);
     }, 0);
     return () => clearTimeout(timer);
-  }, [job]);
+  }, [job, pendingContext, ok, automatic]);
   const contexts = (["architecture", "knowledge", "repository"] as const).filter((k) => v[k]);
   const source = contexts.includes(ctx) ? ctx : contexts[0];
   const files = v.sources.filter((f) => !f.private || personal);
@@ -108,7 +96,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
     if (busy) return;
     const ac = new AbortController();
     controller.current = ac;
-    const cost = { tokens: 0, cost: 0 };
+
     run(true);
     elapsed(0);
     fail(undefined);
@@ -128,31 +116,20 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
         if (!ac.signal.aborted) found(evidence);
         return;
       }
-      const extra =
-        evidence.snapshot && personal
-          ? { kind: "auto", mapping: evidence }
-          : useMatch && personal && match
-            ? source === "repository"
-              ? { project: space.trim(), id: query.trim(), mapping: { commit: match.commit } }
-              : { kind: source, mapping: { space: space.trim(), query } }
-            : {};
-      for (let i = 0; i < 50 && !ac.signal.aborted; i++) {
-        const a = await send<Answer>(
-          d,
-          { action, private: personal, selected, text, consent: ok, ...extra },
-          true,
-          ac.signal,
-        );
-        if (ac.signal.aborted) return;
-        cost.tokens += a.tokens;
-        cost.cost += a.cost;
-        if (a.partial) {
-          tick(a.remaining);
-          continue;
-        }
-        display({ ...a, ...cost });
-        return;
-      }
+      const extra = automatic
+        ? evidence.extra
+        : useMatch && personal && match
+          ? source === "repository"
+            ? { project: space.trim(), id: query.trim(), mapping: { commit: match.commit } }
+            : { kind: source, mapping: { space: space.trim(), query } }
+          : {};
+      const output = await runAnalysis(
+        d,
+        { action, private: personal, selected, text, consent: ok, ...extra },
+        ac.signal,
+        tick,
+      );
+      if (!ac.signal.aborted) display(output);
     } catch (x) {
       if (!ac.signal.aborted) fail(x);
     } finally {
@@ -185,22 +162,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
     edit({ kind, entry, content: c });
   }
   const groups: (Label | "tasks")[] = ["facts", "gaps", "questions", "requirements", "tasks"];
-  const evidencePanel = v.ai && (
-    <CompanyEvidence
-      d={d}
-      selected={selected}
-      busy={busy}
-      active={!!evidence.snapshot}
-      include={(snapshot, repo) => {
-        attach({ snapshot, repo });
-        if (snapshot) {
-          privacy(true);
-          include(false);
-        }
-        reset();
-      }}
-    />
-  );
+  const evidencePanel = v.ai && automatic && <CompanyEvidence d={d} busy={busy} evidence={evidence} change={reset} />;
   return (
     <aside className="ds-assistant ds-stack">
       <h2 className="ds-flex">
@@ -299,7 +261,6 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                       include(e.target.checked);
                       if (e.target.checked) {
                         privacy(true);
-                        attach({ snapshot: "", repo: "" });
                       }
                       reset();
                     }}
@@ -343,8 +304,8 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                   checked={personal}
                   onChange={(e) => {
                     privacy(e.target.checked);
-                    select([]);
-                    attach({ snapshot: "", repo: "" });
+                    select(selected.filter((ref) => v.sources.some((f) => !f.private && key(f) === ref)));
+
                     include(false);
                     reset();
                   }}
@@ -365,7 +326,6 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                       checked={selected.includes(ref)}
                       disabled={selected.length >= 20 && !selected.includes(ref)}
                       onChange={(ev) => {
-                        attach({ snapshot: "", repo: "" });
                         select(ev.target.checked ? [...selected, ref] : selected.filter((k) => k !== ref));
                         reset();
                       }}
@@ -392,7 +352,12 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
               />
             </label>
             <label className="ds-check">
-              <input type="checkbox" checked={ok} onChange={(e) => accept(e.target.checked)} />
+              <input
+                type="checkbox"
+                disabled={pendingContext}
+                checked={ok}
+                onChange={(e) => accept(e.target.checked)}
+              />
               {t(evidence.snapshot || useMatch ? "autoSent" : "consent")}
             </label>
             <button
@@ -400,6 +365,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
               onClick={() => void analyse(false)}
               disabled={
                 !ok ||
+                pendingContext ||
                 (!["vision", "synthesis", "ask", "interview"].includes(action) &&
                   !selected.length &&
                   !useMatch &&
@@ -498,12 +464,12 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                     resetContext();
                     privacy(false);
                     set("");
-                    attach({ snapshot: "", repo: "" });
-                    choose("synthesis");
+
+                    if (action === "ask") choose("synthesis");
                     select(
                       v.sources
                         .filter((f) => !f.private)
-                        .slice(0, 5)
+                        .slice(0, 20)
                         .map(key),
                     );
                   }}

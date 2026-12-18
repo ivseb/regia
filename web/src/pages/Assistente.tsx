@@ -260,7 +260,34 @@ function Progress({ d }: { d: Draft }) {
   );
 }
 
-export function AssistantPanel({ onClose, me }: { onClose: () => void; me?: Me }) {
+type PanelProps = { onClose: () => void; me?: Me; mount?: (host: HTMLDivElement | null) => void };
+
+export function AssistantPanel(props: PanelProps) {
+  const [general, setGeneral] = useState(false);
+  const t = useT();
+  useEffect(() => {
+    if (!props.mount || general) return;
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") props.onClose();
+    }
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [props.mount, props.onClose, general]);
+  if (!props.mount || general) return <GeneralPanel {...props} />;
+  return (
+    <aside role="dialog" aria-modal="false" aria-labelledby="assistente-titolo" data-testid="assistente"
+      className="fixed inset-y-0 right-0 z-[60] flex w-full flex-col border-l-2 border-rule bg-bg shadow-[-6px_0_0_var(--m-platform)] md:w-[490px]">
+      <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
+        <h2 id="assistente-titolo" className="m-0 flex-1 text-[18px] font-bold"><AiMark /> {t("discovery.name")}</h2>
+        <button className="btn" onClick={props.onClose}>{t("ai.panel.close")}</button>
+      </div>
+      <div ref={props.mount} className="min-h-0 flex-1 overflow-y-auto" />
+      <button className="btn m-3" onClick={() => setGeneral(true)}>{t("discovery.generalChat")}</button>
+    </aside>
+  );
+}
+
+function GeneralPanel({ onClose, me }: PanelProps) {
   const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status });

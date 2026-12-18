@@ -1,4 +1,8 @@
-import { useEffect, useState } from "react";
+import { AssistantScope } from "../../assistantScope";
+import { Guide } from "./Guide";
+import { createPortal } from "react-dom";
+import { AiMark } from "../../AiMark";
+import { useContext, useLayoutEffect, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { call } from "../../api";
@@ -234,6 +238,8 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
     [draft, write] = useState<Draft>(),
     [adding, add] = useState(false),
     [msg, notice] = useState("");
+  const panel = useContext(AssistantScope);
+  const [note, setNote] = useState("");
   const [launch, setLaunch] = useState<string>();
   const [base, setBase] = useState<number>();
   const [evidenceHost, setEvidenceHost] = useState<HTMLDivElement | null>(null);
@@ -263,6 +269,7 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
   });
   function close() {
     write(undefined);
+    setNote("");
     add(false);
     setBase(undefined);
   }
@@ -278,12 +285,25 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
     setBase(view.data?.space.rev);
     write(x);
   }
-  function newSource() {
+  function newSource(seed = "") {
     open("sources");
     setBase(view.data?.space.rev);
+    setNote(seed);
     add(true);
   }
   const v = view.data;
+  const register = panel?.register;
+  const scope =
+    register && v?.ai && !v.space.archived && !view.error && !adding && !draft ? [tenant, member, id].join(":") : "";
+  const closePanel = panel?.close;
+  useLayoutEffect(() => {
+    if (!register || !scope) return;
+    register(scope);
+    return () => {
+      register("");
+      closePanel?.();
+    };
+  }, [register, scope, closePanel]);
   const seen = v?.space.unread && !view.error ? v.space.rev : 0;
   useEffect(() => {
     if (!seen) return;
@@ -358,12 +378,32 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
       </div>
       <div className="ds-line">
         <h1>{h.title}</h1>
-        {d.edit && !adding && !draft && (
-          <button type="button" className="btn btn-primary" onClick={newSource}>
-            + {t("newSource")}
-          </button>
-        )}
+        <div className="ds-flex">
+          {scope && panel && (
+            <button className="btn" data-testid="discovery-guide" onClick={panel.open} type="button">
+              <AiMark /> {t("guide")}
+            </button>
+          )}
+          {d.edit && !adding && !draft && (
+            <button type="button" className="btn btn-primary" onClick={() => newSource()}>
+              + {t("newSource")}
+            </button>
+          )}
+        </div>
       </div>
+      {scope &&
+        panel?.host &&
+        createPortal(
+          <Guide
+            key={[scope, h.rev, h.access, v.sources.map(keyOf).join(","), v.repositories?.join(",")].join(":")}
+            d={d}
+            go={open}
+            edit={edit}
+            note={newSource}
+            close={panel.close}
+          />,
+          panel.host,
+        )}
       <nav className="ds-tabs" aria-label={t("name")}>
         {pages.map((k) => (
           <button type="button" key={k} aria-pressed={page === k} onClick={() => open(k)}>
@@ -389,7 +429,7 @@ function Workspace({ tenant, member, id }: Session & { id: string }) {
           {draft ? (
             <Editor d={{ ...d, busy: d.busy || stale }} draft={draft} close={close} />
           ) : adding ? (
-            <SourceForm d={{ ...d, busy: d.busy || stale }} close={close} />
+            <SourceForm seed={note} d={{ ...d, busy: d.busy || stale }} close={close} />
           ) : page === "home" ? (
             <>
               <Overview d={d} open={open} />

@@ -10,9 +10,18 @@ type Preview = {
     topics: string[];
     applications?: { key: string; code: string; app: string; capability: string; via?: string }[];
     documents?: { key: string; title: string; excerpt: { t: string }[] }[];
-    files?: { repo: string; path: string; commit: string; text: string }[];
+    related?: {
+      kind: "element" | "discovery" | "production" | "vulnerability" | "release";
+      key: string;
+      title: string;
+      detail: string;
+    }[];
+    repositories?: string[];
+    files?: { repo: string; path: string; commit: string; text: string; line: number; via?: string }[];
     unavailable?: boolean;
     partial?: boolean;
+    more_repos?: boolean;
+    partial_work?: boolean;
   };
 };
 export function AIUnavailable({ view }: { view: View }) {
@@ -40,125 +49,170 @@ export function AIUnavailable({ view }: { view: View }) {
   );
 }
 
-type Props = {
-  d: Desk;
-  selected: string[];
-  include: (snapshot: string, repo: string) => void;
-  active: boolean;
-  busy: boolean;
-};
-export function CompanyEvidence({ d, selected, include, active, busy }: Props) {
-  const t = useD();
-  const [repo, choose] = useState("");
+export function useEvidence(d: Desk, selected: string[], enabled: boolean) {
   const v = d.view;
+  const [choice, choose] = useState("@auto");
+  const repo = v.repository ? choice : "";
   const query = useQuery({
-    queryKey: ["discovery", d.tenant, d.member, v.space.id, v.space.rev, "evidence", selected, repo],
+    queryKey: ["discovery", d.tenant, d.member, v.space.id, v.space.rev, "evidence", selected, repo, v.repositories],
     queryFn: ({ signal }) =>
       send<Preview>(d, { action: "explore", kind: "auto", private: true, selected, mapping: { repo } }, true, signal),
+    enabled: enabled && v.ai,
     gcTime: 0,
     retry: false,
-    refetchOnWindowFocus: false,
+    staleTime: 15000,
+    refetchOnWindowFocus: true,
     refetchOnReconnect: false,
+    refetchInterval: enabled && v.ai && !repo ? 30000 : false,
   });
-  const data = query.data?.evidence;
+  const data = enabled && !query.isError ? query.data?.evidence : undefined;
+  const snapshot = data ? query.data?.snapshot : "";
+  const ready = !!snapshot && !query.isFetching;
+  const extra = ready ? { kind: "auto", mapping: { repo, snapshot } } : {};
+  return { data, repo, choose, query, ready, snapshot, extra };
+}
+type Props = {
+  d: Desk;
+  evidence: ReturnType<typeof useEvidence>;
+  busy: boolean;
+  change: () => void;
+};
+export function CompanyEvidence({ d, evidence, busy, change }: Props) {
+  const t = useD();
+  const { data, repo, choose, query } = evidence;
   const apps = data?.applications ?? [],
     docs = data?.documents ?? [],
+    related = data?.related ?? [],
     files = data?.files ?? [];
-  const count = apps.length + docs.length + files.length;
+  const count = apps.length + docs.length + related.length + files.length;
+  const sources = [
+    [t("catalogMatches"), apps.length],
+    [t("documentMatches"), docs.length],
+    [t("otherMatches"), related.length],
+    [t("codeMatches"), files.length],
+  ] as const;
   return (
     <section className="ds-stack ds-context" data-testid="company-evidence">
       <strong>{t("context")}</strong>
       <small>{t("contextHelp")}</small>
-      {!v.repository && <small>{t("noRepo")}</small>}
-      {data && !!data.topics.length && (
-        <small>
-          {t("topics")} · {data.topics.slice(0, 6).join(" · ")}
-        </small>
-      )}
-      {v.repository && (
-        <label>
-          {t("autoCode")}
-          <Select
-            className="field"
-            disabled={busy}
-            value={repo}
-            onChange={(ev) => {
-              include("", "");
-              choose(ev.target.value);
-            }}
-          >
-            <option value="">{t("codeOff")}</option>
-            {v.repositories?.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </Select>
-          <small>{t("codeHelp")}</small>
-        </label>
-      )}
       {query.isFetching && <span role="status">{t("relatedBusy")}</span>}
       <ErrorNote error={query.error} />
-      {data?.unavailable && <small>{t("codeFailed")}</small>}
-      {data?.partial && <small>{t("codePartial")}</small>}
-      {repo && data && !files.length && !data.unavailable && <small>{t("noCode")}</small>}
-      {data &&
-        (count > 0 ? (
-          <>
-            <details>
-              <summary>
-                {t("evidenceHelp")} · {count}
-              </summary>
-              <div className="ds-stack ds-gap">
-                {apps.map((a) => (
-                  <div key={a.key}>
-                    <a className="ds-link" href={"/e/" + a.key} target="_blank" rel="noreferrer">
-                      {a.code} · {a.app}
-                    </a>
-                    <small>
-                      {a.capability}
-                      {a.via && " ← " + a.via}
-                    </small>
-                  </div>
-                ))}
-                {docs.map((doc) => (
-                  <div key={doc.key}>
-                    <a className="ds-link" href={"/documenti/" + doc.key} target="_blank" rel="noreferrer">
-                      {doc.key} · {doc.title}
-                    </a>
-                    <small>{doc.excerpt.map((s) => s.t).join("")}</small>
-                  </div>
-                ))}
-                {files.map((file) => (
-                  <div key={file.path}>
-                    <strong>
-                      {file.path} · {file.commit.slice(0, 10)}
-                    </strong>
-                    <pre className="ds-read ds-code">{file.text}</pre>
-                  </div>
-                ))}
+      {count > 0 && (
+        <div className="ds-flex">
+          {sources.map(
+            ([name, n]) =>
+              n > 0 && (
+                <span key={name} className="ds-pill">
+                  {name} · {n}
+                </span>
+              ),
+          )}
+        </div>
+      )}
+      {data && count === 0 && <small>{t("noMatch")}</small>}
+      {data && count > 0 && (
+        <details>
+          <summary>
+            {t("evidenceHelp")} · {count}
+          </summary>
+          <div className="ds-stack ds-gap ds-evidence">
+            {data.topics.length > 0 && (
+              <small>
+                {t("topics")} · {data.topics.slice(0, 6).join(" · ")}
+              </small>
+            )}
+            {apps.map((a) => (
+              <div key={a.key}>
+                <a className="ds-link" href={"/e/" + a.key} target="_blank" rel="noreferrer">
+                  {a.code} · {a.app}
+                </a>
+                <small>
+                  {a.capability}
+                  {a.via && " ← " + a.via}
+                </small>
               </div>
-            </details>
-            <label className="ds-check">
-              <input
-                type="checkbox"
-                disabled={busy || query.isFetching}
-                checked={active}
-                onChange={(ev) => include(ev.target.checked ? query.data!.snapshot : "", repo)}
-              />
-              {t("checkEvidence")}
-            </label>
-          </>
-        ) : (
-          <small>{t("noMatch")}</small>
-        ))}
+            ))}
+            {docs.map((doc) => (
+              <div key={doc.key}>
+                <a className="ds-link" href={"/documenti/" + doc.key} target="_blank" rel="noreferrer">
+                  {doc.key} · {doc.title}
+                </a>
+                <small>{doc.excerpt.map((s) => s.t).join("")}</small>
+              </div>
+            ))}
+            {related.map((item, i) => (
+              <div key={item.kind + item.key + i}>
+                <a
+                  className="ds-link"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    item.kind === "discovery"
+                      ? "/discovery?id=" + encodeURIComponent(item.key)
+                      : "/e/" + encodeURIComponent(item.key)
+                  }
+                >
+                  {item.kind === "element" ? item.key : t(item.kind === "discovery" ? "name" : item.kind)} ·{" "}
+                  {item.title}
+                </a>
+                <small>{item.detail}</small>
+              </div>
+            ))}
+            {files.map((file) => (
+              <div key={file.repo + "/" + file.path}>
+                <strong>
+                  {file.repo}/{file.path} · {file.commit.slice(0, 10)} · L{file.line}
+                </strong>
+                {file.via && (
+                  <small>
+                    {t("viaCode")} {file.via}
+                  </small>
+                )}
+                <pre className="ds-read ds-code">{file.text}</pre>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      {!d.view.repository ? (
+        <small>{t("noRepo")}</small>
+      ) : (
+        <>
+          <label>
+            {t("autoCode")}
+            <Select
+              className="field"
+              disabled={busy}
+              value={repo}
+              onChange={(ev) => {
+                change();
+                choose(ev.target.value);
+              }}
+            >
+              <option value="@auto">{t("repoAuto")}</option>
+              <option value="">{t("codeOff")}</option>
+              {d.view.repositories?.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {repo && <small>{t("codeHelp")}</small>}
+          {!!data?.repositories?.length && <small>{data.repositories.join(" · ")}</small>}
+          {repo && data && !files.length && !data.unavailable && <small>{t("noCode")}</small>}
+        </>
+      )}
+      {data?.unavailable && <small>{t("codeFailed")}</small>}
+      {(data?.partial || data?.more_repos) && <small>{t("codePartial")}</small>}
+      {data?.partial_work && <small>{t("partialWork")}</small>}
       {(query.isError || data) && (
         <button
           type="button"
           className="ds-link ds-fit"
           disabled={busy || query.isFetching}
           onClick={() => {
-            include("", "");
+            change();
             void query.refetch();
           }}
         >

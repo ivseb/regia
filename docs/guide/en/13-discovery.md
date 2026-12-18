@@ -22,11 +22,20 @@ The owner controls invitations and archiving. Readers see shared material. Edito
 
 ## Review company context
 
-Regia extracts topics from the goal, selected sources and confirmed decisions. It suggests related applications, capabilities, dependencies and passages from pages you can read. Expand the evidence and check the excerpts. The initial search does not call the model. If you choose to include the matches, the analysis stays personal. Refresh and review the evidence if permissions or sources change.
+**Personal analysis with automatic context** starts from the goal, selected sources and confirmed records. Regia searches enabled modules using your permissions. Expand the preview to check matches before sending them to the model. The lookup itself does not call the model.
 
-An administrator can choose a connected GitHub repository allowed for Discovery. Regia looks for relevant paths and shows up to three excerpts at one commit. Manual lookup also accepts a specific path. Missing or partial matches cannot rule out other impacts. Review the excerpts before sending them.
+- Architecture and Knowledge supply matching applications, capabilities, dependencies and document excerpts.
+- Related work can include requests, projects, requirements, tasks, incidents, risks, tests and changes. Matching applications may include their latest release, versions in production and open CVEs.
+- Other active discoveries you participate in can contribute their goal and confirmed Vision. Interviews in those workspaces remain excluded even for administrators.
+- Code requires an administrator, DevSecOps and GitHub repositories already connected and allowed in Discovery settings. Automatic selection prioritises confirmed application links, then relevant repository names. A single allowed repository is considered directly. You can also pick one repository, look up a file or exclude code.
 
-To prepare the next interview, select the combined Vision, impacts and follow-up questions task. You can also authorise a single-source analysis on save. Check assumptions and inconsistencies with participants. To update the group Vision, use shared sources only, review the draft and confirm a version.
+Automatic lookup selects up to three repositories. For each, it reads up to eight files from the default branch, follows up to two reference hops and suggests up to three excerpts with commit and line numbers. Missing matches do not rule out an impact. Review refreshed evidence if sources, code or access change.
+
+### Guide me
+
+Open **Guide me** inside a discovery. The panel suggests a next step based on progress. Type “Open Vision” to navigate without a model call. Authorise model use for this chat and ask “Which questions should we ask the claims manager?”. Check the citations. The chat uses up to 20 recent shared sources. Private notes can be selected in personal analysis on the page.
+
+Use your message to prefill a private note. **Prepare team draft** runs a separate analysis with the goal, confirmed records and common sources only. Chat history, code and personal matches stay out of the team draft. Review, edit and save it. Confirmation and release to Demand still require human decisions. Closing the local chat clears its messages.
 
 AI is optional. If unavailable, check Discovery settings, organisation AI settings, the **Drafts** feature and the remaining budget. Use Discovery settings to suspend only its suggestions. Disabling **Drafts** also suspends brief generation and other drafts throughout the organisation. If Regia reports a billing issue, check your provider account. Manual work remains available.
 
