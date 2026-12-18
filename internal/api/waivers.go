@@ -118,8 +118,8 @@ func (s *Server) bodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		items := []governance.RatifyItem{}
 		for _, it := range all {
 			if cabPath(r) {
-				var cabItem bool
-				if err := tx.QueryRow(r.Context(), `select exists(select 1 from elements e join element_types t on t.id=e.type_id and t.tenant_id=e.tenant_id where e.id=$1 and e.deleted_at is null and t.key in ('change','change_model'))`, it.ElementID).Scan(&cabItem); err != nil {
+				cabItem, err := devsecops.IsChangeSubject(r.Context(), tx, it.ElementID)
+				if err != nil {
 					return nil, err
 				}
 				if !cabItem {

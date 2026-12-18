@@ -32,36 +32,13 @@ type cabFile struct {
 	Previous   string                       `json:"previous,omitempty"`
 	Changed    []string                     `json:"changed,omitempty"`
 }
-type cabTask struct {
-	Meeting string    `json:"meeting"`
-	Body    string    `json:"body"`
-	At      time.Time `json:"at"`
-	Key     string    `json:"key"`
-	Title   string    `json:"title"`
-	Purpose string    `json:"purpose"`
-	Outcome string    `json:"outcome"`
-	Version string    `json:"version,omitempty"`
-}
+type cabTask = devsecops.CABTask
 
 func (s *Server) cabTasks(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string) ([]cabTask, error) {
 	if !a.Has(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select m.id::text,b.name,m.scheduled_at,e.ref,e.title,i.purpose,coalesce(i.outcome,''),
- coalesce((select v.version from cab_reviews v join changes c on c.id=v.change_id and c.tenant_id=v.tenant_id
- where v.meeting_id=m.id and c.element_id=e.id order by v.reviewed_at desc limit 1),'')
- from meetings m join governance_bodies b on b.tenant_id=m.tenant_id and b.id=m.body_id
- join meeting_items i on i.tenant_id=m.tenant_id and i.meeting_id=m.id
- join elements e on e.id=i.element_id and e.tenant_id=i.tenant_id and e.deleted_at is null
- join element_types t on t.id=e.type_id and t.tenant_id=e.tenant_id and t.key='change'
- where b.kind=any($1) and m.status<>'cancelled' and
- (($2<>'' and e.ref=$2) or ($2='' and i.outcome is null and m.status in ('planned','convened','held') and
- (b.chair_id::text=$3 or b.secretary_id::text=$3 or exists(select 1 from meeting_attendance ma where ma.meeting_id=m.id and ma.member_id::text=$3))))
- order by m.scheduled_at desc,m.id,e.ref limit 200`, cabKinds, ref, a.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[cabTask])
+	items, err := devsecops.CABTasks(ctx, tx, ref, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -123,11 +100,7 @@ func (s *Server) cabEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 		for _, alias := range c.Aliases {
 			refs = append(refs, strings.ToUpper(alias))
 		}
-		rows, err := tx.Query(ctx, `select distinct ticket from cve_handoffs where upper(change_ref)=any($1) and ticket<>'' order by ticket`, refs)
-		if err != nil {
-			return nil, err
-		}
-		x.References, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		x.References, err = devsecops.HandoffTickets(ctx, tx, refs)
 		if err != nil {
 			return nil, err
 		}
@@ -149,7 +122,7 @@ func (s *Server) cabEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 		return nil, err
 	}
 	var old map[string]string
-	err = tx.QueryRow(ctx, `select version,reviewed_at,sections from cab_reviews where change_id=$1 and member_id::text=$2 order by reviewed_at desc,id limit 1`, c.ID, a.MemberID).Scan(&x.Previous, &x.ReviewedAt, &old)
+	x.Previous, x.ReviewedAt, old, err = devsecops.LastCABReview(ctx, tx, c.ID, a.MemberID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -209,7 +182,5 @@ func saveCABReview(ctx context.Context, tx pgx.Tx, a engine.Actor, x *cabFile, m
 	if version == "" || version != x.Version {
 		return engine.InvalidValue("evidence_version", "Il fascicolo è cambiato. Aggiorna le prove prima di procedere.")
 	}
-	_, err := tx.Exec(ctx, `insert into cab_reviews(tenant_id,change_id,member_id,meeting_id,version,sections)
- values(app_tenant(),$1,$2,nullif($3,'')::uuid,$4,$5)`, x.Change.ID, a.MemberID, meeting, x.Version, x.sections)
-	return err
+	return devsecops.InsertCABReview(ctx, tx, x.Change.ID, a.MemberID, meeting, x.Version, x.sections)
 }

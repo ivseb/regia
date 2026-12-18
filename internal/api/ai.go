@@ -174,7 +174,7 @@ func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		st, err := s.ai.StatusFor(r.Context(), tx)
 		var running bool
 		if err == nil && st.Enabled && st.SubmitAnalysis && p.MemberID != "" && p.TokenID == "" {
-			err = tx.QueryRow(r.Context(), `select exists(select 1 from request_ai_intake where created_by=$1 and state='running' and created_at>now()-interval '15 minutes')`, p.MemberID).Scan(&running)
+			running, err = ai.IntakeRunning(r.Context(), tx, p.MemberID)
 		}
 		return struct {
 			ai.Status
