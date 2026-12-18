@@ -31,7 +31,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   const form = page.getByRole("form", { name: "Modifica i dati" });
   // In Valutazione nessun controllo ha ancora chiesto la stima: minima e giornate si svuotano.
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
-  await expect(form.getByTestId("serve-stima_max")).toHaveCount(0);
+  await expect(form.getByTestId("serve-estimate_max")).toHaveCount(0);
   await form.getByLabel("Minimo k€").fill("");
   await form.getByLabel("Giorni/persona").fill("");
   await form.getByRole("button", { name: "Salva" }).click();
@@ -47,7 +47,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   await advance(dm.req, id, "Prioritizzazione");
   await page.goto(`/e/${key}?tab=details`);
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
-  await expect(form.getByTestId("serve-stima_max")).toContainText(
+  await expect(form.getByTestId("serve-estimate_max")).toContainText(
     "Serve da «Prioritizzazione» in poi: si cambia, non si svuota.",
   );
   await form.getByLabel("Massimo k€").fill("");

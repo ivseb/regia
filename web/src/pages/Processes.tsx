@@ -1146,6 +1146,7 @@ function VersionView({ proc, number }: { proc: ProcessInfo; number: number }) {
   return (
     <DefinitionView
       def={def}
+      type={proc.type}
       title={t("settings.processes.definitionTitle", { version: v.number, status: STATUS[v.status] })}
     />
   );
@@ -1169,8 +1170,11 @@ function Head({ cols }: { cols: string[] }) {
   );
 }
 
-function DefinitionView({ def, title }: { def: Definition; title: string }) {
+function DefinitionView({ def, title, type }: { def: Definition; title: string; type?: string }) {
   const t = useT();
+  // I nomi dei fatti del tipo: le condizioni si leggono con «Stima massima (euro)», non con la chiave.
+  const { facts } = useTypeFacts(def.gates?.length || def.transitions?.some((x) => x.when) ? type : undefined);
+  const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
   const states = def.phases.map((p) => ({ id: p.name, name: p.name, category: p.category, off_path: !!p.off_path }));
   return (
     <section className="flex flex-col gap-5">
@@ -1264,7 +1268,7 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
                     ))}
                     {t.when && (
                       <span className="text-[12px]" title={t.when}>
-                        {tr("settings.processEditor.onlyIf", { condition: describeCondition(t.when) })}
+                        {tr("settings.processEditor.onlyIf", { condition: describeCondition(t.when, names) })}
                       </span>
                     )}
                     {t.approval && (
@@ -1298,7 +1302,7 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
                   <Cell>{g.name}</Cell>
                   <Cell>
                     {g.condition
-                      ? describeCondition(g.condition)
+                      ? describeCondition(g.condition, names)
                       : t("settings.processEditor.checkNamed", { name: humanFact(g.check ?? "") })}
                   </Cell>
                   <Cell>{g.message}</Cell>

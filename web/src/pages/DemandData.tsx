@@ -230,14 +230,14 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     {
       // L'unità richiedente si cambia qui, insieme agli altri dati: bloccata come loro dalla fase.
       id: "unit",
-      lock: locks.unita,
+      lock: locks.unit,
       label: t("work.elementsections.requestingUnit"),
       control: (
         <EntitySelect
           kind="unit"
           className="field"
           aria-label={t("work.elementsections.requestingUnit")}
-          disabled={!!locks.unita}
+          disabled={!!locks.unit}
           value={f.unit}
           onChange={(v) => setF({ ...f, unit: v })}
           noneLabel="—"
@@ -262,28 +262,28 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     },
     {
       id: "deadline",
-      lock: locks.scadenza_normativa,
+      lock: locks.regulatory_deadline,
       label: t("requestData.deadline"),
       control: (
         <input
           className="field"
           type="date"
           value={f.deadline}
-          disabled={!!locks.scadenza_normativa}
+          disabled={!!locks.regulatory_deadline}
           onChange={set("deadline")}
         />
       ),
     },
     {
       id: "desired",
-      lock: locks.data_desiderata,
+      lock: locks.desired_date,
       label: t("work.elementsections.desiredDate"),
       control: (
         <input
           className="field"
           type="date"
           value={f.desired}
-          disabled={!!locks.data_desiderata}
+          disabled={!!locks.desired_date}
           onChange={set("desired")}
         />
       ),
@@ -343,7 +343,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     },
     {
       id: "mandatory",
-      lock: locks.obbligatoria,
+      lock: locks.mandatory,
       wide: true,
       inline: true,
       label: t("requestData.mandatoryLong"),
@@ -351,7 +351,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         <input
           type="checkbox"
           checked={f.mandatory}
-          disabled={!!locks.obbligatoria}
+          disabled={!!locks.mandatory}
           onChange={(e) => setF({ ...f, mandatory: e.target.checked })}
         />
       ),
@@ -373,30 +373,30 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     },
     {
       id: "high",
-      lock: locks.stima_max,
-      need: needed.stima_max,
+      lock: locks.estimate_max,
+      need: needed.estimate_max,
       label: t("work.elementsections.maxK"),
       control: (
         <input
           className="field tabular"
           inputMode="decimal"
           value={f.high}
-          disabled={!!locks.stima_max}
+          disabled={!!locks.estimate_max}
           onChange={set("high")}
         />
       ),
     },
     {
       id: "days",
-      lock: locks.giornate,
-      need: needed.giornate,
+      lock: locks.person_days,
+      need: needed.person_days,
       label: t("work.elementsections.personDaysLabel"),
       control: (
         <input
           className="field tabular"
           inputMode="decimal"
           value={f.days}
-          disabled={!!locks.giornate}
+          disabled={!!locks.person_days}
           onChange={set("days")}
         />
       ),

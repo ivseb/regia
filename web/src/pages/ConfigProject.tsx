@@ -256,7 +256,7 @@ function Iter({ p }: { p: PolicyDetail }) {
   const { facts } = useTypeFacts(p.fact_type || undefined);
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
   if (p.area === "project_gate") {
-    names.plan_stage = t("projects.governance.phase");
+    names.plan_phase = t("projects.governance.phase");
     names.change_authorized = t("projects.governance.authorized");
   }
   const fmt: Fmt = {

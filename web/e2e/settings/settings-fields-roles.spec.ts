@@ -174,5 +174,5 @@ test("processi: la condizione dei gate si legge in parole, non nella sintassi de
   const tabella = page.locator("table").filter({ has: page.getByRole("columnheader", { name: "Condizione" }) });
   const testo = await tabella.innerText();
   expect(testo).not.toMatch(/\b[a-z]+(_[a-z]+)+: ?[<>a-z]/);
-  expect(testo).toMatch(/Stima max/);
+  expect(testo).toMatch(/Stima massima/);
 });
