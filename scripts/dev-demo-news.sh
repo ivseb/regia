@@ -396,7 +396,7 @@ def _ai():
             print(f"AI: fornitore finto non disponibile (serve --dev), salto: {e}")
             return
         api("PUT", "/api/v1/ai/settings", {"enabled": True, "mask_personal_data": True,
-                                           "deep": {"provider_id": pid, "model": "finto-approfondito"}, "fast": {"provider_id": pid, "model": "finto-rapido"}})
+                                           "deep": {"provider_id": pid, "model": "fake-deep"}, "fast": {"provider_id": pid, "model": "fake-fast"}})
     # La security review dell'area riservata impara da quella conclusa delle API clienti, se le
     # due applicazioni sono «simili» (stessa classificazione dei dati e criticità): l'area
     # riservata del portale B2B tratta gli stessi dati dei clienti, quindi critica come le API.

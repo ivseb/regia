@@ -12,8 +12,8 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Modello di prova" });
   const settings = {
     enabled: true,
-    fast: { provider_id: provider.id, model: "finto-rapido" },
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    fast: { provider_id: provider.id, model: "fake-fast" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   };
   await call(api, "PUT", "/api/v1/ai/settings", settings);
   const project = await call(api, "POST", "/api/v1/projects", {
@@ -109,8 +109,8 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   const stale = await api.post(path + "/scenario", { data: { scenario, confirm: pending.fingerprint } });
   expect(stale.ok()).toBeFalsy();
   expect((await read()).items).toEqual(changed.items);
-  await call(api, "PUT", "/api/v1/ai/settings", { ...settings, routes: { piano: { disabled: true } } });
-  expect((await call(api, "GET", "/api/v1/ai/status")).features.piano).toBeFalsy();
+  await call(api, "PUT", "/api/v1/ai/settings", { ...settings, routes: { plan: { disabled: true } } });
+  expect((await call(api, "GET", "/api/v1/ai/status")).features.plan).toBeFalsy();
   await page.reload();
   await expect(button("Simula ritardo")).toBeVisible();
   await expect(button("Proponi piano")).toHaveCount(0);

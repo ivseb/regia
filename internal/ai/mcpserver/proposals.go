@@ -18,8 +18,8 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Proposte dal client MCP: leggi_proposte legge le proposte aperte della persona su
-// una story, un epic o una richiesta; proponi_casi_di_test, proponi_story e proponi_impatti
+// Proposte dal client MCP: read_proposals legge le proposte aperte della persona su
+// una story, un epic o una richiesta; propose_test_cases, propose_stories e propose_impacts
 // registrano le proposte scritte dal modello del client, con i controlli delle funzioni A, C e D
 // (internal/ai/mcpproposals.go). Non creano niente: la persona decide nell'interfaccia. Permessi
 // come le API corrispondenti:
@@ -111,11 +111,11 @@ func (o Options) addProposalTools(srv *mcp.Server, base string, env tools.Env, r
 		case tools.ToolReadProposals:
 			h = o.readProposalsHandler(base, env)
 		case tools.ToolProposeTestCases:
-			h = o.proposeHandler(base, env, sp.Name, "story", "casi", "story", o.AI.ProposeTestCasesMCP)
+			h = o.proposeHandler(base, env, sp.Name, "story", "cases", "story", o.AI.ProposeTestCasesMCP)
 		case tools.ToolProposeStories:
-			h = o.proposeHandler(base, env, sp.Name, "epic", "story", "epic", o.AI.ProposeStoriesMCP)
+			h = o.proposeHandler(base, env, sp.Name, "epic", "stories", "epic", o.AI.ProposeStoriesMCP)
 		case tools.ToolProposeImpacts:
-			h = o.proposeHandler(base, env, sp.Name, "richiesta", "impatti", "business_request", o.AI.ProposeImpactsMCP)
+			h = o.proposeHandler(base, env, sp.Name, "request", "impacts", "business_request", o.AI.ProposeImpactsMCP)
 		default:
 			continue
 		}
@@ -173,7 +173,7 @@ func (o Options) readProposalsHandler(base string, env tools.Env) mcp.ToolHandle
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		start := time.Now()
 		var in struct {
-			Element string `json:"elemento"`
+			Element string `json:"element"`
 		}
 		_ = json.Unmarshal(req.Params.Arguments, &in)
 		el, k, err := o.elementKind(ctx, env, in.Element)
@@ -200,7 +200,7 @@ func (o Options) readProposalsHandler(base string, env tools.Env) mcp.ToolHandle
 		head := fmt.Sprintf("%s «%s»: %d proposte di %s da decidere\n", el.Key, el.Title, n, k.label)
 		ls := links(base, []tools.Ref{{ID: el.ID, Key: el.Key, Title: el.Title, Type: el.TypeKey}})
 		out := text(tools.Data("proposte di "+el.Key, strings.TrimSpace(head+b.String()))+linkText(ls), false)
-		out.StructuredContent = map[string]any{"elemento": el.Key, "funzione": k.feature, "proposte": n, "elementi": ls}
+		out.StructuredContent = map[string]any{"element": el.Key, "feature": k.feature, "proposals": n, "elements": ls}
 		return out, nil
 	}
 }
@@ -296,7 +296,7 @@ func (o Options) proposeHandler(base string, env tools.Env, tool, refKey, itemsK
 		var ref string
 		_ = json.Unmarshal(in[refKey], &ref)
 		var replace bool
-		_ = json.Unmarshal(in["sostituisci"], &replace)
+		_ = json.Unmarshal(in["replace"], &replace)
 		var res *ai.MCPProposals
 		el, got, err := o.elementKind(ctx, env, ref)
 		if err == nil && got.feature != k.feature {
@@ -342,14 +342,14 @@ func (o Options) proposeHandler(base string, env tools.Env, tool, refKey, itemsK
 		out := text(b.String()+linkText(ls), false)
 		saved := []map[string]any{}
 		for _, s := range res.Saved {
-			saved = append(saved, map[string]any{"id": s.ID, "titolo": s.Title})
+			saved = append(saved, map[string]any{"id": s.ID, "title": s.Title})
 		}
 		skipped := []map[string]any{}
 		for _, s := range res.Skipped {
-			skipped = append(skipped, map[string]any{"voce": s.Item, "titolo": s.Title, "motivo": s.Reason})
+			skipped = append(skipped, map[string]any{"item": s.Item, "title": s.Title, "reason": s.Reason})
 		}
-		out.StructuredContent = map[string]any{"elemento": res.Element, "funzione": res.Feature, "registrate": saved, "scartate": skipped,
-			"superate": res.Replaced, "aperte": res.Open, "limite": res.Limit, "elementi": ls}
+		out.StructuredContent = map[string]any{"element": res.Element, "feature": res.Feature, "saved": saved, "skipped": skipped,
+			"replaced": res.Replaced, "open": res.Open, "limit": res.Limit, "elements": ls}
 		return out, nil
 	}
 }

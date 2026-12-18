@@ -1,9 +1,9 @@
-// Impatti proposti dall'AI per una richiesta (funzione «impatti», docs/sviluppo/ai.md).
+// Impatti proposti dall'AI per una richiesta (funzione «impacts», docs/sviluppo/ai.md).
 import { call } from "./api";
 
 const q = encodeURIComponent;
 
-export type ImpactSourceKind = "testo" | "asset" | "catalogo" | "simili" | "dipendenze";
+export type ImpactSourceKind = "text" | "asset" | "catalog" | "similar" | "dependencies";
 export type ImpactSource = { kind: ImpactSourceKind; detail?: string };
 
 export type AIImpactProposal = {

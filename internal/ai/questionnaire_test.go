@@ -6,7 +6,7 @@ import (
 	"regia/internal/modules/reviews"
 )
 
-// La confidenza la limita Regia: «alta» solo con la stessa domanda confermata sulla stessa
+// La confidenza la limita Regia: «high» solo con la stessa domanda confermata sulla stessa
 // applicazione con lo stesso valore, o con il fatto della precompilazione; altrimenti al massimo
 // «media». Il modello può solo abbassarla.
 func TestCapConfidence(t *testing.T) {

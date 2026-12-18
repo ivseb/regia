@@ -47,7 +47,7 @@ type Props = { plan: ProjectPlan; refKey: string; invalidate: () => Promise<void
 export function PlanScenario({ plan, refKey, invalidate }: Props) {
   const t = useT();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000 });
-  const ai = !!status.data?.enabled && !!status.data.features?.piano;
+  const ai = !!status.data?.enabled && !!status.data.features?.plan;
   const blocked = status.data?.budget?.state === "blocked";
   const open = plan.items.filter((i) => !i.restricted && !["done", "cancelled"].includes(i.state_category));
   const options = open.filter((i) => i.start && i.end);

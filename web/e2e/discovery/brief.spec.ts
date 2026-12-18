@@ -116,7 +116,7 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
   });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   });
   const generated = await call<{ answer: { title: string }; usage: { input: number } }>(
     req,

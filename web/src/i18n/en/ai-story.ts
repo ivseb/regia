@@ -3,8 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/ai-story";
 
 export default {
-  "ai.feature.story": "Stories from the epic",
-  "ai.feature.story.d":
+  "ai.feature.stories": "Stories from the epic",
+  "ai.feature.stories.d":
     "Stories with acceptance criteria and a rough estimate proposed from the epic, the originating request or project, the applications involved and the existing stories, without duplicates.",
   "ai.story.title": "Stories proposed by the AI",
   "ai.story.propose": "Propose the stories",

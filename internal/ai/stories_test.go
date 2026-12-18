@@ -25,12 +25,12 @@ func TestSimilarTitle(t *testing.T) {
 
 func TestCheckStories(t *testing.T) {
 	raw := []stRaw{
-		{Titolo: "Ricevuta  in PDF", Criteri: json.RawMessage(`["- La ricevuta si scarica", "", "* Contiene l'importo"]`), Punti: 3.0, Confidenza: "high"},
-		{Titolo: "Limite giornaliero", Criteri: json.RawMessage(`"1. Il limite si imposta\n2) Oltre il limite il bonifico è rifiutato"`), Punti: "500"},
-		{Titolo: "Come cliente voglio il bonifico istantaneo", Criteri: json.RawMessage(`["x"]`)}, // doppione dell'esistente
-		{Titolo: "RICEVUTA IN PDF", Criteri: json.RawMessage(`["y"]`)},                            // doppione di un'altra proposta
-		{Titolo: "Senza criteri", Criteri: json.RawMessage(`[]`)},
-		{Titolo: "", Criteri: json.RawMessage(`["z"]`)},
+		{Title: "Ricevuta  in PDF", Criteria: json.RawMessage(`["- La ricevuta si scarica", "", "* Contiene l'importo"]`), Points: 3.0, Confidence: "high"},
+		{Title: "Limite giornaliero", Criteria: json.RawMessage(`"1. Il limite si imposta\n2) Oltre il limite il bonifico è rifiutato"`), Points: "500"},
+		{Title: "Come cliente voglio il bonifico istantaneo", Criteria: json.RawMessage(`["x"]`)}, // doppione dell'esistente
+		{Title: "RICEVUTA IN PDF", Criteria: json.RawMessage(`["y"]`)},                            // doppione di un'altra proposta
+		{Title: "Senza criteri", Criteria: json.RawMessage(`[]`)},
+		{Title: "", Criteria: json.RawMessage(`["z"]`)},
 	}
 	out, skipped := checkStories(raw, []string{"Bonifico istantaneo"}, nil, true, stMaxProposals)
 	if len(out) != 2 || len(skipped) != 4 {
@@ -53,7 +53,7 @@ func TestCheckStories(t *testing.T) {
 	// Al massimo dieci.
 	var many []stRaw
 	for _, w := range []string{"alfa", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "omicron"} {
-		many = append(many, stRaw{Titolo: "Funzione " + w, Criteri: json.RawMessage(`["ok"]`)})
+		many = append(many, stRaw{Title: "Funzione " + w, Criteria: json.RawMessage(`["ok"]`)})
 	}
 	if out, skipped := checkStories(many, nil, nil, false, stMaxProposals); len(out) != 10 || len(skipped) != 2 {
 		t.Fatalf("limite: %d proposte, %d scartate", len(out), len(skipped))

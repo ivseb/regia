@@ -27,7 +27,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Questionari precompilati dall'AI (funzione «questionari»): con l'AI spenta niente proposte, ma
+// Questionari precompilati dall'AI (funzione «questionnaires»): con l'AI spenta niente proposte, ma
 // le domande da guardare con attenzione si vedono; con l'AI accesa le proposte vengono dalle
 // risposte confermate della stessa applicazione (confidenza alta) o di un'applicazione simile (al
 // massimo media), un valore non valido o una fonte inventata diventano «da compilare a mano»; le
@@ -145,10 +145,10 @@ func TestAIQuestionari(t *testing.T) {
 			"deep": map[string]any{"provider_id": fake["id"], "model": model}}, http.StatusOK)
 	}
 	setModel(fakeai.ModelDeep)
-	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["questionari"] != true {
+	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["questionnaires"] != true {
 		t.Fatalf("funzione questionari non pronta: %v", st["features"])
 	}
-	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"key":"questionari","needs_tools":false,"tier":"approfondito"}`) {
+	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"key":"questionnaires","needs_tools":false,"tier":"deep"}`) {
 		t.Fatal("funzione questionari non attiva nelle impostazioni")
 	}
 
@@ -180,7 +180,7 @@ func TestAIQuestionari(t *testing.T) {
 		!strings.Contains(reqs[len(reqs)-1].Messages[0].Text, "fatto del grafo") || len(reqs[len(reqs)-1].Tools) != 0 {
 		t.Fatalf("richiesta al modello: %.800s", reqs[len(reqs)-1].Messages[0].Text)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'questionari' and outcome = 'ok'`); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'questionnaires' and outcome = 'ok'`); n != 1 {
 		t.Fatalf("chiamate nel registro: %d", n)
 	}
 	// Seconda sezione: le API, dalla stessa valutazione conclusa (non le domande ancora nascoste né gli allegati).
@@ -213,9 +213,9 @@ func TestAIQuestionari(t *testing.T) {
 	}
 
 	// --- Un valore non valido e una fonte inventata: «nessuna fonte, da compilare a mano».
-	fakeai.Program("questionari", fakeai.Step{Text: `{"risposte":[{"domanda":"hosting","valore":"marte","fonti":["f1"],"confidenza":"alta","motivo":"x"},` +
-		`{"domanda":"descrizione","valore":"Inventato","fonti":["f999"],"confidenza":"alta","motivo":"y"}]}`})
-	setModel("scenario:questionari")
+	fakeai.Program("questionnaires", fakeai.Step{Text: `{"answers":[{"question":"hosting","value":"marte","sources":["f1"],"confidence":"high","reason":"x"},` +
+		`{"question":"descrizione","value":"Inventato","sources":["f999"],"confidence":"high","reason":"y"}]}`})
+	setModel("scenario:questionnaires")
 	out = arch.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusOK)
 	for _, p := range list(obj(out["view"])["ai_proposals"]) {
 		if x := obj(p); x["value"] != nil || x["confidence"] != "none" || len(list(x["sources"])) != 0 {
@@ -259,10 +259,10 @@ func TestAIQuestionari(t *testing.T) {
 	if len(hist) != 1 || obj(hist[0])["source"] != "ai" || obj(hist[0])["ai_edited"] != true || obj(hist[0])["by"] != "dm" {
 		t.Fatalf("storia della risposta accettata: %v", hist)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'questionari' and model = 'proposta:risposta_questionario' and outcome = 'accepted_by_user'`); n != 2 {
+	if n := count(`select count(*) from ai_calls where feature = 'questionnaires' and model = 'proposal:questionnaire_answer' and outcome = 'accepted_by_user'`); n != 2 {
 		t.Fatalf("accettazioni nel registro: %d", n)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'questionari' and model = 'proposta:risposta_questionario' and outcome = 'rejected_by_user'`); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'questionnaires' and model = 'proposal:questionnaire_answer' and outcome = 'rejected_by_user'`); n != 1 {
 		t.Fatalf("scarti nel registro: %d", n)
 	}
 	// Una risposta a mano fa decadere la proposta della stessa domanda.
@@ -279,7 +279,7 @@ func TestAIQuestionari(t *testing.T) {
 
 	// --- Con l'AI spenta la funzione non c'è più.
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": false}, http.StatusOK)
-	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["questionari"] == true {
+	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["questionnaires"] == true {
 		t.Fatalf("funzione con l'AI spenta: %v", st["features"])
 	}
 	man.do("POST", "/api/v1/reviews/"+fe2Key+"/ai-proposals", map[string]any{"section": "soluzione"}, http.StatusConflict)

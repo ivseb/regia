@@ -18,22 +18,22 @@ import (
 )
 
 // ---------------------------------------------------------------------
-// aggiorna: titolo, testo, assegnatario, responsabile, campi del tipo, fase
+// update: titolo, testo, assegnatario, responsabile, campi del tipo, fase
 // ---------------------------------------------------------------------
 
-// updateIn è l'input di «aggiorna». Il modello indica le persone per nome o email e i campi per
+// updateIn è l'input di «update». Il modello indica le persone per nome o email e i campi per
 // chiave o nome; Prepare li risolve, e l'input normalizzato che arriva ad Apply ha gli id dei
 // membri, le chiavi vere dei campi, la fase di arrivo e la versione letta.
 type updateIn struct {
-	Element  string   `json:"elemento"`
-	Title    *string  `json:"titolo,omitempty"`
-	Body     *string  `json:"testo,omitempty"`
-	Assignee *string  `json:"assegnatario,omitempty"`
-	Manager  *string  `json:"responsabile,omitempty"`
-	Fields   fieldsIn `json:"campi,omitempty"`
-	Phase    string   `json:"fase,omitempty"`
-	Comment  string   `json:"commento,omitempty"`
-	Version  int      `json:"versione,omitempty"`
+	Element  string   `json:"element"`
+	Title    *string  `json:"title,omitempty"`
+	Body     *string  `json:"text,omitempty"`
+	Assignee *string  `json:"assignee,omitempty"`
+	Manager  *string  `json:"manager,omitempty"`
+	Fields   fieldsIn `json:"fields,omitempty"`
+	Phase    string   `json:"phase,omitempty"`
+	Comment  string   `json:"comment,omitempty"`
+	Version  int      `json:"version,omitempty"`
 }
 
 // fieldsIn sono i valori dei campi: un oggetto, accettato anche come testo JSON (alcuni modelli
@@ -51,7 +51,7 @@ func (f *fieldsIn) UnmarshalJSON(b []byte) error {
 	}
 	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
-		return errors.New("«campi» va dato come oggetto, per esempio {\"priorita\": \"Alta\"}")
+		return errors.New("«fields» va dato come oggetto, per esempio {\"priorita\": \"Alta\"}")
 	}
 	*f = m
 	return nil
@@ -59,8 +59,8 @@ func (f *fieldsIn) UnmarshalJSON(b []byte) error {
 
 // Come si cambia l'assegnatario: voce di piano dei progetti, lavoro dei team e richieste.
 const (
-	assignPlanItem = "voce"
-	assignWork     = "lavoro"
+	assignPlanItem = "plan_item"
+	assignWork     = "work"
 )
 
 func assignKind(ctx context.Context, s *Services, tx pgx.Tx, el *engine.Element) (string, error) {
@@ -97,7 +97,7 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 	key := ref(el).Key
 	x.Phase, x.Comment = strings.TrimSpace(x.Phase), strings.TrimSpace(x.Comment)
 	if x.Title == nil && x.Body == nil && x.Assignee == nil && x.Manager == nil && len(x.Fields) == 0 && x.Phase == "" {
-		return nil, bad("indica che cosa cambiare: titolo, testo, assegnatario, responsabile, campi o fase")
+		return nil, bad("indica che cosa cambiare: title, text, assignee, manager, fields o phase")
 	}
 	if x.Title != nil && (strings.TrimSpace(*x.Title) == "" || utf8.RuneCountInString(*x.Title) > 500) {
 		return nil, bad("titolo vuoto o troppo lungo")
@@ -145,7 +145,7 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 	if x.Assignee != nil {
 		if kind == "" {
 			if role != "" {
-				return nil, bad("%s è un %s: la persona che lo guida è il responsabile, usa «responsabile»", key, el.TypeName)
+				return nil, bad("%s è un %s: la persona che lo guida è il responsabile, usa «manager»", key, el.TypeName)
 			}
 			d, err := loadDefs()
 			if err != nil {
@@ -219,7 +219,7 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 		}
 		what = append(what, label)
 	} else if x.Comment != "" {
-		return nil, bad("il commento accompagna un passaggio di fase: per un commento e basta usa commenta")
+		return nil, bad("il commento accompagna un passaggio di fase: per un commento e basta usa comment")
 	}
 
 	// La versione letta adesso: se l'elemento cambia prima della conferma, la proposta non si applica.
@@ -262,7 +262,7 @@ func checkPhase(ctx context.Context, s *Services, tx pgx.Tx, env Env, el *engine
 		return "", bad("il passaggio di %s a «%s» è bloccato: %s", key, tr.To, strings.Join(blocked, "; "))
 	}
 	if tr.CommentRequired && x.Comment == "" {
-		return "", bad("il passaggio di %s a «%s» chiede un commento: indicalo in «commento»", key, tr.To)
+		return "", bad("il passaggio di %s a «%s» chiede un commento: indicalo in «comment»", key, tr.To)
 	}
 	x.Phase = tr.To
 	label := fmt.Sprintf("fase: %s → %s", el.State, tr.To)
@@ -463,7 +463,7 @@ func memberFieldsHint(defs []engine.FieldDef) string {
 	if len(keys) == 0 {
 		return ""
 	}
-	return "; i campi persona del tipo, da indicare in «campi», sono: " + strings.Join(keys, ", ")
+	return "; i campi persona del tipo, da indicare in «fields», sono: " + strings.Join(keys, ", ")
 }
 
 // ---------------------------------------------------------------------

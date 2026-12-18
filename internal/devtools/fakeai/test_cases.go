@@ -24,10 +24,10 @@ var (
 func testCasesRules(text string) Step {
 	bl := blocks(text)
 	story := bl["story"]
-	var casi []map[string]any
+	var cases []map[string]any
 	add := func(title, reason, conf string, steps []map[string]string) {
-		casi = append(casi, map[string]any{"titolo": title, "precondizioni": "Utente collegato con i permessi della story.",
-			"passi": steps, "motivo": reason, "confidenza": conf})
+		cases = append(cases, map[string]any{"title": title, "preconditions": "Utente collegato con i permessi della story.",
+			"steps": steps, "reason": reason, "confidence": conf})
 	}
 	if _, after, ok := strings.Cut(story, "criteri di accettazione:\n"); ok {
 		for _, line := range strings.Split(after, "\n") {
@@ -39,28 +39,28 @@ func testCasesRules(text string) Step {
 				continue
 			}
 			crit := strings.TrimSpace(m[1])
-			add("Verifica: "+crit, "Criterio di accettazione: "+crit, "alta", []map[string]string{
-				{"azione": "Prepara la situazione descritta dal criterio", "atteso": "La situazione è pronta", "dati": ""},
-				{"azione": "Esegui l'operazione della story", "atteso": crit, "dati": "dati di prova"},
+			add("Verifica: "+crit, "Criterio di accettazione: "+crit, "high", []map[string]string{
+				{"action": "Prepara la situazione descritta dal criterio", "expected": "La situazione è pronta", "data": ""},
+				{"action": "Esegui l'operazione della story", "expected": crit, "data": "dati di prova"},
 			})
 		}
 	}
 	for _, m := range tcBugRe.FindAllStringSubmatch(bl["collegati"], -1) {
-		add("Regressione "+m[1]+": "+m[2], "Il bug "+m[1]+" non deve ripresentarsi.", "media", []map[string]string{
-			{"azione": "Ripeti i passi del bug " + m[1], "atteso": "Il difetto non si presenta", "dati": ""},
+		add("Regressione "+m[1]+": "+m[2], "Il bug "+m[1]+" non deve ripresentarsi.", "medium", []map[string]string{
+			{"action": "Ripeti i passi del bug " + m[1], "expected": "Il difetto non si presenta", "data": ""},
 		})
 	}
-	if len(casi) == 0 {
+	if len(cases) == 0 {
 		if m := tcStoryRe.FindStringSubmatch(story); m != nil {
-			add("Funziona: "+m[2], "Dal titolo della story "+m[1]+".", "bassa", []map[string]string{
-				{"azione": "Esegui l'operazione descritta dalla story", "atteso": "L'operazione riesce", "dati": ""},
+			add("Funziona: "+m[2], "Dal titolo della story "+m[1]+".", "low", []map[string]string{
+				{"action": "Esegui l'operazione descritta dalla story", "expected": "L'operazione riesce", "data": ""},
 			})
 		}
 	}
 	if m := tcExistingRe.FindStringSubmatch(bl["casi_esistenti"]); m != nil {
-		add(strings.ToUpper(m[2]), "Doppione di un caso esistente.", "alta", []map[string]string{{"azione": "Ripeti", "atteso": "Uguale", "dati": ""}})
+		add(strings.ToUpper(m[2]), "Doppione di un caso esistente.", "high", []map[string]string{{"action": "Ripeti", "expected": "Uguale", "data": ""}})
 	}
-	add("Caso senza passi", "Da scartare.", "bassa", []map[string]string{})
-	b, _ := json.Marshal(map[string]any{"casi": casi})
+	add("Caso senza passi", "Da scartare.", "low", []map[string]string{})
+	b, _ := json.Marshal(map[string]any{"cases": cases})
 	return Step{Text: string(b)}
 }

@@ -36,26 +36,26 @@ func storiesRules(text string) Step {
 			continue
 		}
 		item := strings.TrimSpace(strings.TrimPrefix(line, "  - "))
-		out = append(out, map[string]any{"titolo": "Come cliente voglio " + lowerFirst(item), "descrizione": "Dalla descrizione dell'epic.",
-			"criteri": []string{item + " funziona come descritto", "In caso di errore compare un messaggio chiaro"},
-			"punti":   3, "motivo": "Punto dell'epic: " + item, "confidenza": "alta"})
+		out = append(out, map[string]any{"title": "Come cliente voglio " + lowerFirst(item), "description": "Dalla descrizione dell'epic.",
+			"criteria": []string{item + " funziona come descritto", "In caso di errore compare un messaggio chiaro"},
+			"points":   3, "reason": "Punto dell'epic: " + item, "confidence": "high"})
 	}
 	if m := stAppRe.FindStringSubmatch(bl["applicazioni"]); m != nil {
-		out = append(out, map[string]any{"titolo": "Adeguare " + m[2], "descrizione": "L'applicazione " + m[1] + " è coinvolta dall'epic.",
-			"criteri": "1. Le funzioni esistenti di " + m[2] + " continuano a funzionare\n2. Il rilascio è documentato",
-			"punti":   "5", "motivo": "Applicazione coinvolta " + m[1] + ".", "confidenza": "media"})
+		out = append(out, map[string]any{"title": "Adeguare " + m[2], "description": "L'applicazione " + m[1] + " è coinvolta dall'epic.",
+			"criteria": "1. Le funzioni esistenti di " + m[2] + " continuano a funzionare\n2. Il rilascio è documentato",
+			"points":   "5", "reason": "Applicazione coinvolta " + m[1] + ".", "confidence": "medium"})
 	}
 	if len(out) == 0 {
 		if m := stEpicRe.FindStringSubmatch(bl["epic"]); m != nil {
-			out = append(out, map[string]any{"titolo": m[2], "descrizione": "Dal titolo dell'epic " + m[1] + ".",
-				"criteri": []string{"La funzione descritta dall'epic è disponibile"}, "motivo": "Dal titolo.", "confidenza": "bassa"})
+			out = append(out, map[string]any{"title": m[2], "description": "Dal titolo dell'epic " + m[1] + ".",
+				"criteria": []string{"La funzione descritta dall'epic è disponibile"}, "reason": "Dal titolo.", "confidence": "low"})
 		}
 	}
 	if m := stExistingRe.FindStringSubmatch(bl["story_esistenti"]); m != nil {
-		out = append(out, map[string]any{"titolo": "Come cliente voglio " + strings.ToUpper(m[2]), "descrizione": "Doppione.",
-			"criteri": []string{"Uguale"}, "motivo": "Doppione di " + m[1] + ".", "confidenza": "alta"})
+		out = append(out, map[string]any{"title": "Come cliente voglio " + strings.ToUpper(m[2]), "description": "Doppione.",
+			"criteria": []string{"Uguale"}, "reason": "Doppione di " + m[1] + ".", "confidence": "high"})
 	}
-	out = append(out, map[string]any{"titolo": "Story senza criteri", "descrizione": "Da scartare.", "criteri": []string{}, "confidenza": "bassa"})
-	b, _ := json.Marshal(map[string]any{"story": out})
+	out = append(out, map[string]any{"title": "Story senza criteri", "description": "Da scartare.", "criteria": []string{}, "confidence": "low"})
+	b, _ := json.Marshal(map[string]any{"stories": out})
 	return Step{Text: string(b)}
 }

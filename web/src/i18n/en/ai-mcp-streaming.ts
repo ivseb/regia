@@ -4,9 +4,9 @@ import type it from "../it/ai-mcp-streaming";
 
 export default {
   "ai.feature.mcp": "MCP server",
-  "ai.tool.conferma": "confirm",
-  "ai.tool.rifiuta": "reject",
-  "ai.tool.proposte": "proposals",
+  "ai.tool.confirm": "confirm",
+  "ai.tool.reject": "reject",
+  "ai.tool.proposals": "proposals",
 
   "ai.notif.label": "AI",
   "ai.notif.hint": "Monthly AI budget above 80% (to the organization's administrators)",

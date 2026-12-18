@@ -49,7 +49,7 @@ func fakeOpenAI(t *testing.T) (*httptest.Server, func() []map[string]any) {
 			}
 		}
 		out := `[{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"cifrato"},
-			{"type":"function_call","id":"fc_1","call_id":"call_1","name":"cerca","arguments":"{\"testo\":\"magazzino sigma\"}"}]`
+			{"type":"function_call","id":"fc_1","call_id":"call_1","name":"search","arguments":"{\"text\":\"magazzino sigma\"}"}]`
 		if toolOut != "" {
 			txt, _ := json.Marshal("Trovato: " + toolOut)
 			out = `[{"type":"message","id":"msg_1","role":"assistant","content":[{"type":"output_text","text":` + string(txt) + `}]}]`
@@ -90,7 +90,7 @@ func fakeOllama(t *testing.T) *httptest.Server {
 				fmt.Fprintf(w, `{"model":"grande:70b","message":{"role":"assistant","content":%s},"done":true,"done_reason":"stop","prompt_eval_count":300,"eval_count":20}`+"\n", txt)
 				return
 			}
-			_, _ = io.WriteString(w, `{"model":"grande:70b","message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"cerca","arguments":{"testo":"magazzino sigma"}}}]},"done":true,"done_reason":"stop","prompt_eval_count":200,"eval_count":10}`+"\n")
+			_, _ = io.WriteString(w, `{"model":"grande:70b","message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"search","arguments":{"text":"magazzino sigma"}}}]},"done":true,"done_reason":"stop","prompt_eval_count":200,"eval_count":10}`+"\n")
 		default:
 			http.NotFound(w, r)
 		}
@@ -164,7 +164,7 @@ func TestAIOndata6(t *testing.T) {
 			tiers[tier] = e.obj(m)["id"].(string)
 		}
 	}
-	if tiers["approfondito"] != "grande:70b" || tiers["rapido"] != "piccolo:3b" {
+	if tiers["deep"] != "grande:70b" || tiers["fast"] != "piccolo:3b" {
 		t.Fatalf("livelli proposti: %v", tiers)
 	}
 	for _, p := range e.list(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["providers"]) {
@@ -217,7 +217,7 @@ func TestAIOndata6(t *testing.T) {
 	demKey := dem["key"].(string)
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true,
 		"deep": map[string]any{"provider_id": opID, "model": "gpt-6.2-astra"}, "fast": map[string]any{"provider_id": olID, "model": "piccolo:3b"},
-		"routes": map[string]any{"assistente": map[string]any{"tier": "approfondito"}}}, http.StatusOK)
+		"routes": map[string]any{"assistant": map[string]any{"tier": "deep"}}}, http.StatusOK)
 	res := e.ed.do("POST", "/api/v1/ai/ask", map[string]any{"question": "dov'è il magazzino sigma?"}, http.StatusOK)
 	msgs := e.list(res["messages"])
 	if txt := e.obj(msgs[len(msgs)-1])["text"].(string); !strings.Contains(txt, demKey) {
@@ -235,14 +235,14 @@ func TestAIOndata6(t *testing.T) {
 		t.Fatalf("ragionamento cifrato non rimandato: %v", bodies[1]["input"])
 	}
 	if n := e.count(t, `select count(*) from ai_calls where provider = 'openai' and model = 'gpt-6.2-astra' and outcome = 'ok'
-		and cache_read_tokens = 1000 and cost_usd > 0 and tier = 'approfondito'`); n != 2 {
+		and cache_read_tokens = 1000 and cost_usd > 0 and tier = 'deep'`); n != 2 {
 		t.Fatalf("registro OpenAI: %d", n)
 	}
 
-	// --- La funzione «assistente» spostata su Ollama (modello preciso di un altro fornitore).
+	// --- La funzione «assistant» spostata su Ollama (modello preciso di un altro fornitore).
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true,
 		"deep": map[string]any{"provider_id": opID, "model": "gpt-6.2-astra"}, "fast": map[string]any{"provider_id": olID, "model": "piccolo:3b"},
-		"routes": map[string]any{"assistente": map[string]any{"provider_id": olID, "model": "grande:70b"}}}, http.StatusOK)
+		"routes": map[string]any{"assistant": map[string]any{"provider_id": olID, "model": "grande:70b"}}}, http.StatusOK)
 	res = e.ed.do("POST", "/api/v1/ai/ask", map[string]any{"question": "dov'è il magazzino sigma?"}, http.StatusOK)
 	msgs = e.list(res["messages"])
 	if txt := e.obj(msgs[len(msgs)-1])["text"].(string); !strings.HasPrefix(txt, "Da Ollama:") || !strings.Contains(txt, demKey) {
@@ -265,7 +265,7 @@ func TestAIOndata6(t *testing.T) {
 func TestAITriageFormFields(t *testing.T) {
 	e := newOndata2(t, "ai6f")
 	p := e.admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
-	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": p["id"], "model": "finto-approfondito"}}, http.StatusOK)
+	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": p["id"], "model": "fake-deep"}}, http.StatusOK)
 	fields := []map[string]any{
 		{"key": "likelihood", "name": "Probabilità inerente", "options": []map[string]string{{"value": "1", "label": "1 · Rara"}, {"value": "3", "label": "3 · Probabile"}}},
 		{"key": "impacted", "name": "Applicazioni impattate", "multi": true, "options": []map[string]string{{"value": "id-mb", "label": "Mobile Banking"}, {"value": "id-crm", "label": "CRM"}}},

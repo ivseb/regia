@@ -3,8 +3,8 @@
 import type { Source } from "../types";
 
 export default {
-  "ai.feature.mancanze": "Cosa manca per decidere",
-  "ai.feature.mancanze.d":
+  "ai.feature.gaps": "Cosa manca per decidere",
+  "ai.feature.gaps.d":
     "Campi vuoti o incoerenti, relazioni attese e domande aperte nei commenti, sulla scheda di un elemento.",
 
   "ai.card.title": "Assistente",
@@ -14,9 +14,9 @@ export default {
   "ai.card.gaps": "Cosa manca per decidere",
   "ai.card.draft": "Scrivi una bozza",
   "ai.card.draftKind": "Bozza di",
-  "ai.card.kindDraft.commento": "Commento",
-  "ai.card.kindDraft.risposta": "Risposta al richiedente",
-  "ai.card.kindDraft.descrizione": "Descrizione",
+  "ai.card.kindDraft.comment": "Commento",
+  "ai.card.kindDraft.reply": "Risposta al richiedente",
+  "ai.card.kindDraft.description": "Descrizione",
   "ai.card.hint": "Indicazioni (facoltative)",
   "ai.card.hintPh": "Per esempio: chiedi il budget previsto",
   "ai.card.write": "Scrivi la bozza",
@@ -25,11 +25,11 @@ export default {
   "ai.card.gapsTitle": "Cosa manca per decidere",
   "ai.card.gaps.none": "Non manca niente di evidente: i campi obbligatori ci sono e non ci sono domande aperte.",
   "ai.card.gaps.list": "Cose che mancano o non tornano",
-  "ai.card.kind.campo": "Campo",
-  "ai.card.kind.descrizione": "Descrizione",
-  "ai.card.kind.relazione": "Collegamento",
-  "ai.card.kind.domanda": "Domanda aperta",
-  "ai.card.kind.incoerenza": "Da verificare",
+  "ai.card.kind.field": "Campo",
+  "ai.card.kind.description": "Descrizione",
+  "ai.card.kind.relation": "Collegamento",
+  "ai.card.kind.question": "Domanda aperta",
+  "ai.card.kind.inconsistency": "Da verificare",
   "ai.card.gap.toComment": "Vai al commento di {who}",
   "ai.card.gap.toDescription": "Vai alla descrizione",
   "ai.card.gap.toField": "Vai a «{name}»",
@@ -38,15 +38,15 @@ export default {
     one: "Una voce citava un campo, un commento o un elemento che non esiste: è rimasta senza link.",
     other: "{count} voci citavano campi, commenti o elementi che non esistono: sono rimaste senza link.",
   },
-  "ai.card.draftLabel.commento": "Bozza del commento",
-  "ai.card.draftLabel.risposta": "Bozza della risposta al richiedente",
-  "ai.card.draftLabel.descrizione": "Bozza della nuova descrizione",
+  "ai.card.draftLabel.comment": "Bozza del commento",
+  "ai.card.draftLabel.reply": "Bozza della risposta al richiedente",
+  "ai.card.draftLabel.description": "Bozza della nuova descrizione",
   "ai.card.draftReview":
     "Rileggila e cambiala come vuoi: si inserisce solo quando premi il pulsante, con i tuoi permessi.",
-  "ai.card.insert.commento": "Pubblica come commento",
-  "ai.card.insert.descrizione": "Sostituisci la descrizione",
-  "ai.card.inserted.commento": "Commento pubblicato.",
-  "ai.card.inserted.descrizione": "Descrizione aggiornata.",
+  "ai.card.insert.comment": "Pubblica come commento",
+  "ai.card.insert.description": "Sostituisci la descrizione",
+  "ai.card.inserted.comment": "Commento pubblicato.",
+  "ai.card.inserted.description": "Descrizione aggiornata.",
   "ai.card.discard": "Scarta",
 
   "ai.triage.title": "Assistente",

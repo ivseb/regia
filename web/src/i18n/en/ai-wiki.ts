@@ -4,7 +4,7 @@ import type it from "../it/ai-wiki";
 
 export default {
   "ai.tool.wiki": "personal wiki",
-  "ai.tool.wiki_scrivi": "wiki writing",
+  "ai.tool.wiki_write": "wiki writing",
 
   "ai.triage.helpDuplicates":
     "Looks for similar items of the same type that may be the same, only among those you can see.",

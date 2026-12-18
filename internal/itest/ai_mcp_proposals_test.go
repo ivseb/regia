@@ -110,33 +110,33 @@ func TestAIMCPProposte(t *testing.T) {
 		var out []string
 		for _, x := range tl.Tools {
 			out = append(out, x.Name)
-			if x.Name == "proponi_story" && (x.Annotations.ReadOnlyHint || x.Annotations.DestructiveHint == nil || *x.Annotations.DestructiveHint) {
+			if x.Name == "propose_stories" && (x.Annotations.ReadOnlyHint || x.Annotations.DestructiveHint == nil || *x.Annotations.DestructiveHint) {
 				t.Fatalf("annotazioni di proponi_story: %+v", x.Annotations)
 			}
 		}
 		return out
 	}
-	for _, want := range []string{"leggi_proposte", "proponi_casi_di_test", "proponi_story", "proponi_impatti"} {
+	for _, want := range []string{"read_proposals", "propose_test_cases", "propose_stories", "propose_impacts"} {
 		if !slices.Contains(names(as), want) {
 			t.Fatalf("manca %s", want)
 		}
 	}
 	// Un token di sola lettura (anche quello di chi ha solo permessi di lettura) non propone.
 	for _, s := range []*mcp.ClientSession{ro, vs} {
-		if n := names(s); !slices.Contains(n, "leggi_proposte") || slices.Contains(n, "proponi_casi_di_test") || slices.Contains(n, "proponi_impatti") {
+		if n := names(s); !slices.Contains(n, "read_proposals") || slices.Contains(n, "propose_test_cases") || slices.Contains(n, "propose_impacts") {
 			t.Fatalf("strumenti del token di sola lettura: %v", n)
 		}
 	}
 
 	// --- Casi di test: due registrati; il doppione del caso esistente e quello senza passi scartati.
-	passo := []any{map[string]any{"azione": "Inserisci un IBAN errato", "atteso": "Compare l'errore", "dati": "IT00X"}}
-	r, sc := call(qs, "proponi_casi_di_test", map[string]any{"story": sKey, "casi": []any{
-		map[string]any{"titolo": "IBAN errato", "precondizioni": "Cliente collegato", "passi": passo, "motivo": "secondo criterio", "confidenza": "high"},
-		map[string]any{"titolo": "BONIFICO con importo valido!", "passi": passo},
-		map[string]any{"titolo": "Senza passi", "passi": []any{}},
-		map[string]any{"titolo": "Sopra soglia", "passi": passo, "confidenza": "medium"},
+	passo := []any{map[string]any{"action": "Inserisci un IBAN errato", "expected": "Compare l'errore", "data": "IT00X"}}
+	r, sc := call(qs, "propose_test_cases", map[string]any{"story": sKey, "cases": []any{
+		map[string]any{"title": "IBAN errato", "preconditions": "Cliente collegato", "steps": passo, "reason": "secondo criterio", "confidence": "high"},
+		map[string]any{"title": "BONIFICO con importo valido!", "steps": passo},
+		map[string]any{"title": "Senza passi", "steps": []any{}},
+		map[string]any{"title": "Sopra soglia", "steps": passo, "confidence": "medium"},
 	}})
-	if r.IsError || len(cList(sc["registrate"])) != 2 || len(cList(sc["scartate"])) != 2 || sc["aperte"] != float64(2) || sc["limite"] != float64(6) {
+	if r.IsError || len(cList(sc["saved"])) != 2 || len(cList(sc["skipped"])) != 2 || sc["open"] != float64(2) || sc["limit"] != float64(6) {
 		t.Fatalf("casi proposti: %s %v", toolText(r), sc)
 	}
 	if txt := toolText(r); !strings.Contains(txt, "NON ancora create") || !strings.Contains(txt, "voce 2") || !strings.Contains(txt, "doppione") || !strings.Contains(txt, "senza passi") || !strings.Contains(txt, "/e/"+sKey) {
@@ -147,38 +147,38 @@ func TestAIMCPProposte(t *testing.T) {
 	}
 	// Una seconda chiamata si aggiunge (il doppione della proposta aperta si scarta); con
 	// «sostituisci» le proposte aperte dell'assistente si superano.
-	_, sc = call(qs, "proponi_casi_di_test", map[string]any{"story": sKey, "casi": []any{
-		map[string]any{"titolo": "iban errato", "passi": passo}, map[string]any{"titolo": "Limite giornaliero", "passi": passo}}})
-	if len(cList(sc["registrate"])) != 1 || sc["aperte"] != float64(3) {
+	_, sc = call(qs, "propose_test_cases", map[string]any{"story": sKey, "cases": []any{
+		map[string]any{"title": "iban errato", "steps": passo}, map[string]any{"title": "Limite giornaliero", "steps": passo}}})
+	if len(cList(sc["saved"])) != 1 || sc["open"] != float64(3) {
 		t.Fatalf("seconda proposta: %v", sc)
 	}
-	_, sc = call(qs, "proponi_casi_di_test", map[string]any{"story": sKey, "sostituisci": true, "casi": []any{
-		map[string]any{"titolo": "IBAN errato", "passi": passo}, map[string]any{"titolo": "Due", "passi": passo}, map[string]any{"titolo": "Tre", "passi": passo},
-		map[string]any{"titolo": "Quattro", "passi": passo}, map[string]any{"titolo": "Cinque", "passi": passo}, map[string]any{"titolo": "Sei", "passi": passo},
-		map[string]any{"titolo": "Sette", "passi": passo}}})
-	if sc["superate"] != float64(3) || len(cList(sc["registrate"])) != 6 || sc["aperte"] != float64(6) || cObj(cList(sc["scartate"])[0])["motivo"] != "oltre il limite delle proposte aperte" {
+	_, sc = call(qs, "propose_test_cases", map[string]any{"story": sKey, "replace": true, "cases": []any{
+		map[string]any{"title": "IBAN errato", "steps": passo}, map[string]any{"title": "Due", "steps": passo}, map[string]any{"title": "Tre", "steps": passo},
+		map[string]any{"title": "Quattro", "steps": passo}, map[string]any{"title": "Cinque", "steps": passo}, map[string]any{"title": "Sei", "steps": passo},
+		map[string]any{"title": "Sette", "steps": passo}}})
+	if sc["replaced"] != float64(3) || len(cList(sc["saved"])) != 6 || sc["open"] != float64(6) || cObj(cList(sc["skipped"])[0])["reason"] != "oltre il limite delle proposte aperte" {
 		t.Fatalf("sostituzione e limite: %v", sc)
 	}
 	// Permessi, tipo e input.
-	if r, _ := call(ts, "proponi_casi_di_test", map[string]any{"story": sKey, "casi": []any{map[string]any{"titolo": "X", "passi": passo}}}); !r.IsError || !strings.Contains(toolText(r), "permesso") {
+	if r, _ := call(ts, "propose_test_cases", map[string]any{"story": sKey, "cases": []any{map[string]any{"title": "X", "steps": passo}}}); !r.IsError || !strings.Contains(toolText(r), "permesso") {
 		t.Fatalf("tester senza il permesso di scrivere i casi: %s", toolText(r))
 	}
-	if r, _ := call(qs, "proponi_casi_di_test", map[string]any{"story": eKey, "casi": []any{map[string]any{"titolo": "X", "passi": passo}}}); !r.IsError || !strings.Contains(toolText(r), "una story") {
+	if r, _ := call(qs, "propose_test_cases", map[string]any{"story": eKey, "cases": []any{map[string]any{"title": "X", "steps": passo}}}); !r.IsError || !strings.Contains(toolText(r), "una story") {
 		t.Fatalf("su un epic: %s", toolText(r))
 	}
-	if r, _ := call(qs, "proponi_casi_di_test", map[string]any{"story": sKey, "casi": []any{}}); !r.IsError || !strings.Contains(toolText(r), "almeno una voce") {
+	if r, _ := call(qs, "propose_test_cases", map[string]any{"story": sKey, "cases": []any{}}); !r.IsError || !strings.Contains(toolText(r), "almeno una voce") {
 		t.Fatalf("senza casi: %s", toolText(r))
 	}
-	if r, _ := call(qs, "proponi_casi_di_test", map[string]any{"story": "WEB-9999", "casi": []any{map[string]any{"titolo": "X", "passi": passo}}}); !r.IsError || !strings.Contains(toolText(r), "inesistente") {
+	if r, _ := call(qs, "propose_test_cases", map[string]any{"story": "WEB-9999", "cases": []any{map[string]any{"title": "X", "steps": passo}}}); !r.IsError || !strings.Contains(toolText(r), "inesistente") {
 		t.Fatalf("story inesistente: %s", toolText(r))
 	}
 
 	// --- Lettura: le proposte aperte come dato, con l'origine; anche con un token di sola lettura.
-	r, sc = call(qs, "leggi_proposte", map[string]any{"elemento": sKey})
-	if txt := toolText(r); r.IsError || sc["proposte"] != float64(6) || !strings.Contains(txt, "<dati origine=") || !strings.Contains(txt, "origine: assistente") || !strings.Contains(txt, "Inserisci un IBAN errato") {
+	r, sc = call(qs, "read_proposals", map[string]any{"element": sKey})
+	if txt := toolText(r); r.IsError || sc["proposals"] != float64(6) || !strings.Contains(txt, "<dati origine=") || !strings.Contains(txt, "origine: assistente") || !strings.Contains(txt, "Inserisci un IBAN errato") {
 		t.Fatalf("leggi_proposte: %s", txt)
 	}
-	if r, _ := call(ro, "leggi_proposte", map[string]any{"elemento": sKey}); r.IsError {
+	if r, _ := call(ro, "read_proposals", map[string]any{"element": sKey}); r.IsError {
 		t.Fatalf("leggi_proposte in sola lettura: %s", toolText(r))
 	}
 
@@ -194,18 +194,18 @@ func TestAIMCPProposte(t *testing.T) {
 	}
 
 	// --- Story: una registrata con i punti; il doppione della story esistente e quella senza criteri scartati.
-	r, sc = call(as, "proponi_story", map[string]any{"epic": eKey, "story": []any{
-		map[string]any{"titolo": "Come cliente voglio la ricevuta in PDF", "descrizione": "Ricevuta scaricabile.", "criteri": []any{"La ricevuta si scarica", "Contiene l'importo"}, "punti": 3, "confidenza": "high"},
-		map[string]any{"titolo": "Come cliente voglio il bonifico istantaneo dall'app", "criteri": []any{"x"}},
-		map[string]any{"titolo": "Senza criteri", "criteri": []any{}},
+	r, sc = call(as, "propose_stories", map[string]any{"epic": eKey, "stories": []any{
+		map[string]any{"title": "Come cliente voglio la ricevuta in PDF", "description": "Ricevuta scaricabile.", "criteria": []any{"La ricevuta si scarica", "Contiene l'importo"}, "points": 3, "confidence": "high"},
+		map[string]any{"title": "Come cliente voglio il bonifico istantaneo dall'app", "criteria": []any{"x"}},
+		map[string]any{"title": "Senza criteri", "criteria": []any{}},
 	}})
-	if r.IsError || len(cList(sc["registrate"])) != 1 || len(cList(sc["scartate"])) != 2 || sc["limite"] != float64(10) {
+	if r.IsError || len(cList(sc["saved"])) != 1 || len(cList(sc["skipped"])) != 2 || sc["limit"] != float64(10) {
 		t.Fatalf("story proposte: %s %v", toolText(r), sc)
 	}
 	if n := count(`select count(*) from story_ai_proposals where epic_id = $1 and origin = 'mcp' and points = 3 and criteria = '- La ricevuta si scarica'||chr(10)||'- Contiene l''importo'`, eID); n != 1 {
 		t.Fatalf("story nella tabella: %d", n)
 	}
-	if r, _ := call(vs, "leggi_proposte", map[string]any{"elemento": eKey}); !r.IsError {
+	if r, _ := call(vs, "read_proposals", map[string]any{"element": eKey}); !r.IsError {
 		t.Fatalf("il lettore vede le proposte di story: %s", toolText(r))
 	}
 	if st := cList(admin.do("GET", "/api/v1/work/elements/"+eKey+"/ai-stories", nil, http.StatusOK)["proposals"]); len(st) != 1 || cObj(st[0])["origin"] != "mcp" {
@@ -214,24 +214,24 @@ func TestAIMCPProposte(t *testing.T) {
 
 	// --- Impatti: PAY registrato (confidenza «alta» senza asset né richieste simili → «media»);
 	// CRM già impattata e un'applicazione inesistente scartate.
-	r, sc = call(as, "proponi_impatti", map[string]any{"richiesta": rKey, "impatti": []any{
-		map[string]any{"applicazione": "PAY", "motivo": "i bonifici passano dal modulo pagamenti", "fonti": []any{"testo"}, "intervento": "change", "confidenza": "high"},
-		map[string]any{"applicazione": "CRM", "motivo": "anagrafe"},
-		map[string]any{"applicazione": "APP-999", "motivo": "?"},
+	r, sc = call(as, "propose_impacts", map[string]any{"request": rKey, "impacts": []any{
+		map[string]any{"application": "PAY", "reason": "i bonifici passano dal modulo pagamenti", "sources": []any{"text"}, "change_kind": "change", "confidence": "high"},
+		map[string]any{"application": "CRM", "reason": "anagrafe"},
+		map[string]any{"application": "APP-999", "reason": "?"},
 	}})
-	if r.IsError || len(cList(sc["registrate"])) != 1 || len(cList(sc["scartate"])) != 2 || !strings.Contains(toolText(r), "già impattata") || !strings.Contains(toolText(r), "inesistente") {
+	if r.IsError || len(cList(sc["saved"])) != 1 || len(cList(sc["skipped"])) != 2 || !strings.Contains(toolText(r), "già impattata") || !strings.Contains(toolText(r), "inesistente") {
 		t.Fatalf("impatti proposti: %s %v", toolText(r), sc)
 	}
 	if n := count(`select count(*) from impact_ai_proposals where request_id = $1 and application_id = $2 and origin = 'mcp' and confidence = 'medium' and change_kind = 'change'`, rID, apps["PAY"]); n != 1 {
 		t.Fatalf("impatto nella tabella: %d", n)
 	}
-	r, _ = call(as, "leggi_proposte", map[string]any{"elemento": rKey})
-	if txt := toolText(r); r.IsError || !strings.Contains(txt, "Modulo pagamenti") || !strings.Contains(txt, "fonti: testo") {
+	r, _ = call(as, "read_proposals", map[string]any{"element": rKey})
+	if txt := toolText(r); r.IsError || !strings.Contains(txt, "Modulo pagamenti") || !strings.Contains(txt, "fonti: text") {
 		t.Fatalf("leggi_proposte della richiesta: %s", txt)
 	}
 	// Chi non può creare gli impatti della richiesta non ne vede le proposte (come l'API).
 	viewer.do("GET", "/api/v1/demand/requests/"+rKey+"/ai-impacts", nil, http.StatusForbidden)
-	if r, _ := call(vs, "leggi_proposte", map[string]any{"elemento": rKey}); !r.IsError || !strings.Contains(toolText(r), "non puoi creare impatti") {
+	if r, _ := call(vs, "read_proposals", map[string]any{"element": rKey}); !r.IsError || !strings.Contains(toolText(r), "non puoi creare impatti") {
 		t.Fatalf("il lettore legge le proposte di impatti: %s", toolText(r))
 	}
 
@@ -242,33 +242,33 @@ func TestAIMCPProposte(t *testing.T) {
 		o, _ := cObj(f)["origin"].(string)
 		rows[cObj(f)["feature"].(string)+"/"+o] = cObj(f)
 	}
-	if c := rows["casi_test/mcp"]; c == nil || c["created"] != float64(6) || c["accepted"] != float64(1) || c["discarded"] != float64(1) || c["pending"] != float64(4) || c["cost_usd"] != float64(0) {
+	if c := rows["test_cases/mcp"]; c == nil || c["created"] != float64(6) || c["accepted"] != float64(1) || c["discarded"] != float64(1) || c["pending"] != float64(4) || c["cost_usd"] != float64(0) {
 		t.Fatalf("resa dei casi dall'assistente: %v", c)
 	}
-	if c := rows["story/mcp"]; c == nil || c["created"] != float64(1) || c["pending"] != float64(1) {
+	if c := rows["stories/mcp"]; c == nil || c["created"] != float64(1) || c["pending"] != float64(1) {
 		t.Fatalf("resa delle story dall'assistente: %v", c)
 	}
-	if c := rows["impatti/mcp"]; c == nil || c["created"] != float64(1) {
+	if c := rows["impacts/mcp"]; c == nil || c["created"] != float64(1) {
 		t.Fatalf("resa degli impatti dall'assistente: %v", c)
 	}
-	if c := rows["casi_test/"]; c == nil || c["created"] != float64(0) {
+	if c := rows["test_cases/"]; c == nil || c["created"] != float64(0) {
 		t.Fatalf("resa dei casi di Regia: %v", c)
 	}
 
 	// --- Registro: ogni chiamata come «mcp»/«client»; nessuna chiamata al modello di Regia.
-	if n := count(`select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and model = 'strumento:proponi_casi_di_test' and $1 = any(element_ids)`, sID); n < 3 {
+	if n := count(`select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and model = 'tool:propose_test_cases' and $1 = any(element_ids)`, sID); n < 3 {
 		t.Fatalf("registro delle proposte: %d", n)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'mcp' and model = 'strumento:proponi_casi_di_test' and outcome = 'error' and error_code = 'input'`); n < 3 {
+	if n := count(`select count(*) from ai_calls where feature = 'mcp' and model = 'tool:propose_test_cases' and outcome = 'error' and error_code = 'input'`); n < 3 {
 		t.Fatalf("registro degli errori: %d", n)
 	}
-	if n := count(`select count(*) from ai_calls where feature in ('casi_test', 'story', 'impatti') and provider <> 'regia'`); n != 0 {
+	if n := count(`select count(*) from ai_calls where feature in ('test_cases', 'stories', 'impacts') and provider <> 'regia'`); n != 0 {
 		t.Fatalf("chiamate al modello di Regia: %d", n)
 	}
 
 	// --- Modulo spento: niente proposte di casi di test, come le API.
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]any{"testing": false}}, http.StatusOK)
-	if r, _ := call(qs, "proponi_casi_di_test", map[string]any{"story": sKey, "casi": []any{map[string]any{"titolo": "X", "passi": passo}}}); !r.IsError || !strings.Contains(toolText(r), "spento") {
+	if r, _ := call(qs, "propose_test_cases", map[string]any{"story": sKey, "cases": []any{map[string]any{"title": "X", "steps": passo}}}); !r.IsError || !strings.Contains(toolText(r), "spento") {
 		t.Fatalf("modulo spento: %s", toolText(r))
 	}
 }

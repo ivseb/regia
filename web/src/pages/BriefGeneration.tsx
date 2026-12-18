@@ -51,11 +51,11 @@ export function useBriefGeneration() {
       const res = await fetch("/api/v1/ai/status", { signal, cache: "no-store" });
       if (!res.ok) throw new ApiError(res.status, "unknown", "");
       const status: AIStatus = await res.json();
-      if (status.billing_paused?.bozze || (apps.length && status.billing_paused?.impatti)) {
+      if (status.billing_paused?.drafts || (apps.length && status.billing_paused?.impacts)) {
         fail("billing");
         return;
       }
-      if (!status.enabled || !status.features?.bozze || (apps.length && !status.features.impatti)) {
+      if (!status.enabled || !status.features?.drafts || (apps.length && !status.features.impacts)) {
         fail("disabled");
         return;
       }

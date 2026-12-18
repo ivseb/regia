@@ -18,7 +18,7 @@ import (
 
 // Domande sul grafo. La persona fa una domanda in
 // linguaggio naturale («Quali applicazioni critiche hanno vulnerabilità scadute?»); il modello
-// della funzione «domande_grafo» la traduce nel linguaggio di query di Regia, con il catalogo
+// della funzione «graph_questions» la traduce nel linguaggio di query di Regia, con il catalogo
 // del tenant (tipi, campi, valori). Regia prova la query con il motore e i permessi della
 // persona: se non è valida, il modello la corregge una volta sola, poi Regia lo dice. La
 // risposta è la query, visibile e modificabile: l'elenco con i link lo fa la ricerca normale,
@@ -79,7 +79,7 @@ Usa solo i tipi, i campi, i valori e le relazioni del catalogo qui sotto: è un 
 
 Rispondi con due righe, senza altro testo:
 QUERY: la query
-SPIEGAZIONE: una frase in %s su come hai letto la domanda`
+EXPLANATION: una frase in %s su come hai letto la domanda`
 
 // graphCatalog descrive al modello tipi e campi interrogabili del tenant.
 func (s *Service) graphCatalog(ctx context.Context, tx pgx.Tx) (string, error) {
@@ -192,7 +192,7 @@ func fragment(q string, qe *engine.QueryError) string {
 	return string(u[qe.Pos:end])
 }
 
-// GraphQuestion traduce una domanda sul grafo in una query di Regia (funzione «domande_grafo»).
+// GraphQuestion traduce una domanda sul grafo in una query di Regia (funzione «graph_questions»).
 func (s *Service) GraphQuestion(ctx context.Context, tenantID string, actor engine.Actor, lang string, in GraphInput) (*GraphResult, error) {
 	in.Question = strings.TrimSpace(in.Question)
 	if in.Question == "" || utf8.RuneCountInString(in.Question) > maxGraphQuestion {
@@ -209,7 +209,7 @@ func (s *Service) GraphQuestion(ctx context.Context, tenantID string, actor engi
 	)
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
-		if target, _, err = s.Resolve(ctx, tx, "domande_grafo"); err != nil {
+		if target, _, err = s.Resolve(ctx, tx, FeatureGraphQuestions); err != nil {
 			return err
 		}
 		if wctx, err = wikiContext(ctx, tx, actor.MemberID, in.Question, wiki.Cited(in.Question)); err != nil {

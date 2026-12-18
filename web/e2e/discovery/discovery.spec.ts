@@ -38,8 +38,8 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione di prova" });
   await call(api, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    fast: { provider_id: provider.id, model: "finto-rapido" },
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    fast: { provider_id: provider.id, model: "fake-fast" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   });
   await call(api, "POST", "/api/v1/discovery", { action: "settings", tenant, repositories: [] });
   await page.goto("/discovery");
@@ -145,7 +145,7 @@ test("Discovery · consenso, memoria personale e analisi incrementale @readabili
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione di prova" });
   await call(api, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   });
   const path = "/api/v1/discovery";
   const { id } = await call(api, "POST", path, {
@@ -175,7 +175,7 @@ test("Discovery · consenso, memoria personale e analisi incrementale @readabili
   expect((await api.post(target + "/assist", { data })).status()).toBe(409);
   await call(api, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   });
   await reject({ ...data, consent: false });
   await reject({ ...data, private: false });
@@ -225,7 +225,7 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   const provider = await post("ai/providers", { kind: "fake", name: "Assistente di collaudo" });
   await call(api, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   });
   const { id } = await post("discovery", {
     action: "create",
@@ -322,8 +322,8 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   expect((await post(target + "/assist", { ...data, action: "explore" })).evidence.documents).toBeFalsy();
   expect(state.records).toHaveLength(0);
 
-  const deep = { provider_id: provider.id, model: "finto-approfondito" };
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: { bozze: { disabled: true } } });
+  const deep = { provider_id: provider.id, model: "fake-deep" };
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: { drafts: { disabled: true } } });
   await page.reload();
   await expect(desk).toContainText("La funzione AI Bozze è disattivata");
   await expect(desk.getByRole("button", { name: "Analizza", exact: true })).toHaveCount(0);

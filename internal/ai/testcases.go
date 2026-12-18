@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Casi di test dalla story (funzione «casi_test», livello approfondito, senza strumenti): Regia
+// Casi di test dalla story (funzione «test_cases», livello approfondito, senza strumenti): Regia
 // legge con i permessi della persona la story (titolo, descrizione, criteri di accettazione), i
 // requisiti e i bug collegati e i casi che già la verificano, e li passa al modello come dato. Il
 // modello propone fino a sei casi nuovi con titolo, precondizioni, passi (azione, risultato atteso,
@@ -27,7 +27,7 @@ import (
 // nella resa delle proposte.
 
 // FeatureTestCases è la funzione «Proponi casi di test».
-const FeatureTestCases = "casi_test"
+const FeatureTestCases = "test_cases"
 
 // FieldAcceptanceCriteria è il campo di sistema della story con i criteri di accettazione.
 const FieldAcceptanceCriteria = "criteri_accettazione"
@@ -59,10 +59,10 @@ Regole:
 - Alcuni valori possono essere segnaposto come [persona-1] o [email-2]: usali così come sono.`
 
 const testCasesTask = TestCasesTaskMarker + `. Fra <dati origine="story"> c'è la story con descrizione e criteri di accettazione; fra <dati origine="collegati"> i requisiti e i bug collegati; fra <dati origine="casi_esistenti"> i casi che già la verificano, con i passi.
-Proponi al massimo 6 casi nuovi. Ogni caso ha un titolo breve, le precondizioni (anche vuote), da 1 a 10 passi con l'azione, il risultato atteso e i dati da usare (anche vuoti), il motivo (quale criterio, requisito o bug verifica) e la confidenza: «alta» se verifica un criterio scritto, «media» se lo ricava dalla descrizione, «bassa» se è un'ipotesi.
+Proponi al massimo 6 casi nuovi. Ogni caso ha un titolo breve, le precondizioni (anche vuote), da 1 a 10 passi con l'azione, il risultato atteso e i dati da usare (anche vuoti), il motivo (quale criterio, requisito o bug verifica) e la confidenza: «high» se verifica un criterio scritto, «medium» se lo ricava dalla descrizione, «low» se è un'ipotesi.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"casi":[{"titolo":"…","precondizioni":"…","passi":[{"azione":"…","atteso":"…","dati":"…"}],"motivo":"…","confidenza":"alta"}]}`
+{"cases":[{"title":"…","preconditions":"…","steps":[{"action":"…","expected":"…","data":"…"}],"reason":"…","confidence":"high"}]}`
 
 // TestStep è un passo proposto (stessa forma di testmgmt.Step).
 type TestStep struct {
@@ -181,7 +181,7 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		return nil, err
 	}
 	var parsed struct {
-		Casi []tcRaw `json:"casi"`
+		Cases []tcRaw `json:"cases"`
 	}
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
@@ -192,7 +192,7 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		seen = append(seen, c.title)
 	}
 	var skipped []Skipped
-	out.Proposals, skipped = checkTestCases(parsed.Casi, seen, masker, tcMaxProposals)
+	out.Proposals, skipped = checkTestCases(parsed.Cases, seen, masker, tcMaxProposals)
 	out.Skipped = len(skipped)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per la story.
@@ -278,15 +278,15 @@ func (s *Service) storyLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // tcRaw è un caso nella forma della risposta del modello (e dell'input dello strumento MCP).
 type tcRaw struct {
-	Titolo        string `json:"titolo"`
-	Precondizioni string `json:"precondizioni"`
-	Passi         []struct {
-		Azione string `json:"azione"`
-		Atteso string `json:"atteso"`
-		Dati   string `json:"dati"`
-	} `json:"passi"`
-	Motivo     string `json:"motivo"`
-	Confidenza string `json:"confidenza"`
+	Title         string `json:"title"`
+	Preconditions string `json:"preconditions"`
+	Steps         []struct {
+		Action   string `json:"action"`
+		Expected string `json:"expected"`
+		Data     string `json:"data"`
+	} `json:"steps"`
+	Reason     string `json:"reason"`
+	Confidence string `json:"confidence"`
 }
 
 // checkTestCases tiene i casi con un titolo e almeno un passo con l'azione, non doppioni (stesso
@@ -300,14 +300,14 @@ func checkTestCases(raw []tcRaw, existing []string, m *Masker, max int) ([]TestC
 		seen[normTitle(t)] = true
 	}
 	for n, c := range raw {
-		p := TestCaseProposal{Title: clipRunes(strings.TrimSpace(m.Unmask(c.Titolo)), 500),
-			Preconditions: clipRunes(strings.TrimSpace(m.Unmask(c.Precondizioni)), 4000),
-			Reason:        clipRunes(strings.TrimSpace(m.Unmask(c.Motivo)), 1000),
-			Confidence:    normTestConfidence(c.Confidenza), Steps: []TestStep{}}
-		for _, st := range c.Passi {
-			step := TestStep{Action: clipRunes(strings.TrimSpace(m.Unmask(st.Azione)), tcStepRunes),
-				Expected: clipRunes(strings.TrimSpace(m.Unmask(st.Atteso)), tcStepRunes),
-				Data:     clipRunes(strings.TrimSpace(m.Unmask(st.Dati)), tcStepRunes)}
+		p := TestCaseProposal{Title: clipRunes(strings.TrimSpace(m.Unmask(c.Title)), 500),
+			Preconditions: clipRunes(strings.TrimSpace(m.Unmask(c.Preconditions)), 4000),
+			Reason:        clipRunes(strings.TrimSpace(m.Unmask(c.Reason)), 1000),
+			Confidence:    normTestConfidence(c.Confidence), Steps: []TestStep{}}
+		for _, st := range c.Steps {
+			step := TestStep{Action: clipRunes(strings.TrimSpace(m.Unmask(st.Action)), tcStepRunes),
+				Expected: clipRunes(strings.TrimSpace(m.Unmask(st.Expected)), tcStepRunes),
+				Data:     clipRunes(strings.TrimSpace(m.Unmask(st.Data)), tcStepRunes)}
 			if step.Action != "" && len(p.Steps) < tcMaxSteps {
 				p.Steps = append(p.Steps, step)
 			}
@@ -395,7 +395,7 @@ type TestCaseDecision struct {
 }
 
 // TestCasesDecided registra gli esiti nella tabella delle proposte e, come decisioni della
-// persona, nel registro delle chiamate (funzione «casi_test», fornitore «regia»).
+// persona, nel registro delle chiamate (funzione «test_cases», fornitore «regia»).
 func (s *Service) TestCasesDecided(ctx context.Context, tenantID string, actor engine.Actor, ds []TestCaseDecision) error {
 	if len(ds) == 0 {
 		return nil
@@ -424,7 +424,7 @@ func (s *Service) TestCasesDecided(ctx context.Context, tenantID string, actor e
 		if d.CaseID != "" {
 			ids = append(ids, d.CaseID)
 		}
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureTestCases, Kind: "regia", Model: "proposta:caso_di_test",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureTestCases, Kind: "regia", Model: "proposal:test_case",
 			Outcome: outcome, ElementIDs: ids})
 	}
 	return nil

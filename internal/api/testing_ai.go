@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Casi di test proposti dall'AI per una story (funzione «casi_test»). Le rotte stanno sotto
+// Casi di test proposti dall'AI per una story (funzione «test_cases»). Le rotte stanno sotto
 // /api/v1/testing: con il modulo «testing» spento rispondono «module.disabled» come le altre.
 // La proposta la fa il livello AI; la creazione passa dalla gestione dei test con i permessi della
 // persona (testmgmt.CreateCase) e gli esiti tornano al livello AI per la resa delle proposte.

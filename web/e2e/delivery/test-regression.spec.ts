@@ -38,7 +38,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const v = await call<{ providers: { id: string }[] }>(req, "GET", "/api/v1/ai/settings");
   for (const p of v.providers) await call(req, "DELETE", `/api/v1/ai/providers/${p.id}`);
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
-  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, fast: { provider_id: p.id, model: "finto-rapido" } });
+  await call(req, "PUT", "/api/v1/ai/settings", { enabled: true, fast: { provider_id: p.id, model: "fake-fast" } });
 }
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z");
@@ -113,10 +113,10 @@ test.describe("Regressione per rischio", () => {
   test("senza AI Regia propone i casi con i motivi e si aggiungono al ciclo", async ({ page }) => {
     await login(page, "admin", TENANT);
     await page.goto(`/test/cycles/${CYCLE}`);
-    const box = page.getByTestId("regressione");
+    const box = page.getByTestId("regression");
     await expect(box.getByText(/Regia cerca i casi legati/)).toBeVisible();
     await box.getByRole("button", { name: "Proponi la regressione" }).click();
-    const items = box.getByTestId("proposta-regressione");
+    const items = box.getByTestId("regression-proposal");
     await expect(items).toHaveCount(3);
     await expect(box.getByText("3 casi proposti.")).toBeVisible();
     await expect(box.getByText("ordini-api: 1 commit dopo l'ultimo rilascio in produzione.")).toBeVisible();
@@ -146,9 +146,9 @@ test.describe("Regressione per rischio", () => {
     await req.dispose();
     await login(page, "admin", TENANT);
     await page.goto(`/test/cycles/${CYCLE}`);
-    const box = page.getByTestId("regressione");
+    const box = page.getByTestId("regression");
     await box.getByRole("button", { name: "Ricalcola" }).click();
-    const items = box.getByTestId("proposta-regressione");
+    const items = box.getByTestId("regression-proposal");
     await expect(items).toHaveCount(1);
     await expect(box.getByText("Ordine e prima riga dall'AI; sotto, i motivi calcolati da Regia.")).toBeVisible();
     await expect(items.first()).toContainText("Da rieseguire: applicazione dipendente");
@@ -157,7 +157,7 @@ test.describe("Regressione per rischio", () => {
     await expect(box.getByText("1 proposte scartate.")).toBeVisible();
 
     await page.goto("/settings/ai/usage");
-    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="regressione"]');
+    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="regression"]');
     await expect(row).toContainText("Regressione per rischio");
     await expect(row.locator("td").nth(1)).toHaveText("1"); // create
     await expect(row.locator("td").nth(4)).toHaveText("1"); // scartate
@@ -167,7 +167,7 @@ test.describe("Regressione per rischio", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
     await page.goto(`/test/cycles/${CYCLE}`);
-    const box = page.getByTestId("regressione");
+    const box = page.getByTestId("regression");
     await box.getByRole("button", { name: /Proponi la regressione|Ricalcola/ }).click();
     await expect(box.getByText(/casi proposti|Nessun caso da proporre/).first()).toBeVisible();
     await expectNoHorizontalScroll(page);

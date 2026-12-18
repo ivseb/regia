@@ -4,7 +4,7 @@ import { fmtCurrency } from "./i18n/format";
 
 const q = encodeURIComponent;
 
-export type TierKey = "rapido" | "approfondito";
+export type TierKey = "fast" | "deep";
 /** Ragionamento configurato (vuoto = automatico), internal/ai/model.go. */
 export type Reasoning = "" | "low" | "medium" | "high";
 export const REASONINGS: Reasoning[] = ["", "low", "medium", "high"];
@@ -94,7 +94,7 @@ export type AIStatus = {
   masked: boolean;
   budget: AIBudget;
   retention_days: number;
-  /** Funzioni della scheda pronte: riassunti, mancanze, bozze, classificazione. */
+  /** Funzioni della scheda pronte: summaries, gaps, drafts, triage. */
   features?: Record<string, boolean>;
   /** Server MCP acceso: la scheda mostra anche le proposte scritte da un client MCP. */
   mcp?: boolean;
@@ -209,9 +209,9 @@ export type GraphResult = {
 };
 
 /** Assistente nella scheda (internal/ai/card.go). */
-export type DraftKind = "descrizione" | "commento" | "risposta";
+export type DraftKind = "description" | "comment" | "reply";
 export type CardGap = {
-  kind: "campo" | "descrizione" | "relazione" | "domanda" | "incoerenza";
+  kind: "field" | "description" | "relation" | "question" | "inconsistency";
   text: string;
   field?: string;
   field_name?: string;
@@ -219,7 +219,7 @@ export type CardGap = {
   comment_by?: string;
   ref?: Ref;
   required_by?: string;
-  source: "regia" | "modello";
+  source: "regia" | "model";
 };
 export type CardResult = {
   action: string;
@@ -336,7 +336,7 @@ export const aiApi = {
   ask: (question: string, conversation_id?: string) =>
     call<AskResult>("POST", "/ai/ask", { question, conversation_id }),
   graph: (question: string) => call<GraphResult>("POST", "/ai/graph", { question }),
-  card: (element: string, action: "riassunto" | "mancanze" | "bozza", draft?: DraftKind, hint?: string) =>
+  card: (element: string, action: "summary" | "gaps" | "draft", draft?: DraftKind, hint?: string) =>
     call<CardResult>("POST", "/ai/card", { element, action, draft, hint }),
   cardInsert: (element: string, draft: DraftKind, text: string) =>
     call<Proposal>("POST", "/ai/card/insert", { element, draft, text }),

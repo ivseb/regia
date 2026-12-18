@@ -1,5 +1,5 @@
 // Proposte scritte da un assistente collegato con il server MCP: con l'AI di Regia
-// spenta e il server MCP acceso, l'assistente registra le story di un epic con «proponi_story»;
+// spenta e il server MCP acceso, l'assistente registra le story di un epic con «propose_stories»;
 // nella scheda dell'epic compaiono con l'etichetta «Dall'assistente (MCP)», senza il pulsante per
 // chiederne altre a Regia, e si creano come le altre; la resa le conta in una riga a parte. Anche a
 // 375 px, con axe. In un'organizzazione creata apposta: niente cambia per gli altri test.
@@ -63,17 +63,17 @@ test.describe("Proposte dall'assistente MCP", () => {
         id: 1,
         method: "tools/call",
         params: {
-          name: "proponi_story",
+          name: "propose_stories",
           arguments: {
             epic: EPIC,
-            story: [
+            stories: [
               {
-                titolo: "Come cliente voglio la ricevuta in PDF del bonifico",
-                criteri: ["La ricevuta si scarica", "Contiene l'importo"],
-                punti: 3,
-                confidenza: "high",
+                title: "Come cliente voglio la ricevuta in PDF del bonifico",
+                criteria: ["La ricevuta si scarica", "Contiene l'importo"],
+                points: 3,
+                confidence: "high",
               },
-              { titolo: "Senza criteri", criteri: [] },
+              { title: "Senza criteri", criteria: [] },
             ],
           },
         },
@@ -103,7 +103,7 @@ test.describe("Proposte dall'assistente MCP", () => {
 
     // La resa le conta in una riga a parte, senza costo.
     await page.goto("/settings/ai/usage");
-    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="story:mcp"]');
+    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="stories:mcp"]');
     await expect(row).toContainText("dall'assistente (MCP), senza costo");
     await expect(row.locator("td").nth(2)).toHaveText("1"); // accettate
   });
@@ -122,13 +122,13 @@ test.describe("Proposte dall'assistente MCP", () => {
         id: 2,
         method: "tools/call",
         params: {
-          name: "proponi_story",
+          name: "propose_stories",
           arguments: {
             epic: EPIC,
-            story: [
+            stories: [
               {
-                titolo: "Come cliente voglio un limite giornaliero configurabile",
-                criteri: ["Il limite si imposta nel profilo"],
+                title: "Come cliente voglio un limite giornaliero configurabile",
+                criteria: ["Il limite si imposta nel profilo"],
               },
             ],
           },

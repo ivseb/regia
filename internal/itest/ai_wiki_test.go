@@ -177,7 +177,7 @@ func TestAIWiki(t *testing.T) {
 	for _, tl := range wreq.Tools {
 		hasTool[tl.Name] = true
 	}
-	if !hasTool["wiki_scrivi"] || !hasTool["leggi"] || !hasTool["wiki"] || hasTool["commenta"] || hasTool["crea"] {
+	if !hasTool["wiki_write"] || !hasTool["read"] || !hasTool["wiki"] || hasTool["comment"] || hasTool["create"] {
 		t.Fatalf("strumenti dell'aggiornamento: %v", hasTool)
 	}
 	var prio map[string]any
@@ -193,7 +193,7 @@ func TestAIWiki(t *testing.T) {
 	if !strings.Contains(body, "Stampante del piano di curioso") { // smascherato prima di salvare
 		t.Fatalf("testo della pagina: %q", body)
 	}
-	if n := ownerCount(`select count(*) from ai_calls where tenant_id = $1 and feature = 'wiki' and tier = 'rapido' and outcome = 'ok' and member_id = $2`, e.tid, curMember); n < 2 {
+	if n := ownerCount(`select count(*) from ai_calls where tenant_id = $1 and feature = 'wiki' and tier = 'fast' and outcome = 'ok' and member_id = $2`, e.tid, curMember); n < 2 {
 		t.Fatalf("registro delle chiamate della wiki: %d", n)
 	}
 	// Registro della wiki: la modifica dell'assistente si annulla (la pagina nuova si toglie).
@@ -243,7 +243,7 @@ func TestAIWiki(t *testing.T) {
 	if !strings.Contains(q, `<dati origine="wiki personale">`) || !strings.Contains(q, "## Comitato IT") || len(q) > ai.WikiContextChars+2000 {
 		t.Fatalf("contesto della wiki nel pannello: %.500s", q)
 	}
-	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": demKey, "action": "riassunto"}, http.StatusOK)
+	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": demKey, "action": "summary"}, http.StatusOK)
 	reqs = fakeai.Requests(fakeai.ModelDeep)
 	if c := reqs[len(reqs)-1].Messages[0].Text; !strings.Contains(c, `<dati origine="wiki personale">`) {
 		t.Fatalf("contesto della wiki nella scheda: %.500s", c)
@@ -265,15 +265,15 @@ func TestAIWiki(t *testing.T) {
 		"deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)
 	roTok := e.ed.do("POST", "/api/v1/me/tokens", map[string]any{"name": "sola lettura", "scopes": []string{"element.read"}}, http.StatusCreated)["token"].(string)
 	s := e.mcpSession(t, roTok)
-	r, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "wiki", Arguments: map[string]any{"pagina": "Comitato IT"}})
+	r, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "wiki", Arguments: map[string]any{"page": "Comitato IT"}})
 	if err != nil || r.IsError || !strings.Contains(toolText(r), "Decisione: avanti.") || !strings.Contains(toolText(r), `<dati origine="wiki: Comitato IT">`) {
 		t.Fatalf("strumento wiki via MCP: %v %v", toolText(r), err)
 	}
-	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "wiki", Arguments: map[string]any{"pagina": "Mia"}})
+	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "wiki", Arguments: map[string]any{"page": "Mia"}})
 	if !r.IsError { // è del richiedente: non si legge
 		t.Fatalf("wiki di un'altra persona via MCP: %v", toolText(r))
 	}
-	if n := ownerCount(`select count(*) from ai_calls where tenant_id = $1 and feature = 'mcp' and model = 'strumento:wiki'`, e.tid); n != 2 {
+	if n := ownerCount(`select count(*) from ai_calls where tenant_id = $1 and feature = 'mcp' and model = 'tool:wiki'`, e.tid); n != 2 {
 		t.Fatalf("registro MCP della wiki: %d", n)
 	}
 

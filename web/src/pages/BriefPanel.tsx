@@ -90,9 +90,9 @@ export default function BriefPanel(props: Props) {
     props.generation &&
     configured &&
     status.data?.enabled &&
-    status.data.features?.bozze &&
-    (!data?.apps.length || status.data.features.impatti);
-  const billing = status.data?.billing_paused?.bozze || (data?.apps.length && status.data?.billing_paused?.impatti);
+    status.data.features?.drafts &&
+    (!data?.apps.length || status.data.features.impacts);
+  const billing = status.data?.billing_paused?.drafts || (data?.apps.length && status.data?.billing_paused?.impacts);
   const online = available && !blocked && !billing && generation.error !== "billing";
   const canScan = configured && status.data?.ocr === true;
   const localFiles = configured && status.data?.local_brief === true;

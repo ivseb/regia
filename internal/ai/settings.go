@@ -21,8 +21,14 @@ import (
 
 // Livelli: le funzioni nominano un livello, non un modello.
 const (
-	TierFast = "rapido"
-	TierDeep = "approfondito"
+	TierFast = "fast"
+	TierDeep = "deep"
+)
+
+// Funzioni dell'assistente e delle domande sul grafo (le altre stanno accanto al loro codice).
+const (
+	FeatureAssistant      = "assistant"
+	FeatureGraphQuestions = "graph_questions"
 )
 
 // Feature è una funzione dell'AI con il suo livello predefinito. Active: già costruita
@@ -42,36 +48,36 @@ var Features = []Feature{
 	// conta la latenza di ogni chiamata, quindi di default usa il livello rapido (con Gemini 4
 	// carbon ogni giro durava 8-9 secondi anche con 60 token di uscita). Spostato
 	// sull'approfondito, in automatico ragiona a medio: ad alto ogni giro durerebbe molto di più.
-	{Key: "assistente", Tier: TierFast, NeedsTools: true, Active: true, DeepEffort: EffortMedium},
+	{Key: FeatureAssistant, Tier: TierFast, NeedsTools: true, Active: true, DeepEffort: EffortMedium},
 	// Domande sul grafo: il modello scrive una query, Regia la prova; non chiama
 	// strumenti. Tradurre in una query è un compito breve: di default il livello rapido.
-	{Key: "domande_grafo", Tier: TierFast, Active: true},
+	{Key: FeatureGraphQuestions, Tier: TierFast, Active: true},
 	// Assistente nella scheda: riassunto, cosa manca per decidere, bozze; duplicati e
 	// classificazione alla creazione. Il modello non chiama strumenti: Regia gli dà il contesto.
-	{Key: "riassunti", Tier: TierFast, Active: true},
-	{Key: "mancanze", Tier: TierDeep, Active: true},
-	{Key: "bozze", Tier: TierDeep, Active: true},
-	{Key: "classificazione", Tier: TierFast, Active: true},
+	{Key: FeatureSummary, Tier: TierFast, Active: true},
+	{Key: FeatureGaps, Tier: TierDeep, Active: true},
+	{Key: FeatureDrafts, Tier: TierDeep, Active: true},
+	{Key: FeatureTriage, Tier: TierFast, Active: true},
 	// Wiki personale: aggiornamento in background con gli strumenti di lettura.
-	{Key: "wiki", Tier: TierFast, NeedsTools: true, Active: true},
+	{Key: FeatureWiki, Tier: TierFast, NeedsTools: true, Active: true},
 	// GRC assistito: collegamenti evidenza → controllo, bozze di policy e runbook (con
 	// gli strumenti di lettura se il modello li sa usare), bozza della notifica DORA.
-	{Key: "grc", Tier: TierDeep, NeedsTools: true, Active: true},
+	{Key: FeatureGRC, Tier: TierDeep, NeedsTools: true, Active: true},
 	// Questionari precompilati: per le domande di una sezione, risposte proposte con la fonte
 	// (risposte confermate, fatti del grafo, pagine, allegati). Non chiama strumenti.
-	{Key: "questionari", Tier: TierDeep, Active: true},
+	{Key: FeatureQuestionnaire, Tier: TierDeep, Active: true},
 	// Casi di test dalla story: fino a sei casi proposti da story, criteri, requisiti e bug
 	// collegati e casi esistenti. Non chiama strumenti.
-	{Key: "casi_test", Tier: TierDeep, Active: true},
+	{Key: FeatureTestCases, Tier: TierDeep, Active: true},
 	// Regressione per rischio: ordina e spiega in una riga i casi candidati che Regia ha già
 	// calcolato. Facoltativa: senza, la proposta c'è lo stesso. Non chiama strumenti.
-	{Key: "regressione", Tier: TierFast, Active: true},
+	{Key: FeatureRegression, Tier: TierFast, Active: true},
 	// Impatti proposti dalla richiesta: fino a otto applicazioni da testo, asset citati, catalogo
 	// con le capability e impatti di richieste simili. Non chiama strumenti.
-	{Key: "impatti", Tier: TierDeep, Active: true},
+	{Key: FeatureImpacts, Tier: TierDeep, Active: true},
 	// Story dall'epic: fino a dieci story con criteri di accettazione da epic, origine (impatto e
 	// richiesta o work package e progetto), applicazioni e story esistenti. Non chiama strumenti.
-	{Key: "story", Tier: TierDeep, Active: true},
+	{Key: FeatureStories, Tier: TierDeep, Active: true},
 	{Key: FeaturePlan, Tier: TierDeep, Active: true, DeepEffort: EffortMedium},
 }
 

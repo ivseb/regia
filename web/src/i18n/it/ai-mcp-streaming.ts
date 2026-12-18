@@ -4,9 +4,9 @@ import type { Source } from "../types";
 
 export default {
   "ai.feature.mcp": "Server MCP",
-  "ai.tool.conferma": "conferma",
-  "ai.tool.rifiuta": "rifiuta",
-  "ai.tool.proposte": "proposte",
+  "ai.tool.confirm": "conferma",
+  "ai.tool.reject": "rifiuta",
+  "ai.tool.proposals": "proposte",
 
   "ai.notif.label": "AI",
   "ai.notif.hint": "Budget mensile dell'AI oltre l'80% (a chi amministra l'organizzazione)",

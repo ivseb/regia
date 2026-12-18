@@ -289,11 +289,11 @@ func TestOAuthMCP(t *testing.T) {
 
 	// --- Chiamata MCP: stessi strumenti e stesso registro dei token personali.
 	st, tools, _ := mcpStatus(t, base, access, "")
-	if st != http.StatusOK || !slices.Contains(tools, "conferma") || !slices.Contains(tools, "cerca") {
+	if st != http.StatusOK || !slices.Contains(tools, "confirm") || !slices.Contains(tools, "search") {
 		t.Fatalf("tools/list con OAuth: %d %v", st, tools)
 	}
 	s := e.mcpSession(t, access)
-	if _, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "cerca", Arguments: map[string]any{"testo": "qualcosa"}}); err != nil {
+	if _, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"text": "qualcosa"}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(t, `select count(*) from ai_calls where feature = 'mcp' and provider = 'client' and member_id = $1`, e.ed.member); n < 1 {
@@ -342,7 +342,7 @@ func TestOAuthMCP(t *testing.T) {
 		t.Fatalf("scambio in sola lettura: %d %v", st, ro)
 	}
 	st, tools, _ = mcpStatus(t, base, ro["access_token"].(string), "")
-	if st != http.StatusOK || slices.Contains(tools, "conferma") || slices.Contains(tools, "commenta") || !slices.Contains(tools, "leggi") {
+	if st != http.StatusOK || slices.Contains(tools, "confirm") || slices.Contains(tools, "comment") || !slices.Contains(tools, "read") {
 		t.Fatalf("strumenti in sola lettura: %v", tools)
 	}
 	if st, out := exchange(t, base, clientID, q.Get("code"), v2); st != http.StatusBadRequest || out["error"] != "invalid_grant" {
@@ -506,7 +506,7 @@ func TestOAuthMCPWithSDKClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(res.Tools, func(tl *mcp.Tool) bool { return tl.Name == "conferma" }) {
+	if !slices.ContainsFunc(res.Tools, func(tl *mcp.Tool) bool { return tl.Name == "confirm" }) {
 		t.Fatal("con il consenso a lettura e proposte manca «conferma»")
 	}
 }

@@ -1,5 +1,5 @@
 import { AiMark } from "../../AiMark";
-// Casi di test proposti dall'AI nella scheda «Test» di una story (funzione «casi_test»): la
+// Casi di test proposti dall'AI nella scheda «Test» di una story (funzione «test_cases»): la
 // persona chiede le proposte, sceglie quali creare (anche cambiando titolo, precondizioni e passi)
 // e scarta le altre.
 // Compare solo con l'AI accesa, la funzione configurata, il modulo «testing» acceso (la scheda
@@ -22,7 +22,7 @@ export function AiCaseProposals({ story }: { story: string }) {
   const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
-  const featureReady = status.data?.features?.casi_test === true;
+  const featureReady = status.data?.features?.test_cases === true;
   const ready = featureReady || status.data?.mcp === true;
   const open = useQuery({
     queryKey: ["testing", "ai-proposals", story],
@@ -67,38 +67,38 @@ export function AiCaseProposals({ story }: { story: string }) {
   return (
     <section
       className="flex flex-col gap-2 border border-hair p-3"
-      aria-label={t("ai.casiTest.title")}
+      aria-label={t("ai.testCases.title")}
       data-testid="proposte-casi"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="label m-0 flex-1">{t("ai.casiTest.title")}</h3>
+        <h3 className="label m-0 flex-1">{t("ai.testCases.title")}</h3>
         {featureReady && (
           <button type="button" className="btn py-1.5" disabled={busy} onClick={() => propose.mutate()}>
-            <AiMark busy={propose.isPending} /> {props.length > 0 ? t("ai.casiTest.again") : t("ai.casiTest.propose")}
+            <AiMark busy={propose.isPending} /> {props.length > 0 ? t("ai.testCases.again") : t("ai.testCases.propose")}
           </button>
         )}
       </div>
       {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
       {featureReady && props.length === 0 && !propose.isPending && (
-        <p className="m-0 text-[12.5px] text-muted">{t("ai.casiTest.help")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.testCases.help")}</p>
       )}
       {propose.isPending && (
         <p className="m-0 text-muted" role="status">
-          {t("ai.casiTest.working")}
+          {t("ai.testCases.working")}
         </p>
       )}
       <ErrorNote error={propose.error ?? decide.error ?? open.error} />
       {skipped !== null && !propose.isPending && (
         <p className="m-0 text-[12.5px] text-muted" role="status">
-          {props.length === 0 ? t("ai.casiTest.nothing") : t("ai.casiTest.result", { n: props.length })}
-          {skipped > 0 ? ` ${t("ai.casiTest.skipped", { n: skipped })}` : ""}
+          {props.length === 0 ? t("ai.testCases.nothing") : t("ai.testCases.result", { n: props.length })}
+          {skipped > 0 ? ` ${t("ai.testCases.skipped", { n: skipped })}` : ""}
         </p>
       )}
       {done && (
         <div className="flex flex-col gap-1 text-[13px]" role="status">
           {done.created.length > 0 && (
             <p className="m-0">
-              {t("ai.casiTest.created", { n: done.created.length })}{" "}
+              {t("ai.testCases.created", { n: done.created.length })}{" "}
               {done.created.map((c, i) => (
                 <span key={c.id}>
                   {i > 0 && ", "}
@@ -109,10 +109,10 @@ export function AiCaseProposals({ story }: { story: string }) {
               ))}
             </p>
           )}
-          {done.discarded > 0 && <p className="m-0 text-muted">{t("ai.casiTest.discarded", { n: done.discarded })}</p>}
+          {done.discarded > 0 && <p className="m-0 text-muted">{t("ai.testCases.discarded", { n: done.discarded })}</p>}
           {done.failed.map((f) => (
             <p key={f.id} className="m-0 text-danger">
-              {t("ai.casiTest.failed", { title: f.title, error: f.error })}
+              {t("ai.testCases.failed", { title: f.title, error: f.error })}
             </p>
           ))}
         </div>
@@ -138,13 +138,13 @@ export function AiCaseProposals({ story }: { story: string }) {
               disabled={busy || n === 0}
               onClick={() => decide.mutate(false)}
             >
-              {t("ai.casiTest.create", { n })}
+              {t("ai.testCases.create", { n })}
             </button>
             <button type="button" className="btn py-1.5" disabled={busy || n === 0} onClick={() => decide.mutate(true)}>
-              {t("ai.casiTest.discard")}
+              {t("ai.testCases.discard")}
             </button>
           </div>
-          <p className="m-0 text-[12px] text-muted">{t("ai.casiTest.note")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("ai.testCases.note")}</p>
         </>
       )}
     </section>
@@ -184,11 +184,11 @@ function ProposalItem({
           className="mt-2.5"
           checked={picked}
           onChange={(e) => onPick(e.target.checked)}
-          aria-label={t("ai.casiTest.pick", { title })}
+          aria-label={t("ai.testCases.pick", { title })}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label htmlFor={`${id}-titolo`} className="sr-only">
-            {t("ai.casiTest.titleLabel")}
+            {t("ai.testCases.titleLabel")}
           </label>
           <input
             id={`${id}-titolo`}
@@ -199,7 +199,7 @@ function ProposalItem({
           />
           <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
             <span className={confCls[p.confidence] ?? "text-muted"}>
-              {t(`ai.casiTest.confidence.${p.confidence}` as Key)}
+              {t(`ai.testCases.confidence.${p.confidence}` as Key)}
             </span>
             <OriginBadge origin={p.origin} />
             {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
@@ -210,7 +210,7 @@ function ProposalItem({
               aria-controls={`${id}-modifica`}
               onClick={() => setEditing((v) => !v)}
             >
-              {editing ? t("ai.casiTest.editDone") : t("ai.casiTest.edit")}
+              {editing ? t("ai.testCases.editDone") : t("ai.testCases.edit")}
             </button>
           </span>
         </div>
@@ -288,7 +288,7 @@ function ProposalItem({
         <>
           {pre && (
             <p className="m-0 pl-6 text-[12.5px] break-words">
-              <span className="text-muted">{t("ai.casiTest.preconditions")}</span> {pre}
+              <span className="text-muted">{t("ai.testCases.preconditions")}</span> {pre}
             </p>
           )}
           <ol className="m-0 flex flex-col gap-0.5 pl-10 text-[12.5px]">
@@ -296,7 +296,7 @@ function ProposalItem({
               <li key={i} className="break-words">
                 {s.action}
                 {s.expected && <span className="text-muted"> → {s.expected}</span>}
-                {s.data && <span className="text-muted"> ({t("ai.casiTest.data", { data: s.data })})</span>}
+                {s.data && <span className="text-muted"> ({t("ai.testCases.data", { data: s.data })})</span>}
               </li>
             ))}
           </ol>

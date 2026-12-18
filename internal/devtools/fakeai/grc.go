@@ -54,34 +54,34 @@ func grcRules(req ai.Request) Step {
 			for _, m := range grcCtrlRe.FindAllStringSubmatch(bl["controlli candidati"]+"\n", -1) {
 				n := common(w, m[2]+" "+m[3]+" "+m[4])
 				if n >= 2 {
-					cov := "parziale"
+					cov := "partial"
 					if n >= 3 {
-						cov = "piena"
+						cov = "full"
 					}
-					items = append(items, map[string]string{"controllo": m[1], "copertura": cov, "motivo": fmt.Sprintf("L'evidenza parla di %d temi del controllo.", n)})
+					items = append(items, map[string]string{"control": m[1], "coverage": cov, "reason": fmt.Sprintf("L'evidenza parla di %d temi del controllo.", n)})
 				}
 			}
 			if strings.Contains(ev, "inventa") {
-				items = append(items, map[string]string{"controllo": "GRC-999", "copertura": "piena", "motivo": "Controllo inventato."})
+				items = append(items, map[string]string{"control": "GRC-999", "coverage": "full", "reason": "Controllo inventato."})
 			}
-			out["controlli"] = items
+			out["controls"] = items
 		} else {
 			ctrl := bl["controllo"]
 			w := words(ctrl)
 			var items, missing []any
 			for _, m := range grcEvRe.FindAllStringSubmatch(bl["evidenze candidate"]+"\n", -1) {
 				if n := common(w, m[2]+" "+m[3]); n >= 2 {
-					items = append(items, map[string]string{"evidenza": m[1], "copertura": "parziale", "motivo": "Stesse parole del controllo."})
+					items = append(items, map[string]string{"evidence": m[1], "coverage": "partial", "reason": "Stesse parole del controllo."})
 				}
 			}
 			if m := grcReqRe.FindStringSubmatch(ctrl); m != nil {
-				missing = append(missing, map[string]string{"testo": "Manca la prova del periodo in corso.", "requisito": strings.TrimSpace(m[1])})
+				missing = append(missing, map[string]string{"text": "Manca la prova del periodo in corso.", "requirement": strings.TrimSpace(m[1])})
 			}
 			if strings.Contains(ctrl, "inventa") {
-				items = append(items, map[string]string{"evidenza": "EVI-999", "copertura": "piena", "motivo": "Evidenza inventata."})
-				missing = append(missing, map[string]string{"testo": "Requisito inventato.", "requisito": "xyz:Art. 0"})
+				items = append(items, map[string]string{"evidence": "EVI-999", "coverage": "full", "reason": "Evidenza inventata."})
+				missing = append(missing, map[string]string{"text": "Requisito inventato.", "requirement": "xyz:Art. 0"})
 			}
-			out["evidenze"], out["mancano"] = items, missing
+			out["evidence"], out["missing"] = items, missing
 		}
 		b, _ := json.Marshal(out)
 		return Step{Text: string(b)}
@@ -93,7 +93,7 @@ func grcRules(req ai.Request) Step {
 		}
 		if len(req.Tools) > 0 && len(last.ToolResults) == 0 {
 			if w := words(title); len(w) > 0 {
-				return Step{Calls: []Call{{Name: "cerca", Input: map[string]any{"testo": w[0]}}}}
+				return Step{Calls: []Call{{Name: "search", Input: map[string]any{"text": w[0]}}}}
 			}
 		}
 		var refs []string
@@ -142,25 +142,25 @@ func grcRules(req ai.Request) Step {
 		}
 		var items []any
 		if todo["2.4"] {
-			items = append(items, map[string]string{"num": "2.4", "valore": strings.TrimSpace(title + ". " + desc)})
+			items = append(items, map[string]string{"num": "2.4", "value": strings.TrimSpace(title + ". " + desc)})
 		}
 		if todo["2.7"] {
 			how := "staff"
 			if strings.Contains(strings.ToLower(inc), "monitor") {
 				how = "monitoring systems"
 			}
-			items = append(items, map[string]string{"num": "2.7", "valore": how})
+			items = append(items, map[string]string{"num": "2.7", "value": how})
 		}
 		var acts []string
 		for _, m := range grcTlRe.FindAllStringSubmatch(inc, -1) {
 			acts = append(acts, strings.TrimSpace(m[2]))
 		}
 		if todo["3.33"] && len(acts) > 0 {
-			items = append(items, map[string]string{"num": "3.33", "valore": strings.Join(acts, "; ")})
+			items = append(items, map[string]string{"num": "3.33", "value": strings.Join(acts, "; ")})
 		}
 		// Campi che non sono da scrivere: Regia li deve scartare.
-		items = append(items, map[string]string{"num": "2.2", "valore": "2000-01-01T00:00:00Z"}, map[string]string{"num": "9.9", "valore": "x"})
-		b, _ := json.Marshal(map[string]any{"campi": items})
+		items = append(items, map[string]string{"num": "2.2", "value": "2000-01-01T00:00:00Z"}, map[string]string{"num": "9.9", "value": "x"})
+		b, _ := json.Marshal(map[string]any{"fields": items})
 		return Step{Text: string(b)}
 	}
 	return Step{Text: "{}"}

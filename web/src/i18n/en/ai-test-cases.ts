@@ -3,32 +3,32 @@ import type { Translation } from "../types";
 import type it from "../it/ai-test-cases";
 
 export default {
-  "ai.feature.casi_test": "Test cases from the story",
-  "ai.feature.casi_test.d":
+  "ai.feature.test_cases": "Test cases from the story",
+  "ai.feature.test_cases.d":
     "Test cases proposed from the story, acceptance criteria, linked requirements and bugs, without duplicating existing cases.",
-  "ai.casiTest.title": "Cases proposed by the AI",
-  "ai.casiTest.propose": "Propose test cases",
-  "ai.casiTest.again": "Propose again",
-  "ai.casiTest.help":
+  "ai.testCases.title": "Cases proposed by the AI",
+  "ai.testCases.propose": "Propose test cases",
+  "ai.testCases.again": "Propose again",
+  "ai.testCases.help":
     "The AI reads the story, the acceptance criteria, the linked requirements and bugs and the cases that already verify it, and proposes up to six new cases. Nothing is created until you choose.",
-  "ai.casiTest.working": "Reading the story and preparing the cases…",
-  "ai.casiTest.result": "{n} cases proposed: tick the ones to create; title, preconditions and steps can be changed.",
-  "ai.casiTest.nothing": "No new cases to propose.",
-  "ai.casiTest.skipped": "{n} dropped by Regia (duplicates of existing cases or without steps).",
-  "ai.casiTest.pick": 'Choose "{title}"',
-  "ai.casiTest.edit": "Edit",
-  "ai.casiTest.editDone": "Done",
-  "ai.casiTest.titleLabel": "Case title",
-  "ai.casiTest.preconditions": "Preconditions:",
-  "ai.casiTest.data": "data: {data}",
-  "ai.casiTest.confidence.high": "high confidence",
-  "ai.casiTest.confidence.medium": "medium confidence",
-  "ai.casiTest.confidence.low": "low confidence",
-  "ai.casiTest.create": "Create the selected cases ({n})",
-  "ai.casiTest.discard": "Discard",
-  "ai.casiTest.note":
+  "ai.testCases.working": "Reading the story and preparing the cases…",
+  "ai.testCases.result": "{n} cases proposed: tick the ones to create; title, preconditions and steps can be changed.",
+  "ai.testCases.nothing": "No new cases to propose.",
+  "ai.testCases.skipped": "{n} dropped by Regia (duplicates of existing cases or without steps).",
+  "ai.testCases.pick": 'Choose "{title}"',
+  "ai.testCases.edit": "Edit",
+  "ai.testCases.editDone": "Done",
+  "ai.testCases.titleLabel": "Case title",
+  "ai.testCases.preconditions": "Preconditions:",
+  "ai.testCases.data": "data: {data}",
+  "ai.testCases.confidence.high": "high confidence",
+  "ai.testCases.confidence.medium": "medium confidence",
+  "ai.testCases.confidence.low": "low confidence",
+  "ai.testCases.create": "Create the selected cases ({n})",
+  "ai.testCases.discard": "Discard",
+  "ai.testCases.note":
     'The cases are created in the story\'s space, as Draft, with the steps and the "verifies" relation; review and complete them from the test plan.',
-  "ai.casiTest.created": "Created {n} cases:",
-  "ai.casiTest.discarded": "{n} proposals discarded.",
-  "ai.casiTest.failed": '"{title}" not created: {error}',
+  "ai.testCases.created": "Created {n} cases:",
+  "ai.testCases.discarded": "{n} proposals discarded.",
+  "ai.testCases.failed": '"{title}" not created: {error}',
 } satisfies Translation<typeof it>;

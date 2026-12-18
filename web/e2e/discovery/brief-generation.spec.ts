@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { expectNoHorizontalScroll, login, uniq, call } from "../fixtures";
 
-const enabled = { enabled: true, features: { bozze: true, impatti: true }, budget: { state: "ok" } };
+const enabled = { enabled: true, features: { drafts: true, impacts: true }, budget: { state: "ok" } };
 const example = {
   name: "Verbale.txt",
   mimeType: "text/plain",
@@ -146,7 +146,7 @@ test("il blocco del credito esterno non è il budget mensile e non fa reinviare 
   await login(page, "admin");
   let calls = 0;
   await page.route("**/api/v1/ai/status", (r) =>
-    r.fulfill({ json: calls ? { ...enabled, features: {}, billing_paused: { bozze: true } } : enabled }),
+    r.fulfill({ json: calls ? { ...enabled, features: {}, billing_paused: { drafts: true } } : enabled }),
   );
   await page.route("**/api/v1/ai/brief", (r) => {
     calls++;

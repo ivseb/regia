@@ -11,7 +11,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Proposte dell'AI per le risposte (funzione «questionari»): restano finché chi le ha chieste non
+// Proposte dell'AI per le risposte (funzione «questionnaires»): restano finché chi le ha chieste non
 // decide, e le vede solo lui (vengono da fonti lette con i suoi permessi). Accettare scrive la
 // risposta con la sorgente «ai» e l'origine (accettata o cambiata e accettata), con i permessi
 // e le regole di sempre: punteggio, prescrizioni e requisiti si aggiornano come per ogni risposta.

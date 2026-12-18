@@ -155,7 +155,7 @@ Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la perso
 
 - `/test`: piano dei test (`pages/test/TestPlanPage.tsx`), voce «Test» nella sezione Lavoro del menu.
 - Pagina del caso: scheda «Passi» (`pages/test/CaseSection.tsx`).
-- Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso; nella story, con la funzione `casi_test` pronta e `testing.write`, i casi proposti dall'AI (`pages/test/AiCaseProposals.tsx`).
+- Pagina di story, epic, bug e requisiti: scheda «Test» con la copertura (`pages/test/CoverageBlock.tsx`), solo con il modulo acceso; nella story, con la funzione `test_cases` pronta e `testing.write`, i casi proposti dall'AI (`pages/test/AiCaseProposals.tsx`).
 - Criteri di accettazione della story: campo di sistema `criteri_accettazione` del modulo work (testo in Markdown).
 - `/test/cycles` (`CyclesPage.tsx`, con «Da eseguire»), `/test/cycles/$id` (`CyclePage.tsx`, con «Proponi la regressione»), `/test/runs/$id` (`RunPage.tsx`, il runner).
 - Nella pagina del caso, «Esecuzioni» con la storia.

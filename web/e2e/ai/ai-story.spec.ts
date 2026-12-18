@@ -1,4 +1,4 @@
-// Story dall'epic (funzione «story»): nella scheda di un epic, con l'AI accesa, «Proponi le story»
+// Story dall'epic (funzione «stories»): nella scheda di un epic, con l'AI accesa, «Proponi le story»
 // elenca le story proposte con caselle, titolo modificabile e criteri di accettazione in elenco
 // («Modifica» apre criteri, descrizione e punti); «Crea le story selezionate» le crea sotto l'epic
 // con i criteri nel loro campo, «Scarta» le toglie; la resa delle proposte le conta. Senza AI il
@@ -40,7 +40,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -135,7 +135,7 @@ test.describe("Story dall'epic", () => {
 
     // La resa delle proposte conta gli esiti.
     await page.goto("/settings/ai/usage");
-    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="story"]');
+    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="stories"]');
     await expect(row).toContainText("Story dall'epic");
     await expect(row.locator("td").nth(2)).toHaveText("2"); // accettate
     await expect(row.locator("td").nth(3)).toHaveText("1"); // modificate

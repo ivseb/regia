@@ -1,4 +1,4 @@
-// Casi di test dalla story (funzione «casi_test»): i criteri di accettazione si leggono nella
+// Casi di test dalla story (funzione «test_cases»): i criteri di accettazione si leggono nella
 // scheda della story in Markdown; nella scheda «Test», con l'AI accesa, «Proponi casi di test»
 // elenca i casi proposti con caselle e titolo modificabile («Modifica» apre precondizioni e passi); «Crea i casi selezionati» li crea
 // nello spazio della story con la relazione «verifica», «Scarta» li toglie; la resa delle proposte
@@ -42,7 +42,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -142,7 +142,7 @@ test.describe("Casi di test dalla story", () => {
 
     // La resa delle proposte conta gli esiti.
     await page.goto("/settings/ai/usage");
-    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="casi_test"]');
+    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="test_cases"]');
     await expect(row).toContainText("Casi di test dalla story");
     await expect(row.locator("td").nth(2)).toHaveText("2"); // accettate
     await expect(row.locator("td").nth(3)).toHaveText("1"); // modificate

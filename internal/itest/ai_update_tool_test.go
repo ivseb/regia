@@ -90,7 +90,7 @@ func TestAIAggiorna(t *testing.T) {
 	// modello ha letto come esito dello strumento.
 	ask := func(u *user, scenario string, mask bool, question string, in map[string]any) (map[string]any, ai.ToolResult) {
 		t.Helper()
-		fakeai.Program(scenario, fakeai.Step{Calls: []fakeai.Call{{Name: "aggiorna", Input: in}}}, fakeai.Step{Text: "fatto"})
+		fakeai.Program(scenario, fakeai.Step{Calls: []fakeai.Call{{Name: "update", Input: in}}}, fakeai.Step{Text: "fatto"})
 		setModel(scenario, mask)
 		res := u.do("POST", "/api/v1/ai/ask", map[string]any{"question": question}, http.StatusOK)
 		reqs := fakeai.Requests(scenario)
@@ -131,7 +131,7 @@ func TestAIAggiorna(t *testing.T) {
 	// --- Assegnatario e campo insieme: la proposta dice in chiaro che cosa cambia, e niente cambia prima della conferma.
 	before := get(tk)
 	prop, tr := ask(ed, "agg-assegna", false, "assegna "+tk+" a Mario Rossi con priorità alta",
-		map[string]any{"elemento": tk, "assegnatario": "Mario Rossi", "campi": map[string]any{"Priorità": "alta"}})
+		map[string]any{"element": tk, "assignee": "Mario Rossi", "fields": map[string]any{"Priorità": "alta"}})
 	if prop == nil || tr.IsError {
 		t.Fatalf("proposta assente: %+v", tr)
 	}
@@ -157,7 +157,7 @@ func TestAIAggiorna(t *testing.T) {
 	}
 
 	// --- Persona mascherata: il modello vede solo il segnaposto, la proposta il nome; «me» è chi scrive.
-	prop, tr = ask(ed, "agg-maschera", true, "assegna "+tk+" a Luca Verdi", map[string]any{"elemento": tk, "assegnatario": "[persona-1]"})
+	prop, tr = ask(ed, "agg-maschera", true, "assegna "+tk+" a Luca Verdi", map[string]any{"element": tk, "assignee": "[persona-1]"})
 	if prop == nil || !strings.Contains(prop["summary"].(string), "assegnatario: Luca Verdi (prima: Mario Rossi)") {
 		t.Fatalf("persona mascherata: %v %+v", prop, tr)
 	}
@@ -166,31 +166,31 @@ func TestAIAggiorna(t *testing.T) {
 		t.Fatalf("nome uscito verso il fornitore: %s", sent)
 	}
 	ed.do("POST", "/api/v1/ai/proposals/"+prop["id"].(string)+"/reject", nil, http.StatusOK)
-	if prop, _ = ask(ed, "agg-me", false, "prendo io "+tk, map[string]any{"elemento": tk, "responsabile": "me"}); prop == nil ||
+	if prop, _ = ask(ed, "agg-me", false, "prendo io "+tk, map[string]any{"element": tk, "manager": "me"}); prop == nil ||
 		!strings.Contains(prop["summary"].(string), "assegnatario: Edoardo Neri") {
 		t.Fatalf("«me» come responsabile del task (= assegnatario): %v", prop)
 	}
 
 	// --- Errori leggibili dal modello, con le alternative.
-	p, tr := ask(ed, "agg-ambigua", false, "assegna a Mario", map[string]any{"elemento": tk, "assegnatario": "Mario"})
+	p, tr := ask(ed, "agg-ambigua", false, "assegna a Mario", map[string]any{"element": tk, "assignee": "Mario"})
 	mustFail("persona ambigua", tr, p, "più persone", "Mario Bianchi", "Mario Rossi")
-	p, tr = ask(ed, "agg-nessuno", false, "assegna a Giulio", map[string]any{"elemento": tk, "assegnatario": "Giulio Cesare"})
+	p, tr = ask(ed, "agg-nessuno", false, "assegna a Giulio", map[string]any{"element": tk, "assignee": "Giulio Cesare"})
 	mustFail("persona inesistente", tr, p, "nessuna persona attiva", "Giulio Cesare")
-	p, tr = ask(ed, "agg-campo", false, "colore blu", map[string]any{"elemento": tk, "campi": map[string]any{"colore": "blu"}})
+	p, tr = ask(ed, "agg-campo", false, "colore blu", map[string]any{"element": tk, "fields": map[string]any{"colore": "blu"}})
 	mustFail("campo inesistente", tr, p, "non ha il campo «colore»", "priorita")
-	p, tr = ask(ed, "agg-opzione", false, "priorità urgentissima", map[string]any{"elemento": tk, "campi": map[string]any{"priorita": "Urgentissima"}})
+	p, tr = ask(ed, "agg-opzione", false, "priorità urgentissima", map[string]any{"element": tk, "fields": map[string]any{"priorita": "Urgentissima"}})
 	mustFail("opzione inesistente", tr, p, "non è un'opzione", "Bloccante", "Bassa")
-	p, tr = ask(ed, "agg-assegna-prj", false, "assegna "+pk, map[string]any{"elemento": pk, "assegnatario": "Luca Verdi"})
+	p, tr = ask(ed, "agg-assegna-prj", false, "assegna "+pk, map[string]any{"element": pk, "assignee": "Luca Verdi"})
 	mustFail("assegnatario del progetto", tr, p, "responsabile")
-	p, tr = ask(ed, "agg-fase", false, "porta in Marte", map[string]any{"elemento": tk, "fase": "Marte"})
+	p, tr = ask(ed, "agg-fase", false, "porta in Marte", map[string]any{"element": tk, "phase": "Marte"})
 	mustFail("fase non raggiungibile", tr, p, "fasi possibili")
-	p, tr = ask(vista, "agg-vista", false, "assegna "+tk, map[string]any{"elemento": tk, "assegnatario": "Luca Verdi"})
+	p, tr = ask(vista, "agg-vista", false, "assegna "+tk, map[string]any{"element": tk, "assignee": "Luca Verdi"})
 	mustFail("sola lettura", tr, p, "permesso")
-	p, tr = ask(vista, "agg-vista-pm", false, "PM di "+pk, map[string]any{"elemento": pk, "responsabile": "Luca Verdi"})
+	p, tr = ask(vista, "agg-vista-pm", false, "PM di "+pk, map[string]any{"element": pk, "manager": "Luca Verdi"})
 	mustFail("responsabile in sola lettura", tr, p, "permesso")
 
 	// --- Responsabile del progetto: il project manager cambia alla conferma (sostituito, non aggiunto).
-	prop, tr = ask(ed, "agg-pm", false, "il PM di "+pk+" è Luca Verdi", map[string]any{"elemento": pk, "responsabile": "luca verdi"})
+	prop, tr = ask(ed, "agg-pm", false, "il PM di "+pk+" è Luca Verdi", map[string]any{"element": pk, "manager": "luca verdi"})
 	if prop == nil || !strings.Contains(prop["summary"].(string), "responsabile: Luca Verdi (prima: Edoardo Neri)") {
 		t.Fatalf("proposta del responsabile: %v %+v", prop, tr)
 	}
@@ -212,7 +212,7 @@ func TestAIAggiorna(t *testing.T) {
 	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo", map[string]any{"reason": "prova", "member_id": memberID("Edoardo Neri")}, http.StatusOK)
 	wp := ed.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "Login unico", "delivery_mode": "agile"}, http.StatusCreated)
 	wk := wp["key"].(string)
-	prop, tr = ask(ed, "agg-wp", false, "assegna "+wk+" a Mario Rossi", map[string]any{"elemento": wk, "assegnatario": "mario.rossi@" + slug + ".test"})
+	prop, tr = ask(ed, "agg-wp", false, "assegna "+wk+" a Mario Rossi", map[string]any{"element": wk, "assignee": "mario.rossi@" + slug + ".test"})
 	if prop == nil || !strings.Contains(prop["summary"].(string), "assegnatario: Mario Rossi") {
 		t.Fatalf("proposta sul work package: %v %+v", prop, tr)
 	}
@@ -221,7 +221,7 @@ func TestAIAggiorna(t *testing.T) {
 	}
 
 	// --- Versione: se l'elemento cambia dopo la proposta, la conferma non applica niente.
-	prop, _ = ask(ed, "agg-versione", false, "priorità bassa", map[string]any{"elemento": tk, "campi": map[string]any{"priorita": "Bassa"}})
+	prop, _ = ask(ed, "agg-versione", false, "priorità bassa", map[string]any{"element": tk, "fields": map[string]any{"priorita": "Bassa"}})
 	el := get(tk)
 	ed.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "title": "Rifare il login (v2)"}, http.StatusOK)
 	if p := ed.do("POST", "/api/v1/ai/proposals/"+prop["id"].(string)+"/confirm", nil, http.StatusOK); p["status"] != "failed" || !strings.Contains(p["error"].(string), "cambiato") {
@@ -245,7 +245,7 @@ func TestAIAggiorna(t *testing.T) {
 	}); err != nil || target == "" {
 		t.Fatalf("passaggi del task: %q %v", target, err)
 	}
-	prop, tr = ask(ed, "agg-passaggio", false, "porta avanti "+tk, map[string]any{"elemento": tk, "fase": strings.ToLower(target)})
+	prop, tr = ask(ed, "agg-passaggio", false, "porta avanti "+tk, map[string]any{"element": tk, "phase": strings.ToLower(target)})
 	if prop == nil || !strings.Contains(prop["summary"].(string), "→ "+target) {
 		t.Fatalf("proposta di passaggio: %v %+v", prop, tr)
 	}
@@ -263,22 +263,22 @@ func TestAIAggiorna(t *testing.T) {
 		t.Fatalf("connessione MCP: %v", err)
 	}
 	defer s.Close()
-	r, err := s.CallTool(ctx, &mcp.CallToolParams{Name: "aggiorna", Arguments: map[string]any{"elemento": tk, "assegnatario": "Mario Rossi", "campi": map[string]any{"priorita": "Bloccante"}}})
+	r, err := s.CallTool(ctx, &mcp.CallToolParams{Name: "update", Arguments: map[string]any{"element": tk, "assignee": "Mario Rossi", "fields": map[string]any{"priorita": "Bloccante"}}})
 	if err != nil || r.IsError || !strings.Contains(toolText(r), "assegnatario: Mario Rossi") || !strings.Contains(toolText(r), "Priorità: Bloccante") {
 		t.Fatalf("aggiorna via MCP: %v %s", err, toolText(r))
 	}
 	sc, _ := json.Marshal(r.StructuredContent)
 	var mp struct {
-		ID string `json:"proposta"`
+		ID string `json:"proposal"`
 	}
 	_ = json.Unmarshal(sc, &mp)
-	if r, err = s.CallTool(ctx, &mcp.CallToolParams{Name: "conferma", Arguments: map[string]any{"proposta": mp.ID}}); err != nil || r.IsError {
+	if r, err = s.CallTool(ctx, &mcp.CallToolParams{Name: "confirm", Arguments: map[string]any{"proposal": mp.ID}}); err != nil || r.IsError {
 		t.Fatalf("conferma via MCP: %v %s", err, toolText(r))
 	}
 	if get(tk)["assignee_id"] != mario {
 		t.Fatalf("assegnatario dopo la conferma MCP: %v", get(tk))
 	}
-	r, _ = s.CallTool(ctx, &mcp.CallToolParams{Name: "aggiorna", Arguments: map[string]any{"elemento": tk, "assegnatario": "Mario"}})
+	r, _ = s.CallTool(ctx, &mcp.CallToolParams{Name: "update", Arguments: map[string]any{"element": tk, "assignee": "Mario"}})
 	if !r.IsError || !strings.Contains(toolText(r), "più persone") {
 		t.Fatalf("persona ambigua via MCP: %s", toolText(r))
 	}

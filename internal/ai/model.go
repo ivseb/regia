@@ -68,7 +68,7 @@ type Request struct {
 	Messages  []Message
 	Tools     []ToolSpec
 	MaxTokens int
-	// Deep chiede più ragionamento (livello «approfondito»); l'adattatore decide come.
+	// Deep chiede più ragionamento (livello «deep»); l'adattatore decide come.
 	Deep bool
 	// Brief: la risposta è breve e strutturata (una query, una classificazione). Anche al
 	// livello approfondito basta poco ragionamento: risponde prima e non esaurisce i token.
@@ -162,7 +162,7 @@ type Response struct {
 type ModelInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
-	// Tier: livello per cui Regia lo propone («rapido», «approfondito»), se lo conosce.
+	// Tier: livello per cui Regia lo propone («fast», «deep»), se lo conosce.
 	Tier string `json:"tier,omitempty"`
 	// Tools: il servizio dichiara se il modello sa chiamare strumenti (Ollama); nil = non lo dice.
 	Tools *bool `json:"tools,omitempty"`

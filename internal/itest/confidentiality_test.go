@@ -241,7 +241,7 @@ func TestRiservatezza(t *testing.T) {
 		t.Fatalf("lo stakeholder non ha avvisi: %v", stake.notes())
 	}
 
-	// MCP: cerca e leggi con il token del lettore.
+	// MCP: search e read con il token del lettore.
 	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"mcp_enabled": true}, http.StatusOK)
 	tok := lettore.do("POST", "/api/v1/me/tokens", map[string]any{"name": "mcp"}, http.StatusCreated)["token"].(string)
 	s := e.mcpSession(t, tok)
@@ -252,19 +252,19 @@ func TestRiservatezza(t *testing.T) {
 		}
 		return toolText(r)
 	}
-	for _, in := range []map[string]any{{"testo": "omega"}, {"testo": "segreta"}} {
-		if out := call("cerca", in); strings.Contains(out, rKey+" ") || strings.Contains(out, "omega") {
-			t.Fatalf("MCP cerca mostra la riservata: %s", out)
+	for _, in := range []map[string]any{{"text": "omega"}, {"text": "segreta"}} {
+		if out := call("search", in); strings.Contains(out, rKey+" ") || strings.Contains(out, "omega") {
+			t.Fatalf("MCP search mostra la riservata: %s", out)
 		}
 	}
 	if out := call("query", map[string]any{"query": "tipo: business_request"}); strings.Contains(out, "omega") || strings.Contains(out, rKey+" ") {
 		t.Fatalf("MCP query mostra la riservata: %s", out)
 	}
-	if out := call("leggi", map[string]any{"elemento": rKey}); strings.Contains(out, "omega") {
-		t.Fatalf("MCP leggi mostra la riservata: %s", out)
+	if out := call("read", map[string]any{"element": rKey}); strings.Contains(out, "omega") {
+		t.Fatalf("MCP read mostra la riservata: %s", out)
 	}
-	if out := call("cerca", map[string]any{"testo": "madre"}); !strings.Contains(out, pKey) {
-		t.Fatalf("MCP cerca non trova la madre aperta: %s", out)
+	if out := call("search", map[string]any{"text": "madre"}); !strings.Contains(out, pKey) {
+		t.Fatalf("MCP search non trova la madre aperta: %s", out)
 	}
 
 	// La vedono: creatore, elenco, gruppo, stakeholder, amministratore, auditor (anche il figlio).

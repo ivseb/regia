@@ -50,7 +50,7 @@ function proposedFor(models: AIModel[], tier: TierKey | undefined): string {
   if (!tier) return "";
   const pick = models.find((m) => m.tier === tier)?.id;
   if (pick) return pick;
-  return tier === "rapido" ? (models.find((m) => m.tier === "approfondito")?.id ?? "") : "";
+  return tier === "fast" ? (models.find((m) => m.tier === "deep")?.id ?? "") : "";
 }
 
 /** Il modello non sa usare gli strumenti: lo dice il servizio o l'ha segnato chi amministra. */
@@ -74,7 +74,7 @@ function ReasoningSelect(props: {
       <span className={props.srOnly ? "sr-only" : "label"}>{props.label}</span>
       <Select
         className="field"
-        data-testid={`ragionamento-${props.id}`}
+        data-testid={`reasoning-${props.id}`}
         value={props.value ?? ""}
         onChange={(e) => props.onChange(e.target.value as Reasoning)}
       >
@@ -105,7 +105,7 @@ function TierPicker(props: {
   const models = useModels(view, value.provider_id, props.loaded);
   const prov = view.providers.find((x) => x.id === value.provider_id);
   return (
-    <fieldset className="m-0 flex flex-col gap-2 border border-hair p-3" data-testid={`livello-${id}`}>
+    <fieldset className="m-0 flex flex-col gap-2 border border-hair p-3" data-testid={`tier-${id}`}>
       <legend className="px-1 font-semibold">{props.label}</legend>
       <span className="text-[12.5px] text-muted">{props.help}</span>
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -587,7 +587,7 @@ function RouteRow({
   // Il ragionamento della funzione resta anche quando si cambia livello o modello.
   const keep = (r: Route | undefined): Route | undefined => (reasoning ? { ...(r ?? {}), reasoning } : r);
   return (
-    <li className="flex flex-col gap-2 border-b border-hair py-3" data-testid={`funzione-${f.key}`}>
+    <li className="flex flex-col gap-2 border-b border-hair py-3" data-testid={`feature-${f.key}`}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <span className="font-semibold">{featureName(f.key)}</span>
         <span className="text-[12.5px] text-muted">{lookup(`ai.feature.${f.key}.d`) ?? ""}</span>
@@ -606,10 +606,10 @@ function RouteRow({
             else onChange(keep({ tier: v as TierKey }));
           }}
         >
-          {(f.key === "piano" || f.key === "bozze") && <option value="off">{t("ai.plan.off")}</option>}
+          {(f.key === "plan" || f.key === "drafts") && <option value="off">{t("ai.plan.off")}</option>}
           <option value="">{t("ai.cfg.routeDefault", { tier: tierName(f.tier) })}</option>
-          <option value="rapido">{tierName("rapido")}</option>
-          <option value="approfondito">{tierName("approfondito")}</option>
+          <option value="fast">{tierName("fast")}</option>
+          <option value="deep">{tierName("deep")}</option>
           <option value="model">{t("ai.cfg.routeModel")}</option>
         </Select>
       </label>
@@ -747,10 +747,10 @@ export function AiConfig() {
                 </SectionTitle>
                 <p className="m-0 text-[13px] text-muted">{t("ai.cfg.tiersHelp")}</p>
                 <TierPicker
-                  id="approfondito"
-                  tier="approfondito"
+                  id="deep"
+                  tier="deep"
                   reasoning
-                  label={tierName("approfondito")}
+                  label={tierName("deep")}
                   help={t("ai.cfg.deepHelp")}
                   value={draft.deep}
                   view={v}
@@ -758,10 +758,10 @@ export function AiConfig() {
                   onChange={(deep) => set({ deep })}
                 />
                 <TierPicker
-                  id="rapido"
-                  tier="rapido"
+                  id="fast"
+                  tier="fast"
                   reasoning
-                  label={tierName("rapido")}
+                  label={tierName("fast")}
                   help={t("ai.cfg.fastHelp")}
                   value={draft.fast}
                   view={v}

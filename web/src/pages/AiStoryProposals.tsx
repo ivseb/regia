@@ -1,5 +1,5 @@
 import { AiMark } from "../AiMark";
-// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story»): la persona chiede
+// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «stories»): la persona chiede
 // le proposte, sceglie quali creare (anche cambiando titolo, criteri, descrizione e punti) e scarta
 // le altre. Compare solo con l'AI accesa, la funzione pronta, il modulo «work» acceso e il
 // permesso di creare elementi di lavoro (element.write, come la board). Con il server MCP acceso
@@ -28,7 +28,7 @@ export function AiStoryProposals({ epic }: { epic: string }) {
   const canWork = perms.includes("*") || perms.includes("element.write");
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
   const allowed = canWork && moduleOn(me.data, "work");
-  const featureReady = allowed && status.data?.features?.story === true;
+  const featureReady = allowed && status.data?.features?.stories === true;
   const ready = featureReady || (allowed && status.data?.mcp === true);
   const qk = ["ai-stories", epic];
   const open = useQuery({ queryKey: qk, queryFn: () => storiesAiApi.open(epic), enabled: ready, retry: false });

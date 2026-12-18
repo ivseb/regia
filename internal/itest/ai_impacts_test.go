@@ -25,7 +25,7 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// Impatti proposti dalla richiesta (funzione «impatti»): con l'AI spenta niente proposte; con
+// Impatti proposti dalla richiesta (funzione «impacts»): con l'AI spenta niente proposte; con
 // l'AI accesa il modello riceve come dato richiesta, asset citati, catalogo con le dipendenze e
 // richieste simili dello stesso richiedente con i loro impatti; Regia scarta le applicazioni
 // inesistenti, già impattate o con le sole dipendenze come fonte e limita la confidenza; la
@@ -109,14 +109,14 @@ func TestAIImpatti(t *testing.T) {
 
 	base := "/api/v1/demand/requests/" + key + "/ai-impacts"
 	// --- AI spenta: niente funzione, la richiesta non parte.
-	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["impatti"] == true {
+	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["impacts"] == true {
 		t.Fatalf("impatti con l'AI spenta: %v", st)
 	}
 	man.do("POST", base, nil, http.StatusConflict)
 
 	fake := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)
-	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["impatti"] != true {
+	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["impacts"] != true {
 		t.Fatalf("impatti non pronta: %v", st["features"])
 	}
 
@@ -149,14 +149,14 @@ func TestAIImpatti(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if fe := byCode["FE"]; fe == nil || fe["confidence"] != "high" || srcKinds(fe) != "asset,simili" || !strings.Contains(fmtJSON(fe["sources"]), "Area clienti") ||
+	if fe := byCode["FE"]; fe == nil || fe["confidence"] != "high" || srcKinds(fe) != "asset,similar" || !strings.Contains(fmtJSON(fe["sources"]), "Area clienti") ||
 		!strings.Contains(fmtJSON(fe["sources"]), r1Key) || fe["team"] != "Web" {
 		t.Fatalf("proposta FE: %v", fe)
 	}
-	if pay := byCode["PAY"]; pay == nil || pay["confidence"] != "high" || srcKinds(pay) != "simili" {
+	if pay := byCode["PAY"]; pay == nil || pay["confidence"] != "high" || srcKinds(pay) != "similar" {
 		t.Fatalf("proposta PAY: %v", pay)
 	}
-	if crm := byCode["CRM"]; crm == nil || crm["confidence"] != "medium" || srcKinds(crm) != "testo,catalogo" {
+	if crm := byCode["CRM"]; crm == nil || crm["confidence"] != "medium" || srcKinds(crm) != "text,catalog" {
 		t.Fatalf("proposta CRM: %v", crm)
 	}
 	if rd := cObj(r["read"]); rd["assets"] != float64(1) || rd["similar"] != float64(1) || rd["catalog"] != float64(5) || rd["impacted"] != float64(1) {
@@ -172,7 +172,7 @@ func TestAIImpatti(t *testing.T) {
 		!strings.Contains(msg, `<dati origine="gia_impattate">`) || !strings.Contains(msg, `<dati origine="asset_citati">`) {
 		t.Fatalf("messaggio al modello: %.300s | %.1500s", last.System, msg)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'impatti' and outcome = 'ok' and tier = 'approfondito' and $1 = any(element_ids)`, rid); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'impacts' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, rid); n != 1 {
 		t.Fatalf("registro della proposta: %d", n)
 	}
 	// Riaprendo la scheda le proposte ci sono ancora; le vede solo chi le ha chieste.
@@ -208,7 +208,7 @@ func TestAIImpatti(t *testing.T) {
 	if n := count(`select count(*) from impact_ai_proposals where status = 'edited' and impact_id is not null`); n != 1 {
 		t.Fatalf("modificate: %d", n)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'impatti' and provider = 'regia' and model = 'proposta:impatto' and outcome in ('accepted_by_user','rejected_by_user')`); n != 3 {
+	if n := count(`select count(*) from ai_calls where feature = 'impacts' and provider = 'regia' and model = 'proposal:impact' and outcome in ('accepted_by_user','rejected_by_user')`); n != 3 {
 		t.Fatalf("decisioni nel registro: %d", n)
 	}
 
@@ -227,7 +227,7 @@ func TestAIImpatti(t *testing.T) {
 	y := admin.do("GET", "/api/v1/ai/yield", nil, http.StatusOK)
 	var row map[string]any
 	for _, it := range cList(y["features"]) {
-		if m := cObj(it); m["feature"] == "impatti" {
+		if m := cObj(it); m["feature"] == "impacts" {
 			row = m
 		}
 	}
@@ -253,7 +253,7 @@ func TestAIImpatti(t *testing.T) {
 	if n := count(`select count(*) from impact_ai_proposals`); n != before {
 		t.Fatalf("la prova ha salvato proposte: %d → %d", before, n)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'impatti_prova' and outcome = 'ok'`); n != 2 {
+	if n := count(`select count(*) from ai_calls where feature = 'impacts_backtest' and outcome = 'ok'`); n != 2 {
 		t.Fatalf("chiamate della prova: %d", n)
 	}
 

@@ -1,4 +1,4 @@
-// Impatti proposti dalla richiesta (funzione «impatti»): nella scheda «Analisi» della richiesta,
+// Impatti proposti dalla richiesta (funzione «impacts»): nella scheda «Analisi» della richiesta,
 // con l'AI accesa, «Proponi gli impatti» elenca le applicazioni proposte con caselle, fonti,
 // confidenza e tipo di intervento; «Crea gli impatti selezionati» li apre con il servizio degli
 // impatti, «Scarta» li toglie; la resa delle proposte li conta. Senza AI il pulsante non c'è.
@@ -46,7 +46,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -115,9 +115,9 @@ test.describe("Impatti proposti dalla richiesta", () => {
     await req.dispose();
     await login(page, "admin", TENANT);
     const panel = await openAnalysis(page);
-    const box = panel.getByTestId("proposte-impatti");
+    const box = panel.getByTestId("impact-proposals");
     await box.getByRole("button", { name: "Proponi gli impatti" }).click();
-    const items = box.getByTestId("proposta-impatto");
+    const items = box.getByTestId("impact-proposal");
     await expect(items).toHaveCount(3);
     // Già impattata, inesistente: scartate da Regia.
     await expect(box.getByText("2 scartate da Regia")).toBeVisible();
@@ -150,7 +150,7 @@ test.describe("Impatti proposti dalla richiesta", () => {
 
     // La resa delle proposte conta gli esiti.
     await page.goto("/settings/ai/usage");
-    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="impatti"]');
+    const row = page.getByTestId("resa-proposte").locator('tr[data-feature="impacts"]');
     await expect(row).toContainText("Impatti dalla richiesta");
     await expect(row.locator("td").nth(2)).toHaveText("2"); // accettate
     await expect(row.locator("td").nth(3)).toHaveText("1"); // modificate
@@ -160,9 +160,9 @@ test.describe("Impatti proposti dalla richiesta", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, "admin", TENANT);
     const panel = await openAnalysis(page);
-    const box = panel.getByTestId("proposte-impatti");
+    const box = panel.getByTestId("impact-proposals");
     await box.getByRole("button", { name: /Proponi (gli impatti|di nuovo)/ }).click();
-    await expect(box.getByTestId("proposta-impatto").first()).toBeVisible();
+    await expect(box.getByTestId("impact-proposal").first()).toBeVisible();
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
   });

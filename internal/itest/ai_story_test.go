@@ -70,13 +70,13 @@ func TestAIStory(t *testing.T) {
 
 	base := "/api/v1/work/elements/" + eKey + "/ai-stories"
 	// --- AI spenta: niente funzione, la richiesta non parte.
-	if st := admin.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["story"] == true {
+	if st := admin.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["stories"] == true {
 		t.Fatalf("story con l'AI spenta: %v", st)
 	}
 	admin.do("POST", base, nil, http.StatusConflict)
 	fake := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)
-	if st := admin.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["story"] != true {
+	if st := admin.do("GET", "/api/v1/ai/status", nil, http.StatusOK); cObj(st["features"])["stories"] != true {
 		t.Fatalf("story non pronta: %v", st["features"])
 	}
 
@@ -115,13 +115,13 @@ func TestAIStory(t *testing.T) {
 	reqs := fakeai.Requests(fakeai.ModelDeep)
 	last := reqs[len(reqs)-1]
 	msg := last.Messages[0].Text
-	if strings.Contains(last.System, "Limite giornaliero") || len(last.Tools) != 0 || !strings.Contains(last.System, `"punti"`) ||
+	if strings.Contains(last.System, "Limite giornaliero") || len(last.Tools) != 0 || !strings.Contains(last.System, `"points"`) ||
 		!strings.Contains(msg, `<dati origine="epic">`) || !strings.Contains(msg, `<dati origine="origine">`) || !strings.Contains(msg, "Pagamenti in tempo reale per la clientela retail") ||
 		!strings.Contains(msg, `<dati origine="applicazioni">`) || !strings.Contains(msg, "Modulo pagamenti") ||
 		!strings.Contains(msg, `<dati origine="story_esistenti">`) || !strings.Contains(msg, old["key"].(string)) || !strings.Contains(msg, "Sotto soglia parte subito") {
 		t.Fatalf("messaggio al modello: %.300s | %.1500s", last.System, msg)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'story' and outcome = 'ok' and tier = 'approfondito' and $1 = any(element_ids)`, eID); n != 1 {
+	if n := count(`select count(*) from ai_calls where feature = 'stories' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, eID); n != 1 {
 		t.Fatalf("registro della proposta: %d", n)
 	}
 	// Riaprendo la scheda le proposte ci sono ancora; le vede solo chi le ha chieste.
@@ -193,7 +193,7 @@ func TestAIStory(t *testing.T) {
 	if d := admin.do("POST", base+"/decide", map[string]any{"discard": []string{cObj(cList(r["proposals"])[0])["id"].(string)}}, http.StatusOK); d["discarded"] != float64(1) {
 		t.Fatalf("scarto: %v", d)
 	}
-	if n := count(`select count(*) from ai_calls where feature = 'story' and provider = 'regia' and model = 'proposta:story'`); n != 4 {
+	if n := count(`select count(*) from ai_calls where feature = 'stories' and provider = 'regia' and model = 'proposal:story'`); n != 4 {
 		t.Fatalf("decisioni nel registro: %d", n)
 	}
 
@@ -201,7 +201,7 @@ func TestAIStory(t *testing.T) {
 	y := admin.do("GET", "/api/v1/ai/yield", nil, http.StatusOK)
 	var row map[string]any
 	for _, it := range cList(y["features"]) {
-		if m := cObj(it); m["feature"] == "story" {
+		if m := cObj(it); m["feature"] == "stories" {
 			row = m
 		}
 	}

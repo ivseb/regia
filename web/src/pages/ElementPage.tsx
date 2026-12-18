@@ -165,7 +165,7 @@ const CaseSection = lazy(() => import("./test/CaseSection").then((m) => ({ defau
 const CoverageBlock = lazy(() => import("./test/CoverageBlock").then((m) => ({ default: m.CoverageBlock })));
 const TraceabilityTab = lazy(() => import("./test/Acceptance").then((m) => ({ default: m.TraceabilityTab })));
 const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
-// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story», docs/sviluppo/ai.md).
+// Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «stories», docs/sviluppo/ai.md).
 const AiStoryProposals = lazy(() => import("./AiStoryProposals").then((m) => ({ default: m.AiStoryProposals })));
 
 // Progetti: Panoramica del PM, Piano, Work package e Milestone del
@@ -569,7 +569,7 @@ function CardAssistantGate({
   });
   const st = status.data;
   const f = st?.enabled ? (st.features ?? {}) : {};
-  if (!f.riassunti && !f.mancanze && !f.bozze) return null;
+  if (!f.summaries && !f.gaps && !f.drafts) return null;
   return (
     <div className={`min-w-0 ${className}`}>
       <Suspense fallback={null}>

@@ -12,7 +12,7 @@ import (
 	"regia/internal/engine"
 )
 
-// Fonti per «Precompila il questionario» (funzione AI «questionari», docs/sviluppo/ai.md). Il
+// Fonti per «Precompila il questionario» (funzione AI «questionnaires», docs/sviluppo/ai.md). Il
 // modulo raccoglie, con i permessi di chi compila, ciò che il modello può citare:
 //   - le risposte confermate (valutazioni concluse con un esito) della stessa applicazione e, per
 //     le domande che lì non hanno risposta, delle applicazioni simili (stessa classificazione dei

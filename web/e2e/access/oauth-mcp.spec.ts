@@ -135,7 +135,7 @@ test.describe("Collegamento con OAuth del server MCP", () => {
       data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
     });
     expect(mcp.status()).toBe(200);
-    expect(await mcp.text()).toContain("conferma");
+    expect(await mcp.text()).toContain("confirm");
   });
 
   test("Rifiuta torna all'app con access_denied; un indirizzo di ritorno non registrato si ferma in Regia", async ({

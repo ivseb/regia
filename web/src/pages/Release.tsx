@@ -880,7 +880,7 @@ function Notes({ d }: { d: ReleaseDetail }) {
   );
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
   const st = status.data;
-  const canRewrite = !!st?.enabled && !!st.features?.bozze && st.budget.state !== "blocked" && d.items.length > 0;
+  const canRewrite = !!st?.enabled && !!st.features?.drafts && st.budget.state !== "blocked" && d.items.length > 0;
   const [hint, setHint] = useState("");
   // Le note si leggono formattate; il Markdown (quello che si copia e si scarica) a richiesta.
   const [source, setSource] = useState(false);

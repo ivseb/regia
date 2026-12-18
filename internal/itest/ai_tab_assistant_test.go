@@ -37,13 +37,13 @@ func TestAIScheda(t *testing.T) {
 	if st := e.ed.do("GET", "/api/v1/ai/status", nil, http.StatusOK); len(e.obj(st["features"])) != 0 {
 		t.Fatalf("funzioni con l'AI spenta: %v", st)
 	}
-	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "riassunto"}, http.StatusConflict)
+	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "summary"}, http.StatusConflict)
 
 	// Accesa con un solo livello: le funzioni rapide usano l'altro livello.
 	fake := e.admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
 	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)
 	st := e.ed.do("GET", "/api/v1/ai/status", nil, http.StatusOK)
-	for _, f := range []string{"riassunti", "mancanze", "bozze", "classificazione"} {
+	for _, f := range []string{"summaries", "gaps", "drafts", "triage"} {
 		if e.obj(st["features"])[f] != true {
 			t.Fatalf("funzione %s non pronta: %v", f, st["features"])
 		}
@@ -51,20 +51,20 @@ func TestAIScheda(t *testing.T) {
 	feats := e.list(e.admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"])
 	if !slices.ContainsFunc(feats, func(f any) bool {
 		m := e.obj(f)
-		return m["key"] == "mancanze" && m["active"] == true && m["tier"] == "approfondito"
+		return m["key"] == "gaps" && m["active"] == true && m["tier"] == "deep"
 	}) {
-		t.Fatalf("funzione «mancanze» nelle impostazioni: %v", feats)
+		t.Fatalf("funzione «gaps» nelle impostazioni: %v", feats)
 	}
 
 	// --- Riassunto (rapido): testo con le chiavi citate, registro con l'elemento.
-	r := e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "riassunto"}, http.StatusOK)
+	r := e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "summary"}, http.StatusOK)
 	if txt := r["text"].(string); !strings.Contains(txt, key) || !strings.Contains(txt, oKey) {
 		t.Fatalf("riassunto: %v", r)
 	}
 	if !strings.Contains(fmtJSON(r["refs"]), oKey) {
 		t.Fatalf("link del riassunto: %v", r["refs"])
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'riassunti' and outcome = 'ok' and tier = 'rapido' and $1 = any(element_ids)`, id); n != 1 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'summaries' and outcome = 'ok' and tier = 'fast' and $1 = any(element_ids)`, id); n != 1 {
 		t.Fatalf("registro del riassunto: %d", n)
 	}
 	// Il contenuto arriva come dato, mai nelle istruzioni.
@@ -76,17 +76,17 @@ func TestAIScheda(t *testing.T) {
 
 	// --- Cosa manca per decidere: prima Regia (descrizione breve), poi il modello (domanda nel
 	// commento, con il commento giusto); l'elemento inventato dal modello resta senza link.
-	r = e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "mancanze"}, http.StatusOK)
+	r = e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "gaps"}, http.StatusOK)
 	gaps := e.list(r["gaps"])
 	var desc, question, invented map[string]any
 	for _, g := range gaps {
 		m := e.obj(g)
 		switch {
-		case m["kind"] == "descrizione" && m["source"] == "regia":
+		case m["kind"] == "description" && m["source"] == "regia":
 			desc = m
-		case m["kind"] == "domanda":
+		case m["kind"] == "question":
 			question = m
-		case m["kind"] == "relazione" && m["source"] == "modello":
+		case m["kind"] == "relation" && m["source"] == "model":
 			invented = m
 		}
 	}
@@ -96,31 +96,31 @@ func TestAIScheda(t *testing.T) {
 	if r["unverified"] != float64(1) {
 		t.Fatalf("voci non verificate: %v", r["unverified"])
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'mancanze' and tier = 'approfondito'`); n != 1 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'gaps' and tier = 'deep'`); n != 1 {
 		t.Fatalf("registro delle mancanze: %d", n)
 	}
 
 	// --- Bozza della risposta al richiedente: menziona chi l'ha aperta; la persona la cambia e
 	// la inserisce come commento, con i suoi permessi; nel registro è una decisione della persona.
-	r = e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "bozza", "draft": "risposta", "hint": "Ringrazia."}, http.StatusOK)
+	r = e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "draft", "draft": "reply", "hint": "Ringrazia."}, http.StatusOK)
 	draft := r["text"].(string)
 	if !strings.HasPrefix(draft, "@curioso ") || !strings.Contains(draft, key) || !strings.Contains(draft, "Ringrazia.") {
 		t.Fatalf("bozza della risposta: %q", draft)
 	}
 	before := e.count(t, `select count(*) from comments where element_id = $1`, id)
-	p := e.ed.do("POST", "/api/v1/ai/card/insert", map[string]any{"element": key, "draft": "risposta", "text": draft + " A presto."}, http.StatusOK)
+	p := e.ed.do("POST", "/api/v1/ai/card/insert", map[string]any{"element": key, "draft": "reply", "text": draft + " A presto."}, http.StatusOK)
 	if p["status"] != "applied" {
 		t.Fatalf("inserimento della risposta: %v", p)
 	}
 	if n := e.count(t, `select count(*) from comments where element_id = $1 and body_text like '%A presto.'`, id); n != 1 || e.count(t, `select count(*) from comments where element_id = $1`, id) != before+1 {
 		t.Fatalf("commento inserito: %d", n)
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'bozze' and outcome = 'accepted_by_user' and model = 'proposta:commenta'`); n != 1 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'drafts' and outcome = 'accepted_by_user' and model = 'proposal:comment'`); n != 1 {
 		t.Fatalf("decisione nel registro: %d", n)
 	}
 	// Bozza della descrizione, inserita: sostituisce la descrizione.
-	r = e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "bozza", "draft": "descrizione"}, http.StatusOK)
-	e.ed.do("POST", "/api/v1/ai/card/insert", map[string]any{"element": key, "draft": "descrizione", "text": r["text"]}, http.StatusOK)
+	r = e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "draft", "draft": "description"}, http.StatusOK)
+	e.ed.do("POST", "/api/v1/ai/card/insert", map[string]any{"element": key, "draft": "description", "text": r["text"]}, http.StatusOK)
 	if n := e.count(t, `select count(*) from elements where id = $1 and body_text like 'Contesto: Archivio documentale dei contratti.%'`, id); n != 1 {
 		t.Fatalf("descrizione inserita: %d", n)
 	}
@@ -130,13 +130,13 @@ func TestAIScheda(t *testing.T) {
 	}
 
 	// --- Permessi della persona: il richiedente lavora solo su ciò che vede.
-	e.cur.do("POST", "/api/v1/ai/card", map[string]any{"element": oKey, "action": "riassunto"}, http.StatusNotFound)
-	r = e.cur.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "riassunto"}, http.StatusOK)
+	e.cur.do("POST", "/api/v1/ai/card", map[string]any{"element": oKey, "action": "summary"}, http.StatusNotFound)
+	r = e.cur.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "summary"}, http.StatusOK)
 	if strings.Contains(r["text"].(string), oKey) {
 		t.Fatalf("il richiedente vede un collegamento riservato: %v", r["text"])
 	}
-	e.cur.do("POST", "/api/v1/ai/card/insert", map[string]any{"element": oKey, "draft": "commento", "text": "intruso"}, http.StatusUnprocessableEntity)
-	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "bozza", "draft": "poesia"}, http.StatusUnprocessableEntity)
+	e.cur.do("POST", "/api/v1/ai/card/insert", map[string]any{"element": oKey, "draft": "comment", "text": "intruso"}, http.StatusUnprocessableEntity)
+	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": key, "action": "draft", "draft": "poesia"}, http.StatusUnprocessableEntity)
 
 	// --- Alla creazione: duplicati probabili, campi proposti (urgenza, driver) e collegamenti.
 	csv := "codice;nome;criticita;funzione_critica;team;asset\nGDOC;Protocollo elettronico;alta;no;Documenti;Gestione documentale\n"
@@ -166,7 +166,7 @@ func TestAIScheda(t *testing.T) {
 	if links := e.list(tr["links"]); len(links) != 1 || e.obj(links[0])["key"] != appKey {
 		t.Fatalf("collegamenti proposti: %v", tr["links"])
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'classificazione' and tier = 'rapido'`); n != 1 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'triage' and tier = 'fast'`); n != 1 {
 		t.Fatalf("registro della classificazione: %d", n)
 	}
 	// Il richiedente non vede la richiesta dell'altro né le applicazioni: niente duplicati da lì.
@@ -187,7 +187,7 @@ func TestAIScheda(t *testing.T) {
 	if len(res) != 1 || e.obj(res[0])["error"] == nil {
 		t.Fatalf("collegamento del richiedente: %v", res)
 	}
-	if n := e.count(t, `select count(*) from ai_calls where feature = 'classificazione' and outcome = 'accepted_by_user'`); n != 1 {
+	if n := e.count(t, `select count(*) from ai_calls where feature = 'triage' and outcome = 'accepted_by_user'`); n != 1 {
 		t.Fatalf("decisione sul collegamento nel registro: %d", n)
 	}
 }

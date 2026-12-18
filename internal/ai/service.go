@@ -415,7 +415,7 @@ type Status struct {
 
 // StatusFor dice se l'assistente è usabile nel tenant.
 func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
-	t, st, err := s.Resolve(ctx, tx, "assistente")
+	t, st, err := s.Resolve(ctx, tx, FeatureAssistant)
 	out := Status{Enabled: st.Enabled, RetentionDays: st.RetentionDays, MCP: st.MCPEnabled, SubmitAnalysis: st.Enabled && st.SubmitAnalysis}
 	var ae *Error
 	if err != nil && !errors.As(err, &ae) {
@@ -427,7 +427,7 @@ func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 	out.Features = map[string]bool{}
 	out.Billing = map[string]bool{}
 	if errors.Is(err, ErrBilling) {
-		out.Billing["assistente"] = true
+		out.Billing[FeatureAssistant] = true
 	}
 	if st.Enabled {
 		for _, f := range append(CardFeatures[:len(CardFeatures):len(CardFeatures)], FeatureWiki, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories, FeaturePlan) {

@@ -130,20 +130,18 @@ test.describe("AI: fornitori nativi", () => {
     const result = row.getByTestId("prova-esito");
     await expect(result).toContainText("Connessione riuscita");
     await expect(result).toContainText("3 modelli disponibili");
-    await expect(result).toContainText(
-      "Segnati come senza strumenti, perché il servizio lo dice: finto-senza-strumenti",
-    );
+    await expect(result).toContainText("Segnati come senza strumenti, perché il servizio lo dice: fake-no-tools");
 
-    const deep = page.getByTestId("livello-approfondito");
+    const deep = page.getByTestId("tier-deep");
     await scegli(deep.getByLabel("Fornitore"), "Finto ondata 6");
-    await expect(deep.getByLabel("Modello")).toHaveValue("finto-approfondito");
+    await expect(deep.getByLabel("Modello")).toHaveValue("fake-deep");
     await expect(deep.getByTestId("modello-senza-strumenti")).toHaveCount(0);
-    await deep.getByLabel("Modello").fill("finto-senza-strumenti");
+    await deep.getByLabel("Modello").fill("fake-no-tools");
     await expect(deep.getByTestId("modello-senza-strumenti")).toContainText("non sa usare gli strumenti");
     // Il rapido senza un modello suo propone quello dell'approfondito.
-    const fast = page.getByTestId("livello-rapido");
+    const fast = page.getByTestId("tier-fast");
     await scegli(fast.getByLabel("Fornitore"), "Finto ondata 6");
-    await expect(fast.getByLabel("Modello")).toHaveValue("finto-rapido");
+    await expect(fast.getByLabel("Modello")).toHaveValue("fake-fast");
   });
 
   test("nuovo rischio: probabilità e impatto proposti fra i valori della matrice, accettati uno per uno", async ({
@@ -157,7 +155,7 @@ test.describe("AI: fornitori nativi", () => {
     });
     await call(page.request, "PUT", "/api/v1/ai/settings", {
       enabled: true,
-      deep: { provider_id: p.id, model: "finto-approfondito" },
+      deep: { provider_id: p.id, model: "fake-deep" },
     });
     type Level = { value: number; name: string };
     const cfg = await call<{ matrices: { is_default: boolean; likelihood: Level[]; impact: Level[] }[] }>(
@@ -173,7 +171,7 @@ test.describe("AI: fornitori nativi", () => {
       .first()
       .click();
     await page.getByLabel("Rischio", { exact: true }).fill(uniq("Fornitore") + " " + lik.name.toLowerCase());
-    const box = page.getByTestId("assistente-creazione");
+    const box = page.getByTestId("assistant-create");
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
     const proposed = box.getByRole("list", { name: "Valori proposti" });
     await expect(proposed).toContainText(`${lik.value} · ${lik.name}`);

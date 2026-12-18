@@ -48,7 +48,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
   const p = await call<{ id: string }>(req, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Finto e2e" });
   await call(req, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: p.id, model: "finto-approfondito" },
+    deep: { provider_id: p.id, model: "fake-deep" },
   });
 }
 
@@ -72,10 +72,10 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     });
     await page.goto(`/e/${el.key}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByTestId("assistente-scheda")).toHaveCount(0);
+    await expect(page.getByTestId("assistant-card")).toHaveCount(0);
     await page.goto("/requests/new");
     await expect(page.getByLabel("Titolo")).toBeVisible();
-    await expect(page.getByTestId("assistente-creazione")).toHaveCount(0);
+    await expect(page.getByTestId("assistant-create")).toHaveCount(0);
   });
 
   test("riassunto, cosa manca con il link al commento, bozza riletta e pubblicata", async ({ page }) => {
@@ -88,7 +88,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     });
     await call(page.request, "POST", `/api/v1/elements/${el.key}/comments`, { body: "Chi approva la spesa?" });
     await page.goto(`/e/${el.key}`);
-    const box = page.getByTestId("assistente-scheda");
+    const box = page.getByTestId("assistant-card");
     await expect(box).toBeVisible();
 
     await box.getByRole("button", { name: "Riassumi" }).click();
@@ -124,7 +124,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     comments = await call(page.request, "GET", `/api/v1/elements/${el.key}/comments`);
     expect(comments.items).toHaveLength(2);
     const usage = await call<{ by_feature: { key: string; calls: number }[] }>(page.request, "GET", "/api/v1/ai/usage");
-    for (const f of ["riassunti", "mancanze", "bozze"])
+    for (const f of ["summaries", "gaps", "drafts"])
       expect(usage.by_feature.find((x) => x.key === f)?.calls, f).toBeGreaterThanOrEqual(1);
   });
 
@@ -139,7 +139,7 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     await page.goto("/requests/new");
     await page.getByLabel("Titolo").fill(`Nuova gestione ${word} documentale`);
     await page.getByLabel("Bisogno e obiettivo").fill("Urgenza alta, motivo normativo.");
-    const box = page.getByTestId("assistente-creazione");
+    const box = page.getByTestId("assistant-create");
     await box.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
     await expect(
       box.getByRole("list", { name: "Forse esiste già" }).getByRole("link", { name: old.key }),
@@ -173,24 +173,24 @@ test.describe("AI, ondata 3: assistente nella scheda", () => {
     });
     await call(page.request, "POST", `/api/v1/elements/${el.key}/comments`, { body: "Quando parte?" });
     await page.goto(`/e/${el.key}`);
-    const box = page.getByTestId("assistente-scheda");
+    const box = page.getByTestId("assistant-card");
     await box.getByRole("button", { name: "Cosa manca per decidere" }).click();
-    await expect(box.getByTestId("mancanze")).toBeVisible();
+    await expect(box.getByTestId("gaps")).toBeVisible();
     await box.getByRole("button", { name: "Scrivi una bozza" }).click();
     await reteFerma(page);
     expect(await seriousA11y(page)).toEqual([]);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);
-    await touchTargets(page, "assistente-scheda");
+    await touchTargets(page, "assistant-card");
 
     await page.goto("/requests/new");
     await page.getByLabel("Titolo").fill(uniq("Mobile scheda"));
     await page.getByLabel("Bisogno e obiettivo").fill("Urgenza alta.");
-    const form = page.getByTestId("assistente-creazione");
+    const form = page.getByTestId("assistant-create");
     await form.getByRole("button", { name: "Cerca duplicati e proponi i campi" }).click();
     await expect(form.getByRole("list", { name: "Valori proposti" })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await touchTargets(page, "assistente-creazione");
+    await touchTargets(page, "assistant-create");
     await page.setViewportSize({ width: 1400, height: 900 });
     expect(await seriousA11y(page)).toEqual([]);
   });

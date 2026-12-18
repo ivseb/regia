@@ -18,7 +18,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Story dall'epic (funzione «story», livello approfondito, senza strumenti): Regia legge con i
+// Story dall'epic (funzione «stories», livello approfondito, senza strumenti): Regia legge con i
 // permessi della persona l'epic (titolo, descrizione), da dove nasce (l'impatto con la richiesta,
 // oppure il work package con il progetto), le applicazioni coinvolte e le story già sotto l'epic, e
 // li passa al modello come dato. Il modello propone fino a dieci story con titolo, descrizione,
@@ -32,7 +32,7 @@ import (
 // nella resa delle proposte.
 
 // FeatureStories è la funzione «Proponi le story».
-const FeatureStories = "story"
+const FeatureStories = "stories"
 
 // FieldStoryPoints è il campo della story con la stima in punti (modulo work).
 const FieldStoryPoints = "punti"
@@ -65,10 +65,10 @@ Regole:
 - Alcuni valori possono essere segnaposto come [persona-1] o [email-2]: usali così come sono.`
 
 const storiesTask = StoriesTaskMarker + `. Fra <dati origine="epic"> c'è l'epic con la descrizione; fra <dati origine="origine"> da dove nasce (l'impatto e la richiesta, oppure il work package e il progetto); fra <dati origine="applicazioni"> le applicazioni coinvolte; fra <dati origine="story_esistenti"> le story già sotto l'epic, con i loro criteri.
-Proponi al massimo 10 story nuove, piccole abbastanza da chiudersi in uno sprint. Ogni story ha un titolo nella forma «Come … voglio … per …» oppure breve, una descrizione di una o due frasi, da 1 a 8 criteri di accettazione verificabili (uno per voce, senza il trattino), %s il motivo (quale parte dell'epic o dell'origine copre) e la confidenza: «alta» se la story è scritta nell'epic, «media» se la ricavi dall'origine o dalle applicazioni, «bassa» se è un'ipotesi. Se non sei sicuro, proponi meno story.
+Proponi al massimo 10 story nuove, piccole abbastanza da chiudersi in uno sprint. Ogni story ha un titolo nella forma «Come … voglio … per …» oppure breve, una descrizione di una o due frasi, da 1 a 8 criteri di accettazione verificabili (uno per voce, senza il trattino), %s il motivo (quale parte dell'epic o dell'origine copre) e la confidenza: «high» se la story è scritta nell'epic, «medium» se la ricavi dall'origine o dalle applicazioni, «low» se è un'ipotesi. Se non sei sicuro, proponi meno story.
 
 Rispondi solo con un oggetto JSON, senza altro testo:
-{"story":[{"titolo":"…","descrizione":"…","criteri":["…","…"],%s"motivo":"…","confidenza":"alta"}]}`
+{"stories":[{"title":"…","description":"…","criteria":["…","…"],%s"reason":"…","confidence":"high"}]}`
 
 // StoryProposal è una story proposta.
 type StoryProposal struct {
@@ -109,12 +109,12 @@ type StoriesResult struct {
 
 // stRaw è una voce della risposta del modello.
 type stRaw struct {
-	Titolo      string          `json:"titolo"`
-	Descrizione string          `json:"descrizione"`
-	Criteri     json.RawMessage `json:"criteri"`
-	Punti       any             `json:"punti"`
-	Motivo      string          `json:"motivo"`
-	Confidenza  string          `json:"confidenza"`
+	Title       string          `json:"title"`
+	Description string          `json:"description"`
+	Criteria    json.RawMessage `json:"criteria"`
+	Points      any             `json:"points"`
+	Reason      string          `json:"reason"`
+	Confidence  string          `json:"confidence"`
 }
 
 // epicFor legge l'epic con i permessi della persona.
@@ -184,7 +184,7 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 	shape := ""
 	if out.Points {
 		points = "la stima indicativa in punti (1, 2, 3, 5, 8 o 13),"
-		shape = `"punti":3,`
+		shape = `"points":3,`
 	}
 	system := fmt.Sprintf(storiesSystem, langName(lang)) + "\n\n" + fmt.Sprintf(storiesTask, points, shape)
 	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 8000},
@@ -193,13 +193,13 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 		return nil, err
 	}
 	var parsed struct {
-		Story []stRaw `json:"story"`
+		Stories []stRaw `json:"stories"`
 	}
 	if resp.Stop != StopRefusal {
 		_ = parseJSONObject(resp.Message.Text, &parsed)
 	}
 	var skipped []Skipped
-	out.Proposals, skipped = checkStories(parsed.Story, existing, masker, out.Points, stMaxProposals)
+	out.Proposals, skipped = checkStories(parsed.Stories, existing, masker, out.Points, stMaxProposals)
 	out.Skipped = len(skipped)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per l'epic.
@@ -394,13 +394,13 @@ func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool, ma
 	seen := slices.Clone(existing)
 	for n, r := range raw {
 		p := StoryProposal{
-			Title:       clipRunes(strings.Join(strings.Fields(m.Unmask(r.Titolo)), " "), 500),
-			Description: clipRunes(strings.TrimSpace(m.Unmask(r.Descrizione)), 4000),
-			Reason:      clipRunes(strings.TrimSpace(m.Unmask(r.Motivo)), 1000),
-			Confidence:  normTestConfidence(r.Confidenza),
+			Title:       clipRunes(strings.Join(strings.Fields(m.Unmask(r.Title)), " "), 500),
+			Description: clipRunes(strings.TrimSpace(m.Unmask(r.Description)), 4000),
+			Reason:      clipRunes(strings.TrimSpace(m.Unmask(r.Reason)), 1000),
+			Confidence:  normTestConfidence(r.Confidence),
 		}
 		var crit []string
-		for _, c := range criteriaItems(r.Criteri) {
+		for _, c := range criteriaItems(r.Criteria) {
 			c = clipRunes(strings.Join(strings.Fields(m.Unmask(c)), " "), stCriterionRunes)
 			if c != "" && len(crit) < stMaxCriteria {
 				crit = append(crit, c)
@@ -423,7 +423,7 @@ func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool, ma
 		}
 		p.Criteria = "- " + strings.Join(crit, "\n- ")
 		if withPoints {
-			p.Points = storyPoints(r.Punti)
+			p.Points = storyPoints(r.Points)
 		}
 		seen = append(seen, p.Title)
 		out = append(out, p)
@@ -588,7 +588,7 @@ type StoryDecision struct {
 }
 
 // StoriesDecided registra gli esiti nella tabella delle proposte e, come decisioni della persona,
-// nel registro delle chiamate (funzione «story», fornitore «regia»).
+// nel registro delle chiamate (funzione «stories», fornitore «regia»).
 func (s *Service) StoriesDecided(ctx context.Context, tenantID string, actor engine.Actor, ds []StoryDecision) error {
 	if len(ds) == 0 {
 		return nil
@@ -617,7 +617,7 @@ func (s *Service) StoriesDecided(ctx context.Context, tenantID string, actor eng
 		if d.StoryID != "" {
 			ids = append(ids, d.StoryID)
 		}
-		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureStories, Kind: "regia", Model: "proposta:story",
+		s.record(ctx, tenantID, callRecord{MemberID: actor.MemberID, Feature: FeatureStories, Kind: "regia", Model: "proposal:story",
 			Outcome: outcome, ElementIDs: ids})
 	}
 	return nil

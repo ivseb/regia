@@ -4,7 +4,7 @@ import type { Source } from "../types";
 
 export default {
   "ai.tool.wiki": "wiki personale",
-  "ai.tool.wiki_scrivi": "scrittura nella wiki",
+  "ai.tool.wiki_write": "scrittura nella wiki",
 
   // Seguito dell'assistente nella scheda: analisi alla creazione nei form del lavoro e dell'architettura.
   "ai.triage.helpDuplicates":

@@ -1,5 +1,5 @@
-// Package tools è l'insieme di strumenti dell'AI: cerca, leggi, query,
-// crea, aggiorna, collega, commenta, registra ore. Lo usano l'assistente di Regia e, così
+// Package tools è l'insieme di strumenti dell'AI: search, read, query,
+// create, update, link, comment, log_time. Lo usano l'assistente di Regia e, così
 // com'è, il server MCP.
 //
 // Regole:
@@ -32,6 +32,19 @@ import (
 	"regia/internal/modules/projects"
 	"regia/internal/modules/work"
 	"regia/internal/platform/db"
+)
+
+// Nomi degli strumenti.
+const (
+	ToolSearch  = "search"
+	ToolQuery   = "query"
+	ToolRead    = "read"
+	ToolWiki    = "wiki"
+	ToolCreate  = "create"
+	ToolUpdate  = "update"
+	ToolLink    = "link"
+	ToolComment = "comment"
+	ToolLogTime = "log_time"
 )
 
 // Services sono i servizi che gli strumenti usano.
@@ -179,13 +192,13 @@ func ref(el *engine.Element) Ref {
 }
 
 // ---------------------------------------------------------------------
-// Letture: cerca, query, leggi
+// Letture: search, query, read
 // ---------------------------------------------------------------------
 
 type searchIn struct {
-	Text  string `json:"testo"`
+	Text  string `json:"text"`
 	Query string `json:"query"`
-	Limit int    `json:"limite"`
+	Limit int    `json:"limit"`
 }
 
 func list(ctx context.Context, s *Services, tx pgx.Tx, env Env, q string, limit int, origin string) (*Result, error) {
@@ -243,7 +256,7 @@ func prepareQuery(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.
 }
 
 type readIn struct {
-	Element string `json:"elemento"`
+	Element string `json:"element"`
 }
 
 func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
@@ -320,7 +333,7 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 }
 
 // ---------------------------------------------------------------------
-// Scritture (proposte): crea, aggiorna, collega, commenta, registra ore
+// Scritture (proposte): create, update, link, comment, log_time
 // ---------------------------------------------------------------------
 
 func normalized(v any) json.RawMessage {
@@ -337,11 +350,11 @@ func readable(ctx context.Context, s *Services, tx pgx.Tx, env Env, key string) 
 }
 
 type createIn struct {
-	Space  string `json:"spazio"`
-	Type   string `json:"tipo"`
-	Title  string `json:"titolo"`
-	Body   string `json:"testo"`
-	Parent string `json:"genitore"`
+	Space  string `json:"space"`
+	Type   string `json:"type"`
+	Title  string `json:"title"`
+	Body   string `json:"text"`
+	Parent string `json:"parent"`
 }
 
 func prepareCreate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
@@ -397,9 +410,9 @@ func applyCreate(ctx context.Context, s *Services, env Env, in json.RawMessage) 
 }
 
 type linkIn struct {
-	Type   string `json:"tipo"`
-	Source string `json:"origine"`
-	Target string `json:"destinazione"`
+	Type   string `json:"type"`
+	Source string `json:"source"`
+	Target string `json:"target"`
 }
 
 func prepareLink(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
@@ -451,8 +464,8 @@ func applyLink(ctx context.Context, s *Services, env Env, in json.RawMessage) (*
 }
 
 type commentIn struct {
-	Element string `json:"elemento"`
-	Text    string `json:"testo"`
+	Element string `json:"element"`
+	Text    string `json:"text"`
 }
 
 func prepareComment(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
@@ -494,10 +507,10 @@ func applyComment(ctx context.Context, s *Services, env Env, in json.RawMessage)
 }
 
 type timeIn struct {
-	Element  string `json:"elemento"`
-	Duration string `json:"durata"`
-	Date     string `json:"data"`
-	Note     string `json:"nota"`
+	Element  string `json:"element"`
+	Duration string `json:"duration"`
+	Date     string `json:"date"`
+	Note     string `json:"note"`
 }
 
 func prepareTime(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
@@ -565,47 +578,47 @@ func obj(props map[string]any, required ...string) map[string]any {
 func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 
 var all = []Tool{
-	{Name: "cerca", Description: "Cerca elementi di Regia (richieste, progetti, applicazioni, attività, rischi, documenti...) con parole libere. Restituisce chiave, tipo, stato e titolo.",
-		Schema:  obj(map[string]any{"testo": str("parole da cercare"), "limite": map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}}, "testo"),
+	{Name: ToolSearch, Description: "Cerca elementi di Regia (richieste, progetti, applicazioni, attività, rischi, documenti...) con parole libere. Restituisce chiave, tipo, stato e titolo.",
+		Schema:  obj(map[string]any{"text": str("parole da cercare"), "limit": map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}}, "text"),
 		prepare: prepareSearch},
-	{Name: "query", Description: "Cerca elementi con il linguaggio di query di Regia, per esempio: «tipo: business_request fase: Triage,Valutazione urgenza: Alta aggiornata: -7g» oppure «-assegnatario: me ordina per: fase». Usa cerca per le parole libere.",
-		Schema:  obj(map[string]any{"query": str("query nel linguaggio di Regia"), "limite": map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}}, "query"),
+	{Name: ToolQuery, Description: "Cerca elementi con il linguaggio di query di Regia, per esempio: «tipo: business_request fase: Triage,Valutazione urgenza: Alta aggiornata: -7g» oppure «-assegnatario: me ordina per: fase». Usa search per le parole libere.",
+		Schema:  obj(map[string]any{"query": str("query nel linguaggio di Regia"), "limit": map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}}, "query"),
 		prepare: prepareQuery},
-	{Name: "leggi", Description: "Legge un elemento per chiave (DEM-12) o codice (APP-MOB): campi, descrizione, collegamenti e ultimi commenti.",
-		Schema:  obj(map[string]any{"elemento": str("chiave o codice dell'elemento")}, "elemento"),
+	{Name: ToolRead, Description: "Legge un elemento per chiave (DEM-12) o codice (APP-MOB): campi, descrizione, collegamenti e ultimi commenti.",
+		Schema:  obj(map[string]any{"element": str("chiave o codice dell'elemento")}, "element"),
 		prepare: prepareRead},
-	{Name: "wiki", Description: "Legge la wiki personale della persona (le sue pagine di appunti su progetti, comitati, priorità e decisioni). Senza input elenca le pagine; con «pagina» (titolo) ne legge il testo; con «testo» cerca nelle pagine. Solo la wiki della persona, mai quella degli altri.",
-		Schema:  obj(map[string]any{"pagina": str("titolo della pagina da leggere"), "testo": str("parole da cercare nelle pagine")}),
+	{Name: ToolWiki, Description: "Legge la wiki personale della persona (le sue pagine di appunti su progetti, comitati, priorità e decisioni). Senza input elenca le pagine; con «page» (titolo) ne legge il testo; con «text» cerca nelle pagine. Solo la wiki della persona, mai quella degli altri.",
+		Schema:  obj(map[string]any{"page": str("titolo della pagina da leggere"), "text": str("parole da cercare nelle pagine")}),
 		prepare: prepareWiki},
-	{Name: "crea", Write: true, Description: "Propone di creare un elemento di lavoro (task, story, bug, epic) in uno spazio. La persona conferma prima che sia creato.",
-		Schema: obj(map[string]any{"spazio": str("chiave dello spazio di lavoro"), "tipo": str("task, story, bug o epic"), "titolo": str("titolo"),
-			"testo": str("descrizione"), "genitore": str("chiave dell'elemento genitore, facoltativa")}, "spazio", "titolo"),
+	{Name: ToolCreate, Write: true, Description: "Propone di creare un elemento di lavoro (task, story, bug, epic) in uno spazio. La persona conferma prima che sia creato.",
+		Schema: obj(map[string]any{"space": str("chiave dello spazio di lavoro"), "type": str("task, story, bug o epic"), "title": str("titolo"),
+			"text": str("descrizione"), "parent": str("chiave dell'elemento genitore, facoltativa")}, "space", "title"),
 		prepare: prepareCreate, apply: applyCreate},
-	{Name: "aggiorna", Write: true, Description: "Propone di modificare un elemento: titolo, testo, assegnatario, responsabile, valori dei campi del tipo, passaggio di fase. " +
+	{Name: ToolUpdate, Write: true, Description: "Propone di modificare un elemento: titolo, testo, assegnatario, responsabile, valori dei campi del tipo, passaggio di fase. " +
 		"Indica solo ciò che cambia; le persone per nome o email («me» = la persona che ti scrive), i campi per chiave o nome. " +
 		"Il responsabile è il project manager su progetti e programmi, l'assegnatario sul lavoro dei team e sulle richieste. " +
 		"Se qualcosa non va (persona ambigua, campo o opzione inesistente, fase non raggiungibile) l'errore dice le alternative. La persona conferma prima che sia applicato.",
 		Schema: obj(map[string]any{
-			"elemento":     str("chiave dell'elemento"),
-			"titolo":       str("nuovo titolo"),
-			"testo":        str("nuovo testo"),
-			"assegnatario": str("persona a cui assegnarlo (nome o email); vuoto = nessuno"),
-			"responsabile": str("persona responsabile (nome o email), per esempio il project manager di un progetto"),
-			"campi": map[string]any{"type": "object", "description": "valori dei campi del tipo per chiave o nome, per esempio {\"priorita\": \"Alta\"}; " +
+			"element":  str("chiave dell'elemento"),
+			"title":    str("nuovo titolo"),
+			"text":     str("nuovo testo"),
+			"assignee": str("persona a cui assegnarlo (nome o email); vuoto = nessuno"),
+			"manager":  str("persona responsabile (nome o email), per esempio il project manager di un progetto"),
+			"fields": map[string]any{"type": "object", "description": "valori dei campi del tipo per chiave o nome, per esempio {\"priorita\": \"Alta\"}; " +
 				"elenchi con il nome dell'opzione, persone per nome, date AAAA-MM-GG, vuoto = svuota"},
-			"fase":     str("fase di arrivo del passaggio, se la persona chiede di spostarlo"),
-			"commento": str("commento del passaggio di fase, quando serve"),
-		}, "elemento"),
+			"phase":   str("fase di arrivo del passaggio, se la persona chiede di spostarlo"),
+			"comment": str("commento del passaggio di fase, quando serve"),
+		}, "element"),
 		prepare: prepareUpdate, apply: applyUpdate},
-	{Name: "collega", Write: true, Description: "Propone una relazione tra due elementi dell'architettura (per esempio dipendenza tra applicazioni). La persona conferma.",
-		Schema:  obj(map[string]any{"tipo": str("chiave del tipo di relazione"), "origine": str("chiave o codice dell'origine"), "destinazione": str("chiave o codice della destinazione")}, "tipo", "origine", "destinazione"),
+	{Name: ToolLink, Write: true, Description: "Propone una relazione tra due elementi dell'architettura (per esempio dipendenza tra applicazioni). La persona conferma.",
+		Schema:  obj(map[string]any{"type": str("chiave del tipo di relazione"), "source": str("chiave o codice dell'origine"), "target": str("chiave o codice della destinazione")}, "type", "source", "target"),
 		prepare: prepareLink, apply: applyLink},
-	{Name: "commenta", Write: true, Description: "Propone un commento su un elemento. La persona conferma prima che sia pubblicato.",
-		Schema:  obj(map[string]any{"elemento": str("chiave dell'elemento"), "testo": str("testo del commento")}, "elemento", "testo"),
+	{Name: ToolComment, Write: true, Description: "Propone un commento su un elemento. La persona conferma prima che sia pubblicato.",
+		Schema:  obj(map[string]any{"element": str("chiave dell'elemento"), "text": str("testo del commento")}, "element", "text"),
 		prepare: prepareComment, apply: applyComment},
-	{Name: "registra_ore", Write: true, Description: "Propone di registrare ore della persona su un elemento. La persona conferma.",
-		Schema: obj(map[string]any{"elemento": str("chiave dell'elemento"), "durata": str("durata, per esempio 1h30, 2h, 45m"),
-			"data": str("giorno AAAA-MM-GG, vuoto = oggi"), "nota": str("nota facoltativa")}, "elemento", "durata"),
+	{Name: ToolLogTime, Write: true, Description: "Propone di registrare ore della persona su un elemento. La persona conferma.",
+		Schema: obj(map[string]any{"element": str("chiave dell'elemento"), "duration": str("durata, per esempio 1h30, 2h, 45m"),
+			"date": str("giorno AAAA-MM-GG, vuoto = oggi"), "note": str("nota facoltativa")}, "element", "duration"),
 		prepare: prepareTime, apply: applyTime},
 }
 
@@ -614,8 +627,8 @@ var all = []Tool{
 // ---------------------------------------------------------------------
 
 type wikiIn struct {
-	Page string `json:"pagina"`
-	Text string `json:"testo"`
+	Page string `json:"page"`
+	Text string `json:"text"`
 }
 
 func prepareWiki(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {

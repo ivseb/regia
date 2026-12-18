@@ -29,14 +29,14 @@ func TestAIResa(t *testing.T) {
 		// Assistente (feature vuota): 2 applicate, 1 rifiutata, 1 in attesa, 1 non riuscita, più una
 		// di 40 giorni fa che conta solo nei 90 giorni. Bozze: 1 applicata.
 		for _, st := range []string{"applied", "applied", "rejected", "pending", "failed"} {
-			if err := ins(`insert into ai_proposals (tenant_id, member_id, tool, status) values (app_tenant(), $1, 'crea', $2)`, member, st); err != nil {
+			if err := ins(`insert into ai_proposals (tenant_id, member_id, tool, status) values (app_tenant(), $1, 'create', $2)`, member, st); err != nil {
 				return err
 			}
 		}
-		if err := ins(`insert into ai_proposals (tenant_id, member_id, tool, status, created_at) values (app_tenant(), $1, 'crea', 'applied', now() - interval '40 days')`, member); err != nil {
+		if err := ins(`insert into ai_proposals (tenant_id, member_id, tool, status, created_at) values (app_tenant(), $1, 'create', 'applied', now() - interval '40 days')`, member); err != nil {
 			return err
 		}
-		if err := ins(`insert into ai_proposals (tenant_id, member_id, tool, status, feature) values (app_tenant(), $1, 'commenta', 'applied', 'bozze')`, member); err != nil {
+		if err := ins(`insert into ai_proposals (tenant_id, member_id, tool, status, feature) values (app_tenant(), $1, 'comment', 'applied', 'drafts')`, member); err != nil {
 			return err
 		}
 		// Questionari: accettata, modificata, scartata, in attesa; la superata non conta.
@@ -48,18 +48,18 @@ func TestAIResa(t *testing.T) {
 		}
 		// GRC: decisioni solo nel registro (2 accettate, 1 scartata) e una chiamata al modello.
 		for _, o := range []string{"accepted_by_user", "accepted_by_user", "rejected_by_user"} {
-			if err := ins(`insert into ai_calls (tenant_id, member_id, feature, provider, model, outcome) values (app_tenant(), $1, 'grc', 'regia', 'proposta:collega_evidenza', $2)`, member, o); err != nil {
+			if err := ins(`insert into ai_calls (tenant_id, member_id, feature, provider, model, outcome) values (app_tenant(), $1, 'grc', 'regia', 'proposal:link_evidence', $2)`, member, o); err != nil {
 				return err
 			}
 		}
 		// Costi: assistente 0,30 $, questionari 0,10 $, grc 0,40 $, riassunti 0,05 $ (non propone).
-		for f, c := range map[string]float64{"assistente": 0.30, "questionari": 0.10, "grc": 0.40, "riassunti": 0.05} {
+		for f, c := range map[string]float64{"assistant": 0.30, "questionnaires": 0.10, "grc": 0.40, "summaries": 0.05} {
 			if err := ins(`insert into ai_calls (tenant_id, member_id, feature, provider, model, outcome, cost_usd) values (app_tenant(), $1, $2, 'fake', 'finto', 'ok', $3)`, member, f, c); err != nil {
 				return err
 			}
 		}
 		// La decisione dell'assistente nel registro non si conta due volte.
-		return ins(`insert into ai_calls (tenant_id, member_id, feature, provider, model, outcome) values (app_tenant(), $1, 'assistente', 'regia', 'proposta:crea', 'accepted_by_user')`, member)
+		return ins(`insert into ai_calls (tenant_id, member_id, feature, provider, model, outcome) values (app_tenant(), $1, 'assistant', 'regia', 'proposal:create', 'accepted_by_user')`, member)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -82,17 +82,17 @@ func TestAIResa(t *testing.T) {
 		t.Fatalf("periodo di default: %v", y["days"])
 	}
 	f := byFeature(y)
-	a := f["assistente"]
+	a := f["assistant"]
 	if a["created"] != float64(5) || a["accepted"] != float64(2) || a["discarded"] != float64(1) || a["pending"] != float64(1) || a["failed"] != float64(1) || a["edited"] != nil {
 		t.Fatalf("assistente: %v", a)
 	}
 	if !near(a["acceptance_rate"], 2.0/3) || !near(a["cost_usd"], 0.30) || !near(a["cost_per_accepted"], 0.15) || a["calls"] != float64(1) {
 		t.Fatalf("assistente, tasso e costo: %v", a)
 	}
-	if b := f["bozze"]; b["created"] != float64(1) || b["accepted"] != float64(1) || b["cost_per_accepted"] != float64(0) {
+	if b := f["drafts"]; b["created"] != float64(1) || b["accepted"] != float64(1) || b["cost_per_accepted"] != float64(0) {
 		t.Fatalf("bozze: %v", b)
 	}
-	q := f["questionari"]
+	q := f["questionnaires"]
 	if q["created"] != float64(4) || q["accepted"] != float64(2) || q["edited"] != float64(1) || q["discarded"] != float64(1) || q["pending"] != float64(1) || !near(q["cost_per_accepted"], 0.05) {
 		t.Fatalf("questionari: %v", q)
 	}
@@ -100,10 +100,10 @@ func TestAIResa(t *testing.T) {
 	if g["created"] != float64(3) || g["accepted"] != float64(2) || g["discarded"] != float64(1) || g["pending"] != nil || !near(g["cost_per_accepted"], 0.20) || g["calls"] != float64(1) {
 		t.Fatalf("grc: %v", g)
 	}
-	if r := f["riassunti"]; r == nil || r["proposes"] != false || !near(r["cost_usd"], 0.05) {
+	if r := f["summaries"]; r == nil || r["proposes"] != false || !near(r["cost_usd"], 0.05) {
 		t.Fatalf("riassunti: %v", r)
 	}
-	if c := f["classificazione"]; c == nil || c["created"] != float64(0) || c["acceptance_rate"] != nil {
+	if c := f["triage"]; c == nil || c["created"] != float64(0) || c["acceptance_rate"] != nil {
 		t.Fatalf("classificazione senza dati: %v", c)
 	}
 	tot := e.obj(y["total"])
@@ -113,7 +113,7 @@ func TestAIResa(t *testing.T) {
 
 	// Su 90 giorni entra anche la proposta di 40 giorni fa.
 	y = e.admin.do("GET", "/api/v1/ai/yield?days=90", nil, http.StatusOK)
-	if a := byFeature(y)["assistente"]; a["created"] != float64(6) || a["accepted"] != float64(3) {
+	if a := byFeature(y)["assistant"]; a["created"] != float64(6) || a["accepted"] != float64(3) {
 		t.Fatalf("assistente su 90 giorni: %v", a)
 	}
 }

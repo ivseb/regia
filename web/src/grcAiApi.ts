@@ -17,9 +17,9 @@ export type GrcProposal = {
   evidence_status?: string;
   can_accept: boolean;
 };
-export type GrcMissing = { text: string; requirement?: string; scope?: string; source: "regia" | "modello" };
+export type GrcMissing = { text: string; requirement?: string; scope?: string; source: "regia" | "model" };
 export type GrcMapResult = {
-  mode: "evidenza" | "controllo";
+  mode: "evidence" | "control";
   subject: Ref;
   proposals: GrcProposal[];
   missing: GrcMissing[];

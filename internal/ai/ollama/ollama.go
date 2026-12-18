@@ -2,7 +2,7 @@
 // documentata: /api/chat con gli strumenti e lo streaming a righe JSON, /api/tags per i modelli
 // installati con le loro capacità (/api/show per le versioni che non le elencano), così Regia
 // segnala i modelli che non sanno usare strumenti e propone i livelli: il modello più grande
-// installato per «approfondito», il più piccolo per «rapido».
+// installato per «deep», il più piccolo per «fast».
 //
 // Non usa il client Go ufficiale (github.com/ollama/ollama/api): legge l'ambiente del server
 // (OLLAMA_AUTH) e, verso ollama.com, firma le richieste con la chiave privata dell'operatore in
@@ -258,8 +258,8 @@ type tagModel struct {
 }
 
 // Models elenca i modelli installati con le capacità (strumenti, ragionamento) e propone i
-// livelli: fra quelli che sanno usare strumenti, il più grande per «approfondito» e il più
-// piccolo per «rapido». I modelli che non conversano (solo embedding) non compaiono.
+// livelli: fra quelli che sanno usare strumenti, il più grande per «deep» e il più
+// piccolo per «fast». I modelli che non conversano (solo embedding) non compaiono.
 func (p *provider) Models(ctx context.Context) ([]ai.ModelInfo, error) {
 	var w struct {
 		Models []tagModel `json:"models"`

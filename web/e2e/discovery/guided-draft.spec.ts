@@ -29,7 +29,7 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione" });
   await call(api, "PUT", "/api/v1/ai/settings", {
     enabled: true,
-    deep: { provider_id: provider.id, model: "finto-approfondito" },
+    deep: { provider_id: provider.id, model: "fake-deep" },
   });
   let sends = 0;
   page.on("request", (r) => {
@@ -207,7 +207,12 @@ test("Bozza guidata · se il fornitore sospende la generazione il business può 
   let calls = 0;
   await page.route("**/api/v1/ai/status", (r) =>
     r.fulfill({
-      json: { enabled: true, features: { bozze: !calls }, billing_paused: { bozze: !!calls }, budget: { state: "ok" } },
+      json: {
+        enabled: true,
+        features: { drafts: !calls },
+        billing_paused: { drafts: !!calls },
+        budget: { state: "ok" },
+      },
     }),
   );
   await page.route("**/api/v1/demand/guides/*/suggest", (r) => {

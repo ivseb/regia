@@ -59,18 +59,18 @@ func TestAIRagionamentoERiassunto(t *testing.T) {
 	// --- Valori non ammessi: rifiutati, sul livello e sulla funzione.
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fakeID, "model": "x", "reasoning": "max"}}, http.StatusUnprocessableEntity)
 	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": deep,
-		"routes": map[string]any{"bozze": map[string]any{"reasoning": "alto"}}}, http.StatusUnprocessableEntity)
+		"routes": map[string]any{"drafts": map[string]any{"reasoning": "alto"}}}, http.StatusUnprocessableEntity)
 
 	// --- Salvati e riletti: il livello, e una funzione con il solo ragionamento (senza cambiare livello).
 	saved := obj(admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": deep, "fast": fast,
-		"routes": map[string]any{"bozze": map[string]any{"reasoning": "high"}, "mancanze": map[string]any{},
+		"routes": map[string]any{"drafts": map[string]any{"reasoning": "high"}, "gaps": map[string]any{},
 			// L'assistente è sul rapido di default: qui lo si sposta sull'approfondito.
-			"assistente": map[string]any{"tier": "approfondito"}}}, http.StatusOK)["settings"])
+			"assistant": map[string]any{"tier": "deep"}}}, http.StatusOK)["settings"])
 	if obj(saved["deep"])["reasoning"] != "medium" || obj(saved["fast"])["reasoning"] != nil {
 		t.Fatalf("ragionamento dei livelli: %v", saved)
 	}
 	routes := obj(saved["routes"])
-	if len(routes) != 2 || obj(routes["bozze"])["reasoning"] != "high" || obj(routes["bozze"])["tier"] != nil || obj(routes["assistente"])["tier"] != "approfondito" {
+	if len(routes) != 2 || obj(routes["drafts"])["reasoning"] != "high" || obj(routes["drafts"])["tier"] != nil || obj(routes["assistant"])["tier"] != "deep" {
 		t.Fatalf("ragionamento delle funzioni: %v", routes)
 	}
 
@@ -147,7 +147,7 @@ func TestAIRagionamentoERiassunto(t *testing.T) {
 	}
 	var n int
 	if err := d.InTenant(ctx, tid, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `select count(*) from ai_calls where feature = 'riassunti' and conversation_id = $1 and outcome = 'ok'`, convID).Scan(&n)
+		return tx.QueryRow(ctx, `select count(*) from ai_calls where feature = 'summaries' and conversation_id = $1 and outcome = 'ok'`, convID).Scan(&n)
 	}); err != nil || n != 1 {
 		t.Fatalf("riassunto nel registro: %d %v", n, err)
 	}

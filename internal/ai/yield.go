@@ -13,7 +13,7 @@ import (
 // cambiate), scartato o lasciato in attesa, quante non sono riuscite e quanto sono costate.
 //
 // Fonti:
-//   - ai_proposals (assistente, client MCP e bozze della scheda; feature vuota = «assistente»):
+//   - ai_proposals (assistente, client MCP e bozze della scheda; feature vuota = «assistant»):
 //     la tabella non sa se la persona ha cambiato la proposta, quindi «modificate» resta vuoto;
 //   - questionnaire_ai_proposals (questionari), test_case_ai_proposals (casi di test dalla story),
 //     impact_ai_proposals (impatti proposti dalla richiesta; «modificata» = tipo di intervento cambiato)
@@ -25,7 +25,7 @@ import (
 //   - test_regression_proposals (regressione per rischio): solo le proposte ordinate dall'AI
 //     (ai = true); un caso proposto non si modifica, quindi «modificate» resta vuoto;
 //   - le funzioni che non conservano le proposte (classificazione e GRC) si leggono dalle decisioni
-//     nel registro delle chiamate (righe «regia» con il modello «proposta:…»): si conoscono solo
+//     nel registro delle chiamate (righe «regia» con il modello «proposal:…»): si conoscono solo
 //     quelle decise, quindi «in attesa» resta vuoto;
 //   - il costo viene da ai_calls per funzione, nello stesso periodo.
 
@@ -36,7 +36,7 @@ var YieldDays = []int{30, 90, 365}
 var decisionOnlyFeatures = []string{FeatureTriage, FeatureGRC}
 
 // proposingFeatures sono le funzioni che fanno proposte da decidere.
-var proposingFeatures = []string{"assistente", FeatureDrafts, FeatureTriage, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories}
+var proposingFeatures = []string{FeatureAssistant, FeatureDrafts, FeatureTriage, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories}
 
 // YieldRow è la resa di una funzione. I puntatori nulli dicono «dato non disponibile».
 type YieldRow struct {
@@ -96,7 +96,7 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 	// Proposte conservate, per fonte. Ogni query dà funzione, create, accettate, modificate (-1 =
 	// non noto), scartate, in attesa (-1 = non noto), non riuscite.
 	sources := []string{
-		`select coalesce(nullif(feature, ''), 'assistente'), count(*), count(*) filter (where status = 'applied'), -1::int8,
+		`select coalesce(nullif(feature, ''), 'assistant'), count(*), count(*) filter (where status = 'applied'), -1::int8,
 			count(*) filter (where status = 'rejected'), count(*) filter (where status = 'pending'), count(*) filter (where status = 'failed'), ''
 		from ai_proposals where created_at >= $1 group by 1`,
 		`select '` + FeatureQuestionnaire + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
@@ -116,7 +116,7 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		from test_regression_proposals where created_at >= $1 and ai and status <> 'superseded' having count(*) > 0`,
 		`select feature, count(*), count(*) filter (where outcome = 'accepted_by_user'), -1::int8,
 			count(*) filter (where outcome = 'rejected_by_user'), -1::int8, count(*) filter (where outcome = 'error'), ''
-		from ai_calls where created_at >= $1 and provider = 'regia' and model like 'proposta:%' and feature = any($2) group by 1`,
+		from ai_calls where created_at >= $1 and provider = 'regia' and model like 'proposal:%' and feature = any($2) group by 1`,
 	}
 	for i, q := range sources {
 		args := []any{out.Since}

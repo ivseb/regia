@@ -233,7 +233,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	reader := e.member("editor", tenant.MemberInput{Roles: []string{"editor"}})
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
 	provider := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Context test"}, 201)
-	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "finto-approfondito"}}, 200)
+	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "fake-deep"}}, 200)
 	const path = "/api/v1/discovery"
 	post := func(u *user, url string, rev int, action string, body map[string]any, status int) map[string]any {
 		body["action"] = action

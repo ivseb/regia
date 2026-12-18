@@ -1,5 +1,5 @@
 import { AiMark } from "../AiMark";
-// Questionari precompilati dall'AI (funzione «questionari», docs/ai.md §11): in testa alla sezione
+// Questionari precompilati dall'AI (funzione «questionnaires», docs/ai.md §11): in testa alla sezione
 // «Proponi le risposte» e «Accetta le proposte della sezione», sotto la domanda la proposta con la
 // fonte, la confidenza e i pulsanti Accetta, Modifica, Scarta. Compare solo con l'AI accesa e la
 // funzione pronta: senza AI la pagina della valutazione è identica. Nulla si salva da sé.
@@ -14,12 +14,12 @@ import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
 
-/** Pronta solo con l'AI accesa e la funzione «questionari». */
+/** Pronta solo con l'AI accesa e la funzione «questionnaires». */
 export function useQuestionnaireAI() {
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status, staleTime: 60_000, retry: false });
   const st = status.data;
   return {
-    ready: !!st?.enabled && !!st.features?.questionari,
+    ready: !!st?.enabled && !!st.features?.questionnaires,
     masked: !!st?.masked,
     blocked: st?.budget.state === "blocked",
   };
@@ -69,7 +69,7 @@ export function SectionAI({
   if (!ready || !editable) return null;
   const label = (k: string) => section.questions.find((q) => q.key === k)?.label ?? k;
   return (
-    <div className="flex flex-col gap-2 pt-1" data-testid="questionari-ai">
+    <div className="flex flex-col gap-2 pt-1" data-testid="questionnaires-ai">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -77,7 +77,7 @@ export function SectionAI({
           disabled={propose.isPending || blocked}
           onClick={() => propose.mutate()}
         >
-          <AiMark busy={propose.isPending} /> {t("ai.questionari.propose")}
+          <AiMark busy={propose.isPending} /> {t("ai.questionnaires.propose")}
         </button>
         {pending.length > 0 && !confirming && (
           <button
@@ -86,23 +86,23 @@ export function SectionAI({
             disabled={acceptAll.isPending}
             onClick={() => (careful.length > 0 ? setConfirming(true) : acceptAll.mutate())}
           >
-            {t("ai.questionari.acceptSection", { n: pending.length })}
+            {t("ai.questionnaires.acceptSection", { n: pending.length })}
           </button>
         )}
         <span className="text-[12px] text-muted">{masked ? t("ai.card.noteMasked") : t("ai.card.note")}</span>
       </div>
       {!result && !propose.isPending && pending.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{t("ai.questionari.proposeHelp")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.questionnaires.proposeHelp")}</p>
       )}
       {propose.isPending && (
         <p className="m-0 text-[12.5px] text-muted" role="status">
-          {t("ai.questionari.working")}
+          {t("ai.questionnaires.working")}
         </p>
       )}
       {result && !propose.isPending && (
         <p className="m-0 text-[12.5px]" role="status">
-          {t("ai.questionari.result", { proposed: result.proposed, none: result.no_source })}
-          {result.remaining > 0 && <> {t("ai.questionari.remaining", { n: result.remaining })}</>}
+          {t("ai.questionnaires.result", { proposed: result.proposed, none: result.no_source })}
+          {result.remaining > 0 && <> {t("ai.questionnaires.remaining", { n: result.remaining })}</>}
         </p>
       )}
       {confirming && (
@@ -112,7 +112,7 @@ export function SectionAI({
           aria-labelledby={`conferma-${section.key}`}
         >
           <p id={`conferma-${section.key}`} className="m-0 text-[13px] font-semibold">
-            {t("ai.questionari.confirmTitle")}
+            {t("ai.questionnaires.confirmTitle")}
           </p>
           <ul className="m-0 pl-5 text-[13px]">
             {careful.map((p) => (
@@ -128,10 +128,10 @@ export function SectionAI({
               disabled={acceptAll.isPending}
               onClick={() => acceptAll.mutate()}
             >
-              {t("ai.questionari.confirmAll")}
+              {t("ai.questionnaires.confirmAll")}
             </button>
             <button type="button" className="btn touch-44 whitespace-normal" onClick={() => setConfirming(false)}>
-              {t("ai.questionari.cancel")}
+              {t("ai.questionnaires.cancel")}
             </button>
           </div>
         </div>
@@ -161,18 +161,18 @@ function SourceLink({ s }: { s: ReviewAISource }) {
     );
   switch (s.kind) {
     case "answer":
-      return link(t("ai.questionari.source.answer", { key }), s.question ? `domanda-${s.question}` : undefined);
+      return link(t("ai.questionnaires.source.answer", { key }), s.question ? `domanda-${s.question}` : undefined);
     case "similar":
       return link(
-        t("ai.questionari.source.similar", { key, app: s.detail ?? "" }),
+        t("ai.questionnaires.source.similar", { key, app: s.detail ?? "" }),
         s.question ? `domanda-${s.question}` : undefined,
       );
     case "page":
-      return link(t("ai.questionari.source.page", { key, title: s.title ?? "" }));
+      return link(t("ai.questionnaires.source.page", { key, title: s.title ?? "" }));
     case "attachment":
-      return link(t("ai.questionari.source.attachment", { key, name: s.detail ?? "" }));
+      return link(t("ai.questionnaires.source.attachment", { key, name: s.detail ?? "" }));
     default:
-      return link(t("ai.questionari.source.fact", { key, detail: s.detail ?? "" }));
+      return link(t("ai.questionnaires.source.fact", { key, detail: s.detail ?? "" }));
   }
 }
 
@@ -218,22 +218,22 @@ export function ProposalBox({
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h4 id={id} className="label m-0">
-          {t("ai.questionari.boxLabel")}
+          {t("ai.questionnaires.boxLabel")}
         </h4>
         {p.value != null && (
           <span className={`text-[12px] ${confCls[p.confidence] ?? "text-muted"}`}>
-            {t(`ai.questionari.confidence.${p.confidence}` as Key)}
+            {t(`ai.questionnaires.confidence.${p.confidence}` as Key)}
           </span>
         )}
       </div>
       {p.value == null ? (
-        <p className="m-0 text-muted">{t("ai.questionari.none")}</p>
+        <p className="m-0 text-muted">{t("ai.questionnaires.none")}</p>
       ) : (
         <>
           <p className="m-0 break-words font-semibold">{format(q, p.value)}</p>
           {p.reason && <p className="m-0 text-[12.5px] text-muted">{p.reason}</p>}
           <p className="m-0 flex flex-wrap gap-x-2 text-[12.5px]">
-            <span className="text-muted">{t("ai.questionari.sources")}</span>
+            <span className="text-muted">{t("ai.questionnaires.sources")}</span>
             {p.sources.map((s, i) => (
               <span key={i}>
                 <SourceLink s={s} />
@@ -241,7 +241,7 @@ export function ProposalBox({
               </span>
             ))}
           </p>
-          {careful && <p className="m-0 text-[12.5px] text-flag">{t("ai.questionari.careful")}</p>}
+          {careful && <p className="m-0 text-[12.5px] text-flag">{t("ai.questionnaires.careful")}</p>}
         </>
       )}
       {draft && (
@@ -256,14 +256,14 @@ export function ProposalBox({
               disabled={decide.isPending}
               onClick={() => decide.mutate({ id: p.id, accept: true })}
             >
-              {t("ai.questionari.accept")}
+              {t("ai.questionnaires.accept")}
             </button>
             <button
               type="button"
               className="btn touch-44 whitespace-normal"
               onClick={() => setDraft({ value: p.value })}
             >
-              {t("ai.questionari.edit")}
+              {t("ai.questionnaires.edit")}
             </button>
           </>
         )}
@@ -275,10 +275,10 @@ export function ProposalBox({
               disabled={decide.isPending || draft.value == null || draft.value === ""}
               onClick={() => decide.mutate({ id: p.id, accept: true, value: draft.value })}
             >
-              {t("ai.questionari.acceptEdited")}
+              {t("ai.questionnaires.acceptEdited")}
             </button>
             <button type="button" className="btn touch-44 whitespace-normal" onClick={() => setDraft(null)}>
-              {t("ai.questionari.cancel")}
+              {t("ai.questionnaires.cancel")}
             </button>
           </>
         )}
@@ -288,7 +288,7 @@ export function ProposalBox({
           disabled={decide.isPending}
           onClick={() => decide.mutate({ id: p.id, accept: false })}
         >
-          {t("ai.questionari.discard")}
+          {t("ai.questionnaires.discard")}
         </button>
       </div>
       {decide.error && <ErrorNote error={decide.error} />}

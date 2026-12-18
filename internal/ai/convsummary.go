@@ -13,7 +13,7 @@ import (
 )
 
 // Conversazioni lunghe. Al modello vanno gli ultimi historyKeep messaggi; quelli più vecchi non
-// si buttano ma si riassumono con la funzione «riassunti» (livello rapido, poco ragionamento) e
+// si buttano ma si riassumono con la funzione «summaries» (livello rapido, poco ragionamento) e
 // il riassunto va in testa alla storia come dato. Il riassunto si aggiorna a pezzi: il
 // precedente più i messaggi usciti dalla finestra da allora (summary_upto). Se il riassunto non
 // riesce (AI della funzione non configurata, budget, errore del fornitore) si va avanti con la
@@ -69,7 +69,7 @@ func (s *Service) summarize(ctx context.Context, tenantID string, actor engine.A
 	var names []string
 	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
-		if target, _, err = s.Resolve(ctx, tx, "riassunti"); err != nil {
+		if target, _, err = s.Resolve(ctx, tx, FeatureSummary); err != nil {
 			return err
 		}
 		if target.Mask {

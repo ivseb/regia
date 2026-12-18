@@ -88,7 +88,7 @@ func verifyGuided(t *testing.T, admin, other *user, tenant, approved string) {
 		t.Fatal("secondo invio al fornitore sospeso")
 	}
 	status := admin.do("GET", "/api/v1/ai/status", nil, 200)
-	if status["billing_paused"].(map[string]any)["bozze"] != true || status["features"].(map[string]any)["bozze"] == true {
+	if status["billing_paused"].(map[string]any)["drafts"] != true || status["features"].(map[string]any)["drafts"] == true {
 		t.Fatalf("stato: %v", status)
 	}
 	admin.do("GET", url, nil, 200)
