@@ -61,7 +61,7 @@ func (s *Service) Rollback(ctx context.Context, tenantID string, actor engine.Ac
 			return engine.InvalidCode("validation.importer.import_running", "status", "c'è un import in corso: aspetta che finisca")
 		}
 		if _, err := tx.Exec(ctx, `update import_runs set status = 'running', heartbeat_at = now(), progress = $2 where id = $1`,
-			runID, jsonb(Progress{Phase: "annullamento"})); err != nil {
+			runID, jsonb(Progress{Phase: "rolling_back"})); err != nil {
 			return err
 		}
 		out, err = s.run(ctx, tx, runID)
@@ -136,7 +136,7 @@ func (s *Service) rollback(ctx context.Context, tenantID, runID string, actor en
 				return err
 			}
 			_, err = tx.Exec(ctx, `update import_runs set heartbeat_at = now(), progress = $2 where id = $1`, runID,
-				jsonb(Progress{Phase: "annullamento", Done: i + len(batch), Total: len(candidates)}))
+				jsonb(Progress{Phase: "rolling_back", Done: i + len(batch), Total: len(candidates)}))
 			return err
 		}); err != nil {
 			return err
@@ -210,7 +210,7 @@ func (s *Service) rollback(ctx context.Context, tenantID, runID string, actor en
 		_ = json.Unmarshal(raw, &report)
 		report.Rollback = rep
 		if _, err := tx.Exec(ctx, `update import_runs set status = 'rolled_back', finished_at = now(), report = $2, heartbeat_at = now(),
-			progress = $3 where id = $1`, runID, jsonb(report), jsonb(Progress{Phase: "annullato", Done: len(candidates), Total: len(candidates)})); err != nil {
+			progress = $3 where id = $1`, runID, jsonb(report), jsonb(Progress{Phase: "rolled_back", Done: len(candidates), Total: len(candidates)})); err != nil {
 			return err
 		}
 		return audit.Append(ctx, tx, audit.Event{Action: "import.rollback", EntityType: "import_run", EntityID: runID,

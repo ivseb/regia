@@ -194,7 +194,7 @@ func (s *Service) Connect(ctx context.Context, tenantID string, actor engine.Act
 		}
 		saved := c
 		saved.Token = ""
-		if _, err := tx.Exec(ctx, `update import_runs set progress = $2, connection = $3 where id = $1`, id, jsonb(Progress{Phase: "lettura"}), jsonb(saved)); err != nil {
+		if _, err := tx.Exec(ctx, `update import_runs set progress = $2, connection = $3 where id = $1`, id, jsonb(Progress{Phase: "reading"}), jsonb(saved)); err != nil {
 			return err
 		}
 		out, err = s.run(ctx, tx, id)
@@ -216,7 +216,7 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 	ctx := s.ctx
 	report := func(n int) {
 		_ = s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			return s.progress(ctx, tx, runID, Progress{Phase: "lettura", Done: n})
+			return s.progress(ctx, tx, runID, Progress{Phase: "reading", Done: n})
 		})
 	}
 	var ds *Dataset
@@ -237,7 +237,7 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 				msg = ve.Msg
 			}
 			_, e := tx.Exec(ctx, `update import_runs set status = 'failed', finished_at = now(), progress = $2 where id = $1`,
-				runID, jsonb(Progress{Phase: "lettura", Message: msg}))
+				runID, jsonb(Progress{Phase: "reading", Message: msg}))
 			return e
 		}
 		issues, cols, warns := issuesOf(ds, nil)
@@ -250,7 +250,7 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 			return e
 		}
 		_, e = tx.Exec(ctx, `update import_runs set status = 'pending', analysis = $2, mapping = $3, rows_total = $4, progress = $5 where id = $1`,
-			runID, jsonb(an), jsonb(m), an.Issues, jsonb(Progress{Phase: "lettura", Done: an.Issues, Total: an.Issues}))
+			runID, jsonb(an), jsonb(m), an.Issues, jsonb(Progress{Phase: "reading", Done: an.Issues, Total: an.Issues}))
 		return e
 	})
 	if err != nil {
@@ -339,7 +339,7 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 			if err := rec.flush(ctx, tx, runID); err != nil {
 				return err
 			}
-			return s.progress(ctx, tx, runID, Progress{Phase: "allegati", Done: min(i+20, len(jobs)), Total: len(jobs)})
+			return s.progress(ctx, tx, runID, Progress{Phase: "attachments", Done: min(i+20, len(jobs)), Total: len(jobs)})
 		}); err != nil {
 			return saved, err
 		}
