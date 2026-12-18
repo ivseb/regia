@@ -201,45 +201,66 @@ jobs:
           version: ${{ needs.pacchetto.outputs.versione }}
 
   # Con la politica «observe» (o senza) l'installazione non aspetta l'analisi, che gira accanto;
-  # con «enforce» installa «prova-gate», solo dopo il gate passato. Uno dei due salta sempre.
-  prova:
-    name: Istanza di prova
+  # con «enforce» installa «installa-gate», solo dopo il gate passato. Uno dei due salta sempre.
+  # Istanza di prova e demo stanno nello stesso lavoro: un lavoro che dipendesse da entrambi
+  # aspetterebbe comunque la fine dell'analisi.
+  installa:
+    name: Istanza di prova e demo
     needs: pacchetto
     if: vars.REGIA_DEPLOY_POLICY != 'enforce'
     runs-on: regia-casa
-    timeout-minutes: 20
+    timeout-minutes: 30
+    outputs:
+      prova: ${{ steps.prova.outcome }}
+      demo: ${{ steps.demo.outcome }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: pacchetto
           path: pacchetto
-      - name: Installa
+      - name: Istanza di prova
+        id: prova
         run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
+      # La demo segue solo un'istanza di prova installata bene; se la migrazione dei dati puliti
+      # fallisce, l'installatore rimette il binario di prima.
+      - name: Demo pubblica
+        id: demo
+        run: sudo /usr/local/sbin/regia-installa demo "$PWD/pacchetto"
 
-  prova-gate:
-    name: Istanza di prova (dopo il gate)
+  installa-gate:
+    name: Istanza di prova e demo (dopo il gate)
     needs: [pacchetto, analisi]
     if: vars.REGIA_DEPLOY_POLICY == 'enforce' && needs.analisi.result == 'success'
     runs-on: regia-casa
-    timeout-minutes: 20
+    timeout-minutes: 30
+    outputs:
+      prova: ${{ steps.prova.outcome }}
+      demo: ${{ steps.demo.outcome }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: pacchetto
           path: pacchetto
-      - name: Installa
+      - name: Istanza di prova
+        id: prova
         run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
+      # La demo segue solo un'istanza di prova installata bene; se la migrazione dei dati puliti
+      # fallisce, l'installatore rimette il binario di prima.
+      - name: Demo pubblica
+        id: demo
+        run: sudo /usr/local/sbin/regia-installa demo "$PWD/pacchetto"
 
-  dichiara-prova:
-    name: Regia, deploy nell'istanza
-    needs: [pacchetto, prova, prova-gate]
+  # Un lavoro saltato a monte fa saltare i successivi: le condizioni guardano gli esiti dei passi.
+  dichiara:
+    name: Regia, deploy dichiarati
+    needs: [pacchetto, installa, installa-gate]
     if: >-
       !cancelled() && needs.pacchetto.result == 'success' &&
-      (needs.prova.result == 'success' || needs.prova-gate.result == 'success')
+      (needs.installa.outputs.prova == 'success' || needs.installa-gate.outputs.prova == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Dichiara il deploy
+      - name: Istanza di prova
         uses: ivseb/regia/ci/github@main
         env:
           REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
@@ -250,30 +271,8 @@ jobs:
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
-
-  demo:
-    name: Demo pubblica
-    needs: [pacchetto, prova, prova-gate]
-    if: >-
-      !cancelled() && needs.pacchetto.result == 'success' &&
-      (needs.prova.result == 'success' || needs.prova-gate.result == 'success')
-    runs-on: regia-casa
-    timeout-minutes: 20
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: pacchetto
-          path: pacchetto
-      - name: Installa
-        run: sudo /usr/local/sbin/regia-installa demo "$PWD/pacchetto"
-
-  dichiara-demo:
-    name: Regia, deploy in demo
-    needs: [pacchetto, demo]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Dichiara il deploy
+      - name: Demo pubblica
+        if: needs.installa.outputs.demo == 'success' || needs.installa-gate.outputs.demo == 'success'
         uses: ivseb/regia/ci/github@main
         env:
           REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
