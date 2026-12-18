@@ -168,6 +168,18 @@ func TestCensusCampaignAndDeadlines(t *testing.T) {
 		t.Fatalf("scadenza superata: %v", late)
 	}
 	c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/deadlines", map[string]any{"phase_key": "inventata", "due_on": in7}, http.StatusUnprocessableEntity)
+	// Le scadenze seguono la fase quando cambia chiave (come nelle migrazioni che rinominano i codici).
+	var moved int
+	if err := testDB.Owner.QueryRow(ctx, `with p as (update demand_campaign_phases set key = 'estimate_renamed' where campaign_id = $1 and key = 'estimate' returning 1)
+		select count(*) from p`, c.camp).Scan(&moved); err != nil || moved != 1 {
+		t.Fatalf("fase con scadenze rinominata: %d %v", moved, err)
+	}
+	if err := testDB.Owner.QueryRow(ctx, `select count(*) from demand_campaign_deadlines where campaign_id = $1 and phase_key = 'estimate_renamed'`, c.camp).Scan(&moved); err != nil || moved != 2 {
+		t.Fatalf("scadenze dietro alla fase: %d %v", moved, err)
+	}
+	if _, err := testDB.Owner.Exec(ctx, `update demand_campaign_phases set key = 'estimate' where campaign_id = $1 and key = 'estimate_renamed'`, c.camp); err != nil {
+		t.Fatal(err)
+	}
 	if ov := c.census()["overdue"].([]any); len(ov) != 1 || ov[0].(map[string]any)["group_label"] != "Beta" {
 		t.Fatalf("scadenze superate: %v", ov)
 	}
