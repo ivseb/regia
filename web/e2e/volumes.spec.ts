@@ -9,6 +9,11 @@ test.beforeEach(async ({ page }) => {
   expect(me.tenants.find((t) => t.slug === "demo")?.name).toBe("Assicurazioni Scala · Collaudo");
 });
 
+test("daily task counts remain available with a large portfolio", async ({ page }) => {
+  const counts = await call<{ total: number }>(page.request, "GET", "/api/v1/todo/count");
+  expect(counts.total).toBeGreaterThanOrEqual(0);
+});
+
 test("in fondo allo storico ritrovo la versione, il change e il piano", async ({ page }) => {
   test.setTimeout(110000);
   await page.goto("/releases?list=true");
