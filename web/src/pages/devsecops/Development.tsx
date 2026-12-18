@@ -465,7 +465,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
   const [regole, setRegole] = useState(false);
   const [mostra, setMostra] = useState(false);
   const app = search.app ?? "";
-  const vista = search.view ?? "rami";
+  const vista = search.view ?? "branches";
   // L'elenco intero serve anche alla scelta dell'applicazione: il filtro si fa qui, senza richiamare il server.
   const q = useQuery({ queryKey: ["pannelli", "sviluppo"], queryFn: () => pannelliApi.sviluppo() });
   const d = q.data;
@@ -502,8 +502,8 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
             onChange={(v) => onSearch({ ...search, view: v === "updates" ? v : undefined })}
             testid="sviluppo-vista"
             options={[
-              { key: "rami", label: tr("panels.svi.vista.rami") },
-              { key: "aggiornamenti", label: tr("panels.svi.vista.aggiornamenti") },
+              { key: "branches", label: tr("panels.svi.vista.rami") },
+              { key: "updates", label: tr("panels.svi.vista.aggiornamenti") },
             ]}
           />
           {(apps.length > 1 || app) && (
@@ -524,7 +524,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
               </Select>
             </label>
           )}
-          {vista === "rami" && (
+          {vista === "branches" && (
             <>
               <label className="flex min-w-0 flex-col gap-1 text-[13px] text-muted">
                 {tr("panels.svi.chi")}
@@ -534,8 +534,8 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
                   onChange={(e) => onSearch({ ...search, who: (e.target.value || undefined) as SviluppoSearch["who"] })}
                 >
                   <option value="">{tr("panels.svi.chi.tutti")}</option>
-                  <option value="persone">{tr("panels.svi.chi.persone")}</option>
-                  <option value="robot">{tr("panels.svi.chi.robot")}</option>
+                  <option value="people">{tr("panels.svi.chi.persone")}</option>
+                  <option value="bots">{tr("panels.svi.chi.robot")}</option>
                 </Select>
               </label>
               <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">

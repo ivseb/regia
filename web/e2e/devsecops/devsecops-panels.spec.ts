@@ -55,10 +55,10 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
   await page.goto("/devsecops/dashboard");
   const righe = page.locator('[data-testid^="stato-"]');
   await expect(page.getByTestId("andamento-critical")).toBeVisible();
-  await expect(page.getByTestId("numero-critiche")).toContainText("in più di una settimana fa");
+  await expect(page.getByTestId("numero-critical")).toContainText("in più di una settimana fa");
   const tutte = await righe.count();
   // Un numero filtra la tabella.
-  await page.getByTestId("numero-critiche").click();
+  await page.getByTestId("numero-critical").click();
   await expect(page).toHaveURL(/only=critical/);
   await expect.poll(() => righe.count()).toBeLessThan(tutte);
   await page.getByTestId("togli-filtri").click();
@@ -164,7 +164,7 @@ const PAGINE = [
   "/devsecops/development",
   "/devsecops/development?view=updates",
   "/releases",
-  "/devsecops/environments?kind=tutti",
+  "/devsecops/environments?kind=all",
   "/devsecops/vulnerabilities",
   "/settings/links",
 ];
@@ -192,7 +192,7 @@ test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
     ["/devsecops/applications", /\/devsecops\/environments$/],
     ["/devsecops/installations", /\/devsecops\/environments\?view=installations/],
     ["/devsecops/adherence", /\/settings\/devsecops\/policy\?tab=adherence/],
-    ["/devsecops/vulnerabilities?view=ambienti", /\/devsecops\/environments$/],
+    ["/devsecops/vulnerabilities?view=environments", /\/devsecops\/environments$/],
     ["/devsecops/vulnerabilities?view=updates", /\/devsecops\/development\?view=updates/],
   ] as const) {
     await page.goto(prima);

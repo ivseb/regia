@@ -54,10 +54,10 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
 /** Scheda in cui si rimedia (per i rimedi della pagina della richiesta). I campi stanno nella colonna di destra: nessuna. */
 export function remedyTab(r: Remedy | undefined | null, _gateKey?: string): string | undefined {
   if (r?.kind === "tab") return r.target;
-  if (r?.kind === "estimate") return "dettagli";
+  if (r?.kind === "estimate") return "details";
   // Il modulo «Valuta e tratta» del rischio sta nella scheda Dettagli (RiskDetail, data-rimedio).
   if (r?.kind === "risk_assessment" || r?.kind === "incident_postmortem" || r?.kind === "incident_notifications")
-    return "dettagli";
+    return "details";
   return undefined;
 }
 
@@ -138,7 +138,7 @@ export function RemedyButton({
       return;
     }
     // Un campo: sulla scheda resta dov'è; da un'altra pagina (o dalla vista breve) si apre la scheda.
-    const tab = r.kind === "field" ? (fieldsHere(elementKey) ? undefined : "dettagli") : remedyTab(r, gateKey);
+    const tab = r.kind === "field" ? (fieldsHere(elementKey) ? undefined : "details") : remedyTab(r, gateKey);
     if (tab)
       void navigate({
         to: "/e/$key",

@@ -6,10 +6,10 @@
 export const GRUPPI_PROGETTO: { key: "avanzamento" | "piano" | "storia"; tabs: string[] }[] = [
   {
     key: "avanzamento",
-    tabs: ["panoramica", "valutazioni", "requisiti", "approvazioni", "documenti", "tracciabilita"],
+    tabs: ["overview", "assessments", "requirements", "approvals", "documents", "traceability"],
   },
-  { key: "piano", tabs: ["piano", "wp", "milestone"] },
-  { key: "storia", tabs: ["attivita", "stato", "allegati"] },
+  { key: "piano", tabs: ["plan", "wp", "milestone"] },
+  { key: "storia", tabs: ["activity", "status", "attachments"] },
 ];
 
 export type Gruppo<T> = { key: string; tabs: T[] };

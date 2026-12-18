@@ -747,9 +747,9 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
   const [editorGen, setEditorGen] = useState(0);
   // «Chi approva» si apre anche dal link dell'editor (?view=who-approves&policy=<id>).
   const search = useSearch({ strict: false }) as { view?: string; policy?: string };
-  const [view, setView] = useState<View>(search.view === "chi-approva" ? "who" : "editor");
+  const [view, setView] = useState<View>(search.view === "who-approves" ? "who" : "editor");
   useEffect(() => {
-    if (search.view === "chi-approva") setView("who");
+    if (search.view === "who-approves") setView("who");
   }, [search.view, search.policy]);
   if (p.isPending) return <Loading className="p-8 text-muted" />;
   if (p.error)

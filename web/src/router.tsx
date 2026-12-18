@@ -696,8 +696,8 @@ const vulnerabilityRoutes = [
     beforeLoad: ({ location }) => {
       const prima =
         (location.search as Record<string, unknown>).view ?? new URLSearchParams(location.searchStr).get("view");
-      if (prima === "ambienti") throw redirect({ to: "/devsecops/environments" });
-      if (prima === "aggiornamenti") throw redirect({ to: "/devsecops/development", search: { view: "updates" } });
+      if (prima === "environments") throw redirect({ to: "/devsecops/environments" });
+      if (prima === "updates") throw redirect({ to: "/devsecops/development", search: { view: "updates" } });
     },
     component: function VulnRoute() {
       const search = useSearch({ strict: false }) as VulnSearch;

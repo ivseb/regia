@@ -162,12 +162,12 @@ export function ChangeGuide({
         ))}
       {admin && <span className="text-flag">{t("scale.another")}</span>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {request && !c.scope?.review && active !== "approvazioni" && (
+        {request && !c.scope?.review && active !== "approvals" && (
           <button type="button" className="btn touch-44" onClick={() => onTab("approvals")}>
             {t(mine && !session ? "scale.decision" : "scale.progress")}
           </button>
         )}
-        {active !== "dettagli" && (
+        {active !== "details" && (
           <button type="button" className="touch-44 text-accent underline" onClick={() => onTab("details")}>
             {t("scale.detail")}
           </button>

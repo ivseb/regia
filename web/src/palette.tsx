@@ -442,7 +442,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
           label: [v.package, v.service].filter(Boolean).join(" · ") || v.cve,
           keyText: v.cve,
           detail: `${sevName(v.severity)} · ${v.stage_name}`,
-          run: () => go("/devsecops/vulnerabilities", { vista: "elenco", q: v.cve }),
+          run: () => go("/devsecops/vulnerabilities", { view: "list", q: v.cve }),
         });
       }
     }
@@ -520,7 +520,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("panels.cru.palette"), "/devsecops/dashboard"],
       [t("panels.sviluppo"), "/devsecops/development"],
       [t("environments.palette"), "/devsecops/environments"],
-      [t("environments.elenco.palette"), "/devsecops/environments", { vista: "installazioni" }],
+      [t("environments.elenco.palette"), "/devsecops/environments", { view: "installations" }],
       [t("palette.page.dora"), "/devsecops/metrics"],
       ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
         ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilities"]] as typeof pages)

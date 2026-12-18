@@ -41,7 +41,7 @@ export function ChangeCalendarPage() {
   const canCreate = useCanCreateChange();
   // ⌘K → «Nuovo change» arriva qui con ?create=1 e il riquadro già aperto.
   const search = useSearch({ strict: false }) as { create?: boolean; view?: string; filter?: string; q?: string };
-  const registry = search.view === "registro";
+  const registry = search.view === "log";
   const [creating, setCreating] = useState(!!search.create);
   const [month, setMonth] = useState(() => {
     const d = new Date();

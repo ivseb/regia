@@ -123,7 +123,7 @@ export function Compliance({ search }: { search: ComplianceSearch }) {
 // Una pagina aperta da un link segue gli stessi permessi del menu. Le richieste
 // e le azioni di esportazione esistono solo nella vista autorizzata.
 function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: boolean }) {
-  const tab = search.tab ?? "panoramica";
+  const tab = search.tab ?? "overview";
   const dash = useQuery({ queryKey: ["grc", "dashboard"], queryFn: grcApi.dashboard });
   const [printing, setPrinting] = useState(false);
   return (
@@ -170,7 +170,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
       />
       <div className="flex min-w-0 flex-col gap-6 px-4 py-5 pb-10 md:px-7">
         <ErrorNote error={dash.error} />
-        {tab === "panoramica" && dash.data && <Overview d={dash.data} />}
+        {tab === "overview" && dash.data && <Overview d={dash.data} />}
         {tab === "regulations" && dash.data && (
           <Frameworks d={dash.data} selected={search.regulation} open={search.requirement} />
         )}

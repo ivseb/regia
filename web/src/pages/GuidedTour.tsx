@@ -89,13 +89,13 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
       : null;
   switch (step) {
     case "richiesta":
-      return el(r, "sintesi");
+      return el(r, "summary");
     case "valutazioni":
-      return el(r, "valutazioni", "#tab-assessments");
+      return el(r, "assessments", "#tab-assessments");
     case "impatti":
-      return el(r, "piano", "#tab-plan");
+      return el(r, "plan", "#tab-plan");
     case "approvazione":
-      return el(r, "approvazioni", "#tab-approvals");
+      return el(r, "approvals", "#tab-approvals");
     case "progetto":
       return ex.project ? el(ex.project, "wp", "#tab-wp") : null;
     case "lavoro":

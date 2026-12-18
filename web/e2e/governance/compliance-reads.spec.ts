@@ -31,8 +31,8 @@ for (const who of ["revisore", "admin"]) {
 test("Evidenze e controlli distinguono una risposta in arrivo da un elenco vuoto", async ({ page }) => {
   await login(page, "revisore");
   for (const [tab, path, title] of [
-    ["evidenze", "evidence", "Evidenza"],
-    ["controlli", "controls", "Controllo"],
+    ["evidence", "evidence", "Evidenza"],
+    ["controls", "controls", "Controllo"],
   ]) {
     const pattern = new RegExp("/api/v1/grc/" + path + "(?:\\?|$)");
     let resume!: () => void;

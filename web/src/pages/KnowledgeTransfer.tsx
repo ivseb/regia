@@ -445,7 +445,7 @@ export function PageDownload({ d: initial, kind, onClose }: { d: PageDetail; kin
   const label = t(valid ? "palette.approved" : p.controlled ? "palette.working" : "palette.shared", { n: v.version });
   const stamp = p.key + " · " + label;
   const source = new URL("/documents/" + p.key, location.origin);
-  source.searchParams.set("view", "storia");
+  source.searchParams.set("view", "history");
   source.searchParams.set("v", String(v.version));
   return (
     <DownloadDialog
