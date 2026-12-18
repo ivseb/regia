@@ -5,18 +5,18 @@ import assert from "node:assert/strict";
 import { GRUPPI_PROGETTO, gruppoDi, raggruppa } from "../src/pages/tabGroups.ts";
 
 const TUTTE = [
-  "panoramica",
-  "attivita",
-  "valutazioni",
-  "requisiti",
-  "piano",
+  "overview",
+  "activity",
+  "assessments",
+  "requirements",
+  "plan",
   "wp",
   "milestone",
-  "stato",
-  "approvazioni",
-  "documenti",
-  "tracciabilita",
-  "allegati",
+  "status",
+  "approvals",
+  "documents",
+  "traceability",
+  "attachments",
 ];
 const tabs = TUTTE.map((key) => ({ key }));
 
@@ -30,22 +30,22 @@ test("ogni scheda del progetto sta in un solo gruppo", () => {
 test("i vecchi indirizzi portano al gruppo giusto", () => {
   const gruppi = raggruppa("project", tabs)!;
   const dove = (k: string) => gruppoDi(gruppi, k)?.key;
-  assert.equal(dove("documenti"), "avanzamento");
-  assert.equal(dove("valutazioni"), "avanzamento");
-  assert.equal(dove("approvazioni"), "avanzamento");
+  assert.equal(dove("documents"), "avanzamento");
+  assert.equal(dove("assessments"), "avanzamento");
+  assert.equal(dove("approvals"), "avanzamento");
   assert.equal(dove("wp"), "piano");
   assert.equal(dove("milestone"), "piano");
-  assert.equal(dove("attivita"), "storia");
-  assert.equal(dove("stato"), "storia");
+  assert.equal(dove("activity"), "storia");
+  assert.equal(dove("status"), "storia");
 });
 
 test("senza una scheda il gruppo sparisce; una scheda sconosciuta finisce nell'ultimo", () => {
-  const poche = raggruppa("project", [{ key: "panoramica" }, { key: "attivita" }, { key: "nuova" }])!;
+  const poche = raggruppa("project", [{ key: "overview" }, { key: "activity" }, { key: "new" }])!;
   assert.deepEqual(
     poche.map((g) => g.key),
     ["avanzamento", "storia"],
   );
-  assert.equal(gruppoDi(poche, "nuova")?.key, "storia");
+  assert.equal(gruppoDi(poche, "new")?.key, "storia");
 });
 
 test("gli altri tipi non si raggruppano", () => {
