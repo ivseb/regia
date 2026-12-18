@@ -101,7 +101,7 @@ test.describe("Questionari precompilati dall'AI", () => {
     await expect(box.getByRole("link", { name: /Hosting: eu_cloud/ })).toBeVisible();
     await expect(box.getByText("Guardala con attenzione prima di accettarla.")).toBeVisible();
     // La descrizione non ha fonte: da compilare a mano.
-    await expect(page.locator("#domanda-descrizione").getByText("Nessuna fonte: da compilare a mano.")).toBeVisible();
+    await expect(page.locator("#domanda-description").getByText("Nessuna fonte: da compilare a mano.")).toBeVisible();
 
     await box.getByRole("button", { name: "Accetta" }).click();
     await expect(hosting.getByText(/Proposta AI accettata da/)).toBeVisible();
@@ -115,7 +115,7 @@ test.describe("Questionari precompilati dall'AI", () => {
     await page.goto(`/assessments/${REVIEW}`);
     const section = page.getByRole("region", { name: "Soluzione", exact: true });
     await section.getByRole("button", { name: "Proponi le risposte" }).click();
-    await expect(page.locator("#domanda-descrizione").getByTestId("proposta-ai")).toBeVisible();
+    await expect(page.locator("#domanda-description").getByTestId("proposta-ai")).toBeVisible();
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
   });

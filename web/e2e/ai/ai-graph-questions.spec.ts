@@ -98,7 +98,7 @@ test.describe("AI, ondata 2: domande sul grafo, streaming, MCP", () => {
     await answer.getByRole("button", { name: "Salva come vista" }).click();
     await expect(answer.getByText("Vista salvata.")).toBeVisible();
     await answer.getByRole("link", { name: "Aprila" }).click();
-    await expect(page).toHaveURL(/\/lists\/domande\?v=/);
+    await expect(page).toHaveURL(/\/lists\/questions\?v=/);
     await expect(page.getByRole("heading", { name: "Domande sul grafo" })).toBeVisible();
     await expect(page.getByRole("link", { name: el.key }).first()).toBeVisible();
   });

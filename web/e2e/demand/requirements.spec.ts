@@ -18,7 +18,7 @@ async function setup(admin: APIRequestContext, dm: APIRequestContext, title: str
     text: "Le sessioni scadono dopo 15 minuti di inattività.",
     category: "Sicurezza",
     scope: "project",
-    verifier_team: "sicurezza",
+    verifier_team: "security",
     verification_criterion: "Prova manuale della scadenza della sessione",
   });
   const m = await call(dm, "GET", `/api/v1/elements/${id}/requirements`);
