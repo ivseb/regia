@@ -50,7 +50,7 @@ func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
 	pe, err := e.editProcess(in.Process, e.t("azione.campo.note", i18n.P{"field": field.Name, "phase": strings.TrimSpace(in.Phase)}), func(w *engine.Workflow) error {
 		pi := slices.IndexFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, strings.TrimSpace(in.Phase)) })
 		if pi < 0 {
-			return engine.InvalidParams("validation.azione.phase_unknown", "phase", map[string]any{"phase": in.Phase}, "la fase %q non esiste nel processo", in.Phase)
+			return engine.InvalidParams("validation.ready_action.phase_unknown", "phase", map[string]any{"phase": in.Phase}, "la fase %q non esiste nel processo", in.Phase)
 		}
 		phase = w.Phases[pi].Name
 		cond := strings.ToLower(field.Key) + ": presente"
@@ -74,7 +74,7 @@ func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
 			}
 		}
 		if entering == 0 {
-			return engine.InvalidParams("validation.azione.campo_nessun_passaggio", "phase", map[string]any{"phase": phase}, "nessun passaggio entra nella fase %q: il controllo non avrebbe effetto", phase)
+			return engine.InvalidParams("validation.ready_action.field_no_step", "phase", map[string]any{"phase": phase}, "nessun passaggio entra nella fase %q: il controllo non avrebbe effetto", phase)
 		}
 		return nil
 	})
@@ -137,18 +137,18 @@ func (e *actionEnv) handoffBack(raw json.RawMessage) (*actionResult, error) {
 		}
 		fi, ti := find(in.From), find(in.To)
 		if fi < 0 {
-			return engine.InvalidParams("validation.azione.phase_unknown", "from", map[string]any{"phase": in.From}, "la fase %q non esiste nel processo", in.From)
+			return engine.InvalidParams("validation.ready_action.phase_unknown", "from", map[string]any{"phase": in.From}, "la fase %q non esiste nel processo", in.From)
 		}
 		if ti < 0 {
-			return engine.InvalidParams("validation.azione.phase_unknown", "to", map[string]any{"phase": in.To}, "la fase %q non esiste nel processo", in.To)
+			return engine.InvalidParams("validation.ready_action.phase_unknown", "to", map[string]any{"phase": in.To}, "la fase %q non esiste nel processo", in.To)
 		}
 		from, to = w.Phases[fi].Name, w.Phases[ti].Name
 		if strings.EqualFold(from, to) {
-			return engine.InvalidCode("validation.azione.indietro_stessa", "to", "la fase di partenza e quella di arrivo sono la stessa")
+			return engine.InvalidCode("validation.ready_action.back_same", "to", "la fase di partenza e quella di arrivo sono la stessa")
 		}
 		for _, t := range w.Transitions {
 			if !t.System && t.When == "" && strings.EqualFold(t.To, to) && slices.ContainsFunc(t.From, func(f string) bool { return strings.EqualFold(f, from) }) {
-				return engine.InvalidParams("validation.azione.indietro_esiste", "to", map[string]any{"from": from, "to": to}, "da %q a %q il passaggio c'è già", from, to)
+				return engine.InvalidParams("validation.ready_action.back_exists", "to", map[string]any{"from": from, "to": to}, "da %q a %q il passaggio c'è già", from, to)
 			}
 		}
 		w.Transitions = append(w.Transitions, engine.Transition{From: []string{from}, To: to, Label: e.t("azione.indietro.etichetta", i18n.P{"to": to}), Roles: roles})
@@ -319,7 +319,7 @@ func (e *actionEnv) applicationRegulation(raw json.RawMessage) (*actionResult, e
 		}
 		if d.Scope.Kind == "application" && d.Scope.ID == app.ID {
 			if d.Status == "applicable" {
-				return nil, engine.InvalidParams("validation.azione.norma_gia", "application", map[string]any{"app": app.Name}, "la norma è già segnata come applicabile a %s", app.Name)
+				return nil, engine.InvalidParams("validation.ready_action.regulation_exists", "application", map[string]any{"app": app.Name}, "la norma è già segnata come applicabile a %s", app.Name)
 			}
 			replaced = d.Status
 			continue

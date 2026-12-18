@@ -621,7 +621,7 @@ func (s *Server) setupModelOf(w http.ResponseWriter, r *http.Request) (setupMode
 		return m, false
 	}
 	if !m.Available {
-		s.engineError(w, r, engine.InvalidCode("validation.avvio.model_unavailable", "key", "il modello non è ancora disponibile"))
+		s.engineError(w, r, engine.InvalidCode("validation.setup.model_unavailable", "key", "il modello non è ancora disponibile"))
 		return m, false
 	}
 	return m, true

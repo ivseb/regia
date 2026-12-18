@@ -65,19 +65,19 @@ func TestOrganizationsFromUI(t *testing.T) {
 		t.Helper()
 		return u.do("POST", "/api/v1/platform/tenants", body, status)["code"].(string)
 	}
-	if c := code(sup, map[string]any{"name": "", "slug": base + "-n"}, 422); c != "validation.organizzazioni.name_invalid" {
+	if c := code(sup, map[string]any{"name": "", "slug": base + "-n"}, 422); c != "validation.organizations.name_invalid" {
 		t.Fatalf("nome: %s", c)
 	}
-	if c := code(sup, map[string]any{"name": "N", "slug": "Non valido!"}, 422); c != "validation.organizzazioni.slug_invalid" {
+	if c := code(sup, map[string]any{"name": "N", "slug": "Non valido!"}, 422); c != "validation.organizations.slug_invalid" {
 		t.Fatalf("slug: %s", c)
 	}
-	if c := code(sup, map[string]any{"name": "N", "slug": base + "-l", "language": "fr"}, 422); c != "validation.organizzazioni.language_invalid" {
+	if c := code(sup, map[string]any{"name": "N", "slug": base + "-l", "language": "fr"}, 422); c != "validation.organizations.language_invalid" {
 		t.Fatalf("lingua: %s", c)
 	}
-	if c := code(sup, map[string]any{"name": "N", "slug": base + "-v", "base_currency": "euro"}, 422); c != "validation.organizzazioni.currency_invalid" {
+	if c := code(sup, map[string]any{"name": "N", "slug": base + "-v", "base_currency": "euro"}, 422); c != "validation.organizations.currency_invalid" {
 		t.Fatalf("valuta: %s", c)
 	}
-	if c := code(sup, map[string]any{"name": "N", "slug": base + "-m", "admin_email": "non-una-email"}, 422); c != "validation.organizzazioni.admin_email_invalid" {
+	if c := code(sup, map[string]any{"name": "N", "slug": base + "-m", "admin_email": "non-una-email"}, 422); c != "validation.organizations.admin_email_invalid" {
 		t.Fatalf("email: %s", c)
 	}
 
@@ -88,7 +88,7 @@ func TestOrganizationsFromUI(t *testing.T) {
 	if out["invite"] == nil {
 		t.Fatalf("manca l'invito del secondo amministratore: %v", out)
 	}
-	if c := code(sup, map[string]any{"name": "Doppia", "slug": nuovo}, http.StatusConflict); c != "validation.organizzazioni.slug_taken" {
+	if c := code(sup, map[string]any{"name": "Doppia", "slug": nuovo}, http.StatusConflict); c != "validation.organizations.slug_taken" {
 		t.Fatalf("slug doppio: %s", c)
 	}
 	var found map[string]any
@@ -176,10 +176,10 @@ func TestOrganizationsEditAndSuspension(t *testing.T) {
 	plain.do("POST", path+"/reactivate", nil, http.StatusForbidden)
 
 	// Rinomina: validazione, inesistente, identificativo invariato.
-	if c := sup.do("PATCH", path, map[string]any{"name": "  "}, 422)["code"]; c != "validation.organizzazioni.name_invalid" {
+	if c := sup.do("PATCH", path, map[string]any{"name": "  "}, 422)["code"]; c != "validation.organizations.name_invalid" {
 		t.Fatalf("nome vuoto: %v", c)
 	}
-	if c := sup.do("PATCH", path, map[string]any{"name": strings.Repeat("a", 121)}, 422)["code"]; c != "validation.organizzazioni.name_invalid" {
+	if c := sup.do("PATCH", path, map[string]any{"name": strings.Repeat("a", 121)}, 422)["code"]; c != "validation.organizations.name_invalid" {
 		t.Fatalf("nome lungo: %v", c)
 	}
 	sup.do("PATCH", "/api/v1/platform/tenants/00000000-0000-0000-0000-000000000000", map[string]any{"name": "X"}, http.StatusNotFound)

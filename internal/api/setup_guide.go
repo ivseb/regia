@@ -69,7 +69,7 @@ func (s *Server) launchRoutes(mux *http.ServeMux) {
 }
 
 func staleGuide() error {
-	return engine.InvalidCode("validation.avvio.stale", "revision", "Configurazione aggiornata da un altro utente. Ricarica prima di continuare.")
+	return engine.InvalidCode("validation.setup.stale", "revision", "Configurazione aggiornata da un altro utente. Ricarica prima di continuare.")
 }
 
 func (s *Server) launchGuide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

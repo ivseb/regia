@@ -63,38 +63,38 @@ export default {
   "errors.validation.audit.sample_size_invalid": "The sample size is from 1 to 200.",
   "errors.validation.audit.severity_invalid": "Severity not allowed: low, medium, high or critical.",
 
-  "errors.validation.chi_approva.if_invalid": "Rule {rule} has a condition that cannot be understood: {error}",
-  "errors.validation.chi_approva.if_order":
+  "errors.validation.who_approves.if_invalid": "Rule {rule} has a condition that cannot be understood: {error}",
+  "errors.validation.who_approves.if_order":
     "Rule {rule} never applies: an earlier rule without a condition already covers every case. Put it last.",
-  "errors.validation.chi_approva.if_uncovered": "The last rule must apply to everything else: remove its condition.",
+  "errors.validation.who_approves.if_uncovered": "The last rule must apply to everything else: remove its condition.",
 
-  "errors.validation.chi_approva.independent":
+  "errors.validation.who_approves.independent":
     "For independent review choose a project phase step requiring one signature from people, groups or roles.",
   "errors.approval.policy_changed":
     "Someone else changed who approves while you were working: reload the page and make your change again.",
-  "errors.validation.chi_approva.rules_count": "Between 1 and {max} thresholds are needed.",
-  "errors.validation.chi_approva.no_thresholds": "No thresholds here: a single list of steps always applies.",
-  "errors.validation.chi_approva.threshold_kind":
+  "errors.validation.who_approves.rules_count": "Between 1 and {max} thresholds are needed.",
+  "errors.validation.who_approves.no_thresholds": "No thresholds here: a single list of steps always applies.",
+  "errors.validation.who_approves.threshold_kind":
     "Threshold {rule}: thresholds here are written on another value (the amount or the risk level).",
-  "errors.validation.chi_approva.threshold_empty": "Threshold {rule}: no value triggers it.",
-  "errors.validation.chi_approva.no_steps": "Threshold {rule}: at least one approval step is needed.",
-  "errors.validation.chi_approva.too_many_steps": "Threshold {rule}: at most {max} steps.",
-  "errors.validation.chi_approva.step_empty":
+  "errors.validation.who_approves.threshold_empty": "Threshold {rule}: no value triggers it.",
+  "errors.validation.who_approves.no_steps": "Threshold {rule}: at least one approval step is needed.",
+  "errors.validation.who_approves.too_many_steps": "Threshold {rule}: at most {max} steps.",
+  "errors.validation.who_approves.step_empty":
     "Threshold {rule}, step {step}: choose 1 to {max} people, roles or bodies.",
-  "errors.validation.chi_approva.approver_choice":
+  "errors.validation.who_approves.approver_choice":
     "Threshold {rule}, step {step}: each approver is a person, a role or a body.",
-  "errors.validation.chi_approva.role_unknown": "Threshold {rule}, step {step}: the role “{role}” no longer exists.",
-  "errors.validation.chi_approva.body_unknown": "Threshold {rule}, step {step}: no active body “{body}”.",
-  "errors.validation.chi_approva.member_unknown":
+  "errors.validation.who_approves.role_unknown": "Threshold {rule}, step {step}: the role “{role}” no longer exists.",
+  "errors.validation.who_approves.body_unknown": "Threshold {rule}, step {step}: no active body “{body}”.",
+  "errors.validation.who_approves.member_unknown":
     "Threshold {rule}, step {step}: the chosen person is missing or not active.",
-  "errors.validation.chi_approva.threshold_order":
+  "errors.validation.who_approves.threshold_order":
     "Threshold {rule} never applies: the ones before already cover its values. Put them in increasing order.",
-  "errors.validation.chi_approva.uncovered":
+  "errors.validation.who_approves.uncovered":
     "Some values have no threshold: the last one must cover everything else (“Above”).",
-  "errors.validation.chi_approva.outcome_phase": "The stage “{phase}” does not exist in the process.",
-  "errors.validation.chi_approva.stage_not_creatable": "This approval flow cannot be created here ({stage}).",
+  "errors.validation.who_approves.outcome_phase": "The stage “{phase}” does not exist in the process.",
+  "errors.validation.who_approves.stage_not_creatable": "This approval flow cannot be created here ({stage}).",
 
-  "errors.validation.chi_puo.perm": "Unknown permission: we cannot say who has it.",
+  "errors.validation.who_can.perm": "Unknown permission: we cannot say who has it.",
 
   "errors.validation.devsecops.campaign_closed_edit": "A closed campaign cannot be edited: open a new one.",
   "errors.validation.risk.fix_reason": "Explain why you are correcting: it stays in the history.",
@@ -153,21 +153,21 @@ export default {
   "errors.validation.work.epic_has_parent": "Epic {epic} already depends on {parent}.",
   "errors.validation.work.epic_detach_impact": "Epic {epic} comes from the request's impact: it cannot be detached.",
   "errors.validation.work.epic_confidential": "A confidential item cannot be linked: ask the administrator.",
-  "errors.validation.pianodoc.author_one": "Choose a person or a group.",
-  "errors.validation.pianodoc.author_status": "The author can be changed until the document is approved.",
-  "errors.validation.pianodoc.author_inactive": "This person is not active: choose someone else.",
-  "errors.validation.pianodoc.author_group": "The group does not exist.",
+  "errors.validation.docplan.author_one": "Choose a person or a group.",
+  "errors.validation.docplan.author_status": "The author can be changed until the document is approved.",
+  "errors.validation.docplan.author_inactive": "This person is not active: choose someone else.",
+  "errors.validation.docplan.author_group": "The group does not exist.",
 
   "errors.quattro_occhi.closed": "The change has already been decided or withdrawn.",
   "errors.quattro_occhi.stale":
     "The object changed after this change was prepared, so it is no longer valid. Prepare it again.",
-  "errors.validation.quattro_occhi.kind": "This sensitive change does not exist.",
-  "errors.validation.quattro_occhi.payload": "The proposal cannot be read. Prepare it again.",
+  "errors.validation.four_eyes.kind": "This sensitive change does not exist.",
+  "errors.validation.four_eyes.payload": "The proposal cannot be read. Prepare it again.",
 
-  "errors.validation.responsabili.area": "Choose a valid area.",
-  "errors.validation.responsabili.kind": "This area does not have that type of object.",
-  "errors.validation.responsabili.key": "Choose an object, or leave the whole area.",
-  "errors.validation.responsabili.owner": "Choose a group or a person, not both.",
+  "errors.validation.config_owners.area": "Choose a valid area.",
+  "errors.validation.config_owners.kind": "This area does not have that type of object.",
+  "errors.validation.config_owners.key": "Choose an object, or leave the whole area.",
+  "errors.validation.config_owners.owner": "Choose a group or a person, not both.",
 
   "errors.validation.confidential_inherited": "The confidentiality comes from the parent request: change it there.",
   "errors.validation.group_not_found": "The group you chose doesn't exist.",

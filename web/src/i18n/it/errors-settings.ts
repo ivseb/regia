@@ -11,19 +11,20 @@ export default {
     "Più applicazioni si chiamano «{name}»: indica il codice nella riga.",
 
   // Messaggi di validazione del primo avvio guidato: modelli e ripristino dei processi di partenza.
-  "errors.validation.avvio.model_unavailable": "Questo modello non è ancora disponibile.",
-  "errors.validation.avvio.nothing_to_restore": "Il processo è già quello di partenza: non c'è niente da ripristinare.",
-  "errors.validation.avvio.restore_invalid":
+  "errors.validation.setup.model_unavailable": "Questo modello non è ancora disponibile.",
+  "errors.validation.setup.nothing_to_restore": "Il processo è già quello di partenza: non c'è niente da ripristinare.",
+  "errors.validation.setup.restore_invalid":
     "Il processo di partenza non è compatibile con i dati attuali: correggi prima i riferimenti mancanti.",
-  "errors.validation.avvio.step_invalid": "Questo passo non ha contenuti di partenza da confermare.",
+  "errors.validation.setup.step_invalid": "Questo passo non ha contenuti di partenza da confermare.",
 
-  "errors.validation.avvisi.event": "Scegli quando deve partire l'avviso.",
-  "errors.validation.avvisi.stage_required": "Scegli la fase in cui deve partire l'avviso.",
-  "errors.validation.avvisi.stage_unknown": "Il processo non ha la fase «{stage}»: scegli una fase del processo.",
-  "errors.validation.avvisi.no_recipients": "Scegli almeno una persona, un gruppo, un ruolo o un organo da avvisare.",
-  "errors.validation.avvisi.too_many": "Troppi destinatari: al massimo {max}. Usa un gruppo.",
-  "errors.validation.avvisi.recipient_kind": "Il tipo di destinatario non è valido.",
-  "errors.validation.avvisi.recipient_unknown": "Uno dei destinatari non esiste più: scegline un altro.",
+  "errors.validation.org_notices.event": "Scegli quando deve partire l'avviso.",
+  "errors.validation.org_notices.stage_required": "Scegli la fase in cui deve partire l'avviso.",
+  "errors.validation.org_notices.stage_unknown": "Il processo non ha la fase «{stage}»: scegli una fase del processo.",
+  "errors.validation.org_notices.no_recipients":
+    "Scegli almeno una persona, un gruppo, un ruolo o un organo da avvisare.",
+  "errors.validation.org_notices.too_many": "Troppi destinatari: al massimo {max}. Usa un gruppo.",
+  "errors.validation.org_notices.recipient_kind": "Il tipo di destinatario non è valido.",
+  "errors.validation.org_notices.recipient_unknown": "Uno dei destinatari non esiste più: scegline un altro.",
 
   // Errori di validazione dei campi calcolati (engine/fields_computed.go).
   "errors.validation.fields.computed_readonly":
@@ -125,7 +126,7 @@ export default {
     "La ripartizione libera è disattivata: serve l'approvazione della finanza.",
   "errors.validation.finance.granularity_has_allocations":
     "L'esercizio ha già stanziamenti: la suddivisione in periodi non si cambia.",
-  "errors.validation.finance.granularity_plafond_set":
+  "errors.validation.finance.granularity_ceiling_set":
     "Il plafond è già stato registrato: la suddivisione in periodi non si cambia.",
   "errors.validation.finance.hourly_not_positive": "La tariffa oraria deve essere positiva.",
   "errors.validation.finance.import_file_changed": "Il file è diverso da quello provato: rifai la prova.",
@@ -436,8 +437,8 @@ export default {
   "errors.validation.risk.text_too_long": "Il testo è troppo lungo.",
   "errors.validation.risk.timeline_future": "Un evento della timeline non può essere nel futuro.",
   "errors.validation.risk.waive_reason": "Spiega perché la notifica non è dovuta.",
-  "errors.validation.scheda.summary_of_request": "La sintesi è di una richiesta.",
-  "errors.validation.scheda.view360_application": "La vista 360 è di un'applicazione.",
+  "errors.validation.default_tab.summary_of_request": "La sintesi è di una richiesta.",
+  "errors.validation.default_tab.view360_application": "La vista 360 è di un'applicazione.",
   "errors.validation.projects.cr_budget": "Il nuovo budget non può essere negativo.",
   "errors.validation.finance.approved_amount_not_last":
     "L'importo approvato si indica nell'ultimo passo dell'approvazione.",
@@ -733,14 +734,14 @@ export default {
 
   // Messaggi di validazione delle organizzazioni create dall'interfaccia.
   "errors.platform.admin_required": "Solo il superamministratore dell'istanza può gestire le organizzazioni.",
-  "errors.validation.organizzazioni.name_invalid": "Scrivi il nome dell'organizzazione (massimo 120 caratteri).",
-  "errors.validation.organizzazioni.slug_invalid":
+  "errors.validation.organizations.name_invalid": "Scrivi il nome dell'organizzazione (massimo 120 caratteri).",
+  "errors.validation.organizations.slug_invalid":
     "Identificativo non valido: minuscole, cifre e trattini, da 2 a 63 caratteri.",
-  "errors.validation.organizzazioni.slug_taken":
+  "errors.validation.organizations.slug_taken":
     "Esiste già un'organizzazione con questo identificativo: scegline un altro.",
-  "errors.validation.organizzazioni.language_invalid": "Lingua non supportata.",
-  "errors.validation.organizzazioni.currency_invalid": "Valuta non valida: codice di tre lettere, per esempio EUR.",
-  "errors.validation.organizzazioni.admin_email_invalid": "L'indirizzo email dell'altro amministratore non è valido.",
+  "errors.validation.organizations.language_invalid": "Lingua non supportata.",
+  "errors.validation.organizations.currency_invalid": "Valuta non valida: codice di tre lettere, per esempio EUR.",
+  "errors.validation.organizations.admin_email_invalid": "L'indirizzo email dell'altro amministratore non è valido.",
   "errors.platform.cannot_suspend_current":
     "Non puoi sospendere l'organizzazione in cui stai lavorando: entra prima in un'altra.",
   "errors.platform.tenant_not_found": "Questa organizzazione non esiste più.",
@@ -751,9 +752,9 @@ export default {
   "errors.validation.element.correct_phase_target": "Si torna solo in una fase già attraversata.",
   "errors.validation.process.proposal_not_needed":
     "Il processo ha già questo aggiornamento, oppure non serve nella fase in cui si trova.",
-  "errors.validation.percorso.of_request": "Il percorso è di una richiesta o di un impatto.",
+  "errors.validation.request_path.of_request": "Il percorso è di una richiesta o di un impatto.",
 
   "errors.auth.setup_denied": "Codice errato, scaduto o istanza già configurata. Ricarica la pagina per verificare.",
   "errors.auth.setup_fields": "Controlla i dati inseriti. Usa una password di almeno 12 caratteri e fino a 256 byte.",
-  "errors.validation.avvio.stale": "Qualcuno ha aggiornato la configurazione. Ricarica la guida prima di continuare.",
+  "errors.validation.setup.stale": "Qualcuno ha aggiornato la configurazione. Ricarica la guida prima di continuare.",
 } satisfies Source;

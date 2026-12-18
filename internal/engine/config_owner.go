@@ -489,16 +489,16 @@ func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerI
 	}
 	kinds, ok := AreaKinds[in.Area]
 	if !ok {
-		return nil, InvalidCode("validation.responsabili.area", "area", "area non valida")
+		return nil, InvalidCode("validation.config_owners.area", "area", "area non valida")
 	}
 	if in.Kind != "" && !slices.Contains(kinds, in.Kind) {
-		return nil, InvalidCode("validation.responsabili.kind", "kind", "questa area non ammette quel tipo di oggetto")
+		return nil, InvalidCode("validation.config_owners.kind", "kind", "questa area non ammette quel tipo di oggetto")
 	}
 	if (in.Kind == "") != (in.Key == "") {
-		return nil, InvalidCode("validation.responsabili.key", "key", "indica il tipo e la chiave dell'oggetto, oppure nessuno dei due per tutta l'area")
+		return nil, InvalidCode("validation.config_owners.key", "key", "indica il tipo e la chiave dell'oggetto, oppure nessuno dei due per tutta l'area")
 	}
 	if (in.GroupID == "") == (in.MemberID == "") {
-		return nil, InvalidCode("validation.responsabili.owner", "group_id", "scegli un gruppo oppure una persona")
+		return nil, InvalidCode("validation.config_owners.owner", "group_id", "scegli un gruppo oppure una persona")
 	}
 	if in.Kind != "" {
 		objs, err := ConfigObjects(ctx, tx, in.Area)

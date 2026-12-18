@@ -14,9 +14,9 @@ export default {
   "errors.validation.governance.merge_kind": "Only boards of the same type can be merged.",
   "errors.validation.approval.body_gone":
     "The body that should decide is archived or no longer exists: change who approves in “Who approves”.",
-  "errors.validation.chi_approva.body_gone":
+  "errors.validation.who_approves.body_gone":
     "Threshold {rule}, step {step}: the chosen body is archived or no longer exists. Choose another one.",
-  "errors.validation.chi_approva.body_ambiguous":
+  "errors.validation.who_approves.body_ambiguous":
     "Threshold {rule}, step {step}: there are {count} “{body}” bodies. Choose which one decides.",
   "errors.validation.approval.reopen_not_decided": "This step has not been decided: there is nothing to correct.",
   "errors.validation.approval.reopen_later_decided":
@@ -90,21 +90,21 @@ export default {
   "errors.validation.supplier_no_roles":
     "A supplier person gets no roles or groups: they only see the applications assigned to their supplier.",
 
-  "errors.validation.indicatori.measure_required": "Choose the measure.",
-  "errors.validation.indicatori.measure_unknown": "The measure “{measure}” is not in this installation's catalogue.",
-  "errors.validation.indicatori.param_invalid": "The value of the parameter “{param}” is not one of the allowed ones.",
-  "errors.validation.indicatori.query_invalid": "The search is not valid: {detail}",
-  "errors.validation.indicatori.key_taken": "An indicator with the key “{key}” already exists.",
-  "errors.validation.indicatori.key_fixed": "An indicator's key cannot be changed.",
-  "errors.validation.indicatori.key_invalid":
+  "errors.validation.indicators.measure_required": "Choose the measure.",
+  "errors.validation.indicators.measure_unknown": "The measure “{measure}” is not in this installation's catalogue.",
+  "errors.validation.indicators.param_invalid": "The value of the parameter “{param}” is not one of the allowed ones.",
+  "errors.validation.indicators.query_invalid": "The search is not valid: {detail}",
+  "errors.validation.indicators.key_taken": "An indicator with the key “{key}” already exists.",
+  "errors.validation.indicators.key_fixed": "An indicator's key cannot be changed.",
+  "errors.validation.indicators.key_invalid":
     "The key uses lowercase letters, digits and underscores and starts with a letter.",
-  "errors.validation.indicatori.aggregate_invalid": "Choose how it is calculated: count, ratio, average or maximum.",
-  "errors.validation.indicatori.unit_invalid": "Choose the unit: percentage, number or days.",
-  "errors.validation.indicatori.period_invalid": "Choose the indicator's period.",
-  "errors.validation.indicatori.direction_invalid": "Say whether a higher value is better or worse.",
-  "errors.validation.indicatori.denominator_required": "A ratio needs a denominator: choose the measure to divide by.",
-  "errors.validation.indicatori.breakdown_unsupported": "This measure cannot be broken down by a field.",
-  "errors.validation.indicatori.threshold_range": "The threshold goes from 0 to 1000.",
+  "errors.validation.indicators.aggregate_invalid": "Choose how it is calculated: count, ratio, average or maximum.",
+  "errors.validation.indicators.unit_invalid": "Choose the unit: percentage, number or days.",
+  "errors.validation.indicators.period_invalid": "Choose the indicator's period.",
+  "errors.validation.indicators.direction_invalid": "Say whether a higher value is better or worse.",
+  "errors.validation.indicators.denominator_required": "A ratio needs a denominator: choose the measure to divide by.",
+  "errors.validation.indicators.breakdown_unsupported": "This measure cannot be broken down by a field.",
+  "errors.validation.indicators.threshold_range": "The threshold goes from 0 to 1000.",
 
   "errors.validation.process.priority_required":
     "The priority is required when the process has no condition: it applies to every item of the type.",

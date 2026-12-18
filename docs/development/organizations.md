@@ -16,7 +16,7 @@ Solo sessione con cookie e superamministratore; altrimenti 403 `platform.admin_r
 - `PATCH /api/v1/platform/tenants/{id}` `{name}`: rinomina, con la stessa validazione della creazione. L'identificativo non cambia. Evento `tenant.update` nell'audit di quel tenant con il superamministratore come attore (`tenant.Rename`).
 - `POST /api/v1/platform/tenants/{id}/suspend` e `/reactivate`: cambiano `tenants.status` (`suspended` / `active`) e scrivono `tenant.suspend` / `tenant.reactivate` nell'audit del tenant (`tenant.SetStatus`). Non si sospende l'organizzazione attiva nella propria sessione: 409 `platform.cannot_suspend_current`. Id inesistente: 404 `platform.tenant_not_found`.
 
-Errori (code): `validation.organizzazioni.name_invalid`, `slug_invalid`, `language_invalid`, `currency_invalid`, `admin_email_invalid` (422), `slug_taken` (409).
+Errori (code): `validation.organizations.name_invalid`, `slug_invalid`, `language_invalid`, `currency_invalid`, `admin_email_invalid` (422), `slug_taken` (409).
 
 L'elenco usa il ruolo proprietario (nessun tenant attivo), come `tenant create`: mai query senza tenant dal ruolo applicativo sulle tabelle con RLS.
 

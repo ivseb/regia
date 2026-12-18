@@ -41,7 +41,7 @@ func TestWhoApprovesConditionWithoutType(t *testing.T) {
 		}}
 	}
 	r := e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("estimate_max: >100000")})
-	if r.status != http.StatusUnprocessableEntity || errorCode(r) != "validation.chi_approva.if_fact_not_common" {
+	if r.status != http.StatusUnprocessableEntity || errorCode(r) != "validation.who_approves.if_fact_not_common" {
 		t.Fatalf("un dato non comune: %d %s", r.status, r.body)
 	}
 	r = e.admin.doRaw("PUT", url, map[string]any{"version": det["version"], "rules": rules("category: in_progress")})

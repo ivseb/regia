@@ -223,10 +223,10 @@ func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflo
 		return nil, err
 	}
 	if pi.Draft != nil {
-		return nil, engine.InvalidCode("validation.azione.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+		return nil, engine.InvalidCode("validation.ready_action.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
 	}
 	if pi.Current == nil {
-		return nil, engine.InvalidCode("validation.azione.no_version", "process", "il processo non ha una versione pubblicata")
+		return nil, engine.InvalidCode("validation.ready_action.no_version", "process", "il processo non ha una versione pubblicata")
 	}
 	raw, _ := json.Marshal(pi.Current)
 	w, err := engine.DecodeDefinition(raw)
@@ -250,7 +250,7 @@ func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflo
 		return nil, err
 	}
 	if engine.HasErrors(pv.Problems) {
-		return nil, &problemsErr{err: engine.InvalidCode("validation.azione.bozza_non_valida", "process", "la bozza non si può pubblicare: correggi i problemi"), problems: pv.Problems}
+		return nil, &problemsErr{err: engine.InvalidCode("validation.ready_action.draft_invalid", "process", "la bozza non si può pubblicare: correggi i problemi"), problems: pv.Problems}
 	}
 	out := &processEdit{info: pi, version: pv.Version}
 	byPhase := map[string]int{}
@@ -326,10 +326,10 @@ func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
 		return nil, engine.ErrForbidden
 	}
 	if tpl.Draft != nil {
-		return nil, engine.InvalidCode("validation.azione.template_draft_open", "template", "il questionario ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+		return nil, engine.InvalidCode("validation.ready_action.template_draft_open", "template", "il questionario ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
 	}
 	if tpl.Current == nil || tpl.Current.Definition == nil {
-		return nil, engine.InvalidCode("validation.azione.template_no_version", "template", "il questionario non ha una versione pubblicata")
+		return nil, engine.InvalidCode("validation.ready_action.template_no_version", "template", "il questionario non ha una versione pubblicata")
 	}
 	// Una copia della definizione in vigore: la bozza parte da lì.
 	b, _ := json.Marshal(tpl.Current.Definition)
@@ -403,7 +403,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 			seen = append(seen, o)
 		}
 		if len(seen) < 2 || len(seen) > 20 {
-			return engine.InvalidCode("validation.azione.domanda_scelte", "options", "una domanda a scelta ha da 2 a 20 risposte possibili")
+			return engine.InvalidCode("validation.ready_action.question_choices", "options", "una domanda a scelta ha da 2 a 20 risposte possibili")
 		}
 		used := []string{}
 		for _, o := range seen {
@@ -461,22 +461,22 @@ func (e *actionEnv) removeQuestion(def *reviews.Definition, in questionIn, tpl s
 		for _, s2 := range def.Sections {
 			for _, q2 := range s2.Questions {
 				if q2.Key != key && quoteKey(q2.VisibleWhen, key) {
-					return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": q2.Label}, "la domanda «%s» dipende da questa: modifica prima quella", q2.Label)
+					return engine.InvalidParams("validation.ready_action.question_used", "question", map[string]any{"label": q2.Label}, "la domanda «%s» dipende da questa: modifica prima quella", q2.Label)
 				}
 			}
 			if quoteKey(s2.VisibleWhen, key) {
-				return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": s2.Title}, "la sezione «%s» dipende da questa domanda", s2.Title)
+				return engine.InvalidParams("validation.ready_action.question_used", "question", map[string]any{"label": s2.Title}, "la sezione «%s» dipende da questa domanda", s2.Title)
 			}
 		}
 		for _, d := range def.Derivations {
 			if quoteKey(d.When, key) {
-				return engine.InvalidParams("validation.azione.domanda_usata", "question", map[string]any{"label": d.Text}, "una prescrizione («%s») dipende da questa domanda", d.Text)
+				return engine.InvalidParams("validation.ready_action.question_used", "question", map[string]any{"label": d.Text}, "una prescrizione («%s») dipende da questa domanda", d.Text)
 			}
 		}
 		sec.Questions = slices.Delete(sec.Questions, qi, qi+1)
 		if len(sec.Questions) == 0 {
 			if len(def.Sections) == 1 {
-				return engine.InvalidCode("validation.azione.domanda_ultima", "question", "è l'ultima domanda del questionario: un questionario ne ha almeno una")
+				return engine.InvalidCode("validation.ready_action.question_last", "question", "è l'ultima domanda del questionario: un questionario ne ha almeno una")
 			}
 			def.Sections = slices.Delete(def.Sections, si, si+1)
 		}

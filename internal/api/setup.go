@@ -232,7 +232,7 @@ func (s *Server) setupReviewed(on bool) func(http.ResponseWriter, *http.Request,
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		step := r.PathValue("key")
 		if !slices.Contains([]string{"spaces", "process", "assessments", "bodies"}, step) {
-			s.engineError(w, r, engine.InvalidCode("validation.avvio.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
+			s.engineError(w, r, engine.InvalidCode("validation.setup.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
 			return
 		}
 		tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {

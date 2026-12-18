@@ -61,7 +61,7 @@ func TestReturnToRequest(t *testing.T) {
 	if st["configured"] != true || st["effective_phase"] != "Da ridecidere" {
 		t.Fatalf("impostazioni: %v", st)
 	}
-	if c := errorCode(e.admin.doRaw("PUT", "/api/v1/demand/settings", map[string]any{"return_phase": "Non c'è"})); c != "validation.ritorno.phase_unknown" {
+	if c := errorCode(e.admin.doRaw("PUT", "/api/v1/demand/settings", map[string]any{"return_phase": "Non c'è"})); c != "validation.sendback.phase_unknown" {
 		t.Fatalf("fase sconosciuta: %q", c)
 	}
 	e.team.do("PUT", "/api/v1/demand/settings", map[string]any{"return_phase": ""}, http.StatusForbidden)
@@ -81,7 +81,7 @@ func TestReturnToRequest(t *testing.T) {
 		t.Fatalf("la richiesta deve tornare al business: %q", got)
 	}
 	// Una richiesta può tornare una volta sola finché non si decide.
-	if c := errorCode(e.admin.doRaw("POST", "/api/v1/projects/"+prjKey+"/return", body)); c != "validation.ritorno.already_open" {
+	if c := errorCode(e.admin.doRaw("POST", "/api/v1/projects/"+prjKey+"/return", body)); c != "validation.sendback.already_open" {
 		t.Fatalf("doppio ritorno: %q", c)
 	}
 	// Il progetto resta dov'è e dice che aspetta il business.
@@ -123,7 +123,7 @@ func TestReturnToRequest(t *testing.T) {
 	if c := errorCode(e.pm.doRaw("POST", "/api/v1/projects/"+prjKey+"/close-return", map[string]any{"reason": "x"})); c == "" {
 		t.Fatal("il PM non chiude al posto del business")
 	}
-	if c := errorCode(e.fin.doRaw("POST", "/api/v1/projects/"+prjKey+"/close-return", map[string]any{"reason": "x"})); c != "validation.ritorno.decision_pending" {
+	if c := errorCode(e.fin.doRaw("POST", "/api/v1/projects/"+prjKey+"/close-return", map[string]any{"reason": "x"})); c != "validation.sendback.decision_pending" {
 		t.Fatalf("decisione pendente: %q", c)
 	}
 	before := e.tree(e.fin, period)
@@ -231,7 +231,7 @@ func TestCloseAndReturnDirectly(t *testing.T) {
 		t.Fatalf("il budget si scollega: %v %v %v", linked, declined, err)
 	}
 	// Un secondo tentativo dice che è già chiuso.
-	if c := errorCode(e.admin.doRaw("POST", "/api/v1/projects/"+prjKey+"/close-return", map[string]any{"reason": "di nuovo"})); c != "validation.ritorno.project_closed" {
+	if c := errorCode(e.admin.doRaw("POST", "/api/v1/projects/"+prjKey+"/close-return", map[string]any{"reason": "di nuovo"})); c != "validation.sendback.project_closed" {
 		t.Fatalf("doppia chiusura: %q", c)
 	}
 }

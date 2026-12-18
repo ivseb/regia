@@ -11,19 +11,19 @@ export default {
   "errors.validation.architecture.name_ambiguous":
     "More than one application is called «{name}»: put the code in the row.",
 
-  "errors.validation.avvio.model_unavailable": "This template is not available yet.",
-  "errors.validation.avvio.nothing_to_restore": "The process is already the starting one: there is nothing to restore.",
-  "errors.validation.avvio.restore_invalid":
+  "errors.validation.setup.model_unavailable": "This template is not available yet.",
+  "errors.validation.setup.nothing_to_restore": "The process is already the starting one: there is nothing to restore.",
+  "errors.validation.setup.restore_invalid":
     "The starting process is not compatible with the current data: fix the missing references first.",
-  "errors.validation.avvio.step_invalid": "This step has no starting content to confirm.",
+  "errors.validation.setup.step_invalid": "This step has no starting content to confirm.",
 
-  "errors.validation.avvisi.event": "Choose when the notice should go out.",
-  "errors.validation.avvisi.stage_required": "Choose the phase in which the notice should go out.",
-  "errors.validation.avvisi.stage_unknown": "The process has no phase called “{stage}”: choose one of its phases.",
-  "errors.validation.avvisi.no_recipients": "Choose at least one person, group, role or body to notify.",
-  "errors.validation.avvisi.too_many": "Too many recipients: {max} at most. Use a group.",
-  "errors.validation.avvisi.recipient_kind": "The recipient type isn't valid.",
-  "errors.validation.avvisi.recipient_unknown": "One of the recipients no longer exists: choose another.",
+  "errors.validation.org_notices.event": "Choose when the notice should go out.",
+  "errors.validation.org_notices.stage_required": "Choose the phase in which the notice should go out.",
+  "errors.validation.org_notices.stage_unknown": "The process has no phase called “{stage}”: choose one of its phases.",
+  "errors.validation.org_notices.no_recipients": "Choose at least one person, group, role or body to notify.",
+  "errors.validation.org_notices.too_many": "Too many recipients: {max} at most. Use a group.",
+  "errors.validation.org_notices.recipient_kind": "The recipient type isn't valid.",
+  "errors.validation.org_notices.recipient_unknown": "One of the recipients no longer exists: choose another.",
 
   "errors.validation.fields.computed_readonly":
     "A calculated field is not typed in: it is worked out from the other fields. To change it, override the value and write the reason.",
@@ -110,7 +110,7 @@ export default {
   "errors.validation.finance.free_allocation_off": "Free allocation is turned off. Finance must approve.",
   "errors.validation.finance.granularity_has_allocations":
     "The fiscal year already has allocations, so its period split can't change.",
-  "errors.validation.finance.granularity_plafond_set":
+  "errors.validation.finance.granularity_ceiling_set":
     "The fiscal-year budget is already recorded, so the period split can't change.",
   "errors.validation.finance.hourly_not_positive": "The hourly rate must be positive.",
   "errors.validation.finance.import_file_changed": "The file differs from the one you tested. Run the test again.",
@@ -413,8 +413,8 @@ export default {
   "errors.validation.risk.text_too_long": "The text is too long.",
   "errors.validation.risk.timeline_future": "A timeline event can't be in the future.",
   "errors.validation.risk.waive_reason": "Explain why the notification isn't due.",
-  "errors.validation.scheda.summary_of_request": "The summary belongs to a request.",
-  "errors.validation.scheda.view360_application": "The 360 view belongs to an application.",
+  "errors.validation.default_tab.summary_of_request": "The summary belongs to a request.",
+  "errors.validation.default_tab.view360_application": "The 360 view belongs to an application.",
   "errors.validation.projects.cr_budget": "The new budget cannot be negative.",
   "errors.validation.finance.approved_amount_not_last": "The approved amount is set in the last step of the approval.",
   "errors.validation.finance.approved_amount_positive":
@@ -698,14 +698,14 @@ export default {
   "errors.validation.work.week_submitted": "The week of {date} has been submitted: recall it to edit it.",
 
   "errors.platform.admin_required": "Only the instance's super administrator can manage organizations.",
-  "errors.validation.organizzazioni.name_invalid": "Write the organization's name (120 characters at most).",
-  "errors.validation.organizzazioni.slug_invalid":
+  "errors.validation.organizations.name_invalid": "Write the organization's name (120 characters at most).",
+  "errors.validation.organizations.slug_invalid":
     "Invalid identifier: lowercase letters, digits and hyphens, 2 to 63 characters.",
-  "errors.validation.organizzazioni.slug_taken":
+  "errors.validation.organizations.slug_taken":
     "An organization with this identifier already exists: choose another one.",
-  "errors.validation.organizzazioni.language_invalid": "Unsupported language.",
-  "errors.validation.organizzazioni.currency_invalid": "Invalid currency: a three-letter code, for example EUR.",
-  "errors.validation.organizzazioni.admin_email_invalid": "The other administrator's email address is not valid.",
+  "errors.validation.organizations.language_invalid": "Unsupported language.",
+  "errors.validation.organizations.currency_invalid": "Invalid currency: a three-letter code, for example EUR.",
+  "errors.validation.organizations.admin_email_invalid": "The other administrator's email address is not valid.",
   "errors.platform.cannot_suspend_current":
     "You can't suspend the organization you are working in: enter another one first.",
   "errors.platform.tenant_not_found": "This organization no longer exists.",
@@ -715,9 +715,9 @@ export default {
   "errors.validation.element.correct_phase_target": "You can only go back to a stage it has already been through.",
   "errors.validation.process.proposal_not_needed":
     "The process already has this update, or it is not needed in the current stage.",
-  "errors.validation.percorso.of_request": "The path belongs to a request or an impact.",
+  "errors.validation.request_path.of_request": "The path belongs to a request or an impact.",
 
   "errors.auth.setup_denied": "Invalid or expired code, or instance already configured. Reload to check.",
   "errors.auth.setup_fields": "Check your details. Use a password with at least 12 characters and up to 256 bytes.",
-  "errors.validation.avvio.stale": "Someone updated the configuration. Reload the guide to continue.",
+  "errors.validation.setup.stale": "Someone updated the configuration. Reload the guide to continue.",
 } satisfies Translation<typeof it>;

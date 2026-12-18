@@ -2,14 +2,14 @@ import type { Source } from "../types";
 
 export default {
   // Messaggi di validazione della procedura «Coinvolgi un team».
-  "errors.validation.coinvolgi.nothing": "Scegli cosa fa il team: un parere, del lavoro o tutti e due.",
-  "errors.validation.coinvolgi.process_type": "Scegli il processo di un tipo di richiesta.",
-  "errors.validation.coinvolgi.draft_open":
+  "errors.validation.involve.nothing": "Scegli cosa fa il team: un parere, del lavoro o tutti e due.",
+  "errors.validation.involve.process_type": "Scegli il processo di un tipo di richiesta.",
+  "errors.validation.involve.draft_open":
     "Il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova.",
-  "errors.validation.coinvolgi.no_version": "Il processo non ha ancora una versione pubblicata.",
-  "errors.validation.coinvolgi.new_team_forbidden":
+  "errors.validation.involve.no_version": "Il processo non ha ancora una versione pubblicata.",
+  "errors.validation.involve.new_team_forbidden":
     "Per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già.",
-  "errors.validation.coinvolgi.phase_unknown": "La fase «{phase}» non esiste nel processo.",
+  "errors.validation.involve.phase_unknown": "La fase «{phase}» non esiste nel processo.",
 
   // Errori delle letture per modulo (internal/engine/type_reads.go, internal/api/portal_reads.go).
   "errors.element.read_denied.risk":
@@ -88,21 +88,21 @@ export default {
   "errors.validation.governance.proposal_closed": "La proposta è già stata trattata.",
 
   // Messaggi di validazione del ritorno alla richiesta e della condizione libera senza tipo unico in «Chi approva».
-  "errors.validation.ritorno.phase_unknown": "La fase «{phase}» non esiste nel processo della richiesta.",
-  "errors.validation.ritorno.project_closed": "Il progetto è già chiuso o annullato.",
-  "errors.validation.ritorno.not_configured":
+  "errors.validation.sendback.phase_unknown": "La fase «{phase}» non esiste nel processo della richiesta.",
+  "errors.validation.sendback.project_closed": "Il progetto è già chiuso o annullato.",
+  "errors.validation.sendback.not_configured":
     "Il ritorno alla richiesta non è configurato: nelle impostazioni del portale scegli la fase in cui la richiesta torna al business.",
-  "errors.validation.ritorno.no_request": "Il progetto non ha una richiesta aperta a cui tornare.",
-  "errors.validation.ritorno.request_closed": "La richiesta è già chiusa.",
-  "errors.validation.ritorno.already_open": "La richiesta è già tornata al business e aspetta la sua decisione.",
-  "errors.validation.ritorno.transition_missing":
+  "errors.validation.sendback.no_request": "Il progetto non ha una richiesta aperta a cui tornare.",
+  "errors.validation.sendback.request_closed": "La richiesta è già chiusa.",
+  "errors.validation.sendback.already_open": "La richiesta è già tornata al business e aspetta la sua decisione.",
+  "errors.validation.sendback.transition_missing":
     "Il processo non prevede il passaggio da «{from}» a «{to}»: aggiungilo come passaggio di sistema o scegli un'altra fase.",
-  "errors.validation.ritorno.nothing_to_decide": "La richiesta non aspetta nessuna decisione.",
-  "errors.validation.ritorno.approval_phase_missing": "Il processo della richiesta non ha la fase «Approvazione».",
-  "errors.validation.ritorno.project_cannot_cancel": "Il processo del progetto non ha una fase di annullamento.",
-  "errors.validation.ritorno.decision_pending":
+  "errors.validation.sendback.nothing_to_decide": "La richiesta non aspetta nessuna decisione.",
+  "errors.validation.sendback.approval_phase_missing": "Il processo della richiesta non ha la fase «Approvazione».",
+  "errors.validation.sendback.project_cannot_cancel": "Il processo del progetto non ha una fase di annullamento.",
+  "errors.validation.sendback.decision_pending":
     "La richiesta aspetta la decisione del business: la chiusura la decide lui dal portale.",
-  "errors.validation.chi_approva.if_fact_not_common":
+  "errors.validation.who_approves.if_fact_not_common":
     "Regola {rule}: il dato «{fact}» non c'è in tutti gli elementi su cui si decide. Scegli tra i dati comuni.",
 
   // Errori e registro del triage delle vulnerabilità (dichiarazioni VEX, internal/modules/devsecops/vulnvex.go).

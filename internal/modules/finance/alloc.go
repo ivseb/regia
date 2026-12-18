@@ -291,7 +291,7 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 			return nil, err
 		}
 		if hasRootMoves {
-			return nil, engine.InvalidCode("validation.finance.granularity_plafond_set", "granularity", "il plafond è già stato registrato: la suddivisione in periodi non si cambia")
+			return nil, engine.InvalidCode("validation.finance.granularity_ceiling_set", "granularity", "il plafond è già stato registrato: la suddivisione in periodi non si cambia")
 		}
 		if _, err := tx.Exec(ctx, `delete from budget_allocations where period_id in (select id from budget_periods where fiscal_year_id::text = $1)`, fyID); err != nil {
 			return nil, err

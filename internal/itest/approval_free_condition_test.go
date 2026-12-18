@@ -136,13 +136,13 @@ func TestApprovalWithFreeCondition(t *testing.T) {
 		return p.Code
 	}
 	grande := map[string]any{"if": "dimensione: grande"}
-	if c := codice(pol(map[string]any{"when": map[string]any{"if": "dimensione:"}, "steps": []any{step(sponsor)}}, map[string]any{"when": map[string]any{}, "steps": []any{step(sponsor)}})); c != "validation.chi_approva.if_invalid" {
+	if c := codice(pol(map[string]any{"when": map[string]any{"if": "dimensione:"}, "steps": []any{step(sponsor)}}, map[string]any{"when": map[string]any{}, "steps": []any{step(sponsor)}})); c != "validation.who_approves.if_invalid" {
 		t.Fatalf("condizione illeggibile: %q", c)
 	}
-	if c := codice(pol(map[string]any{"when": grande, "steps": []any{step(sponsor, da)}})); c != "validation.chi_approva.if_uncovered" {
+	if c := codice(pol(map[string]any{"when": grande, "steps": []any{step(sponsor, da)}})); c != "validation.who_approves.if_uncovered" {
 		t.Fatalf("ultima regola con condizione: %q", c)
 	}
-	if c := codice(pol(map[string]any{"when": map[string]any{}, "steps": []any{step(sponsor)}}, map[string]any{"when": grande, "steps": []any{step(sponsor, da)}}, map[string]any{"when": map[string]any{}, "steps": []any{step(sponsor)}})); c != "validation.chi_approva.if_order" {
+	if c := codice(pol(map[string]any{"when": map[string]any{}, "steps": []any{step(sponsor)}}, map[string]any{"when": grande, "steps": []any{step(sponsor, da)}}, map[string]any{"when": map[string]any{}, "steps": []any{step(sponsor)}})); c != "validation.who_approves.if_order" {
 		t.Fatalf("regola senza condizione non ultima: %q", c)
 	}
 	// La politica giusta.

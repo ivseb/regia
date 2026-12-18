@@ -64,7 +64,7 @@ func (s *Service) move(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engin
 		}
 		var ve *engine.ValidationError
 		if errors.As(err, &ve) && ve.Field == "to" {
-			return engine.InvalidParams("validation.ritorno.transition_missing", "phase", map[string]any{"from": el.State, "to": to},
+			return engine.InvalidParams("validation.sendback.transition_missing", "phase", map[string]any{"from": el.State, "to": to},
 				"il processo non prevede il passaggio da «%s» a «%s»: aggiungilo (come passaggio di sistema) o scegli un'altra fase", el.State, to)
 		}
 		return err
@@ -99,7 +99,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		return nil, engine.ErrForbidden
 	}
 	if !open(pj) {
-		return nil, engine.InvalidCode("validation.ritorno.project_closed", "project", "il progetto è già chiuso o annullato")
+		return nil, engine.InvalidCode("validation.sendback.project_closed", "project", "il progetto è già chiuso o annullato")
 	}
 	in.Reason, in.Constraints = strings.TrimSpace(in.Reason), strings.TrimSpace(in.Constraints)
 	if in.Reason == "" {
@@ -117,7 +117,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		return nil, err
 	}
 	if !set.Configured {
-		return nil, engine.InvalidCode("validation.ritorno.not_configured", "return_phase",
+		return nil, engine.InvalidCode("validation.sendback.not_configured", "return_phase",
 			"il ritorno alla richiesta non è configurato: nelle impostazioni del demand scegli la fase in cui la richiesta torna al business (nel processo di questa organizzazione non c'è «%s»)", DefaultReturnPhase)
 	}
 	reqs, err := s.requestsOf(ctx, tx, pj.ID)
@@ -135,17 +135,17 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		if in.RequestID != "" {
 			return nil, engine.NotFound("request_id", "element", "la richiesta non è di questo progetto")
 		}
-		return nil, engine.InvalidCode("validation.ritorno.no_request", "request_id", "il progetto non ha una richiesta aperta a cui tornare")
+		return nil, engine.InvalidCode("validation.sendback.no_request", "request_id", "il progetto non ha una richiesta aperta a cui tornare")
 	}
 	if !open(req) {
-		return nil, engine.InvalidCode("validation.ritorno.request_closed", "request_id", "la richiesta è già chiusa")
+		return nil, engine.InvalidCode("validation.sendback.request_closed", "request_id", "la richiesta è già chiusa")
 	}
 	var dup bool
 	if err := tx.QueryRow(ctx, "select exists (select 1 from demand_returns where request_id::text = $1 and status = 'open')", req.ID).Scan(&dup); err != nil {
 		return nil, err
 	}
 	if dup {
-		return nil, engine.InvalidCode("validation.ritorno.already_open", "request_id", "la richiesta è già tornata al business e aspetta la sua decisione")
+		return nil, engine.InvalidCode("validation.sendback.already_open", "request_id", "la richiesta è già tornata al business e aspetta la sua decisione")
 	}
 	var reviewID *string
 	if in.ReviewID != "" {
@@ -256,7 +256,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		return nil, err
 	}
 	if len(rets) == 0 {
-		return nil, engine.InvalidCode("validation.ritorno.nothing_to_decide", "request", "la richiesta non aspetta nessuna decisione")
+		return nil, engine.InvalidCode("validation.sendback.nothing_to_decide", "request", "la richiesta non aspetta nessuna decisione")
 	}
 	ret := rets[0]
 	if _, err := tx.Exec(ctx, "select 1 from demand_returns where id::text = $1 for update", ret.ID); err != nil {
@@ -326,7 +326,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 			target = st.Name
 		}
 		if target == "" {
-			return nil, engine.InvalidCode("validation.ritorno.approval_phase_missing", "phase", "il processo della richiesta non ha la fase «Approvazione»")
+			return nil, engine.InvalidCode("validation.sendback.approval_phase_missing", "phase", "il processo della richiesta non ha la fase «Approvazione»")
 		}
 		comment = fmt.Sprintf("Variazione chiesta dal business: +%d giorni, +%.2f € di budget. %s", in.ExtraDays, float64(in.ExtraBudgetCents)/100, in.Note)
 		if err := s.move(ctx, tx, a, req, target, strings.TrimSpace(comment)); err != nil {
@@ -469,7 +469,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		return nil, err
 	}
 	if retID != nil && !engine.ActsAsAdmin(a) {
-		return nil, engine.InvalidCode("validation.ritorno.decision_pending", "project", "la richiesta aspetta la decisione del business: la chiusura la decide lui dal portale")
+		return nil, engine.InvalidCode("validation.sendback.decision_pending", "project", "la richiesta aspetta la decisione del business: la chiusura la decide lui dal portale")
 	}
 	res, err := s.closeProject(ctx, tx, a, pj, retID, in.Reason, true)
 	if err != nil {
@@ -486,7 +486,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 // closeProject è il cuore comune della chiusura (azione diretta e decisione «chiudi»).
 func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, pj *engine.Element, returnID *string, reason string, withBudget bool) (*CloseResult, error) {
 	if !open(pj) {
-		return nil, engine.InvalidCode("validation.ritorno.project_closed", "project", "il progetto è già chiuso o annullato")
+		return nil, engine.InvalidCode("validation.sendback.project_closed", "project", "il progetto è già chiuso o annullato")
 	}
 	phases, _, err := s.eng.Phases(ctx, tx, pj)
 	if err != nil {
@@ -500,7 +500,7 @@ func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 		}
 	}
 	if target == "" {
-		return nil, engine.InvalidCode("validation.ritorno.project_cannot_cancel", "project", "il processo del progetto non ha una fase di annullamento")
+		return nil, engine.InvalidCode("validation.sendback.project_cannot_cancel", "project", "il processo del progetto non ha una fase di annullamento")
 	}
 	if err := s.move(ctx, tx, a, pj, target, "Chiuso senza completare: "+reason); err != nil {
 		return nil, err

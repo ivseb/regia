@@ -220,7 +220,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 		return nil, err
 	}
 	if el.TypeKey != demand.TypeKey {
-		return nil, engine.InvalidCode("validation.scheda.summary_of_request", "ref", "la sintesi è di una richiesta")
+		return nil, engine.InvalidCode("validation.default_tab.summary_of_request", "ref", "la sintesi è di una richiesta")
 	}
 	off, err := s.modulesOff(ctx, p.TenantID)
 	if err != nil {
@@ -778,7 +778,7 @@ func (s *Server) buildApplication360(ctx context.Context, p *auth.Principal, act
 		return nil, err
 	}
 	if el.TypeKey != architecture.AppType {
-		return nil, engine.InvalidCode("validation.scheda.view360_application", "ref", "la vista 360 è di un'applicazione")
+		return nil, engine.InvalidCode("validation.default_tab.view360_application", "ref", "la vista 360 è di un'applicazione")
 	}
 	off, err := s.modulesOff(ctx, p.TenantID)
 	if err != nil {

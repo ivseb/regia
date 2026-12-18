@@ -105,7 +105,7 @@ func (f *FourEyes) handler(kind string) (*Sensitive, error) {
 	defer f.mu.RUnlock()
 	h, ok := f.handlers[kind]
 	if !ok {
-		return nil, InvalidCode("validation.quattro_occhi.kind", "kind", "voce sensibile sconosciuta")
+		return nil, InvalidCode("validation.four_eyes.kind", "kind", "voce sensibile sconosciuta")
 	}
 	return h, nil
 }

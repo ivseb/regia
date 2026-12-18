@@ -208,7 +208,7 @@ func TestApprovalAllOrOne(t *testing.T) {
 		return map[string]any{"version": det["version"], "rules": rules}
 	}
 	// Validazione: un gruppo che non esiste.
-	if r := admin.doRaw("PUT", polURL, groupRules(map[string]any{"group": "00000000-0000-4000-8000-000000000999"})); r.status != http.StatusUnprocessableEntity || code(r) != "validation.chi_approva.group_unknown" {
+	if r := admin.doRaw("PUT", polURL, groupRules(map[string]any{"group": "00000000-0000-4000-8000-000000000999"})); r.status != http.StatusUnprocessableEntity || code(r) != "validation.who_approves.group_unknown" {
 		t.Fatalf("gruppo inesistente: %d %s", r.status, r.body)
 	}
 	if r := admin.doRaw("PUT", polURL, groupRules(map[string]any{"group": gid, "role": knowledge.RoleApprover})); r.status != http.StatusUnprocessableEntity {

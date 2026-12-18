@@ -151,7 +151,7 @@ func (s *Server) putSensitive(w http.ResponseWriter, r *http.Request, p *auth.Pr
 func decodeRaw[T any](raw json.RawMessage) (T, error) {
 	var v T
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return v, engine.InvalidCode("validation.quattro_occhi.payload", "payload", "la proposta non è leggibile")
+		return v, engine.InvalidCode("validation.four_eyes.payload", "payload", "la proposta non è leggibile")
 	}
 	return v, nil
 }

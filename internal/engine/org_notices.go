@@ -421,7 +421,7 @@ var reUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[
 // destinatari senza doppioni). processID è il processo a cui appartiene.
 func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRuleInput) error {
 	if !slices.Contains(OrgEvents, in.Event) {
-		return InvalidParams("validation.avvisi.event", "event", nil, "evento non valido: %q", in.Event)
+		return InvalidParams("validation.org_notices.event", "event", nil, "evento non valido: %q", in.Event)
 	}
 	in.Stage = strings.TrimSpace(in.Stage)
 	in.When = strings.TrimSpace(in.When)
@@ -431,7 +431,7 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 		in.Stage = ""
 	case OrgPhaseEnter:
 		if in.Stage == "" {
-			return InvalidParams("validation.avvisi.stage_required", "stage", nil, "scegli la fase")
+			return InvalidParams("validation.org_notices.stage_required", "stage", nil, "scegli la fase")
 		}
 	}
 	if in.Stage != "" {
@@ -442,7 +442,7 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 			return err
 		}
 		if !ok {
-			return InvalidParams("validation.avvisi.stage_unknown", "stage", map[string]any{"stage": in.Stage}, "il processo non ha la fase %q", in.Stage)
+			return InvalidParams("validation.org_notices.stage_unknown", "stage", map[string]any{"stage": in.Stage}, "il processo non ha la fase %q", in.Stage)
 		}
 	}
 	if in.When != "" {
@@ -454,10 +454,10 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 		return TooLong("message", orgMaxMessage, "il testo è lungo al massimo %d caratteri", orgMaxMessage)
 	}
 	if len(in.Recipients) == 0 {
-		return InvalidParams("validation.avvisi.no_recipients", "recipients", nil, "scegli almeno un destinatario")
+		return InvalidParams("validation.org_notices.no_recipients", "recipients", nil, "scegli almeno un destinatario")
 	}
 	if len(in.Recipients) > orgMaxRecipients {
-		return InvalidParams("validation.avvisi.too_many", "recipients", map[string]any{"max": orgMaxRecipients}, "al massimo %d destinatari", orgMaxRecipients)
+		return InvalidParams("validation.org_notices.too_many", "recipients", map[string]any{"max": orgMaxRecipients}, "al massimo %d destinatari", orgMaxRecipients)
 	}
 	var clean []OrgRecipient
 	seen := map[string]bool{}
@@ -475,20 +475,20 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 		case OrgToRole:
 			c.Key, q = strings.TrimSpace(r.Key), `select exists (select 1 from stakeholder_roles where key = $1)`
 		default:
-			return InvalidParams("validation.avvisi.recipient_kind", "recipients", nil, "tipo di destinatario non valido: %q", r.Kind)
+			return InvalidParams("validation.org_notices.recipient_kind", "recipients", nil, "tipo di destinatario non valido: %q", r.Kind)
 		}
 		arg = c.ID
 		if r.Kind == OrgToRole {
 			arg = c.Key
 		} else if !reUUID.MatchString(c.ID) {
-			return InvalidParams("validation.avvisi.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
+			return InvalidParams("validation.org_notices.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
 		}
 		var ok bool
 		if err := tx.QueryRow(ctx, q, arg).Scan(&ok); err != nil {
 			return err
 		}
 		if !ok {
-			return InvalidParams("validation.avvisi.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
+			return InvalidParams("validation.org_notices.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
 		}
 		if k := c.Kind + "|" + arg; !seen[k] {
 			seen[k] = true

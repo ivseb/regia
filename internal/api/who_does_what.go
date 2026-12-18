@@ -151,7 +151,7 @@ const whoCanMax = 5
 func (s *Server) whoCan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	perm := r.URL.Query().Get("perm")
 	if perm == "" || !rbac.Assignable(perm) || perm == rbac.TenantAdmin {
-		writeProblem(w, r, http.StatusBadRequest, "validation.chi_puo.perm", "permesso sconosciuto")
+		writeProblem(w, r, http.StatusBadRequest, "validation.who_can.perm", "permesso sconosciuto")
 		return
 	}
 	me := actorOf(r, p).MemberID

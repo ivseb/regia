@@ -131,16 +131,16 @@ func TestWhoApproves(t *testing.T) {
 		body map[string]any
 		code string
 	}{
-		"ruolo inesistente": {policy(outcomes, map[string]any{"when": map[string]any{}, "steps": steps("non_esiste")}), "validation.chi_approva.role_unknown"},
+		"ruolo inesistente": {policy(outcomes, map[string]any{"when": map[string]any{}, "steps": steps("non_esiste")}), "validation.who_approves.role_unknown"},
 		"soglie non in ordine": {policy(outcomes,
 			map[string]any{"when": map[string]any{"amount_lte": 25_000_000}, "steps": steps("sponsor")},
 			map[string]any{"when": map[string]any{"amount_lte": 5_000_000}, "steps": steps("pmo")},
-			map[string]any{"when": map[string]any{}, "steps": steps("pmo")}), "validation.chi_approva.threshold_order"},
-		"nessun passo":          {policy(outcomes, map[string]any{"when": map[string]any{}, "steps": []any{}}), "validation.chi_approva.no_steps"},
-		"soglia sul rischio":    {policy(outcomes, map[string]any{"when": map[string]any{"risk_lte": 3}, "steps": steps("sponsor")}, map[string]any{"when": map[string]any{}, "steps": steps("pmo")}), "validation.chi_approva.threshold_kind"},
-		"manca «Oltre»":         {policy(outcomes, map[string]any{"when": map[string]any{"amount_lte": 5_000_000}, "steps": steps("sponsor")}), "validation.chi_approva.uncovered"},
-		"fase di esito ignota":  {policy(map[string]any{"approve": "Fase immaginaria"}, map[string]any{"when": map[string]any{}, "steps": steps("sponsor")}), "validation.chi_approva.outcome_phase"},
-		"due scelte nello step": {policy(outcomes, map[string]any{"when": map[string]any{}, "steps": []any{map[string]any{"approvers": []any{map[string]any{"role": "sponsor", "body": "investment_committee"}}}}}), "validation.chi_approva.approver_choice"},
+			map[string]any{"when": map[string]any{}, "steps": steps("pmo")}), "validation.who_approves.threshold_order"},
+		"nessun passo":          {policy(outcomes, map[string]any{"when": map[string]any{}, "steps": []any{}}), "validation.who_approves.no_steps"},
+		"soglia sul rischio":    {policy(outcomes, map[string]any{"when": map[string]any{"risk_lte": 3}, "steps": steps("sponsor")}, map[string]any{"when": map[string]any{}, "steps": steps("pmo")}), "validation.who_approves.threshold_kind"},
+		"manca «Oltre»":         {policy(outcomes, map[string]any{"when": map[string]any{"amount_lte": 5_000_000}, "steps": steps("sponsor")}), "validation.who_approves.uncovered"},
+		"fase di esito ignota":  {policy(map[string]any{"approve": "Fase immaginaria"}, map[string]any{"when": map[string]any{}, "steps": steps("sponsor")}), "validation.who_approves.outcome_phase"},
+		"due scelte nello step": {policy(outcomes, map[string]any{"when": map[string]any{}, "steps": []any{map[string]any{"approvers": []any{map[string]any{"role": "sponsor", "body": "investment_committee"}}}}}), "validation.who_approves.approver_choice"},
 	} {
 		r := u["admin"].doRaw("PUT", gateURL, map[string]any{"version": ver, "rules": c.body})
 		if r.status != http.StatusUnprocessableEntity || code(r) != c.code {

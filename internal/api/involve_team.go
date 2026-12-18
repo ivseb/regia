@@ -194,7 +194,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, engine.ErrForbidden
 	}
 	if !in.Review && !in.Work {
-		return nil, engine.InvalidCode("validation.coinvolgi.nothing", "review", "scegli cosa fa il team: un parere, del lavoro o tutti e due")
+		return nil, engine.InvalidCode("validation.involve.nothing", "review", "scegli cosa fa il team: un parere, del lavoro o tutti e due")
 	}
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin, "element.read", "element.write")
@@ -207,18 +207,18 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if pi.TypeKey != architecture.RequestType {
-		return nil, engine.InvalidCode("validation.coinvolgi.process_type", "process", "il processo deve essere quello di un tipo di richiesta")
+		return nil, engine.InvalidCode("validation.involve.process_type", "process", "il processo deve essere quello di un tipo di richiesta")
 	}
 	if pi.Draft != nil {
-		return nil, engine.InvalidCode("validation.coinvolgi.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+		return nil, engine.InvalidCode("validation.involve.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
 	}
 	if pi.Current == nil {
-		return nil, engine.InvalidCode("validation.coinvolgi.no_version", "process", "il processo non ha una versione pubblicata")
+		return nil, engine.InvalidCode("validation.involve.no_version", "process", "il processo non ha una versione pubblicata")
 	}
 	on := "create"
 	if ph := strings.TrimSpace(in.Phase); ph != "" {
 		if !slices.ContainsFunc(pi.Current.Phases, func(x engine.Phase) bool { return x.Name == ph }) {
-			return nil, engine.InvalidParams("validation.coinvolgi.phase_unknown", "phase", map[string]any{"phase": ph}, "la fase %q non esiste nel processo", ph)
+			return nil, engine.InvalidParams("validation.involve.phase_unknown", "phase", map[string]any{"phase": ph}, "la fase %q non esiste nel processo", ph)
 		}
 		on = "enter:" + ph
 		res.Rule.Phase = ph
@@ -245,7 +245,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		teamID, teamName, leadID = team.ID, team.Name, team.LeadID
 	case strings.TrimSpace(in.NewTeam) != "":
 		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
-			return nil, engine.InvalidCode("validation.coinvolgi.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
+			return nil, engine.InvalidCode("validation.involve.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
 		}
 		id, err := s.arch.CreateTeam(ctx, tx, adm, architecture.TeamInput{Name: in.NewTeam})
 		if err != nil {

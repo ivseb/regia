@@ -323,7 +323,7 @@ func TestIndicatorsConfigAndPermissions(t *testing.T) {
 		bad[k] = v
 	}
 	bad["numerator"] = map[string]any{"measure": "elementi", "params": map[string]any{"query": "campo_che_non_c_e: x"}}
-	if pr := e.admin.doRaw("POST", "/api/v1/indicators", bad); pr.status != http.StatusUnprocessableEntity || !strings.Contains(pr.body, "validation.indicatori.query_invalid") {
+	if pr := e.admin.doRaw("POST", "/api/v1/indicators", bad); pr.status != http.StatusUnprocessableEntity || !strings.Contains(pr.body, "validation.indicators.query_invalid") {
 		t.Fatalf("ricerca non valida: %d %s", pr.status, pr.body)
 	}
 	ind := e.admin.do("POST", "/api/v1/indicators", body, http.StatusCreated)

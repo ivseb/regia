@@ -170,7 +170,7 @@ func TestReadyActionsDemand(t *testing.T) {
 
 	// Una bozza aperta nel modello blocca l'azione.
 	adm.do("PUT", "/api/v1/review-config/templates/quest_uno/draft", map[string]any{"definition": tpl("bozza")}, http.StatusOK)
-	if r := lead1.do("POST", AP+"domanda", add, http.StatusUnprocessableEntity); r["code"] != "validation.azione.template_draft_open" {
+	if r := lead1.do("POST", AP+"domanda", add, http.StatusUnprocessableEntity); r["code"] != "validation.ready_action.template_draft_open" {
 		t.Fatalf("bozza aperta: %v", r)
 	}
 	// L'amministratore la fa su qualunque modello.
@@ -277,7 +277,7 @@ func TestReadyActionsProcesses(t *testing.T) {
 	adm.do("POST", AP+"indietro", back, http.StatusUnprocessableEntity)
 	cur := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)["current"]
 	adm.do("PUT", "/api/v1/processes/demand_standard/draft", map[string]any{"definition": cur}, http.StatusOK)
-	if r := pm1.do("POST", AP+"indietro", map[string]any{"process": "demand_standard", "from": "Sospesa", "to": "Bozza"}, http.StatusUnprocessableEntity); r["code"] != "validation.azione.draft_open" {
+	if r := pm1.do("POST", AP+"indietro", map[string]any{"process": "demand_standard", "from": "Sospesa", "to": "Bozza"}, http.StatusUnprocessableEntity); r["code"] != "validation.ready_action.draft_open" {
 		t.Fatalf("bozza aperta: %v", r)
 	}
 	if e.countAudit("azione_pronta.indietro") != 1 {

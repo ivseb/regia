@@ -90,7 +90,7 @@ func TestAuthorFromPortal(t *testing.T) {
 
 	// --- Prima di scrivere non si manda in revisione ----------------------------------------------------
 	r := biz.do("POST", base+key+"/review", map[string]any{}, http.StatusUnprocessableEntity)
-	if r["code"] != "validation.pianodoc.author_no_version" {
+	if r["code"] != "validation.docplan.author_no_version" {
 		t.Fatalf("senza una versione scritta: %v", r)
 	}
 
@@ -161,7 +161,7 @@ func TestAuthorFromPortal(t *testing.T) {
 	// --- Documento senza approvatori: lo completa dal portale ---------------------------------------------
 	note := items()["note_business"]["page_key"].(string)
 	r = biz.do("POST", base+note+"/review", map[string]any{}, http.StatusUnprocessableEntity)
-	if r["code"] != "validation.pianodoc.author_no_review" {
+	if r["code"] != "validation.docplan.author_no_review" {
 		t.Fatalf("senza approvatori non va in revisione: %v", r)
 	}
 	biz.do("POST", base+note+"/complete", nil, http.StatusUnprocessableEntity) // nessuna versione scritta

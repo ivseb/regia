@@ -115,7 +115,7 @@ func SetQualityThreshold(ctx context.Context, tx pgx.Tx, actor engine.Actor, max
 		return engine.ErrForbidden
 	}
 	if max < 0 || max > 1000 {
-		return engine.InvalidCode("validation.indicatori.threshold_range", "quality_blockers_max", "la soglia va da 0 a 1000")
+		return engine.InvalidCode("validation.indicators.threshold_range", "quality_blockers_max", "la soglia va da 0 a 1000")
 	}
 	_, err := tx.Exec(ctx, `insert into project_settings (tenant_id, quality_blockers_max, updated_by) values (app_tenant(), $1, nullif($2, '')::uuid)
 		on conflict (tenant_id) do update set quality_blockers_max = $1, updated_at = now(), updated_by = nullif($2, '')::uuid`, max, actor.MemberID)

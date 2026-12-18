@@ -214,7 +214,7 @@ func (s *Server) restoreContext(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if orig == nil {
-		return nil, engine.InvalidCode("validation.avvio.restore_invalid", "key", "non c'è una versione di partenza a cui tornare")
+		return nil, engine.InvalidCode("validation.setup.restore_invalid", "key", "non c'è una versione di partenza a cui tornare")
 	}
 	out := &setupRestorePreview{Key: key, Name: info.Name, HasDraft: info.Draft != nil, Current: info.Current, Original: orig}
 	for _, v := range info.Versions {
@@ -252,7 +252,7 @@ func (s *Server) setupRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return nil, engine.ErrConflict
 		}
 		if !prev.Modified {
-			return nil, engine.InvalidCode("validation.avvio.nothing_to_restore", "key", "il processo è già quello di partenza")
+			return nil, engine.InvalidCode("validation.setup.nothing_to_restore", "key", "il processo è già quello di partenza")
 		}
 		raw, err := json.Marshal(prev.Original)
 		if err != nil {
@@ -264,7 +264,7 @@ func (s *Server) setupRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		}
 		if _, problems, err := s.eng.Publish(ctx, tx, actor, key, notes); err != nil {
 			if engine.HasErrors(problems) {
-				return nil, engine.InvalidCode("validation.avvio.restore_invalid", "key", "il pacchetto di partenza non è compatibile con i dati attuali: %s", problems[0].Msg)
+				return nil, engine.InvalidCode("validation.setup.restore_invalid", "key", "il pacchetto di partenza non è compatibile con i dati attuali: %s", problems[0].Msg)
 			}
 			return nil, err
 		}

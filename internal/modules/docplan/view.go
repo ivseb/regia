@@ -367,13 +367,13 @@ func (s *Service) Complete(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, engine.ErrForbidden
 	}
 	if controlled {
-		return nil, engine.InvalidCode("validation.pianodoc.complete_controlled", "ref", "il documento ha approvatori: si completa con l'approvazione della pagina")
+		return nil, engine.InvalidCode("validation.docplan.complete_controlled", "ref", "il documento ha approvatori: si completa con l'approvazione della pagina")
 	}
 	if status != "pending" && status != "delivered" {
-		return nil, engine.InvalidCode("validation.pianodoc.complete_status", "ref", "si completa solo un documento ancora da scrivere")
+		return nil, engine.InvalidCode("validation.docplan.complete_status", "ref", "si completa solo un documento ancora da scrivere")
 	}
 	if version < 2 {
-		return nil, engine.InvalidCode("validation.pianodoc.complete_no_version", "ref", "scrivi e salva almeno una versione del testo prima di segnarlo completato")
+		return nil, engine.InvalidCode("validation.docplan.complete_no_version", "ref", "scrivi e salva almeno una versione del testo prima di segnarlo completato")
 	}
 	act := sysActor(actor)
 	act.MemberID = actor.MemberID
