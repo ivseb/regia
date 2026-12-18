@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/setup"
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
@@ -143,30 +144,26 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 		}
 	}
 	for mod, on := range map[string]bool{"work": true, "devsecops": true, "knowledge": true, "architecture": true, "demand": false, "grc": false} {
-		if _, err := tx.Exec(ctx, `insert into tenant_modules (tenant_id, module, enabled, updated_by) values (app_tenant(), $1, $3, $2)
-			on conflict (tenant_id, module) do update set enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, mod, p.MemberID, on); err != nil {
+		if err := setup.SetModuleEnabled(ctx, tx, mod, p.MemberID, on); err != nil {
 			return nil, err
 		}
 	}
 
 	// Tipi: Task diventa «Attività» (l'inglese resta «Task»).
-	tag, err := tx.Exec(ctx, `update element_types set name = 'Attività', plural_name = 'Attività',
-		labels = labels || jsonb_build_object('en', jsonb_build_object('name', 'Task', 'plural', 'Tasks')), updated_at = now()
-		where key = 'task' and name in ('Task', 'Attività') and (name = 'Task' or not (labels ? 'en'))`)
+	renamed, err := setup.RenameTaskType(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	items = append(items, avvioItem{Kind: "type", Key: "task", Name: "Attività", State: personaState(tag.RowsAffected() == 0)})
-	var bugName string
-	if err := tx.QueryRow(ctx, `select name from element_types where key = 'bug'`).Scan(&bugName); err != nil {
+	items = append(items, avvioItem{Kind: "type", Key: "task", Name: "Attività", State: personaState(renamed == 0)})
+	bugName, err := setup.BugTypeName(ctx, tx)
+	if err != nil {
 		return nil, err
 	}
 	items = append(items, avvioItem{Kind: "type", Key: "bug", Name: bugName, State: "present"})
 
 	// Idea: tipo nuovo del modulo work copiato dall'Attività (fasi, campi e spazi); se esiste archiviato si ripristina.
 	ideaNew := false
-	var ideaArchived *string
-	err = tx.QueryRow(ctx, `select archived_at::text from element_types where key = 'idea'`).Scan(&ideaArchived)
+	ideaArchived, err := setup.IdeaTypeArchivedAt(ctx, tx)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		if _, err := s.eng.CreateType(ctx, tx, adm, engine.TypeCreate{Key: "idea", Name: "Idea", PluralName: "Idee", Module: "work", From: "task"}); err != nil {
@@ -176,7 +173,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	case err != nil:
 		return nil, err
 	case ideaArchived != nil:
-		if _, err := tx.Exec(ctx, `update element_types set archived_at = null, updated_at = now() where key = 'idea'`); err != nil {
+		if err := setup.RestoreIdeaType(ctx, tx); err != nil {
 			return nil, err
 		}
 		if err := personaAudit(ctx, tx, actor, "idea"); err != nil {
@@ -184,23 +181,21 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 		}
 		ideaNew = true
 	}
-	if _, err := tx.Exec(ctx, `update element_types set labels = labels || jsonb_build_object('en', jsonb_build_object('name', 'Idea', 'plural', 'Ideas'))
-		where key = 'idea' and not (labels ? 'en')`); err != nil {
+	if err := setup.LabelIdeaEnglish(ctx, tx); err != nil {
 		return nil, err
 	}
 	items = append(items, avvioItem{Kind: "type", Key: "idea", Name: "Idea", State: personaState(!ideaNew)})
 
 	// Campi: solo la priorità.
-	tag, err = tx.Exec(ctx, `delete from type_fields tf using element_types t, field_defs f
-		where tf.type_id = t.id and tf.field_id = f.id and t.key = any($1) and f.key = any($2)`, personaTypes, []string{work.FieldPoints, work.FieldEstimate})
+	removed, err := setup.RemoveTypeFields(ctx, tx, personaTypes, []string{work.FieldPoints, work.FieldEstimate})
 	if err != nil {
 		return nil, err
 	}
-	var prio string
-	if err := tx.QueryRow(ctx, `select name from field_defs where key = $1`, work.FieldPriority).Scan(&prio); err != nil {
+	prio, err := setup.FieldName(ctx, tx, work.FieldPriority)
+	if err != nil {
 		return nil, err
 	}
-	items = append(items, avvioItem{Kind: "field", Key: work.FieldPriority, Name: prio, State: personaState(tag.RowsAffected() == 0)})
+	items = append(items, avvioItem{Kind: "field", Key: work.FieldPriority, Name: prio, State: personaState(removed == 0)})
 
 	// Flusso: nuova versione del processo di ciascun tipo, se non è già quello.
 	for _, tk := range personaTypes {
@@ -212,35 +207,22 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	}
 
 	// Tipi di partenza che non servono: si archiviano solo se non hanno elementi.
-	rows, err := tx.Query(ctx, `select key, name, archived_at is not null,
-		not exists (select 1 from elements e where e.type_id = element_types.id and e.deleted_at is null)
-		from element_types where key = any($1)`, personaRetired)
-	if err != nil {
-		return nil, err
-	}
-	type retired struct {
-		key, name       string
-		archived, empty bool
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (retired, error) {
-		var x retired
-		return x, r.Scan(&x.key, &x.name, &x.archived, &x.empty)
-	})
+	list, err := setup.RetiredTypes(ctx, tx, personaRetired)
 	if err != nil {
 		return nil, err
 	}
 	for _, x := range list {
 		switch {
-		case x.archived:
-			items = append(items, avvioItem{Kind: "type", Key: x.key, Name: x.name, State: "present", Off: true})
-		case x.empty:
-			if _, err := tx.Exec(ctx, `update element_types set archived_at = coalesce(archived_at, now()), updated_at = now() where key = $1`, x.key); err != nil {
+		case x.Archived:
+			items = append(items, avvioItem{Kind: "type", Key: x.Key, Name: x.Name, State: "present", Off: true})
+		case x.Empty:
+			if err := setup.ArchiveType(ctx, tx, x.Key); err != nil {
 				return nil, err
 			}
-			if err := personaAudit(ctx, tx, actor, x.key); err != nil {
+			if err := personaAudit(ctx, tx, actor, x.Key); err != nil {
 				return nil, err
 			}
-			items = append(items, avvioItem{Kind: "type", Key: x.key, Name: x.name, State: "new", Off: true})
+			items = append(items, avvioItem{Kind: "type", Key: x.Key, Name: x.Name, State: "new", Off: true})
 		}
 	}
 
@@ -272,9 +254,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 
 // personaFlow pubblica sul processo del tipo la versione col flusso del modello, se la corrente è diversa.
 func (s *Server) personaFlow(ctx context.Context, tx pgx.Tx, adm engine.Actor, typeKey string) (avvioItem, error) {
-	var ref string
-	err := tx.QueryRow(ctx, `select pd.key from process_definitions pd join element_types t on t.tenant_id = pd.tenant_id and t.id = pd.type_id
-		where t.key = $1 and not pd.archived order by pd.priority, pd.key limit 1`, typeKey).Scan(&ref)
+	ref, err := setup.FirstProcessKey(ctx, tx, typeKey)
 	if err != nil {
 		return avvioItem{}, fmt.Errorf("processo del tipo %s: %w", typeKey, err)
 	}
@@ -303,9 +283,7 @@ func (s *Server) personaFlow(ctx context.Context, tx pgx.Tx, adm engine.Actor, t
 	}
 	// Le fasi che il flusso non usa più (In revisione, Da verificare) non devono comparire tra le colonne
 	// della board: si archiviano le opzioni senza elementi.
-	_, err = tx.Exec(ctx, `update options o set archived = true from element_types t
-		where t.key = $1 and o.option_set_id = t.state_set_id and not o.archived and not (o.name = any($2))
-		and not exists (select 1 from elements e where e.state_id = o.id)`, typeKey, personaPhaseNames)
+	err = setup.ArchiveUnusedPhases(ctx, tx, typeKey, personaPhaseNames)
 	return it, err
 }
 
@@ -315,8 +293,8 @@ func checkBoardKey(ctx context.Context, tx pgx.Tx, key string) error {
 	if !personaBoardKeyRe.MatchString(key) {
 		return engine.InvalidValue("board_key", "chiave non valida: lettere maiuscole e cifre, inizia con una lettera, al massimo 20 caratteri")
 	}
-	var used bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", key).Scan(&used); err != nil {
+	used, err := setup.SpaceKeyUsed(ctx, tx, key)
+	if err != nil {
 		return err
 	}
 	if used {
@@ -332,10 +310,8 @@ func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal,
 	if name == "" {
 		name = personaDefaultTeam
 	}
-	var teamID string
-	var spaceID, spaceKey *string
-	err := tx.QueryRow(ctx, `select t.id, t.delivery_space_id, s.key from teams t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
-		where lower(t.name) = lower($1) and not t.archived`, name).Scan(&teamID, &spaceID, &spaceKey)
+	found, err := setup.FindTeamByName(ctx, tx, name)
+	teamID, spaceID, spaceKey := found.ID, found.SpaceID, found.SpaceKey
 	hasTeam := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
@@ -357,15 +333,14 @@ func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal,
 		}
 		teamItem.State = "new"
 	}
-	if _, err := tx.Exec(ctx, `insert into team_members (tenant_id, team_id, member_id) values (app_tenant(), $1, $2) on conflict do nothing`, teamID, p.MemberID); err != nil {
+	if err := setup.AddTeamMember(ctx, tx, teamID, p.MemberID); err != nil {
 		return nil, err
 	}
 	id, err := work.EnsureTeamSpace(ctx, tx, adm, work.SpaceInput{TeamID: teamID, Key: key, Name: name})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), $1, id from element_types where key = any($2) on conflict do nothing`, id, personaTypes); err != nil {
+	if err := setup.AddSpaceTypes(ctx, tx, id, personaTypes); err != nil {
 		return nil, err
 	}
 	// Il modello kanban calcola le colonne dalle fasi dei tipi della board; quelle senza fasi si tolgono.
@@ -380,10 +355,7 @@ func (s *Server) personaBoard(ctx context.Context, tx pgx.Tx, p *auth.Principal,
 	}
 	st.Columns = slices.DeleteFunc(st.Columns, func(c work.BoardColumn) bool { return len(c.Phases) == 0 })
 	raw, _ := json.Marshal(st)
-	if _, err := tx.Exec(ctx, `insert into views (tenant_id, id, name, kind, settings, space_id, shared, system_key)
-		values (app_tenant(), $1, $2, 'board', $3, $4, true, $5)
-		on conflict (tenant_id, system_key) where system_key is not null do update set settings = excluded.settings, updated_at = now()`,
-		db.NewID(), "Board "+key, raw, id, "board:"+id); err != nil {
+	if err := setup.UpsertBoardView(ctx, tx, db.NewID(), "Board "+key, raw, id, "board:"+id); err != nil {
 		return nil, err
 	}
 	return []avvioItem{teamItem, {Kind: "board", Key: key, Name: key + " · Kanban", State: "new"}}, nil
